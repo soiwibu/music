@@ -67,13 +67,12 @@ svg{display:block}
 
 /* ---------- Navigation bar ---------- */
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:41;background-color:var(--bg);transition:background-color .2s}
-body.nav-solid::before{background-color:var(--material);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)}
-.navbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:40;height:var(--nav-h);
+body{padding-top:env(safe-area-inset-top,0px)}
+.navbar{position:relative;z-index:40;height:var(--nav-h);
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
   display:grid;grid-template-columns:1fr auto 1fr;align-items:center;border-bottom:.5px solid transparent;transition:background .2s,border-color .2s}
-.navbar.solid{background:var(--material);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom-color:var(--sep)}
-.nav-title{grid-column:2;font-weight:600;font-size:17px;opacity:0;transition:opacity .2s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw}
-.navbar.solid .nav-title{opacity:1}
+.nav-title{display:none}
+@media (max-width:899px){.navbar{height:18px}body.nav-back-on .navbar{height:var(--nav-h)}}
 .nav-btn{grid-column:3;justify-self:end;color:var(--tint);font-size:17px;padding:8px 0}
 
 .page{max-width:1100px;margin:0 auto;
@@ -220,7 +219,7 @@ body.sheet-open{overflow:hidden}
 .now-bg.on{opacity:1}
 .np-min-btn,.mini .js-prev{display:none}
 .now-bg::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(0,0,0,0) 40%,rgba(0,0,0,.32) 100%)}
-@media (min-width:900px){.now{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--nav-h) + 12px);overflow:hidden}}
+@media (min-width:900px){.now{position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px);overflow:hidden}}
 @media (max-width:899px){
   .now{position:fixed;inset:0;z-index:50;border-radius:12px 12px 0 0;overflow-y:auto;overscroll-behavior:contain;
     padding:calc(env(safe-area-inset-top,0px) + 8px) max(28px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(28px,env(safe-area-inset-left,0px));
@@ -307,7 +306,8 @@ body.sheet-open{overflow:hidden}
 .eq-note{margin:0;font-size:12px;color:var(--label2);line-height:1.45}
 /* ---------- PEQ tab: profiles, preamp, one card per band, or the whole EQ as text ---------- */
 .peq-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.peq-profs{position:relative;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.peq-profs{position:relative;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0}
+.peq-head h1{text-wrap:wrap}
 .peq-profs::-webkit-scrollbar{display:none}
 .pchip{flex:none;height:34px;max-width:70vw;padding:0 14px;border-radius:17px;background:var(--card);color:var(--label);font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background-color .2s,color .2s,transform .12s}
 .pchip:active{transform:scale(.95)}
@@ -501,7 +501,11 @@ img{-webkit-user-drag:none;user-drag:none;-webkit-touch-callout:none;-webkit-use
 .vh{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;overflow:hidden;clip-path:inset(50%);pointer-events:none}
 .local-box{display:flex;flex-direction:column;gap:8px}
 .local-btns{display:flex;flex-direction:column;gap:8px}
-.local-btns label{cursor:pointer;-webkit-user-select:none;user-select:none}
+.local-btns label,.local-btns button{cursor:pointer;-webkit-user-select:none;user-select:none}
+.local-save{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:10px 0 4px;border-top:.5px solid var(--sep)}
+.local-save .switch b{color:var(--label);font-weight:600}
+.local-save .hint{margin:0}
+.local-save .pop-btn{align-self:stretch}
 .local-btns svg{width:20px;height:20px;fill:currentColor;flex:none}
 .empty .local-btns{margin-top:12px;min-width:min(240px,100%)}
 .empty .local-btns .pill{height:46px;padding:0 22px;font-size:16px}
@@ -704,6 +708,11 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
         <p class="err" id="setupErr" role="alert"></p>
         <div class="local-box" id="localBox" hidden>
           <div id="localBtns"></div>
+          <div class="local-save">
+            <label class="switch"><input type="checkbox" id="localSave" aria-label="Lưu vào app"><span></span><b>Lưu vào app</b></label>
+            <p class="hint" id="localSaveInfo"></p>
+            <button class="pop-btn press warn" id="localDel" type="button" hidden>Xoá bài đã lưu</button>
+          </div>
           <button class="pop-btn press warn" id="localClear" type="button" hidden>Bỏ danh sách Local</button>
           <p class="hint" id="localHint"></p>
         </div>
@@ -1008,10 +1017,15 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "27/11 #30";
+  const APP_VERSION = "27/11 #31";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
-  function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
+  let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
+  function logp(msg){
+    const d = new Date(), z = n => String(n).padStart(2, "0");
+    plog.push(z(d.getDate()) + "/" + z(d.getMonth() + 1) + " " + z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift();
+    try { localStorage.setItem("plog", JSON.stringify(plog)); } catch(e){}
+  }
   function setState(msg, bad){
     const el = $("npState"); el.textContent = msg || ""; el.classList.toggle("bad", !!bad);
     $("npDiag").hidden = !bad;
@@ -2007,7 +2021,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       setArt(r.th, t, r.ini, 144);
     }
   }
-  let renderJob = 0;
+  let renderJob = 0, peqBeat = 9;
   function render(){
     groupInfo = null; sibMemo = null;
     const q = $("q").value.trim().toLowerCase();
@@ -2797,7 +2811,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     const loc = isLocalLib();
     $("refreshLib").hidden = !folder || !KEY || !!BRIDGE || loc;
     $("folderForm").hidden = loc; $("setupHint").hidden = loc; $("localBox").hidden = !loc;
-    if (loc){ $("localBtns").replaceChildren(localButtons(false)); $("localClear").hidden = !localTracks.length; $("localHint").textContent = LOCAL_HINT; }
+    if (loc){ const k = kept(); $("localBtns").replaceChildren(localButtons(false)); $("localClear").hidden = !localTracks.length && !k.n && !(k.dirs && k.dirs.length); $("localHint").textContent = LOCAL_HINT; localSavePaint(); }
     if (NEED_SIGNIN) accountPaint();
     $("linkNow").textContent = libN() ? "Đang mở: " + $("folderName").textContent + " (" + libN() + " bài)" : folder ? "Đang mở: " + $("folderName").textContent + " (chưa có bài nào)" : "";
     libPaint();
@@ -2817,12 +2831,18 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     const id = curPage(), pg = $(id);
     for (const el of document.querySelectorAll(".pg")) if (el.hidden !== (el.id !== id)) el.hidden = el.id !== id;
     for (const b of $("tabbar").children){ const on = b.dataset.tab === tab; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
-    $("navBack").hidden = id !== "pgArtistOne";
+    $("navBack").hidden = id !== "pgArtistOne"; document.body.classList.toggle("nav-back-on", id === "pgArtistOne");
     pg.classList.remove("in", "back");
     if (id === "pgArtist") artistGrid();
     else if (id === "pgArtistOne") artistPage();
     else if (id === "pgLink") linkShow();
-    else if (id === "pgPeq") peqShow();
+    else if (id === "pgPeq"){
+      const t0 = performance.now(); logp("Mở trang PEQ (" + eqProf().bands.length + " dải, kiểu " + peq.mode + ")");
+      peqShow();
+      logp("PEQ dựng xong " + Math.round(performance.now() - t0) + " ms");
+      requestAnimationFrame(() => requestAnimationFrame(() => logp("PEQ hiện lên " + Math.round(performance.now() - t0) + " ms")));
+      peqBeat = 0;
+    }
     if (opts.anim){ void getComputedStyle(pg).animationName; pg.classList.add(opts.anim); }
     window.scrollTo(0, opts.top ? 0 : (pageScroll[id] || 0));
     window.dispatchEvent(new CustomEvent("pagechange", { detail: pg.querySelector("h1") }));
@@ -3037,6 +3057,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       if (isLocalLib()) return;
       $("setupErr").textContent = ""; $("setupMsg").textContent = "";
       openLocal(); store.set("folder", { id: LOCAL_ID, kind: "local" }); toast("Đang dùng: Local");
+      if (!localTracks.length) localRestore();
       linkShow(); return;
     }
     const f = LIBS.find(x => x.id === sel.value);
@@ -3069,11 +3090,18 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
      copied or kept on the device (only song info read from the tags is remembered, as for Drive). */
   const LOCAL_ID = "local", LOCAL = { id: LOCAL_ID, kind: "local", local: true, name: "Local" };
   let localTracks = [], localBatch = 0;
+  // remembered between visits (see "keep" below): folders waiting for the browser's "Allow", files picked this time, saved copies
+  let localNeed = [], localLoading = false, localRestoreJob = null, localPicked = [], keptKeys = new Set(), keptFiles = new WeakSet();
   const onIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const dirPick = (() => { try { return !onIOS && "webkitdirectory" in document.createElement("input"); } catch(e){ return false; } })();
+  // Chrome / Edge on a computer can keep a folder the person picked (the app keeps only the right to read it, no copy)
+  const FSA = !onIOS && typeof window.showDirectoryPicker === "function" && window.isSecureContext !== false && (() => { try { return window.self === window.top; } catch(e){ return false; } })();
   const LOCAL_HINT = onIOS
-    ? "Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. Bấm “Chọn file nhạc” → “Chọn tệp”, vào thư mục nhạc, bấm “Chọn” rồi chọn nhiều bài (chọn kèm ảnh bìa cũng được). App không chép nhạc vào máy, nên mở lại app thì chọn lại nha."
-    : "Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. Chọn từng file, hoặc chọn cả thư mục nhạc (app đọc luôn các thư mục con và ảnh bìa). App không chép nhạc đi đâu, nên mở lại app thì chọn lại nha.";
+    ? "Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. Bấm “Chọn file nhạc” → “Chọn tệp”, vào thư mục nhạc, bấm “Chọn” rồi chọn nhiều bài (chọn kèm ảnh bìa cũng được)."
+    : FSA ? "Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. “Chọn cả thư mục” thì app nhớ thư mục đó (không chép nhạc), lần sau mở app chỉ cần bấm “Cho phép”. App đọc luôn các thư mục con và ảnh bìa."
+    : "Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. Chọn từng file, hoặc chọn cả thư mục nhạc (app đọc luôn các thư mục con và ảnh bìa).";
+  const SAVE_HINT_OFF = FSA ? "Bật lên thì file chọn lẻ được chép vào app, mở lại app khỏi chọn lại (thư mục thì app đã nhớ sẵn, không cần chép)."
+    : "Đang tắt: app không chép nhạc vào máy, nên mở lại app thì phải chọn lại. Bật lên thì bài ông chọn được chép vào app, tốn chỗ đúng bằng dung lượng mấy bài đó.";
   const ICON_NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>';
   const ICON_DIR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>';
   if (!onIOS) $("localFiles").accept = "audio/*,.flac,.opus,.ogg,.oga,.m4a,.mp3,.wav,.aif,.aiff,.caf,image/*"; // iPhone: no filter, so .opus files can be picked too
@@ -3084,12 +3112,12 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     // the same file picked again (after the app was closed) is the same song: its info and the spot reached are kept
     return { id: "L" + hash(f.name + "|" + f.size).toString(36) + "-" + f.size.toString(36), title: f.name, file: f.name.replace(AUDIO_EXT, ""), group, ext, size: f.size, meta: null, local: f };
   }
-  function localAdd(files){
+  function localAdd(files, relOf){
     const batch = ++localBatch, known = new Map(localTracks.map(t => [t.id, t])), dirs = new Map();
     const dirOf = key => { let d = dirs.get(key); if (!d){ d = { images: [], kids: new Set(), songs: [] }; dirs.set(key, d); } return d; };
     let added = 0, again = 0;
     for (const f of files){
-      const rel = (f.webkitRelativePath || "").split("/").filter(Boolean), path = rel.length > 1 ? rel.slice(0, -1) : [];
+      const rel = ((relOf ? relOf(f) : f.webkitRelativePath) || "").split("/").filter(Boolean), path = rel.length > 1 ? rel.slice(0, -1) : [];
       const key = batch + ":" + path.join("/");
       // the folders above it, so a folder without a picture can take one from a folder inside it (like on Drive)
       for (let k = path.length; k > 0; k--) dirOf(batch + ":" + path.slice(0, k - 1).join("/")).kids.add(batch + ":" + path.slice(0, k).join("/"));
@@ -3115,18 +3143,28 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   function localButtons(big){
     const w = document.createElement("div"); w.className = "local-btns";
     const mk = (forId, text, icon) => { const l = document.createElement("label"); l.className = (big ? "pill" : "pop-btn") + " press"; l.htmlFor = forId; l.innerHTML = icon; l.append(text); return l; };
+    const btn = (text, icon, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = (big ? "pill" : "pop-btn") + " press"; b.innerHTML = icon; b.append(text); b.addEventListener("click", fn); return b; };
+    for (const d of localNeed) w.append(btn("Mở lại thư mục “" + d.name + "”", ICON_DIR, localReopen));
     w.append(mk("localFiles", "Chọn file nhạc", ICON_NOTE));
-    if (dirPick) w.append(mk("localDir", "Chọn cả thư mục", ICON_DIR));
+    if (FSA) w.append(btn(localNeed.length ? "Chọn thư mục khác" : "Chọn cả thư mục", ICON_DIR, localPickDir));
+    else if (dirPick) w.append(mk("localDir", "Chọn cả thư mục", ICON_DIR));
     return w;
   }
   function localEmpty(){
     const box = $("libBox"); box.replaceChildren();
+    if (localLoading){ showEmpty("Đang mở nhạc trong máy…", "Chờ chút xíu nha."); return; }
     const last = store.get("last", null), again = !!(last && last.folder === LOCAL_ID);
     const d = document.createElement("div"); d.className = "empty";
-    const s = document.createElement("strong"); s.textContent = again ? "Chọn lại nhạc trong máy" : "Chưa có nhạc trong máy";
+    const s = document.createElement("strong");
     const p = document.createElement("span");
-    p.textContent = again ? "App không giữ file sau khi đóng (để khỏi tốn chỗ trong máy), nên mở lại app thì chọn lại nha. Chọn lại bài đang nghe dở thì app nghe tiếp đúng chỗ."
-      : "Chọn file nhạc trong máy để nghe (FLAC, Opus, MP3, M4A…), không cần Google Drive hay đăng nhập.";
+    if (localNeed.length){
+      s.textContent = "Mở lại nhạc trong máy";
+      p.textContent = "Trình duyệt cần ông cho phép đọc lại thư mục nhạc. Bấm nút dưới rồi chọn “Cho phép” là xong" + (again ? ", app nghe tiếp đúng bài đang dở." : ".");
+    } else {
+      s.textContent = again ? "Chọn lại nhạc trong máy" : "Chưa có nhạc trong máy";
+      p.textContent = again ? "App không giữ file sau khi đóng, nên mở lại app thì chọn lại nha. Muốn khỏi chọn lại thì bật “Lưu vào app” ở tab Link. Chọn lại bài đang nghe dở thì app nghe tiếp đúng chỗ."
+        : "Chọn file nhạc trong máy để nghe (FLAC, Opus, MP3, M4A…), không cần Google Drive hay đăng nhập.";
+    }
     d.append(s, p, localButtons(true));
     box.append(d);
     $("count").textContent = "";
@@ -3144,22 +3182,211 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     const inp = e.target, files = Array.from(inp.files || []);
     inp.value = "";
     if (!files.length) return;
-    const r = localAdd(files);
-    if (!r.songs){ toast("Không thấy file nhạc nào trong mấy file vừa chọn"); return; }
+    const pairs = files.map(f => [f, f.webkitRelativePath || ""]);
+    if (localTake(pairs, "chọn")){ for (const pr of pairs) localPicked.push(pr); localSaveFiles(pairs); }
+  }
+  // files with their folder path ("MUSIC/Album/01.flac") -> songs in the Local list
+  function localTake(pairs, how, quiet){
+    const rels = new Map(pairs), r = localAdd(pairs.map(x => x[0]), f => rels.get(f));
+    if (!r.songs){ if (!quiet) toast("Không thấy file nhạc nào trong mấy file vừa chọn"); return null; }
     store.set("folder", { id: LOCAL_ID, kind: "local" });
     openLocal();
     if (cur < 0) landOnLast(LOCAL_ID, null);
-    logp("Local: chọn " + files.length + " file, " + r.added + " bài mới" + (r.again ? ", " + r.again + " bài chọn lại" : ""));
-    toast(r.added ? "Đã thêm " + r.added + " bài" + (r.again ? " (" + r.again + " bài đã có)" : "") : "Đã chọn lại " + r.again + " bài");
-    linkPanel(false);
+    logp("Local: " + how + " " + pairs.length + " file, " + r.added + " bài mới" + (r.again ? ", " + r.again + " bài đã có" : ""));
+    if (!quiet){ toast(r.added ? "Đã thêm " + r.added + " bài" + (r.again ? " (" + r.again + " bài đã có)" : "") : "Đã chọn lại " + r.again + " bài"); linkPanel(false); }
+    return r;
   }
+
+  /* What Local remembers between visits (kept in this browser's own storage, IndexedDB):
+     - "dirs": folders picked with Chrome / Edge's folder picker. Only the right to read them is kept, no music is copied;
+       the browser asks "Allow" again on a later visit (or not at all if the person chose "Allow on every visit").
+     - "files": copies of picked songs and pictures, only while "Lưu vào app" is on (Safari / iPhone have no other way). */
+  const keep = {
+    db: null,
+    open(){
+      if (!this.db){
+        this.db = new Promise((res, rej) => {
+          if (!window.indexedDB) return rej(new Error("trình duyệt không có IndexedDB"));
+          const r = indexedDB.open("mhd-local", 1);
+          r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains("dirs")) d.createObjectStore("dirs", { keyPath: "k" }); if (!d.objectStoreNames.contains("files")) d.createObjectStore("files", { keyPath: "k" }); };
+          r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error || new Error("không mở được kho"));
+        });
+        this.db.catch(() => { this.db = null; });
+      }
+      return this.db;
+    },
+    async run(name, mode, fn){
+      const d = await this.open();
+      return new Promise((res, rej) => {
+        const tx = d.transaction(name, mode), req = fn(tx.objectStore(name));
+        let out, bad = null; if (req){ req.onsuccess = () => { out = req.result; }; req.onerror = () => { bad = req.error; }; }
+        tx.oncomplete = () => res(out); tx.onerror = tx.onabort = () => rej(bad || tx.error || new Error("lỗi kho"));
+      });
+    },
+    all(name){ return this.run(name, "readonly", st => st.getAll()); },
+    put(name, v){ return this.run(name, "readwrite", st => st.put(v)); },
+    clear(name){ return this.run(name, "readwrite", st => st.clear()); },
+  };
+  const kept = () => store.get("localKept", null) || { n: 0, bytes: 0, dirs: [] };
+  const mb = b => !(b > 0) ? "0 MB" : b >= 1073741824 ? (b / 1073741824).toFixed(1).replace(".", ",") + " GB" : Math.max(1, Math.round(b / 1048576)) + " MB";
+  async function keptCount(){
+    let n = 0, bytes = 0, dirs = [];
+    try { for (const r of await keep.all("files")){ if (AUDIO_EXT.test(r.name || "")) n++; bytes += r.size || 0; } } catch(e){}
+    if (FSA) try { dirs = (await keep.all("dirs")).map(d => d.name); } catch(e){}
+    store.set("localKept", { n, bytes, dirs });
+    localSavePaint();
+  }
+  // a folder, all the way down: [File, "Folder/Sub/name.flac"] (hidden files such as ".DS_Store" or "._song.flac" skipped)
+  async function localWalk(dir, base, out){
+    out = out || []; base = base || dir.name;
+    for await (const [name, h] of dir.entries()){
+      if (name.startsWith(".")) continue;
+      if (h.kind === "directory"){ await localWalk(h, base + "/" + name, out); continue; }
+      if (!AUDIO_EXT.test(name) && !/\.(jpe?g|png|webp|gif)$/i.test(name)) continue;
+      try { out.push([await h.getFile(), base + "/" + name]); } catch(e){}
+    }
+    return out;
+  }
+  async function localPickDir(){
+    let h;
+    try { h = await window.showDirectoryPicker({ id: "music", mode: "read" }); }
+    catch(e){ if (e && e.name !== "AbortError"){ logp("Local: không mở được thư mục (" + e.message + ")"); toast("Không mở được thư mục này"); } return; }
+    try {
+      const dirs = await keep.all("dirs");
+      let same = null; for (const d of dirs) try { if (await d.h.isSameEntry(h)) same = d; } catch(e){}
+      if (!same) await keep.put("dirs", { k: "d" + Date.now(), name: h.name, h });
+    } catch(e){ logp("Local: không nhớ được thư mục (" + e.message + ")"); }
+    localNeed = localNeed.filter(d => d.name !== h.name);
+    toast("Đang đọc thư mục “" + h.name + "”…");
+    let pairs = [];
+    try { pairs = await localWalk(h); } catch(e){ logp("Local: đọc thư mục lỗi (" + e.message + ")"); }
+    localTake(pairs, "chọn thư mục " + h.name + ":");
+    keptCount();
+  }
+  // the "Allow" for remembered folders (needs a tap)
+  async function localReopen(){
+    const need = localNeed; localNeed = [];
+    let pairs = [], names = [];
+    for (const d of need){
+      let st = "denied";
+      try { st = await d.h.requestPermission({ mode: "read" }); } catch(e){ logp("Local: xin quyền lỗi (" + e.message + ")"); }
+      if (st !== "granted"){ localNeed.push(d); continue; }
+      try { pairs = pairs.concat(await localWalk(d.h)); names.push(d.name); } catch(e){ logp("Local: đọc thư mục lỗi (" + e.message + ")"); localNeed.push(d); }
+    }
+    if (!pairs.length){ if (localNeed.length) toast("Chưa được cho phép đọc thư mục"); if (isLocalLib()) openLocal(); linkShow(); return; }
+    localTake(pairs, "mở lại " + names.join(", ") + ":", true);
+    toast("Đã mở lại " + names.map(n => "“" + n + "”").join(", "));
+    linkShow();
+  }
+  // at start (and when Local is chosen): songs saved in the app, and remembered folders the browser still lets us read
+  function localRestore(){
+    if (!localRestoreJob) localRestoreJob = (async () => {
+      const k = kept();
+      if (!k.n && !(FSA && k.dirs && k.dirs.length)) return;
+      localLoading = true; if (isLocalLib() && !localTracks.length) localEmpty();
+      let pairs = [], saved = 0;
+      try {
+        for (const r of await keep.all("files")){
+          if (!r.file) continue;
+          keptKeys.add(r.k);
+          const f = (r.file instanceof File && r.file.name === r.name) ? r.file : new File([r.file], r.name, { type: r.type || "" });
+          keptFiles.add(f); pairs.push([f, r.rel || ""]); if (AUDIO_EXT.test(r.name)) saved++;
+        }
+      } catch(e){ logp("Local: đọc bài đã lưu lỗi (" + e.message + ")"); }
+      if (FSA) try {
+        for (const d of await keep.all("dirs")){
+          let st = "prompt"; try { st = await d.h.queryPermission({ mode: "read" }); } catch(e){}
+          if (st === "granted") try { pairs = pairs.concat(await localWalk(d.h)); continue; } catch(e){ logp("Local: đọc thư mục lỗi (" + e.message + ")"); }
+          localNeed.push(d);
+        }
+      } catch(e){ logp("Local: đọc thư mục đã nhớ lỗi (" + e.message + ")"); }
+      localLoading = false;
+      logp("Local: mở lại " + saved + " bài đã lưu" + (FSA ? ", " + localNeed.length + " thư mục chờ cho phép" : ""));
+      if (pairs.length && isLocalLib()) localTake(pairs, "mở lại", true);
+      else if (pairs.length){ const rels = new Map(pairs); localAdd(pairs.map(x => x[0]), f => rels.get(f)); } // another library was chosen meanwhile
+      else if (isLocalLib()) openLocal();
+      keptCount();
+      if (!$("pgLink").hidden) linkShow();
+    })().catch(e => { localLoading = false; logp("Local: mở lại lỗi (" + e.message + ")"); if (isLocalLib() && !localTracks.length) localEmpty(); });
+    return localRestoreJob;
+  }
+  // "Lưu vào app": copy picked files into the app's storage (only while the switch is on)
+  let saving = false;
+  async function localSaveFiles(pairs){
+    if (!store.get("localSave", false) || saving) return;
+    const todo = pairs.filter(([f, rel]) => !keptFiles.has(f) && !keptKeys.has((rel || f.name) + "|" + f.size));
+    if (!todo.length) return;
+    saving = true;
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch(e){}
+    const songs = todo.filter(([f]) => AUDIO_EXT.test(f.name)).length;
+    let n = 0, err = null;
+    for (const [f, rel] of todo){
+      if (!store.get("localSave", false)) break;
+      const k = (rel || f.name) + "|" + f.size;
+      if (AUDIO_EXT.test(f.name)) $("localSaveInfo").textContent = "Đang lưu " + (n + 1) + "/" + songs + " bài…";
+      try { await keep.put("files", { k, name: f.name, rel: rel || "", size: f.size, type: f.type || "", at: Date.now(), file: f }); keptKeys.add(k); keptFiles.add(f); if (AUDIO_EXT.test(f.name)) n++; }
+      catch(e){ err = e; break; }
+    }
+    saving = false;
+    await keptCount();
+    if (err){
+      const full = /quota/i.test((err && (err.name + " " + err.message)) || "");
+      logp("Local: lưu vào app lỗi (" + (err.name || "") + " " + (err.message || "") + ")");
+      const msg = full ? "Máy hết chỗ: lưu được " + n + "/" + songs + " bài." : "Trình duyệt không cho lưu bài vào app" + (n ? " (lưu được " + n + "/" + songs + " bài)" : "") + ". Nếu đang mở bằng tab Riêng tư thì không lưu được; còn không thì ông mở “Chi tiết kỹ thuật” chụp gửi tui nha.";
+      $("localSaveInfo").textContent = msg; toast(msg);
+    } else if (n) toast("Đã lưu " + n + " bài vào app");
+  }
+  function localSavePaint(){
+    const k = kept(), on = !!store.get("localSave", false), info = $("localSaveInfo");
+    $("localSave").checked = on;
+    if (saving) return;
+    const parts = [];
+    if (k.n) parts.push("Đã lưu " + k.n + " bài trong app (" + mb(k.bytes) + ").");
+    if (FSA && k.dirs && k.dirs.length) parts.push("Thư mục app đang nhớ: " + k.dirs.map(n => "“" + n + "”").join(", ") + ".");
+    if (!on) parts.push(k.n ? "Đang tắt: bài mới chọn không được lưu nữa, bài đã lưu vẫn còn cho tới khi ông bấm Xoá." : SAVE_HINT_OFF);
+    else if (!k.n) parts.push("Đang bật: bài ông chọn sẽ được chép vào app, mở lại app khỏi chọn lại.");
+    info.textContent = parts.join(" ");
+    $("localDel").hidden = !k.n;
+    $("localDel").textContent = "Xoá bài đã lưu" + (k.n ? " (" + mb(k.bytes) + ")" : "");
+  }
+  $("localSave").addEventListener("change", () => {
+    const on = $("localSave").checked;
+    store.set("localSave", on);
+    logp("Local: lưu vào app " + (on ? "bật" : "tắt"));
+    localSavePaint();
+    if (on) localSaveFiles(localPicked);
+  });
+  $("localDel").addEventListener("click", async () => {
+    const b = $("localDel");
+    if (!b.dataset.sure){ b.dataset.sure = "1"; b.textContent = "Chắc chưa? Bấm lần nữa để xoá"; clearTimeout(b.t); b.t = setTimeout(() => { delete b.dataset.sure; localSavePaint(); }, 3000); return; }
+    clearTimeout(b.t); delete b.dataset.sure;
+    try { await keep.clear("files"); } catch(e){ toast("Không xoá được (" + e.message + ")"); return; }
+    keptKeys = new Set();
+    // songs read from the saved copies are gone too (the song playing now stays until it ends)
+    const keepT = cur >= 0 ? tracks[cur] : null;
+    localTracks = localTracks.filter(t => t === keepT || !keptFiles.has(t.local));
+    keptFiles = new WeakSet();
+    await keptCount();
+    if (isLocalLib()) openLocal();
+    linkShow(); toast("Đã xoá bài đã lưu");
+  });
   $("localFiles").addEventListener("change", onLocalPick);
   document.addEventListener("dragstart", e => { if (e.target && e.target.tagName === "IMG") e.preventDefault(); }, true);
   $("localDir").addEventListener("change", onLocalPick);
-  $("localClear").addEventListener("click", () => {
-    const keep = cur >= 0 ? tracks[cur] : null;
-    for (const t of localTracks) if (t !== keep && t.burl){ URL.revokeObjectURL(t.burl); t.burl = ""; }
-    localTracks = [];
+  $("localClear").addEventListener("click", async () => {
+    const b = $("localClear"), k = kept();
+    if ((k.n || (k.dirs && k.dirs.length)) && !b.dataset.sure){ // also forgets the remembered folders and the saved songs: ask once more
+      b.dataset.sure = "1"; b.textContent = "Chắc chưa? Bỏ luôn thư mục đã nhớ và bài đã lưu"; clearTimeout(b.t);
+      b.t = setTimeout(() => { delete b.dataset.sure; b.textContent = "Bỏ danh sách Local"; }, 3000); return;
+    }
+    clearTimeout(b.t); delete b.dataset.sure; b.textContent = "Bỏ danh sách Local";
+    const keepT = cur >= 0 ? tracks[cur] : null;
+    for (const t of localTracks) if (t !== keepT && t.burl){ URL.revokeObjectURL(t.burl); t.burl = ""; }
+    localTracks = []; localPicked = []; localNeed = [];
+    try { await keep.clear("files"); } catch(e){}
+    try { await keep.clear("dirs"); } catch(e){}
+    keptKeys = new Set(); keptFiles = new WeakSet();
+    await keptCount();
     if (isLocalLib()) openLocal();
     linkShow(); toast("Đã bỏ danh sách Local");
   });
@@ -3644,8 +3871,10 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     });
     const add = document.createElement("button"); add.type = "button"; add.className = "pchip add"; add.dataset.add = "1"; add.textContent = "+ Mới"; frag.append(add);
     box.replaceChildren(frag);
-    const on = box.querySelector(".pchip.on");
-    if (on && (on.offsetLeft < box.scrollLeft || on.offsetLeft + on.offsetWidth > box.scrollLeft + box.clientWidth)) box.scrollLeft = Math.max(0, on.offsetLeft - 16);
+    requestAnimationFrame(() => {
+      const on = box.querySelector(".pchip.on");
+      if (on && box.isConnected && (on.offsetLeft < box.scrollLeft || on.offsetLeft + on.offsetWidth > box.scrollLeft + box.clientWidth)) box.scrollLeft = Math.max(0, on.offsetLeft - 16);
+    });
   }
   function peqPreFill(){ const P = eqProf(), r = $("peqPre"); r.value = P.preamp || 0; peqFillRange(r); $("peqPreV").textContent = dbLabel(P.preamp || 0); }
 
@@ -4317,7 +4546,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   $("appVer").textContent = "Bản app " + APP_VERSION;
   $("diagOpen").addEventListener("click", () => { $("diagText").textContent = diagText(); $("diag").hidden = false; });
   // Notes for "Chi tiết kỹ thuật": what got touched on the PEQ page, whether it scrolled, and any moment the app stopped answering
-  let lastTouch = "", touchLogAt = 0, scrollLogAt = 0;
+  let lastTouch = "", touchLogAt = 0, scrollLogAt = 0, peqBeatAt = 0;
   const elName = d => !d || !d.tagName ? "?" : d.id ? "#" + d.id : d.tagName.toLowerCase() + (typeof d.className === "string" && d.className ? "." + d.className.trim().split(/\s+/)[0] : "");
   document.addEventListener("pointerdown", e => {
     lastTouch = elName(e.target);
@@ -4326,7 +4555,12 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   window.addEventListener("scroll", () => { if (tab === "peq" && Date.now() - scrollLogAt > 3000){ scrollLogAt = Date.now(); logp("Trang PEQ cuộn tới " + Math.round(window.scrollY)); } }, { passive: true });
   let beat = performance.now();
   document.addEventListener("visibilitychange", () => { beat = performance.now(); });
-  setInterval(() => { const now = performance.now(), gap = now - beat; beat = now; if (gap > 1500 && !document.hidden) logp("App không phản hồi " + (gap / 1000).toFixed(1) + " giây (tab " + tab + (lastTouch ? ", vừa chạm " + lastTouch : "") + ")"); }, 500);
+  setInterval(() => {
+    const now = performance.now(), gap = now - beat; beat = now;
+    if (gap > 1500 && !document.hidden) logp("App không phản hồi " + (gap / 1000).toFixed(1) + " giây (tab " + tab + (lastTouch ? ", vừa chạm " + lastTouch : "") + ")");
+    // on the PEQ page: a sign of life every 3 s for the first 12 s (if these stop, the app itself froze)
+    if (tab === "peq" && !document.hidden && peqBeat < 4 && now - peqBeatAt > 3000){ peqBeatAt = now; peqBeat++; logp("PEQ vẫn chạy (cuộn " + Math.round(window.scrollY) + ")"); }
+  }, 500);
   // A newer version on the web gets picked up when the app comes back from the background with the music paused
   // (iPhone keeps an opened app running as it was, so an update only showed after the app was closed and opened again).
   let verTag = null, verAt = 0, verNew = false;
@@ -4361,13 +4595,13 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       "Máy: " + navigator.userAgent,
       "Mở từ icon ngoài màn hình chính: " + ((navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches)) ? "có" : "không"),
       "Mạng: " + (navigator.onLine ? "có" : "không"),
-      "Thư viện: " + (!folder ? "chưa mở" : folder.local ? "Local (" + localTracks.length + " bài đã chọn)" : $("folderName").textContent),
+      "Thư viện: " + (!folder ? "chưa mở" : folder.local ? "Local (" + localTracks.length + " bài; lưu vào app " + (store.get("localSave", false) ? "bật" : "tắt") + ", đã lưu " + kept().n + " bài " + mb(kept().bytes) + (FSA ? ", nhớ " + (kept().dirs || []).length + " thư mục, chờ cho phép " + localNeed.length : "") + ")" : $("folderName").textContent),
       "Đăng nhập Google: " + (!NEED_SIGNIN ? "chưa cài" : tokOk() ? "có (còn " + Math.round((auth.exp - Date.now()) / 60000) + " phút)" : auth && auth.had ? "hết hạn" : "chưa"),
       "Trợ lý phát nhạc: " + (swOn() ? "đang chạy" : swPending ? "đang khởi động" : "không có"),
       "Bài: " + (t ? t.title + " (" + (t.ext || "?").toUpperCase() + ", " + (Math.round((t.size || 0) / 104857.6) / 10) + " MB)" : "chưa chọn"),
       "",
       "Các bước đã thử:"
-    ].concat(plog.slice(-30));
+    ].concat(plog.slice(-30), plogPrev.length ? ["", "Lần mở app trước:"].concat(plogPrev.slice(-25)) : []);
     if (extra && extra.length) lines.push("", "Kiểm tra lại:", ...extra);
     return lines.join("\n");
   }
@@ -4500,7 +4734,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   // song lists saved for folders no longer used (e.g. an old default) only take room on the phone
   try { for (const k of Object.keys(localStorage)) if (k.startsWith("lib:")){ const id = k.slice(4); if (!LIBS.some(x => x.id === id) && !(start && start.id === id)) localStorage.removeItem(k); } } catch(e){}
   if (!start){ showEmpty("Chưa có nhạc", "Mở tab Link ở dưới cùng, dán link thư mục Google Drive để bắt đầu."); linkPanel(true); return; }
-  if (bootLocal){ openLocal(); return; }
+  if (bootLocal){ const k = kept(); localLoading = !!(k.n || (FSA && k.dirs && k.dirs.length)); openLocal(); localRestore(); return; }
   openLink(start, false).then(ok => {
     if (!ok){ linkPanel(true); return; }
     landOnLast(start.id, resume);
