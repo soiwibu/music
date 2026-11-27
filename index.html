@@ -17,14 +17,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
 <script>
-/* ===================== CÀI ĐẶT (chỉ sửa 3 dòng này) ===================== */
+/* ===================== CÀI ĐẶT ===================== */
 window.APP_CONFIG = {
   // API key Google (Drive API), xem hướng dẫn trong HUONG-DAN.md
   API_KEY: "AIzaSyCfmy71kacLw0xIGRbVTG5HTe2Y7TgOkwA",
   // OAuth Client ID (Google Auth Platform > Clients), xem HUONG-DAN.md. Có Client ID thì phải đăng nhập Google mới nghe được.
   CLIENT_ID: "90440970951-iuknfci4fjovrdaieihqhsahj7632q2q.apps.googleusercontent.com",
   // Link thư mục Drive mặc định ("Anyone with the link"). Để trống nếu muốn mỗi người tự dán.
-  DEFAULT_FOLDER: "https://drive.google.com/drive/folders/16taGH4iJihFRFjigCcgxD-dxdTac3bF4"
+  DEFAULT_FOLDER: "https://drive.google.com/drive/folders/1F9qxmhqOJ2t0LB0zU37pTcRWF96P8JwL",
+  // Các thư viện chọn nhanh trong tab Link (cái đầu là mặc định). Thêm dòng { name: "...", link: "..." } nếu có thư mục khác.
+  LIBRARIES: [
+    { name: "MUSIC (FLAC)", link: "https://drive.google.com/drive/folders/1F9qxmhqOJ2t0LB0zU37pTcRWF96P8JwL" },
+    { name: "MUSIC (OPUS)", link: "https://drive.google.com/drive/folders/1MoGBc5I72nZx8k01zZSiL0OV73OX1NvY" }
+  ]
 };
 /* ======================================================================= */
 </script>
@@ -459,6 +464,10 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
 .vol svg{width:18px;height:18px;fill:currentColor;flex:none}
 @media (hover:hover) and (pointer:fine){.vol{display:flex}}
 @media (prefers-reduced-motion:reduce){.now-bg,.now .c.play{transition:none}.eq i{animation:none;height:50%}.cover,.now,.mini-in,.navbar{transition:none}.pg.in,.pg.back{animation:none}.pop-btn.busy svg{animation:none}}
+/* Library picker in the Link tab */
+.lib-row{display:flex;align-items:center;gap:12px;margin:0 4px;font-size:15px;color:var(--label2)}
+.lib-row select{flex:1;min-width:0;height:42px;border-radius:10px;border:none;background:var(--fill);color:var(--label);font:inherit;font-size:16px;font-weight:600;padding:0 12px}
+.lib-row select:disabled{opacity:.5}
 /* Google sign-in: the card in the Link tab, and the Song page before signing in */
 .gbtn{height:44px;padding:0 20px;border-radius:22px;display:inline-flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;font-size:15px;font-weight:600;box-shadow:inset 0 0 0 1px #747775;transition:transform .12s}
 .gbtn:active{transform:scale(.97)}
@@ -602,6 +611,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       </section>
       <section class="linkcard" id="setup" aria-label="Thư mục nhạc trên Google Drive">
         <h2>Thư mục nhạc</h2>
+        <label class="lib-row" id="libRow" hidden><span>Thư viện</span><select id="libPick" aria-label="Chọn thư viện nhạc"></select></label>
         <p class="hint" id="linkNow"></p>
         <form class="field-row" id="folderForm">
           <label class="input">
@@ -895,7 +905,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  const APP_VERSION = "27/11 #17";
+  const APP_VERSION = "27/11 #18";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
@@ -1105,7 +1115,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     if (!sameFolder){ resourceKeys = {}; }
     if (f.resourceKey) resourceKeys[f.id] = f.resourceKey;
     $("setupErr").textContent = "";
-    $("useDefault").hidden = !defaultFolder || defaultFolder.id === f.id;
+    $("useDefault").hidden = !defaultFolder || defaultFolder.id === f.id || isLib(f);
     const cached = (!force && !fromUser && !BRIDGE) ? libCache.get(f.id) : null;
     if (cached && cached.v === 2 && cached.rows && cached.rows.length){
       $("folderName").textContent = cached.name || "Google Drive";
@@ -2340,7 +2350,9 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   }
   function linkShow(){
     $("refreshLib").hidden = !folder || !KEY || !!BRIDGE;
-    $("linkNow").textContent = tracks.length ? "Đang mở: " + $("folderName").textContent + " (" + tracks.length + " bài)" : "";
+    $("linkNow").textContent = tracks.length ? "Đang mở: " + $("folderName").textContent + " (" + tracks.length + " bài)" : folder ? "Đang mở: " + $("folderName").textContent + " (chưa có bài nào)" : "";
+    libPaint();
+    if (isLib(folder)) $("useDefault").hidden = true;
     if (!folder) setTimeout(() => $("folderInput").focus(), 60);
   }
 
@@ -2547,6 +2559,28 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   });
 
   const defaultFolder = parseLink(CFG.DEFAULT_FOLDER || "");
+  // Libraries to switch between (APP_CONFIG.LIBRARIES, e.g. the FLAC and the Opus copy); each keeps its own saved song list.
+  const LIBS = (Array.isArray(CFG.LIBRARIES) ? CFG.LIBRARIES : []).map(x => { const f = parseLink((x && x.link) || ""); return f ? Object.assign(f, { name: x.name || "" }) : null; }).filter(Boolean);
+  const isLib = f => !!f && LIBS.some(x => x.id === f.id);
+  function libPaint(){
+    const row = $("libRow"), sel = $("libPick");
+    row.hidden = LIBS.length < 2 || !!BRIDGE;
+    if (row.hidden) return;
+    const opts = LIBS.map(f => [f.id, f.name || "Thư mục " + f.id.slice(0, 6)]);
+    if (folder && !isLib(folder)) opts.push([folder.id, "Link khác: " + ($("folderName").textContent || "Google Drive")]);
+    sel.replaceChildren(...opts.map(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; return o; }));
+    sel.value = folder ? folder.id : LIBS[0].id;
+  }
+  $("libPick").addEventListener("change", async () => {
+    const sel = $("libPick"), f = LIBS.find(x => x.id === sel.value);
+    if (!f || (folder && folder.id === f.id)) return;
+    sel.disabled = true; $("setupErr").textContent = ""; $("setupMsg").textContent = "";
+    const ok = await openLink(f, false);
+    sel.disabled = false;
+    if (ok){ store.set("folder", { id: f.id, resourceKey: f.resourceKey || null, kind: "folder" }); toast("Đang dùng: " + (f.name || $("folderName").textContent)); }
+    else $("setupErr").textContent = "Không mở được thư viện này. Kiểm tra thư mục đó có share “Anyone with the link” chưa.";
+    linkShow();
+  });
   $("useDefault").addEventListener("click", async () => { store.del("folder"); $("folderInput").value = ""; if (await openLink(defaultFolder, true)) linkPanel(false); });
   $("folderForm").addEventListener("submit", async e => {
     e.preventDefault();
@@ -3650,7 +3684,9 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   }
   const saved = store.get("folder", null);
   const start = (saved && saved.id) ? saved : defaultFolder;
-  $("useDefault").hidden = !defaultFolder || (start && start.id === defaultFolder.id);
+  $("useDefault").hidden = !defaultFolder || (start && start.id === defaultFolder.id) || isLib(start);
+  // song lists saved for folders no longer used (e.g. an old default) only take room on the phone
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith("lib:")){ const id = k.slice(4); if (!LIBS.some(x => x.id === id) && !(start && start.id === id)) localStorage.removeItem(k); } } catch(e){}
   if (!start){ showEmpty("Chưa có nhạc", "Mở tab Link ở dưới cùng, dán link thư mục Google Drive để bắt đầu."); linkPanel(true); return; }
   openLink(start, false).then(ok => {
     if (!ok){ linkPanel(true); return; }
