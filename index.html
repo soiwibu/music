@@ -32,6 +32,7 @@ window.APP_CONFIG = {
   --bg:#f2f2f7; --card:#ffffff; --label:#000000; --label2:rgba(60,60,67,.6); --label3:rgba(60,60,67,.3);
   --sep:rgba(60,60,67,.18); --fill:rgba(118,118,128,.12); --fill2:rgba(118,118,128,.2); --press:rgba(0,0,0,.06);
   --material:rgba(249,249,249,.78); --tint:#ff5f2e; --tint-ink:#ffffff; --danger:#ff3b30; --glow:#ff5f2e;
+  --gold:#94570a; --gold-bg:rgba(255,176,59,.2);
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Be Vietnam Pro",system-ui,"Segoe UI",sans-serif;
   --font-display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Be Vietnam Pro",system-ui,sans-serif;
   --nav-h:44px; --mini-h:64px;
@@ -40,11 +41,11 @@ window.APP_CONFIG = {
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#000000; --card:#1c1c1e; --label:#ffffff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.3);
   --sep:rgba(84,84,88,.6); --fill:rgba(118,118,128,.24); --fill2:rgba(118,118,128,.32); --press:rgba(255,255,255,.08);
-  --material:rgba(30,30,30,.72); --tint:#ff7043; --tint-ink:#ffffff; --danger:#ff453a; color-scheme:dark}}
+  --material:rgba(30,30,30,.72); --tint:#ff7043; --tint-ink:#ffffff; --danger:#ff453a; --gold:#ffc46b; --gold-bg:rgba(255,176,59,.16); color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#000000; --card:#1c1c1e; --label:#ffffff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.3);
   --sep:rgba(84,84,88,.6); --fill:rgba(118,118,128,.24); --fill2:rgba(118,118,128,.32); --press:rgba(255,255,255,.08);
-  --material:rgba(30,30,30,.72); --tint:#ff7043; --tint-ink:#ffffff; --danger:#ff453a; color-scheme:dark}
+  --material:rgba(30,30,30,.72); --tint:#ff7043; --tint-ink:#ffffff; --danger:#ff453a; --gold:#ffc46b; --gold-bg:rgba(255,176,59,.16); color-scheme:dark}
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -139,6 +140,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .rt .s{display:block;color:var(--label2);font-size:15px;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row.cur .t{color:var(--tint);font-weight:600}
 .badge{font-size:11px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--label2);background:var(--fill);border-radius:5px;padding:2px 6px;font-variant-numeric:tabular-nums}
+.tags{display:flex;align-items:center;gap:5px}
+.badge.q{text-transform:none;letter-spacing:.01em}
+.badge.hires{color:var(--gold);background:var(--gold-bg)}
 .loading-meta .rt{opacity:.55}
 .empty{background:var(--card);border-radius:12px;padding:32px 20px;text-align:center;color:var(--label2);display:flex;flex-direction:column;gap:6px;align-items:center;font-size:15px}
 .empty strong{color:var(--label);font-size:17px}
@@ -194,7 +198,6 @@ body.sheet-open{overflow:hidden}
 .now-fmt{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
 .now-fmt:empty{display:none}
 .chip{font-size:11px;font-weight:700;letter-spacing:.05em;line-height:1;padding:5px 8px;border-radius:6px;background:rgba(255,255,255,.15);color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
-.chip.hires{background:linear-gradient(135deg,#ffe29a,#f7b267);color:#3b2400}
 .status{color:var(--ink2);font-size:13px;margin:0;text-align:center}
 .status:empty{display:none}
 .status.bad{color:#ffb4a8}
@@ -377,7 +380,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  const APP_VERSION = "27/11 #3";
+  const APP_VERSION = "27/11 #5";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
@@ -977,7 +980,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   /* Song info (title, artist, quality…) comes from the first few KB of each file, read gently:
      songs on screen first (2 at a time), the rest one by one with a pause in between,
      and a long wait when Google refuses. Each song is read once; the result stays on this device. */
-  let metaQueue = [], metaFront = [], metaBusy = 0, metaWaitUntil = 0, metaFails = 0, metaTimer = null, renderTimer = null;
+  let metaQueue = [], metaFront = [], fmtFront = [], metaBusy = 0, metaWaitUntil = 0, metaFails = 0, metaTimer = null, renderTimer = null;
   const metaNow = new Set(); // songs being read right now
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   function queueMeta(first){
@@ -998,6 +1001,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   function nextMeta(){
     const free = i => tracks[i] && !tracks[i].meta && !metaNow.has(i);
     while (metaFront.length){ const i = metaFront.shift(); if (free(i)) return { i, front: true }; }
+    while (fmtFront.length){ const i = fmtFront.shift(); if (rowNeedsFmt(tracks[i]) && !metaNow.has(i)) return { i, front: true, fmt: true }; }
     if (metaBusy > 1) return null; // songs nobody is looking at: one at a time is plenty
     while (metaQueue.length){ const i = metaQueue.shift(); if (free(i)) return { i, front: false }; }
     return null;
@@ -1022,12 +1026,24 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
         if (Date.now() < metaWaitUntil){ kickMeta(); break; }
         const job = nextMeta(); if (!job) break;
         const i = job.i, t = tracks[i];
+        if (job.fmt){ // a row on screen that only lacks its Hi-Res / Lossless label
+          metaNow.add(i); fmtTried.add(t.id);
+          try { saveFmt(t, await readQuality(t)); metaFails = 0; showBlocked(false); }
+          catch(e){
+            metaNow.delete(i);
+            if (isNetErr(e)){ fmtTried.delete(t.id); fmtFront.unshift(i); await metaTrouble(t); break; }
+            saveFmt(t, null);
+          }
+          metaNow.delete(i);
+          await sleep(150);
+          continue;
+        }
         let m = { title: "", artist: "", album: "", year: "", cover: null };
         metaNow.add(i);
         try {
           const wantPic = !t.folderCover;
           const tags = await readTags(t, wantPic);
-          m = { title: tags.title || "", artist: tags.artist || tags.albumArtist || "", album: tags.album || "", year: tags.year || "", cover: (wantPic && tags.picture) ? await coverThumb(tags.picture) : null, fmt: tags.fmt || null, lyr: tags.lyrics ? 1 : 0 };
+          m = { title: tags.title || "", artist: tags.artist || tags.albumArtist || "", album: tags.album || "", year: tags.year || "", cover: (wantPic && tags.picture) ? await coverThumb(tags.picture) : null, fmt: tags.fmt || { codec: t.ext, none: 1 }, lyr: tags.lyrics ? 1 : 0 };
           if (!m.cover && !t.folderCover){
             const o = await lookupOnline(t, m);
             if (o){ m.cover = o.cover; m.online = true; if (!m.title && !m.artist){ m.title = o.title; m.artist = o.artist; m.album = m.album || o.album; m.year = m.year || o.year; } }
@@ -1057,10 +1073,18 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   const rowSeen = ("IntersectionObserver" in window) ? new IntersectionObserver(es => {
     for (const e of es){
       const i = Number(e.target.dataset.i), t = tracks[i];
-      if (!t || t.meta){ rowSeen.unobserve(e.target); continue; }
-      wantMeta(i, e.isIntersecting);
+      if (!t || (t.meta && !rowNeedsFmt(t))){ rowSeen.unobserve(e.target); continue; }
+      if (t.meta) wantFmt(i, e.isIntersecting); else wantMeta(i, e.isIntersecting);
     }
   }, { rootMargin: "150px 0px" }) : null;
+  // Songs remembered before quality was read: a row that stays on screen a moment gets its label
+  // (one tiny read per song); a quick scroll past reads nothing.
+  const fmtWait = new Map();
+  function wantFmt(i, on){
+    clearTimeout(fmtWait.get(i)); fmtWait.delete(i);
+    if (!on){ const k = fmtFront.indexOf(i); if (k >= 0) fmtFront.splice(k, 1); return; }
+    fmtWait.set(i, setTimeout(() => { fmtWait.delete(i); if (rowNeedsFmt(tracks[i]) && !fmtFront.includes(i)){ fmtFront.push(i); kickMeta(); } }, 400));
+  }
 
   // "01. Killa", "01 - Killa", "1-01 Killa", "Track 01 Killa" -> "Killa"
   const cleanFile = f => (f || "").replace(/^\s*(?:track\s*\d{1,3}[\s.)_\-–]*|(?:\d{1,2}[-.])?(?:\d{1,3}\s*[.)_\-–]+\s*|0\d\s+))/i, "").trim() || f;
@@ -1179,7 +1203,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       const t = tracks[i]; if (!t || !groups.has(t.group)) continue;
       r.b.classList.toggle("loading-meta", !t.meta);
       r.tt.textContent = nameOf(t); r.ss.textContent = subOf(t);
-      r.bd.textContent = (t.meta && t.meta.year) ? t.meta.year : t.ext;
+      paintTags(t, r.qb, r.bd);
       setArt(r.th, t, r.ini, 144);
     }
   }
@@ -1193,6 +1217,8 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     const ul = document.createElement("ul"); ul.className = "tracks";
     rowEls = new Map();
     if (rowSeen) rowSeen.disconnect();
+    for (const h of fmtWait.values()) clearTimeout(h);
+    fmtWait.clear(); fmtFront = [];
     const hasGroups = tracks.some(t => t.group);
     let lastGroup = null;
     const playing = !audio.paused;
@@ -1212,18 +1238,54 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       const tt = document.createElement("span"); tt.className = "t"; tt.textContent = nameOf(t); tt.title = t.title;
       const ss = document.createElement("span"); ss.className = "s"; ss.textContent = subOf(t);
       rt.append(tt, ss);
-      const bd = document.createElement("span"); bd.className = "badge"; bd.textContent = (t.meta && t.meta.year) ? t.meta.year : t.ext;
-      b.append(th, rt, bd);
-      rowEls.set(ti, { b, th, ini, tt, ss, bd });
+      const tg = document.createElement("span"); tg.className = "tags";
+      const qb = document.createElement("span"), bd = document.createElement("span");
+      tg.append(qb, bd); paintTags(t, qb, bd);
+      b.append(th, rt, tg);
+      rowEls.set(ti, { b, th, ini, tt, ss, bd, qb });
       b.dataset.i = ti;
-      if (rowSeen && !t.meta) rowSeen.observe(b);
+      if (rowSeen && (!t.meta || rowNeedsFmt(t))) rowSeen.observe(b);
       b.addEventListener("click", () => playIndex(ti));
       li.append(b); ul.append(li);
     }
     box.append(ul);
   }
 
-  // "FLAC 16-bit 44.1kHz", "OPUS 160kbps 48kHz", plus a Hi-Res tag for better-than-CD files
+  // List label: "Hi-Res" for lossless files better than CD (more than 16-bit or above 48kHz), else "Lossless";
+  // MP3, Opus, AAC get none. undefined = not known yet (song remembered before its quality was read).
+  const LOSSY = new Set(["mp3", "opus", "ogg", "oga", "aac"]);
+  function qualityOf(t){
+    const f = t.meta && t.meta.fmt;
+    if (f) return f.lossless ? ((f.bits > 16 || f.rate > 48000) ? "hires" : "lossless") : "";
+    return LOSSY.has(t.ext) ? "" : undefined;
+  }
+  function paintTags(t, qb, bd){
+    const q = qualityOf(t);
+    qb.className = "badge q" + (q === "hires" ? " hires" : "");
+    qb.textContent = q === "hires" ? "Hi-Res" : q === "lossless" ? "Lossless" : "";
+    qb.hidden = !q;
+    bd.className = "badge"; bd.textContent = t.ext;
+  }
+  function rowNeedsFmt(t){ return !!(t && t.meta && !t.meta.failed && !t.demo && !BRIDGE && qualityOf(t) === undefined && !fmtTried.has(t.id)); }
+  // Just the quality: for FLAC the first 42 bytes are enough.
+  async function readQuality(t){
+    if (t.ext === "flac"){
+      const d = await rangeReader(t)(0, 41);
+      if (d.length >= 26 && str(d, 0, 4) === "fLaC" && (d[4] & 0x7f) === 0) return flacInfo(d.subarray(8, 26));
+    }
+    return (await readTags(t, false)).fmt || null;
+  }
+  function saveFmt(t, f, lyr){
+    if (!t.meta) return;
+    t.meta.fmt = f || { codec: t.ext, none: 1 };
+    if (lyr) t.meta.lyr = 1;
+    metaCache.set(t, t.meta);
+    const i = tracks.indexOf(t);
+    if (i >= 0) rowChanged(i);
+    if (tracks[cur] === t) showFmt(t);
+  }
+
+  // Player: "FLAC 16-bit 44.1kHz", "OPUS 160kbps 48kHz", "MP3 320kbps"
   const khz = r => (r % 1000 ? (r / 1000).toFixed(1) : String(r / 1000)) + "kHz";
   function fmtInfo(t){
     const f = (t.meta && t.meta.fmt) || {};
@@ -1238,14 +1300,13 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       if (kbps) parts.push(kbps + "kbps");
       if (f.rate) parts.push(khz(f.rate));
     }
-    return { text: parts.join(" "), hires: !!(f.lossless && (f.bits > 16 || f.rate > 48000)) };
+    return { text: parts.join(" ") };
   }
   function showFmt(t){
     const box = $("npFmt"), info = t ? fmtInfo(t) : null;
     box.replaceChildren();
     if (!info) return;
     const c = document.createElement("span"); c.className = "chip"; c.textContent = info.text; box.append(c);
-    if (info.hires){ const h = document.createElement("span"); h.className = "chip hires"; h.textContent = "Hi-Res"; box.append(h); }
   }
   // Songs remembered before quality was read get it once, a moment after they start playing.
   const fmtTried = new Set();
@@ -1253,11 +1314,11 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     if (!t.meta || t.meta.fmt || t.meta.failed || t.demo || BRIDGE || fmtTried.has(t.id)) return;
     fmtTried.add(t.id);
     await sleep(3000);
-    if (Date.now() < metaWaitUntil || !t.meta) return;
+    if (Date.now() < metaWaitUntil || !t.meta){ fmtTried.delete(t.id); return; }
     try {
       const tags = await readTags(t, false);
-      if (tags.fmt){ t.meta.fmt = tags.fmt; if (tags.lyrics) t.meta.lyr = 1; metaCache.set(t, t.meta); if (tracks[cur] === t) showFmt(t); }
-    } catch(e){}
+      saveFmt(t, tags.fmt, tags.lyrics);
+    } catch(e){ if (isNetErr(e)) fmtTried.delete(t.id); }
   }
 
   function showNow(t){
