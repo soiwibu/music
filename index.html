@@ -355,7 +355,8 @@ body.sheet-open{overflow:hidden}
 .peq-namerow{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--label2);margin:0 4px}
 .peq-namerow input{flex:1;min-width:0;height:38px;border-radius:9px;border:none;background:var(--fill);color:var(--label);font:inherit;font-size:16px;padding:0 12px}
 .peq-actions{display:flex;gap:8px}
-.peq-actions .mini-btn{flex:1}
+.peq-actions .mini-btn{flex:1 1 auto;min-width:0;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#peqBack{height:auto;min-height:44px;padding:10px 14px;line-height:1.3;text-align:center}
 .peq-actions .mini-btn:disabled{opacity:.4}
 .tool{position:relative}
 .tool-n{position:absolute;top:0;right:4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--ink);color:#000;font-size:11px;font-weight:700;font-style:normal;line-height:18px;text-align:center}
@@ -558,8 +559,11 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
           <label class="peq-namerow">Tên <input id="peqName" type="text" maxlength="40" autocomplete="off" enterkeyhint="done"></label>
           <div class="peq-actions">
             <button class="mini-btn" id="peqDup" type="button">Nhân bản</button>
+            <button class="mini-btn" id="peqReset" type="button" hidden>Về mặc định</button>
             <button class="mini-btn danger" id="peqDel" type="button">Xoá profile</button>
           </div>
+          <p class="hint" id="peqBiNote" hidden>Profile có sẵn: sửa thoải mái, lúc nào muốn thì bấm “Về mặc định”.</p>
+          <button class="pop-btn press" id="peqBack" type="button" hidden></button>
         </section>
         <p class="eq-note" id="peqIos" hidden>Trên iPhone: nếu bật EQ rồi khoá màn hình mà nhạc tắt tiếng, tắt EQ và mở lại app để nghe nền như cũ.</p>
       </section>
@@ -772,7 +776,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  const APP_VERSION = "27/11 #15";
+  const APP_VERSION = "27/11 #16";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
@@ -2515,15 +2519,37 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
      Profiles (filters + preamp) are kept on this device. */
   const EQ_TYPES = [["peaking", "Peak"], ["lowshelf", "Low shelf"], ["highshelf", "High shelf"], ["lowpass", "Low pass"], ["highpass", "High pass"], ["notch", "Notch"]];
   const NO_GAIN = { lowpass: 1, highpass: 1, notch: 1 }, NO_Q = { lowshelf: 1, highshelf: 1 }, EQ_MAX = 16;
-  const EQ_SAMPLES = [
+  // Built-in profiles (the owner's own, made in EasyEffects): every new device starts with them, they stay editable,
+  // and "bi" remembers which one a profile was, for "Về mặc định".
+  const pk = list => list.map(([f, g, q]) => ({ type: "peaking", f, g, q }));
+  const EQ_BUILTIN = [
+    { bi: "hd480", name: "HD560S → HD480 Pro (v2)", preamp: -11, bands: pk([[24, 10.6, 0.55], [112, 1.5, 2.01], [210, -1, 1.29], [550, 1.1, 1.57], [1400, -1, 2.43], [4420, -4, 2.99], [5770, -1.7, 3.84]]) },
+    { bi: "hd600", name: "HD560S → HD600 (Vocal Plus)", preamp: -11, bands: pk([[21, -4.8, 0.47], [160, 1.3, 0.62], [1010, -0.8, 2.93], [1800, 1.2, 0.9], [2360, -1.1, 5], [3880, 2.7, 2.61], [4310, -6, 5], [8960, -2.8, 5], [10570, 4.8, 4.42]]) },
+    { bi: "hd660s2", name: "HD560S → HD660S2 (v3 Keep Bass)", preamp: -11, bands: pk([[40, 1, 0.5], [240, 1, 0.79], [2440, -2.3, 0.74], [4520, -5.8, 5], [5420, 3, 4.85], [8360, -5.1, 2.05], [10360, 6.5, 3.54]]) },
+    { bi: "hdb630", name: "HD560S → HDB 630 (Deep Bass)", preamp: -11, bands: pk([[26, 10, 0.5], [82, 2, 1.6], [410, 0.4, 2], [1500, 1.5, 0.8], [2730, -4, 2.5], [4000, 1, 1.5], [5600, -2, 3], [8230, -3, 3], [9500, 3, 1.07]]) },
+    { bi: "ie600", name: "IE200 → IE600", preamp: -5.5, bands: pk([[15, 4.8, 0.35], [120, 0.7, 0.5], [870, -0.4, 1.3], [2220, 0.8, 2.1], [5700, 2.4, 2.6], [6020, -5.6, 5], [7980, -3, 5], [9110, 4.4, 2]]) }
+  ];
+  // The examples earlier versions started with: on the first open after this update the untouched ones give way to the built-in profiles.
+  const EQ_OLD = [
     { name: "Tăng bass", preamp: -7.5, bands: [{ type: "lowshelf", f: 105, g: 6, q: 0.7 }, { type: "peaking", f: 45, g: 1.5, q: 1 }] },
     { name: "Chữ V (bass + treble)", preamp: -4.5, bands: [{ type: "lowshelf", f: 110, g: 4.5, q: 0.7 }, { type: "peaking", f: 1000, g: -2, q: 0.8 }, { type: "highshelf", f: 8000, g: 4, q: 0.7 }] },
     { name: "Giọng hát rõ", preamp: -3.5, bands: [{ type: "highpass", f: 30, g: 0, q: 0.71 }, { type: "peaking", f: 250, g: -2, q: 1 }, { type: "peaking", f: 2500, g: 3, q: 1.2 }, { type: "highshelf", f: 9000, g: 1.5, q: 0.7 }] },
     { name: "Giảm chói", preamp: 0, bands: [{ type: "peaking", f: 6500, g: -3.5, q: 2 }, { type: "highshelf", f: 11000, g: -2.5, q: 0.7 }] },
     { name: "Nghe nhỏ tiếng", preamp: -5, bands: [{ type: "lowshelf", f: 90, g: 5, q: 0.7 }, { type: "highshelf", f: 10000, g: 3, q: 0.7 }] }
   ];
+  const bandKey = b => [b.type, +b.f, NO_GAIN[b.type] ? 0 : +(b.g || 0), NO_Q[b.type] ? 0 : +(+b.q || 0).toFixed(2), b.off ? 1 : 0].join(",");
+  const profKey = P => [P.name || "", +(P.preamp || 0), (P.bands || []).map(bandKey).join(";")].join("|");
+  const builtinCopy = B => JSON.parse(JSON.stringify(B));
+  const builtinOf = P => (P && P.bi && EQ_BUILTIN.find(B => B.bi === P.bi)) || null;
   let eq = store.get("peq", null);
-  if (!eq || !Array.isArray(eq.profiles) || !eq.profiles.length) eq = { on: false, cur: 0, profiles: JSON.parse(JSON.stringify(EQ_SAMPLES)) };
+  if (!eq || !Array.isArray(eq.profiles) || !eq.profiles.length) eq = { v: 2, on: false, cur: 0, profiles: EQ_BUILTIN.map(builtinCopy) };
+  else if (eq.v !== 2){
+    const old = new Set(EQ_OLD.map(profKey)), was = eq.profiles[eq.cur];
+    const keep = eq.profiles.filter(P => P && Array.isArray(P.bands) && !old.has(profKey(P))); // changed or made by hand: stays
+    eq.profiles = EQ_BUILTIN.map(builtinCopy).concat(keep);
+    const k = keep.indexOf(was); eq.cur = k >= 0 ? EQ_BUILTIN.length + k : 0;
+    eq.v = 2; store.set("peq", eq);
+  }
   const eqSave = () => store.set("peq", eq);
   const eqProf = () => eq.profiles[Math.max(0, Math.min(eq.cur, eq.profiles.length - 1))];
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -2617,7 +2643,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       w.append(span2, fix);
     }
   }
-  const fToPos = f => Math.round(Math.log(f / 20) / Math.log(1000) * 1000), posToF = v => Math.round(20 * Math.pow(1000, v / 1000));
+  const fToPos = f => Math.round(Math.log(f / 10) / Math.log(2000) * 1000), posToF = v => Math.round(10 * Math.pow(2000, v / 1000));
   const qToPos = q => Math.round(Math.log(q / 0.1) / Math.log(100) * 1000), posToQ = v => Math.round(0.1 * Math.pow(100, v / 1000) * 100) / 100;
   const dbText = v => (v > 0 ? "+" : "") + (Math.round(v * 10) / 10) + " dB";
   function eqFill(){ // draw the whole sheet from the current profile
@@ -2649,7 +2675,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     top.append(num, type, sw, del);
     // frequency: slider (log) + exact number
     const fr = rangeEl(0, 1000, 1, fToPos(b.f), "Tần số dải " + (i + 1));
-    const fn = document.createElement("input"); fn.type = "number"; fn.min = 20; fn.max = 20000; fn.value = b.f; fn.inputMode = "numeric"; fn.setAttribute("aria-label", "Tần số (Hz) dải " + (i + 1));
+    const fn = document.createElement("input"); fn.type = "number"; fn.min = 10; fn.max = 20000; fn.value = b.f; fn.inputMode = "numeric"; fn.setAttribute("aria-label", "Tần số (Hz) dải " + (i + 1));
     const gr = rangeEl(-15, 15, 0.5, b.g || 0, "Gain dải " + (i + 1)), go = document.createElement("output"); go.textContent = dbText(b.g || 0);
     const qr = rangeEl(0, 1000, 1, qToPos(b.q || 1), "Q dải " + (i + 1)), qo = document.createElement("output"); qo.textContent = (b.q || 1).toFixed(2);
     const fRow = ctlRow("Tần số", fr, fn), gRow = ctlRow("Gain", gr, go), qRow = ctlRow("Q", qr, qo);
@@ -2660,7 +2686,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     cb.addEventListener("change", () => { b.off = !cb.checked; row.classList.toggle("off", !!b.off); changed(false); });
     del.addEventListener("click", () => { eqProf().bands.splice(i, 1); eqSave(); eqWire(); eqFill(); });
     fr.addEventListener("input", () => { b.f = posToF(fr.value); fn.value = b.f; changed(true); });
-    fn.addEventListener("change", () => { b.f = Math.max(20, Math.min(20000, Math.round(Number(fn.value) || 1000))); fn.value = b.f; fr.value = fToPos(b.f); changed(true); });
+    fn.addEventListener("change", () => { b.f = Math.max(10, Math.min(20000, Math.round(Number(fn.value) || 1000))); fn.value = b.f; fr.value = fToPos(b.f); changed(true); });
     gr.addEventListener("input", () => { b.g = Number(gr.value); go.textContent = dbText(b.g); changed(true); });
     qr.addEventListener("input", () => { b.q = posToQ(qr.value); qo.textContent = b.q.toFixed(2); changed(true); });
     row.append(top, fRow, gRow, qRow);
@@ -2679,7 +2705,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   $("eqProfile").addEventListener("change", () => { eq.cur = Number($("eqProfile").value) || 0; eqSave(); eqWire(); eqFill(); });
   $("eqName").addEventListener("input", () => { eqProf().name = $("eqName").value; eqSave(); const o = $("eqProfile").options[eq.cur]; if (o) o.textContent = eqProf().name || "Profile " + (eq.cur + 1); });
   $("eqNew").addEventListener("click", () => {
-    const copy = JSON.parse(JSON.stringify(eqProf())); let n = 1;
+    const copy = JSON.parse(JSON.stringify(eqProf())); let n = 1; delete copy.bi;
     while (eq.profiles.some(x => x.name === "Profile của tui " + n)) n++;
     copy.name = "Profile của tui " + n;
     eq.profiles.push(copy); eq.cur = eq.profiles.length - 1; eqSave(); eqWire(); eqFill();
@@ -2708,13 +2734,13 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   const r10 = v => Math.round(v * 10) / 10;
   const isCut = t => t === "lowpass" || t === "highpass";
   const peqClampQ = q => Math.round(Math.max(0.1, Math.min(30, q)) * 100) / 100;
-  function peqRoundF(f){ f = Math.max(20, Math.min(20000, f)); return f < 1000 ? Math.round(f) : f < 10000 ? Math.round(f / 10) * 10 : Math.round(f / 100) * 100; }
+  function peqRoundF(f){ f = Math.max(10, Math.min(20000, f)); return f < 1000 ? Math.round(f) : f < 10000 ? Math.round(f / 10) * 10 : Math.round(f / 100) * 100; }
   const typeName = t => (EQ_TYPES.find(x => x[0] === t) || [, t])[1];
   const fTxt = f => f >= 1000 ? +(f / 1000).toFixed(2) + "k" : String(+f.toFixed(1));
   const gTxt = g => (g > 0 ? "+" : "") + r10(g).toFixed(1);
   const qTxt = q => q.toFixed(2);
   function dbLabel(g){ g = r10(g); return (g > 0 ? "+" : g < 0 ? "−" : "") + Math.abs(g).toFixed(1) + " dB"; }
-  function parseFreq(s){ const m = /^\s*(\d*\.?\d+)\s*(k|khz|hz)?\s*$/i.exec(s || ""); if (!m) return null; let v = parseFloat(m[1]); if (/^k/i.test(m[2] || "")) v *= 1000; return v >= 20 && v <= 20000 ? v : null; }
+  function parseFreq(s){ const m = /^\s*(\d*\.?\d+)\s*(k|khz|hz)?\s*$/i.exec(s || ""); if (!m) return null; let v = parseFloat(m[1]); if (/^k/i.test(m[2] || "")) v *= 1000; return v >= 10 && v <= 20000 ? v : null; }
   function parseGain(s){ const m = /^\s*([+\-−]?)\s*(\d*\.?\d+)\s*(db)?\s*$/i.exec(s || ""); if (!m) return null; const v = parseFloat(m[2]) * (m[1] && m[1] !== "+" ? -1 : 1); return v >= -30 && v <= 30 ? v : null; }
   function parseQ(s){ const m = /^\s*q?\s*=?\s*(\d*\.?\d+)\s*$/i.exec(s || ""); if (!m) return null; const v = parseFloat(m[1]); return v >= 0.1 && v <= 30 ? v : null; }
   // sliders fill from their 0 dB point
@@ -2753,6 +2779,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   // keep the other places that show the EQ in step
   function peqSync(){
     $("eqBtn").setAttribute("aria-pressed", eq.on ? "true" : "false");
+    if (tab === "peq") peqResetPaint();
     if (!$("eqSheet").hidden) eqFill();
     if (peq.mode === "text" && document.activeElement !== $("peqText")) peqTextFill();
   }
@@ -2927,7 +2954,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
         if (key === "f") f = x; else if (key === "g") g = x; else q = x;
       }
       if (f === null){ bad(n, "thiếu tần số (vd: " + word + " 1k)"); return; }
-      if (f < 20 || f > 20000){ bad(n, "tần số chỉ từ 20 đến 20k Hz"); return; }
+      if (f < 10 || f > 20000){ bad(n, "tần số chỉ từ 10 đến 20k Hz"); return; }
       if (g !== null && g !== 0 && NO_GAIN[type]){ bad(n, typeName(type) + " không có gain"); return; }
       if (g !== null && (g < -30 || g > 30)){ bad(n, "gain chỉ từ -30 đến +30 dB"); return; }
       if (q !== null && (q < 0.1 || q > 30)){ bad(n, "Q chỉ từ 0.1 đến 30"); return; }
@@ -2956,7 +2983,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     if (changed){
       P.name = name; P.preamp = r.preamp; P.bands = r.bands;
       if (sameShape){ for (let i = 0; i < P.bands.length; i++) peqLive(i); peqLive(-1); } else eqWire();
-      peqSaveSoon(); peqChips(); $("peqName").value = P.name || ""; peqPreFill(); peqWarnSoon();
+      peqSaveSoon(); peqChips(); $("peqName").value = P.name || ""; peqPreFill(); peqWarnSoon(); peqResetPaint();
       if (!$("eqSheet").hidden) eqFill();
     }
     msg.className = "peq-msg ok";
@@ -2987,10 +3014,35 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     peqHead(); peqChips(); peqPreFill();
     $("peqName").value = P.name || "";
     const d = $("peqDel"); clearTimeout(d.t); d.textContent = "Xoá profile"; d.disabled = eq.profiles.length < 2;
+    const r = $("peqReset"); clearTimeout(r.t); r.textContent = "Về mặc định";
+    peqResetPaint();
     peqMode(peq.mode);
     peq.warnWas = null; peqWarnSoon();
   }
   function peqShow(){ $("peqIos").hidden = !isIOS; peqFill(); }
+  // A built-in profile can go back to how it came; built-in profiles that were deleted can be added again.
+  function peqResetPaint(){
+    const P = eqProf(), B = builtinOf(P), r = $("peqReset");
+    r.hidden = !B; $("peqBiNote").hidden = !B;
+    if (B) r.disabled = profKey(P) === profKey(B);
+    const gone = EQ_BUILTIN.filter(x => !eq.profiles.some(y => y.bi === x.bi)), back = $("peqBack");
+    back.hidden = !gone.length;
+    back.textContent = "Thêm lại profile có sẵn đã xoá" + (gone.length > 1 ? " (" + gone.length + ")" : "");
+    back.title = gone.map(x => x.name).join(", ");
+  }
+  $("peqReset").addEventListener("click", () => {
+    const r = $("peqReset"), P = eqProf(), B = builtinOf(P); if (!B) return;
+    if (r.textContent !== "Chắc chưa?"){ r.textContent = "Chắc chưa?"; clearTimeout(r.t); r.t = setTimeout(() => { r.textContent = "Về mặc định"; }, 3000); return; }
+    clearTimeout(r.t); r.textContent = "Về mặc định";
+    const c = builtinCopy(B); P.name = c.name; P.preamp = c.preamp; P.bands = c.bands;
+    eqSave(); eqWire(); peqFill(); peqSync(); toast("Đã trả về mặc định: " + P.name);
+  });
+  $("peqBack").addEventListener("click", () => {
+    const was = eqProf();
+    EQ_BUILTIN.forEach((B, k) => { if (!eq.profiles.some(y => y.bi === B.bi)) eq.profiles.splice(Math.min(k, eq.profiles.length), 0, builtinCopy(B)); });
+    eq.cur = Math.max(0, eq.profiles.indexOf(was));
+    eqSave(); peqFill(); peqSync(); toast("Đã thêm lại profile có sẵn");
+  });
 
   $("peqOn").addEventListener("change", () => {
     eq.on = $("peqOn").checked;
@@ -3024,7 +3076,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   $("peqName").addEventListener("change", () => peqSync());
   $("peqName").addEventListener("keydown", e => { if (e.key === "Enter") $("peqName").blur(); });
   $("peqDup").addEventListener("click", () => {
-    const copy = JSON.parse(JSON.stringify(eqProf())), base = (copy.name || "Profile") + " (bản sao";
+    const copy = JSON.parse(JSON.stringify(eqProf())), base = (copy.name || "Profile") + " (bản sao"; delete copy.bi;
     let name = base + ")", k = 2; while (eq.profiles.some(x => x.name === name)) name = base + " " + k++ + ")";
     copy.name = name; eq.profiles.push(copy); eq.cur = eq.profiles.length - 1;
     eqSave(); eqWire(); peqFill(); peqSync(); toast("Đã nhân bản: " + name);
