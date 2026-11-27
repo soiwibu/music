@@ -22,7 +22,7 @@ window.APP_CONFIG = {
   // API key Google (Drive API), xem hướng dẫn trong HUONG-DAN.md
   API_KEY: "AIzaSyCfmy71kacLw0xIGRbVTG5HTe2Y7TgOkwA",
   // Link thư mục Drive mặc định ("Anyone with the link"). Để trống nếu muốn mỗi người tự dán.
-  DEFAULT_FOLDER: ""
+  DEFAULT_FOLDER: "https://drive.google.com/drive/folders/1F9qxmhqOJ2t0LB0zU37pTcRWF96P8JwL"
 };
 /* ======================================================================= */
 </script>
@@ -108,7 +108,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .row:active{background:var(--press)}
 .thumb{width:48px;height:48px;border-radius:6px;display:grid;place-items:center;position:relative;overflow:hidden;box-shadow:0 0 0 .5px var(--sep)}
 .thumb b{font-family:var(--font-display);font-weight:700;font-size:18px;color:rgba(255,255,255,.95)}
-.thumb img,.cover-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.art-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.art-bg{position:absolute;inset:-15%;width:130%;height:130%;object-fit:cover;filter:blur(16px) saturate(1.2) brightness(.7)}
+.thumb .art-bg{filter:blur(4px) saturate(1.2) brightness(.7)}
 .eq{position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;gap:3px;padding:13px 0}
 .eq i{width:3px;background:#fff;border-radius:2px;height:30%;animation:eq .9s ease-in-out infinite}
 .eq i:nth-child(2){animation-delay:.2s}.eq i:nth-child(3){animation-delay:.4s}
@@ -293,6 +295,21 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   let folder = null, resourceKeys = {};
   const BRIDGE = window.DRIVE_BRIDGE || null; // set only in the in-Claude prototype
 
+  // sw.js lets Safari/iPhone play FLAC from Drive (see the note at the top of sw.js)
+  let swReady = Promise.resolve(false), swPending = false;
+  const swOn = () => { try { return !!(navigator.serviceWorker && navigator.serviceWorker.controller); } catch(e){ return false; } };
+  try {
+    if (!BRIDGE && KEY && "serviceWorker" in navigator && window.isSecureContext){
+      swPending = true;
+      swReady = navigator.serviceWorker.register("sw.js").then(() => new Promise(res => {
+        if (swOn()) return res(true);
+        const done = () => res(swOn());
+        navigator.serviceWorker.addEventListener("controllerchange", done, { once: true });
+        setTimeout(done, 4000);
+      })).catch(() => false).then(ok => { swPending = false; return ok; });
+    }
+  } catch(e){ swPending = false; }
+
   const store = {
     get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
     set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} },
@@ -334,14 +351,18 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     } catch(e){ if (/^[A-Za-z0-9_-]{10,}$/.test(link)){ id = link; kind = "unknown"; } }
     return id ? { id, resourceKey: rk, kind } : null;
   }
-  function keyHeader(){
-    const pairs = Object.entries(resourceKeys).map(([i,k]) => i + "/" + k);
-    return pairs.length ? { "X-Goog-Drive-Resource-Keys": pairs.join(",") } : {};
+  // Old shared links carry a "resource key". Drive wants it in a header, for the file and the folders above it.
+  const parentOf = {};
+  function rkPairs(id){
+    const pairs = []; let x = id, guard = 0;
+    while (x && guard++ < 24){ if (resourceKeys[x]) pairs.push(x + "/" + resourceKeys[x]); x = parentOf[x]; }
+    return pairs.join(",");
   }
-  async function api(path, params){
+  function rkHeaders(id){ const v = rkPairs(id); return v ? { "X-Goog-Drive-Resource-Keys": v } : {}; }
+  async function api(path, params, forId){
     const qs = new URLSearchParams(Object.assign({ key: KEY, supportsAllDrives: "true" }, params));
     let r;
-    try { r = await fetch(API + path + "?" + qs.toString(), { headers: keyHeader() }); }
+    try { r = await fetch(API + path + "?" + qs.toString(), { headers: rkHeaders(forId) }); }
     catch(e){ throw { status: 0 }; }
     if (!r.ok){
       let reason = "";
@@ -378,59 +399,122 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   }
   function isAudioFile(f){ return (f.mimeType || "").startsWith("audio/") || AUDIO_EXT.test(f.name || ""); }
 
-  async function listFolder(id, path, depth, out){
-    let pageToken = null, guard = 0;
-    const subs = [], here = [], images = [];
-    do {
-      let j;
-      if (BRIDGE) j = await BRIDGE.list(id, pageToken);
-      else {
-        const p = { q: "'" + id + "' in parents and trashed = false", fields: "nextPageToken,files(id,name,mimeType,size,resourceKey)", pageSize: "1000", includeItemsFromAllDrives: "true", orderBy: "name" };
-        if (pageToken) p.pageToken = pageToken;
-        j = await api("", p);
-      }
-      for (const f of (j.files || [])){
-        if (f.resourceKey) resourceKeys[f.id] = f.resourceKey;
-        if (f.mimeType === FOLDER_MIME){ subs.push(f); continue; }
-        if (isAudioFile(f)) here.push(toTrack(f, path));
-        else if (/^image\//.test(f.mimeType || "") || /\.(jpe?g|png|webp|gif)$/i.test(f.name || "")) images.push(f);
-      }
-      pageToken = j.nextPageToken; guard++;
-    } while (pageToken && guard < 20);
-    // the folder's picture (cover.jpg, folder.jpg, front.png… or else the first picture) is the cover for its songs
+  function listOne(id){
+    return (async () => {
+      const all = []; let tok = null, guard = 0;
+      do {
+        let j;
+        if (BRIDGE) j = await BRIDGE.list(id, tok);
+        else {
+          const p = { q: "'" + id + "' in parents and trashed = false", fields: "nextPageToken,files(id,name,mimeType,size,resourceKey,thumbnailLink,imageMediaMetadata(width,height))", pageSize: "1000", includeItemsFromAllDrives: "true" };
+          if (tok) p.pageToken = tok;
+          j = await api("", p, id);
+        }
+        all.push(...(j.files || [])); tok = j.nextPageToken;
+      } while (tok && ++guard < 20);
+      return all;
+    })();
+  }
+  // The folder's picture (cover.jpg, folder.jpg, front.png… or else the first picture) is the cover for its songs.
+  function addFolder(job, items, out){
+    const here = [], images = [];
+    for (const f of items){
+      if (f.resourceKey) resourceKeys[f.id] = f.resourceKey;
+      if (f.mimeType === FOLDER_MIME) continue;
+      parentOf[f.id] = job.id;
+      if (isAudioFile(f)) here.push(toTrack(f, job.path));
+      else if (/^image\//.test(f.mimeType || "") || /\.(jpe?g|png|webp|gif)$/i.test(f.name || "")) images.push(f);
+    }
     const rank = f => { const n = (f.name || "").toLowerCase(); return /^(cover|folder|front|album|artwork)\b/.test(n) ? 0 : /cover|front|folder|album/.test(n) ? 1 : /back|cd|disc|inlay/.test(n) ? 3 : 2; };
     images.sort((a, b) => rank(a) - rank(b) || (a.name || "").localeCompare(b.name || ""));
-    const pic = images[0] ? { id: images[0].id, ext: ((images[0].name || "").match(/\.(\w+)$/) || [,"jpg"])[1].toLowerCase(), mime: images[0].mimeType || "" } : null;
+    const im = images[0], dim = (im && im.imageMediaMetadata) || {};
+    const pic = im ? { id: im.id, thumb: im.thumbnailLink || "", w: dim.width || 0, h: dim.height || 0, ext: ((im.name || "").match(/\.(\w+)$/) || [,"jpg"])[1].toLowerCase(), mime: im.mimeType || "" } : null;
     for (const t of here){ t.folderCover = pic; out.push(t); }
-    if (depth < 3){ for (const s of subs) await listFolder(s.id, path ? path + " / " + s.name : s.name, depth + 1, out); }
+  }
+  // Read the linked folder and every folder inside it, however deep, a few folders at a time.
+  async function listTree(rootId, onProgress){
+    const out = [], queue = [{ id: rootId, path: "", depth: 0 }];
+    let active = 0, seen = 0, rootErr = null;
+    await new Promise(resolve => {
+      const pump = () => {
+        while (active < (BRIDGE ? 2 : 6) && queue.length){
+          const job = queue.shift(); active++;
+          listOne(job.id).then(items => {
+            seen++; if (onProgress) onProgress(seen, out.length);
+            addFolder(job, items, out);
+            if (job.depth < 20) for (const f of items) if (f.mimeType === FOLDER_MIME){ parentOf[f.id] = job.id; queue.push({ id: f.id, path: job.path ? job.path + " / " + f.name : f.name, depth: job.depth + 1 }); }
+          }).catch(e => { if (job.depth === 0) rootErr = e; })
+            .finally(() => { active--; if (rootErr || (!queue.length && !active)) resolve(); else pump(); });
+        }
+      };
+      pump();
+    });
+    if (rootErr) throw rootErr;
+    return out;
   }
 
-  async function openLink(f, fromUser){
-    folder = f; resourceKeys = {};
+  /* The song list is remembered on this device (names, folders, covers: a few hundred KB, no music),
+     so the app opens instantly. It is read again from Drive when asked, or when it is more than 6 hours old. */
+  const LIB_AGE = 6 * 3600 * 1000;
+  const libCache = {
+    k(id){ return "lib:" + id; },
+    get(id){ return store.get(this.k(id), null); },
+    set(id, name, list){
+      const covers = [], at = new Map();
+      const keep = t => { let c = -1; if (t.folderCover){ if (!at.has(t.folderCover.id)){ at.set(t.folderCover.id, covers.length); covers.push(t.folderCover); } c = at.get(t.folderCover.id); } return [t.id, t.title, t.group, t.size, t.ext, c]; };
+      const rk = {}; for (const t of list) for (const x of [t.id].concat(chainOf(t.id))) if (resourceKeys[x]) rk[x] = resourceKeys[x];
+      const par = {}; for (const x of Object.keys(rk)) if (parentOf[x]) par[x] = parentOf[x];
+      const rows = list.map(keep);
+      try { localStorage.setItem(this.k(id), JSON.stringify({ v: 2, at: Date.now(), name, rk, par, covers, rows })); } catch(e){}
+    }
+  };
+  function chainOf(id){ const out = []; let x = parentOf[id], g = 0; while (x && g++ < 24){ out.push(x); x = parentOf[x]; } return out; }
+  function fromCache(c){
+    Object.assign(resourceKeys, c.rk || {}); Object.assign(parentOf, c.par || {});
+    const covers = c.covers || [];
+    return (c.rows || []).map(r => Object.assign(toTrack({ id: r[0], name: r[1], size: r[3] }, r[2] || ""), { ext: r[4] || "", folderCover: r[5] >= 0 ? covers[r[5]] : null }));
+  }
+  function useTracks(out){
+    const prevId = cur >= 0 && tracks[cur] ? tracks[cur].id : null;
+    out.sort((a, b) => (a.group + "\u0000" + a.file).localeCompare(b.group + "\u0000" + b.file, "vi"));
+    out.forEach(t => { t.meta = metaCache.get(t); });
+    tracks = out;
+    cur = prevId ? tracks.findIndex(t => t.id === prevId) : -1;
+  }
+
+  async function readLink(f, onProgress){
+    const meta = BRIDGE ? await BRIDGE.meta(f.id) : await api("/" + f.id, { fields: "id,name,mimeType,size,resourceKey" }, f.id);
+    if (meta.resourceKey) resourceKeys[meta.id] = meta.resourceKey;
+    if (meta.mimeType === FOLDER_MIME) return { name: meta.name || "Google Drive", list: await listTree(f.id, onProgress) };
+    if (!isAudioFile(meta)) throw { notAudio: true };
+    return { name: "1 bài từ Drive", list: [toTrack(meta, "")] };
+  }
+
+  let refreshing = false;
+  async function openLink(f, fromUser, force){
+    const sameFolder = folder && folder.id === f.id;
+    folder = f;
+    if (!sameFolder){ resourceKeys = {}; }
     if (f.resourceKey) resourceKeys[f.id] = f.resourceKey;
     $("setupErr").textContent = "";
+    $("useDefault").hidden = !defaultFolder || defaultFolder.id === f.id;
+    const cached = (!force && !fromUser && !BRIDGE) ? libCache.get(f.id) : null;
+    if (cached && cached.v === 2 && cached.rows && cached.rows.length){
+      $("folderName").textContent = cached.name || "Google Drive";
+      useTracks(fromCache(cached));
+      render(); queueMeta();
+      if (Date.now() - (cached.at || 0) > LIB_AGE) refreshLink(f, false);
+      return true;
+    }
     $("folderGo").disabled = true;
     showEmpty("Đang đọc Google Drive…", "Đang lấy danh sách bài.");
     $("folderName").textContent = "Google Drive";
     try {
-      const meta = BRIDGE ? await BRIDGE.meta(f.id) : await api("/" + f.id, { fields: "id,name,mimeType,size,resourceKey" });
-      if (meta.resourceKey) resourceKeys[meta.id] = meta.resourceKey;
-      const out = [];
-      if (meta.mimeType === FOLDER_MIME){
-        $("folderName").textContent = meta.name || "Google Drive";
-        await listFolder(f.id, "", 0, out);
-      } else {
-        if (!isAudioFile(meta)) throw { notAudio: true };
-        $("folderName").textContent = "1 bài từ Drive";
-        out.push(toTrack(meta, ""));
-      }
-      const prevId = cur >= 0 && tracks[cur] ? tracks[cur].id : null;
-      out.sort((a, b) => (a.group + "\u0000" + a.file).localeCompare(b.group + "\u0000" + b.file, "vi"));
-      tracks = out;
-      cur = prevId ? tracks.findIndex(t => t.id === prevId) : -1;
-      $("useDefault").hidden = !defaultFolder || defaultFolder.id === f.id;
-      if (!tracks.length){ showEmpty("Thư mục này chưa có bài nào", "Bỏ file mp3 hoặc m4a vào thư mục trên Drive rồi mở lại."); return true; }
-      tracks.forEach(t => { t.meta = metaCache.get(t); });
+      const got = await readLink(f, (n, songs) => showEmpty("Đang đọc Google Drive…", "Đã xem " + n + " thư mục, thấy " + songs + " bài."));
+      $("folderName").textContent = got.name;
+      useTracks(got.list);
+      if (!BRIDGE) libCache.set(f.id, got.name, tracks);
+      if (!tracks.length){ showEmpty("Thư mục này chưa có bài nào", "Bỏ file nhạc vào thư mục trên Drive rồi mở lại."); return true; }
       render();
       queueMeta();
       return true;
@@ -440,6 +524,25 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       return false;
     } finally { $("folderGo").disabled = false; }
   }
+  // Read the folder again in the background (new songs on Drive), keeping what is on screen meanwhile.
+  async function refreshLink(f, loud){
+    if (refreshing) return false; refreshing = true;
+    try {
+      const got = await readLink(f, loud ? (n, songs) => setCount("Đang cập nhật… " + songs + " bài") : null);
+      if (!folder || folder.id !== f.id) return false;
+      const before = tracks.length;
+      $("folderName").textContent = got.name;
+      useTracks(got.list);
+      libCache.set(f.id, got.name, tracks);
+      if (!tracks.length) showEmpty("Thư mục này chưa có bài nào", "Bỏ file nhạc vào thư mục trên Drive rồi mở lại."); else { render(); queueMeta(); }
+      if (loud) setCount("Đã cập nhật: " + tracks.length + " bài" + (tracks.length > before ? " (thêm " + (tracks.length - before) + ")" : ""));
+      return true;
+    } catch(e){
+      if (loud) $("setupErr").textContent = errText(e);
+      return false;
+    } finally { refreshing = false; }
+  }
+  function setCount(text){ $("count").textContent = text; clearTimeout(setCount.t); setCount.t = setTimeout(() => render(), 4000); }
 
   /* ---------- Reading song info (ID3 / MP4 / FLAC tags) ---------- */
   const TAG_FIRST = 256 * 1024, TAG_MAX = 6 * 1024 * 1024;
@@ -452,7 +555,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       return mine.slice(a, Math.min(b + 1, mine.length)); }; }
     const url = mediaUrl(t);
     return async (a, b) => {
-      const r = await fetch(url, { headers: { Range: "bytes=" + a + "-" + b } });
+      const r = await fetch(url, { headers: Object.assign({ Range: "bytes=" + a + "-" + b }, rkHeaders(t.id)) });
       if (!r.ok && r.status !== 206) throw { status: r.status };
       const buf = new Uint8Array(await r.arrayBuffer());
       return r.status === 200 ? buf.slice(a, b + 1) : buf;
@@ -551,6 +654,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
           out.picture = { mime: mime || "image/jpeg", data: pb.slice(r, r + len2) }; } catch(e){}
         continue;
       }
+      if (/^(UNSYNCED ?)?LYRICS$/.test(key) && !out.lyrics){ out.lyrics = utf8.decode(raw.subarray(eq + 1)); continue; }
       const k = keys[key]; if (k && !out[k]) out[k] = utf8.decode(raw.subarray(eq + 1)).trim();
     }
     return out;
@@ -580,24 +684,30 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     return d.length >= TAG_MAX ? {} : null;
   }
 
-  function parseFLAC(d){
-    const out = {}; let p = 4;
-    while (p + 4 <= d.length){
-      const last = d[p] & 0x80, type = d[p] & 0x7f, len = (d[p+1] << 16) + (d[p+2] << 8) + d[p+3];
-      const b = d.subarray(p + 4, p + 4 + len);
-      if (type === 4 && b.length >= 8){
-        const le = (o) => b[o] + (b[o+1] << 8) + (b[o+2] << 16) + (b[o+3] * 16777216);
-        let q = 4 + le(0); const n = le(q); q += 4;
-        const keys = { TITLE:"title", ARTIST:"artist", ALBUM:"album", ALBUMARTIST:"albumArtist", DATE:"year" };
-        for (let i = 0; i < n && q + 4 <= b.length; i++){ const l = le(q); const c = utf8.decode(b.subarray(q+4, q+4+l)); q += 4 + l;
-          const eq = c.indexOf("="); const k = keys[c.slice(0, eq).toUpperCase()]; if (k && !out[k]) out[k] = c.slice(eq+1).trim(); }
-      }
-      if (type === 6 && !out.picture && b.length > 32){
-        let q = 4; const ml = be32(b, q); const mime = str(b, q+4, q+4+ml); q += 4 + ml; const dl = be32(b, q); q += 4 + dl + 16; const len2 = be32(b, q); q += 4;
-        out.picture = { mime: mime || "image/jpeg", data: b.slice(q, q + len2) };
-      }
+  const PIC_MAX = 16 * 1024 * 1024;
+  function flacInfo(b){
+    const rate = (b[10] << 12) | (b[11] << 4) | (b[12] >> 4);
+    const ch = ((b[12] >> 1) & 7) + 1, bits = (((b[12] & 1) << 4) | (b[13] >> 4)) + 1;
+    const total = (b[13] & 15) * 4294967296 + ((b[14] << 24) >>> 0) + (b[15] << 16) + (b[16] << 8) + b[17];
+    return { codec: "flac", lossless: 1, rate, bits, ch, dur: rate ? Math.round(total / rate) : 0 };
+  }
+  function flacPicture(b){
+    let q = 4; const ml = be32(b, q); const mime = str(b, q + 4, q + 4 + ml); q += 4 + ml; const dl = be32(b, q); q += 4 + dl + 16; const len = be32(b, q); q += 4;
+    return { mime: /^image\//.test(mime) ? mime : "image/jpeg", data: b.slice(q, q + len) };
+  }
+  async function readFLAC(d, read, wantPic){
+    const out = {};
+    const get = async (a, n) => (a + n <= d.length) ? d.subarray(a, a + n) : await read(a, a + n - 1);
+    let p = 4, gotTags = false;
+    for (let guard = 0; guard < 64; guard++){
+      const hd = await get(p, 4); if (hd.length < 4) break;
+      const last = hd[0] & 0x80, type = hd[0] & 0x7f, len = (hd[1] << 16) | (hd[2] << 8) | hd[3];
+      if (type === 0 && len >= 18) out.fmt = flacInfo(await get(p + 4, 18));
+      else if (type === 4 && len < 8 * 1024 * 1024){ readVorbisComments(await get(p + 4, len), out); gotTags = true; }
+      else if (type === 6 && wantPic && !out.picture && len <= PIC_MAX){ try { out.picture = flacPicture(await get(p + 4, len)); } catch(e){} }
       p += 4 + len;
-      if (last) break;
+      if (last){ if (out.fmt) out.fmt.audioAt = p; break; }
+      if (gotTags && out.fmt && (!wantPic || out.picture)) break;
     }
     if (out.year) out.year = out.year.slice(0, 4);
     return out;
@@ -627,15 +737,15 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     return out;
   }
 
-  async function readTags(t){
+  async function readTags(t, wantPic){
     const read = rangeReader(t);
-    let d = await read(0, TAG_FIRST - 1);
+    let d = await read(0, (t.ext === "flac" ? 12 * 1024 : TAG_FIRST) - 1);
     if (str(d, 0, 3) === "ID3"){
       const need = 10 + syncsafe(d, 6);
       if (need > d.length && need <= TAG_MAX){ const more = await read(d.length, need - 1); const all = new Uint8Array(d.length + more.length); all.set(d); all.set(more, d.length); d = all; }
       return parseID3(d);
     }
-    if (str(d, 0, 4) === "fLaC") return parseFLAC(d);
+    if (str(d, 0, 4) === "fLaC") return await readFLAC(d, read, wantPic);
     if ((str(d, 0, 4) === "RIFF" && str(d, 8, 12) === "WAVE") || (str(d, 0, 4) === "FORM" && /AIF[FC]/.test(str(d, 8, 12)))) return await parseChunks(d, read, t, str(d, 0, 4) === "RIFF");
     if (str(d, 0, 4) === "OggS"){
       let r = parseOgg(d);
@@ -703,8 +813,9 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     } catch(e){ return null; }
   }
 
+  try { for (let i = localStorage.length - 1; i >= 0; i--){ const k = localStorage.key(i); if (k && k.startsWith("meta:")) localStorage.removeItem(k); } } catch(e){}
   const metaCache = {
-    k(t){ return "meta:" + t.id + ":" + t.size; },
+    k(t){ return "m2:" + t.id + ":" + t.size; },
     get(t){ if (t.demo) return null; return store.get(this.k(t), null); },
     set(t, m){
       if (t.demo) return;
@@ -718,7 +829,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     const order = (first !== undefined ? [first] : []).concat(view, tracks.map((_, i) => i));
     const seen = new Set();
     metaQueue = order.filter(i => { if (seen.has(i) || !tracks[i] || tracks[i].meta) return false; seen.add(i); return true; });
-    for (let n = metaBusy; n < (BRIDGE ? 2 : 3); n++) metaWorker();
+    for (let n = metaBusy; n < (BRIDGE ? 2 : 6); n++) metaWorker();
   }
   async function metaWorker(){
     metaBusy++;
@@ -727,8 +838,9 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       if (!t || t.meta) continue;
       let m = { title: "", artist: "", album: "", year: "", cover: null };
       try {
-        const tags = await readTags(t);
-        m = { title: tags.title || "", artist: tags.artist || tags.albumArtist || "", album: tags.album || "", year: tags.year || "", cover: tags.picture ? await coverThumb(tags.picture) : null };
+        const wantPic = !t.folderCover;
+        const tags = await readTags(t, wantPic);
+        m = { title: tags.title || "", artist: tags.artist || tags.albumArtist || "", album: tags.album || "", year: tags.year || "", cover: (wantPic && tags.picture) ? await coverThumb(tags.picture) : null, fmt: tags.fmt || null, lyr: tags.lyrics ? 1 : 0 };
         if (!m.cover && !t.folderCover){
           const o = await lookupOnline(t, m);
           if (o){ m.cover = o.cover; m.online = true; if (!m.title && !m.artist){ m.title = o.title; m.artist = o.artist; m.album = m.album || o.album; m.year = m.year || o.year; } }
@@ -738,7 +850,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       t.meta = m;
       if (!m.failed) metaCache.set(t, m);
       if (i === cur) showNow(t);
-      clearTimeout(renderTimer); renderTimer = setTimeout(render, 120);
+      rowChanged(i);
     }
     metaBusy--;
   }
@@ -759,12 +871,13 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     return t.group ? t.group.split(" / ").pop() : $("folderName").textContent;
   };
   const folderCoverUrls = new Map(); // image file id -> url (or a pending Promise in the prototype)
-  function folderCoverUrl(ref){
+  // Folder pictures come from Drive's own resized copy (a 13MB cover.png becomes ~100KB), never the full file.
+  function folderCoverUrl(ref, px){
     if (!ref) return null;
-    const got = folderCoverUrls.get(ref.id);
-    if (typeof got === "string") return got;
-    if (got) return null; // still downloading
     if (BRIDGE){
+      const got = folderCoverUrls.get(ref.id);
+      if (typeof got === "string") return got;
+      if (got) return null; // still downloading
       folderCoverUrls.set(ref.id, BRIDGE.download(ref.id).then(bytes => {
         const mime = ref.mime || (ref.ext === "png" ? "image/png" : "image/jpeg");
         folderCoverUrls.set(ref.id, URL.createObjectURL(new Blob([bytes], { type: mime })));
@@ -773,27 +886,80 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       }).catch(() => folderCoverUrls.set(ref.id, "")));
       return null;
     }
-    const qs = new URLSearchParams({ alt: "media", key: KEY, supportsAllDrives: "true" });
-    if (resourceKeys[ref.id]) qs.set("resourceKey", resourceKeys[ref.id]);
-    const u = API + "/" + ref.id + "?" + qs.toString();
-    folderCoverUrls.set(ref.id, u);
-    return u;
+    if (ref.dead) return null;
+    if (ref.thumb && !ref.thumbBad) return ref.thumb.replace(/=[sw]\d+[^=/]*$/, "") + "=s" + (px || 600) + "-rj";
+    return API + "/" + ref.id + "?" + new URLSearchParams({ alt: "media", key: KEY, supportsAllDrives: "true" }).toString();
   }
-  const coverOf = t => (t.meta && t.meta.cover) || folderCoverUrl(t.folderCover) || null;
-  function setArt(box, t, initialEl){
+  // A Drive picture link only lasts some hours: on failure ask Drive for a fresh one, then fall back to the full picture.
+  async function coverFailed(ref){
+    if (!ref || BRIDGE || ref.fixing) return;
+    ref.fixing = true;
+    if (ref.thumb && !ref.renewed){
+      ref.renewed = true;
+      try { const j = await api("/" + ref.id, { fields: "thumbnailLink" }, ref.id); if (j.thumbnailLink){ ref.thumb = j.thumbnailLink; ref.fixing = false; repaintCovers(); if (folder) libCache.set(folder.id, $("folderName").textContent, tracks); return; } } catch(e){}
+    }
+    if (ref.thumb && !ref.thumbBad) ref.thumbBad = true; else ref.dead = true;
+    ref.fixing = false; repaintCovers();
+  }
+  function repaintCovers(){ clearTimeout(renderTimer); renderTimer = setTimeout(render, 60); if (cur >= 0 && tracks[cur]) showNow(tracks[cur]); }
+  function siblingCover(t){ if (!t.group && !t.meta) return null; for (const o of tracks){ if (o !== t && o.group === t.group && o.meta && o.meta.cover && !o.meta.online) return o.meta.cover; } return null; }
+  function coverOf(t, px){
+    const f = folderCoverUrl(t.folderCover, px);
+    if (f) return f;
+    return (t.meta && t.meta.cover) || siblingCover(t) || null;
+  }
+  function setArt(box, t, initialEl, px){
     paintArt(box, nameOf(t));
-    let img = box.querySelector("img");
-    const cover = coverOf(t);
+    let img = box.querySelector("img.art-img");
+    const cover = coverOf(t, px);
     if (cover){
-      if (!img){ img = document.createElement("img"); img.alt = ""; if (box.id === "art") img.className = "cover-img"; box.append(img); }
+      if (!img){
+        img = document.createElement("img"); img.alt = ""; img.className = "art-img"; img.decoding = "async";
+        if (box.closest(".tracks")) img.loading = "lazy";
+        img.addEventListener("load", () => fitArt(box, img));
+        img.addEventListener("error", () => { const tt = img._track; if (tt && tt.folderCover && (/googleusercontent/.test(img.src) || img.src.indexOf(tt.folderCover.id) >= 0)) coverFailed(tt.folderCover); });
+        box.append(img);
+      }
+      img._track = t;
       if (img.getAttribute("src") !== cover) img.src = cover;
       if (initialEl) initialEl.hidden = true;
     } else {
       if (img) img.remove();
+      const bg = box.querySelector("img.art-bg"); if (bg) bg.remove();
+      box.classList.remove("odd");
       if (initialEl){ initialEl.hidden = false; initialEl.textContent = initialOf(nameOf(t)); }
     }
   }
+  // Pictures that are not square are shown whole, over a soft blurred copy of themselves.
+  function fitArt(box, img){
+    const w = img.naturalWidth, h = img.naturalHeight;
+    const odd = !!(w && h && Math.abs(w - h) / Math.max(w, h) > 0.03);
+    box.classList.toggle("odd", odd);
+    let bg = box.querySelector("img.art-bg");
+    if (odd){
+      if (!bg){ bg = document.createElement("img"); bg.className = "art-bg"; bg.alt = ""; bg.setAttribute("aria-hidden", "true"); img.before(bg); }
+      if (bg.getAttribute("src") !== img.getAttribute("src")) bg.src = img.getAttribute("src");
+    } else if (bg) bg.remove();
+  }
 
+  let rowEls = new Map(), dirtyGroups = new Set(), rowTimer = null;
+  function rowChanged(i){
+    const t = tracks[i]; if (!t) return;
+    dirtyGroups.add(t.group);
+    if (!rowTimer) rowTimer = setTimeout(flushRows, 300);
+  }
+  function flushRows(){
+    rowTimer = null;
+    if ($("q").value.trim()){ dirtyGroups.clear(); render(); return; } // a search needs the full list again
+    const groups = dirtyGroups; dirtyGroups = new Set();
+    for (const [i, r] of rowEls){
+      const t = tracks[i]; if (!t || !groups.has(t.group)) continue;
+      r.b.classList.toggle("loading-meta", !t.meta);
+      r.tt.textContent = nameOf(t); r.ss.textContent = subOf(t);
+      r.bd.textContent = (t.meta && t.meta.year) ? t.meta.year : t.ext;
+      setArt(r.th, t, r.ini, 144);
+    }
+  }
   function render(){
     const q = $("q").value.trim().toLowerCase();
     view = tracks.map((t,i) => i).filter(i => { if (!q) return true; const t = tracks[i], m = t.meta || {}; return [t.file, t.group, m.title, m.artist, m.album].some(x => x && x.toLowerCase().includes(q)); });
@@ -802,6 +968,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     const box = $("libBox"); box.replaceChildren();
     if (!view.length){ showEmpty("Không có bài nào khớp", "Thử gõ chữ khác xem."); $("count").textContent = "0 / " + tracks.length + " bài"; return; }
     const ul = document.createElement("ul"); ul.className = "tracks";
+    rowEls = new Map();
     const hasGroups = tracks.some(t => t.group);
     let lastGroup = null;
     const playing = !audio.paused;
@@ -815,7 +982,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       const b = document.createElement("button"); b.type = "button"; b.className = "row" + (ti === cur ? " cur" : "") + (t.meta ? "" : " loading-meta");
       const th = document.createElement("span"); th.className = "thumb";
       const ini = document.createElement("b"); th.append(ini);
-      setArt(th, t, ini);
+      setArt(th, t, ini, 144);
       if (ti === cur){ const eq = document.createElement("span"); eq.className = "eq" + (playing ? "" : " still"); eq.innerHTML = "<i></i><i></i><i></i>"; th.append(eq); }
       const rt = document.createElement("span"); rt.className = "rt";
       const tt = document.createElement("span"); tt.className = "t"; tt.textContent = nameOf(t); tt.title = t.title;
@@ -823,6 +990,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       rt.append(tt, ss);
       const bd = document.createElement("span"); bd.className = "badge"; bd.textContent = (t.meta && t.meta.year) ? t.meta.year : t.ext;
       b.append(th, rt, bd);
+      rowEls.set(ti, { b, th, ini, tt, ss, bd });
       b.addEventListener("click", () => playIndex(ti));
       li.append(b); ul.append(li);
     }
@@ -831,11 +999,11 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
 
   function showNow(t){
     const p = palette(nameOf(t));
-    setArt($("art"), t, $("artInitial"));
+    setArt($("art"), t, $("artInitial"), 1200);
     document.documentElement.style.setProperty("--glow", p.glow);
     $("npTitle").textContent = nameOf(t);
     $("npSub").textContent = subOf(t);
-    setArt($("miniThumb"), t, $("miniInitial"));
+    setArt($("miniThumb"), t, $("miniInitial"), 144);
     $("miniTitle").textContent = nameOf(t);
     $("miniSub").textContent = subOf(t);
     $("mini").hidden = false;
@@ -843,9 +1011,13 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   }
 
   function mediaUrl(t){
-    const qs = new URLSearchParams({ alt: "media", key: KEY, supportsAllDrives: "true" });
-    if (resourceKeys[t.id]) qs.set("resourceKey", resourceKeys[t.id]);
-    return API + "/" + t.id + "?" + qs.toString();
+    return API + "/" + t.id + "?" + new URLSearchParams({ alt: "media", key: KEY, supportsAllDrives: "true" }).toString();
+  }
+  // Same song through sw.js, which relabels it (e.g. audio/flac) so Safari and iPhone accept it.
+  function streamUrl(t){
+    const qs = new URLSearchParams({ k: KEY, n: String(t.size || 0), t: mimeFor(t) });
+    const rk = rkPairs(t.id); if (rk) qs.set("rk", rk);
+    return new URL("stream/" + t.id + "?" + qs.toString(), location.href).href;
   }
 
   function nextIndex(dir){
@@ -863,12 +1035,105 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     return view[k];
   }
 
-  let playToken = 0;
+  let playToken = 0, attempt = null;
+  const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YQAAAAA=";
+  const isSilent = () => (audio.getAttribute("src") || "").startsWith("data:audio/wav");
+  const badDirect = new Set(store.get("badDirect", [])); // file types this browser can't play straight from Drive
+  let swBroken = false;
+  function planFor(t){
+    if (t.demo || BRIDGE) return ["plain"];
+    const p = [];
+    if (swOn() && !swBroken) p.push("proxy");
+    if (!badDirect.has(t.ext)) p.push("direct");
+    p.push("memory");
+    return p;
+  }
+  const memUrls = new Map(); // song id -> blob URL, at most 2 kept, only used when streaming fails
+  async function memUrl(t, my){
+    if (memUrls.has(t.id)) return memUrls.get(t.id);
+    const r = await fetch(mediaUrl(t), { headers: rkHeaders(t.id) });
+    if (!r.ok) throw { status: r.status };
+    const total = t.size || Number(r.headers.get("content-length")) || 0, parts = [];
+    let got = 0, last = 0;
+    if (r.body && r.body.getReader){
+      const rd = r.body.getReader();
+      for (;;){
+        const { done, value } = await rd.read(); if (done) break;
+        if (my !== playToken){ rd.cancel().catch(()=>{}); throw { aborted: true }; }
+        parts.push(value); got += value.length;
+        if (total && Date.now() - last > 250){ last = Date.now(); setState("Đang tải bài… " + Math.floor(got / total * 100) + "%"); }
+      }
+    } else parts.push(new Uint8Array(await r.arrayBuffer()));
+    const u = URL.createObjectURL(new Blob(parts, { type: mimeFor(t) }));
+    memUrls.set(t.id, u);
+    while (memUrls.size > 2){ const [k, old] = memUrls.entries().next().value; memUrls.delete(k); URL.revokeObjectURL(old); }
+    return u;
+  }
+  async function probe(t){
+    try {
+      const r = await fetch(mediaUrl(t), { headers: Object.assign({ Range: "bytes=0-1" }, rkHeaders(t.id)) });
+      if (r.ok) return { ok: true };
+      let reason = ""; try { const j = await r.json(); reason = (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || ""; } catch(e){}
+      return { ok: false, status: r.status, reason };
+    } catch(e){ return { ok: false, status: 0 }; }
+  }
+  function failText(t, why){
+    const ext = (t.ext || "").toUpperCase();
+    if (why.ok) return /ogg|oga|opus/i.test(t.ext) ? "Máy này chưa phát được file " + ext + " (iPhone cần iOS 17 trở lên)." : "Trình duyệt này không đọc được file " + ext + " này.";
+    if (why.status === 403 && /downloadQuotaExceeded/i.test(why.reason)) return "Google tạm khoá tải bài này vì có quá nhiều lượt nghe. Thử lại sau vài tiếng nha.";
+    if (why.status === 404) return "Không thấy bài này trên Drive nữa (có thể đã xoá hoặc chuyển chỗ). Mở lại link để cập nhật danh sách.";
+    return errText({ status: why.status, reason: why.reason });
+  }
+  async function nextStep(a){
+    if (!a || a !== attempt || a.my !== playToken || a.busy) return;
+    a.busy = true; clearTimeout(a.timer);
+    if ((a.via === "proxy" || a.via === "direct") && !a.probed){
+      // ask Drive directly: if Drive itself refuses the file, other ways won't help
+      a.probed = await probe(a.t);
+      if (a !== attempt || a.my !== playToken) return;
+      if (!a.probed.ok){ setPlaying(false); setState(failText(a.t, a.probed), true); return; }
+    }
+    if (a.via === "direct") a.directFailed = true;
+    a.step++; a.busy = false;
+    if (a.step < a.plan.length) setState("Đang thử cách phát khác…");
+    runStep(a);
+  }
+  async function runStep(a){
+    if (a !== attempt || a.my !== playToken) return;
+    const via = a.plan[a.step];
+    if (!via){
+      if (a.t.demo || BRIDGE){ setPlaying(false); setState(/ogg|oga|opus/i.test(a.t.ext) ? "Máy này chưa phát được file " + a.t.ext.toUpperCase() + " (iPhone cần iOS 17 trở lên)." : "Không phát được bài này.", true); return; }
+      const why = a.probed || await probe(a.t);
+      if (a !== attempt || a.my !== playToken) return;
+      setPlaying(false); setState(failText(a.t, why), true); return;
+    }
+    a.via = via;
+    let url;
+    if (via === "memory"){
+      try { url = await memUrl(a.t, a.my); }
+      catch(e){ if (!e || !e.aborted) nextStep(a); return; }
+      if (a !== attempt || a.my !== playToken) return;
+    } else url = via === "proxy" ? streamUrl(a.t) : via === "direct" ? mediaUrl(a.t) : playUrl(a.t);
+    a.url = new URL(url, location.href).href;
+    // a stream that never starts counts as a failure too
+    if (via === "proxy" || via === "direct") a.timer = setTimeout(() => { if (audio.readyState < 1) nextStep(a); }, 20000);
+    audio.src = url;
+    const pr = audio.play();
+    if (pr && pr.catch) pr.catch(e => {
+      if (e && e.name === "NotAllowedError") setState("Bấm nút Phát để nghe.");
+    });
+  }
+
   async function playIndex(i){
     if (i < 0 || !tracks[i]) return;
     cur = i; const t = tracks[i]; const my = ++playToken;
     showNow(t);
     setState("Đang tải…");
+    if (!BRIDGE && !t.demo && !swOn() && swPending){
+      unlockAudio(); // keep the tap's permission to play while the helper finishes starting
+      await swReady;
+      if (my !== playToken) return;
+    }
     if (BRIDGE){
       unlockAudio();
       render();
@@ -878,15 +1143,11 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       if (!t.meta) queueMeta(i);
       prefetchNext();
     }
-    audio.src = playUrl(t);
     store.set("last", { folder: folder && folder.id, id: t.id });
     render();
     if (!t.meta) queueMeta(i);
-    const pr = audio.play();
-    if (pr && pr.catch) pr.catch(e => {
-      if (e && e.name === "NotAllowedError") setState("Bấm nút Phát để nghe.");
-      else if (e && e.name !== "AbortError") setState("Không phát được bài này.", true);
-    });
+    attempt = { t, i, my, plan: planFor(t), step: 0 };
+    runStep(attempt);
   }
 
   function setPlaying(on){
@@ -900,7 +1161,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     if (!("mediaSession" in navigator)) return;
     try {
       const m = t.meta || {};
-      const c = coverOf(t);
+      const c = coverOf(t, 512);
       const artwork = c ? [{ src: c, sizes: "512x512" }] : ICON_ART;
       const [sa, sb] = subOf(t).split(" - ");
       navigator.mediaSession.metadata = new MediaMetadata({ title: nameOf(t), artist: m.artist || sa || "", album: m.album || sb || "", artwork });
@@ -939,17 +1200,32 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     if (BRIDGE || shuffle || !KEY) return;
     const n = nextIndex(1); const t = tracks[n];
     if (!t || t.demo) return;
-    const u = mediaUrl(t); if (warm.src !== u){ warm.src = u; try { warm.load(); } catch(e){} }
+    const via = planFor(t)[0];
+    if (via !== "proxy" && via !== "direct") return;
+    const u = via === "proxy" ? streamUrl(t) : mediaUrl(t);
+    if (warm.src !== u){ warm.src = u; try { warm.load(); } catch(e){} }
   }
-  audio.addEventListener("playing", () => { setPlaying(true); setState(""); setTimeout(warmNext, 4000); });
-  audio.addEventListener("waiting", () => setState("Đang tải…"));
-  audio.addEventListener("pause", () => setPlaying(false));
-  audio.addEventListener("ended", () => { const n = nextIndex(1); if (n >= 0) playIndex(n); else { setPlaying(false); setState("Hết danh sách"); } });
+  audio.addEventListener("playing", () => {
+    if (isSilent()) return;
+    const a = attempt;
+    if (a && a.my === playToken){
+      clearTimeout(a.timer);
+      if (a.via === "memory"){
+        if (a.plan.includes("proxy")) swBroken = true;
+        if (a.directFailed && !badDirect.has(a.t.ext)){ badDirect.add(a.t.ext); store.set("badDirect", Array.from(badDirect)); }
+      }
+    }
+    setPlaying(true); setState(""); setTimeout(warmNext, 4000);
+  });
+  audio.addEventListener("loadedmetadata", () => { const a = attempt; if (a && !isSilent()) clearTimeout(a.timer); });
+  audio.addEventListener("waiting", () => { if (!isSilent()) setState("Đang tải…"); });
+  audio.addEventListener("pause", () => { if (!isSilent()) setPlaying(false); });
+  audio.addEventListener("ended", () => { if (isSilent()) return; const n = nextIndex(1); if (n >= 0) playIndex(n); else { setPlaying(false); setState("Hết danh sách"); } });
   audio.addEventListener("error", () => {
-    if (cur < 0) return;
-    const t = tracks[cur];
-    setPlaying(false);
-    setState(/ogg|oga|opus/i.test(t.ext) ? "Máy này không phát được file " + t.ext.toUpperCase() + " (iPhone cần iOS 17 trở lên). Thử cập nhật iOS nha." : "Không phát được bài này. File có thể hỏng hoặc chưa share công khai.", true);
+    if (cur < 0 || isSilent()) return;
+    const a = attempt, src = audio.currentSrc || audio.src;
+    if (a && a.my === playToken && a.url && src === a.url){ setPlaying(false); nextStep(a); return; }
+    if (!a){ setPlaying(false); setState("Không phát được bài này.", true); }
   });
   audio.addEventListener("loadedmetadata", () => { $("tDur").textContent = fmt(audio.duration); });
   let seeking = false;
@@ -1056,7 +1332,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   function unlockAudio(){
     // iPhone only lets a page start sound from a tap; play a silent clip right away so later play() calls are allowed.
     if (unlocked) return; unlocked = true;
-    try { audio.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YQAAAAA="; const p = audio.play(); if (p && p.catch) p.catch(()=>{}); } catch(e){}
+    try { audio.src = SILENT; const p = audio.play(); if (p && p.catch) p.catch(()=>{}); } catch(e){}
   }
   function mimeFor(t){ return ({ mp3: "audio/mpeg", m4a: "audio/mp4", mp4: "audio/mp4", aac: "audio/aac", wav: "audio/wav", flac: "audio/flac", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg" })[t.ext] || "audio/mpeg"; }
 
