@@ -17,12 +17,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
 <script>
-/* ===================== CÀI ĐẶT (chỉ sửa 2 dòng này) ===================== */
+/* ===================== CÀI ĐẶT (chỉ sửa 3 dòng này) ===================== */
 window.APP_CONFIG = {
   // API key Google (Drive API), xem hướng dẫn trong HUONG-DAN.md
   API_KEY: "AIzaSyCfmy71kacLw0xIGRbVTG5HTe2Y7TgOkwA",
+  // OAuth Client ID (Google Auth Platform > Clients), xem HUONG-DAN.md. Có Client ID thì phải đăng nhập Google mới nghe được.
+  CLIENT_ID: "90440970951-iuknfci4fjovrdaieihqhsahj7632q2q.apps.googleusercontent.com",
   // Link thư mục Drive mặc định ("Anyone with the link"). Để trống nếu muốn mỗi người tự dán.
-  DEFAULT_FOLDER: "https://drive.google.com/drive/folders/1F9qxmhqOJ2t0LB0zU37pTcRWF96P8JwL"
+  DEFAULT_FOLDER: "https://drive.google.com/drive/folders/16taGH4iJihFRFjigCcgxD-dxdTac3bF4"
 };
 /* ======================================================================= */
 </script>
@@ -457,6 +459,23 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
 .vol svg{width:18px;height:18px;fill:currentColor;flex:none}
 @media (hover:hover) and (pointer:fine){.vol{display:flex}}
 @media (prefers-reduced-motion:reduce){.now-bg,.now .c.play{transition:none}.eq i{animation:none;height:50%}.cover,.now,.mini-in,.navbar{transition:none}.pg.in,.pg.back{animation:none}.pop-btn.busy svg{animation:none}}
+/* Google sign-in: the card in the Link tab, and the Song page before signing in */
+.gbtn{height:44px;padding:0 20px;border-radius:22px;display:inline-flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;font-size:15px;font-weight:600;box-shadow:inset 0 0 0 1px #747775;transition:transform .12s}
+.gbtn:active{transform:scale(.97)}
+.gbtn svg{width:18px;height:18px;flex:none}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .gbtn{background:#131314;color:#e3e3e3;box-shadow:inset 0 0 0 1px #8e918f}}
+:root[data-theme="dark"] .gbtn{background:#131314;color:#e3e3e3;box-shadow:inset 0 0 0 1px #8e918f}
+.empty .gbtn{margin-top:12px}
+.empty .err{margin:4px 0 0}
+.acct-row{display:flex;align-items:center;gap:12px;margin:0 4px}
+.acct-pic{position:relative;width:44px;height:44px;border-radius:50%;overflow:hidden;background:var(--tint);color:var(--tint-ink);display:grid;place-items:center;font-weight:700;font-size:18px;flex:none}
+.acct-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.acct-row .rt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.acct-row .t{font-size:16px;font-weight:600;color:var(--label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acct-row .s{font-size:13px;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acct .mini-btn{background:var(--fill)}
+.acct .mini-btn.sure{color:var(--danger)}
+.acct .err:empty{display:none}
 </style>
 </head>
 <body>
@@ -570,6 +589,17 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
 
       <section class="pg" id="pgLink" hidden>
         <header class="large"><h1>Link</h1></header>
+      <section class="linkcard acct" id="acct" aria-label="Tài khoản Google" hidden>
+        <h2>Tài khoản Google</h2>
+        <div class="acct-row" id="acctIn" hidden>
+          <span class="acct-pic" id="acctPic"><b id="acctIni"></b></span>
+          <span class="rt"><span class="t" id="acctName"></span><span class="s" id="acctMail"></span></span>
+          <button class="mini-btn" id="acctOut" type="button">Đăng xuất</button>
+        </div>
+        <p class="hint" id="acctHint"></p>
+        <button class="gbtn" id="acctGo" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span id="acctGoText">Đăng nhập bằng Google</span></button>
+        <p class="err" id="acctErr" role="alert"></p>
+      </section>
       <section class="linkcard" id="setup" aria-label="Thư mục nhạc trên Google Drive">
         <h2>Thư mục nhạc</h2>
         <p class="hint" id="linkNow"></p>
@@ -767,6 +797,95 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   };
   shuffle = store.get("shuffle", false); repeat = store.get("repeat", false);
 
+  /* ---------- Google sign-in: songs are downloaded as the signed-in person, not as an anonymous visitor
+     (Google blocks anonymous downloads from one network far sooner). Signing in goes to Google's own page and comes back,
+     which also works in the iPhone home-screen app (pop-up windows don't there). Google's pass lasts one hour; a new one
+     is fetched quietly when the app opens, or when it comes back after a while with nothing playing. If it runs out while
+     music plays on, the playing song keeps streaming the old way (API key) and reading song info waits for the new pass.
+     Listing folders stays on the API key: Google never blocked that. ---------- */
+  const CLIENT_ID = (CFG.CLIENT_ID || "").trim();
+  const NEED_SIGNIN = !!CLIENT_ID && !!KEY && !BRIDGE;
+  const SCOPE = "https://www.googleapis.com/auth/drive.readonly";
+  const REDIRECT = location.origin + location.pathname.replace(/[^/]*$/, "");
+  const G_LOGO = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+  let auth = NEED_SIGNIN ? store.get("gauth", null) : null; // { tok, exp, had, email, name, pic }
+  let signGate = false, expTimer = 0;
+  const tokOk = () => !!(auth && auth.tok && auth.exp > Date.now() + 60000);
+  function authSet(a){
+    const had = tokOk();
+    auth = a;
+    if (a) store.set("gauth", a); else store.del("gauth");
+    tellWorker(); accountPaint();
+    clearTimeout(expTimer);
+    if (tokOk()){ expTimer = setTimeout(() => { tellWorker(); accountPaint(); }, Math.min(2147483647, auth.exp - 60000 - Date.now() + 500)); if (!had) kickMeta(); }
+  }
+  // Every song download goes through here: with the pass when there is one (and then without the API key).
+  async function dfetch(url, opt){
+    opt = opt || {};
+    if (!tokOk()) return fetch(url, opt);
+    const u = new URL(url); u.searchParams.delete("key");
+    const r = await fetch(u.href, Object.assign({}, opt, { headers: Object.assign({}, opt.headers, { Authorization: "Bearer " + auth.tok }) }));
+    if (r.status !== 401 && r.status !== 404) return r;
+    if (r.status === 401){ logp("Google: phiên đăng nhập hết hạn sớm, tải bằng API key"); authSet(Object.assign({}, auth, { tok: "", exp: 0 })); }
+    return fetch(url, opt); // 404 as the person: try once as before
+  }
+  function signIn(quiet){
+    const s = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+    const t = cur >= 0 ? tracks[cur] : null;
+    store.set("gstate", { s, quiet: !!quiet, resume: { id: t ? t.id : "", pos: t && audio.src && !isSilent() ? Math.floor(audio.currentTime || 0) : 0, tab, artist: artistOpen || "" } });
+    const q = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: REDIRECT, response_type: "token", scope: SCOPE, include_granted_scopes: "true", state: s });
+    if (quiet) q.set("prompt", "none");
+    if (auth && auth.email) q.set("login_hint", auth.email);
+    location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + q.toString());
+  }
+  // Back from Google's page: the pass (or what went wrong) is in the part of the address after #
+  function authReturn(){
+    const h = location.hash || "";
+    if (!/[#&](access_token|error)=/.test(h)) return null;
+    const p = new URLSearchParams(h.slice(1));
+    try { history.replaceState(null, "", location.pathname + location.search); } catch(e){}
+    const want = store.get("gstate", null); store.del("gstate");
+    if (!want || !want.s || p.get("state") !== want.s) return { err: "state" };
+    const out = { quiet: !!want.quiet, resume: want.resume || null };
+    if (p.get("error")){ out.err = p.get("error"); return out; }
+    if (!/(^|\s)https:\/\/www\.googleapis\.com\/auth\/drive(\.readonly)?(\s|$)/.test(p.get("scope") || "")){ out.err = "scope"; return out; }
+    out.tok = p.get("access_token") || ""; out.exp = Date.now() + (Number(p.get("expires_in")) || 3600) * 1000;
+    if (!out.tok) out.err = "token";
+    return out;
+  }
+  function signInErr(c){
+    if (!c) return "";
+    if (c === "scope") return "Google chưa cho app xem file Drive. Đăng nhập lại và nhớ tick ô cho phép xem file trên Google Drive.";
+    if (c === "access_denied") return "Chưa đăng nhập được: có thể đã bấm Huỷ, hoặc tài khoản này chưa có trong danh sách Test users của app.";
+    if (/login_required|interaction_required|consent_required|account_selection_required/.test(c)) return "Phiên đăng nhập đã hết, bấm đăng nhập lại nha.";
+    if (c === "state") return "Đăng nhập bị gián đoạn, thử lại nha.";
+    return "Google báo lỗi khi đăng nhập (" + c + ").";
+  }
+  // Name, email and picture of the account (Drive tells them, no extra permission needed)
+  async function whoAmI(){
+    if (!tokOk()) return;
+    try {
+      const r = await fetch(API.replace(/\/files$/, "/about") + "?fields=" + encodeURIComponent("user(displayName,emailAddress,photoLink)"), { headers: { Authorization: "Bearer " + auth.tok } });
+      if (!r.ok) return;
+      const u = (await r.json()).user || {};
+      authSet(Object.assign({}, auth, { email: u.emailAddress || auth.email || "", name: u.displayName || "", pic: u.photoLink || "" }));
+    } catch(e){}
+  }
+  // sw.js downloads the songs the player asks for: it gets the pass from here
+  function tellWorker(){
+    try { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (c) c.postMessage({ type: "token", tok: tokOk() ? auth.tok : "", exp: tokOk() ? auth.exp : 0 }); } catch(e){}
+  }
+  try {
+    if (NEED_SIGNIN && navigator.serviceWorker){
+      navigator.serviceWorker.addEventListener("message", e => {
+        if (e.data && e.data.type === "needToken" && e.ports && e.ports[0]) e.ports[0].postMessage(tokOk() ? { tok: auth.tok, exp: auth.exp } : null);
+      });
+      navigator.serviceWorker.addEventListener("controllerchange", tellWorker);
+      if (navigator.serviceWorker.startMessages) navigator.serviceWorker.startMessages();
+      swReady.then(tellWorker);
+    }
+  } catch(e){}
+
   /* ---------- cover art generated from the song name ---------- */
   function hash(s){ let h = 2166136261; for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   function palette(name){
@@ -776,7 +895,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  const APP_VERSION = "27/11 #16";
+  const APP_VERSION = "27/11 #17";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
@@ -833,6 +952,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     const s = e && e.status, rs = (e && e.reason) || "";
     if (e && e.notAudio) return "Link này là 1 file nhưng không phải file nhạc.";
     if (e && e.bridgeMsg) return e.bridgeMsg;
+    if (s === 401) return "Phiên đăng nhập Google đã hết. Mở lại app hoặc đăng nhập lại ở tab Link.";
     if (s === 400 && /keyInvalid|API_KEY_INVALID|badRequest/i.test(rs)) return "API key không đúng. Kiểm tra lại API key trong file index.html.";
     if (s === 403 && /accessNotConfigured|SERVICE_DISABLED/i.test(rs)) return "API key chưa bật Google Drive API. Vào Google Cloud bật Drive API cho project.";
     if (s === 403 && /referer|ipRefererBlocked|API_KEY_HTTP_REFERRER_BLOCKED/i.test(rs)) return "API key đang chặn trang này. Thêm địa chỉ trang vào phần giới hạn website của API key.";
@@ -979,6 +1099,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
 
   let refreshing = false;
   async function openLink(f, fromUser, force){
+    if (NEED_SIGNIN && !(auth && auth.had)){ showSignIn(""); if (fromUser) $("setupErr").textContent = "Cần đăng nhập Google ở trên trước."; return false; }
     const sameFolder = folder && folder.id === f.id;
     folder = f;
     if (!sameFolder){ resourceKeys = {}; }
@@ -1014,7 +1135,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   }
   // Read the folder again in the background (new songs on Drive), keeping what is on screen meanwhile.
   async function refreshLink(f, loud){
-    if (refreshing) return false; refreshing = true;
+    if (refreshing || (NEED_SIGNIN && !(auth && auth.had))) return false; refreshing = true;
     try {
       const got = await readLink(f, loud ? (n, songs) => setCount("Đang cập nhật… " + songs + " bài") : null);
       if (!folder || folder.id !== f.id) return false;
@@ -1043,7 +1164,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       return mine.slice(a, Math.min(b + 1, mine.length)); }; }
     const url = mediaUrl(t);
     return async (a, b) => {
-      const r = await fetch(url, { headers: Object.assign({ Range: "bytes=" + a + "-" + b }, rkHeaders(t.id)) });
+      const r = await dfetch(url, { headers: Object.assign({ Range: "bytes=" + a + "-" + b }, rkHeaders(t.id)) });
       if (!r.ok && r.status !== 206){
         let reason = ""; try { const j = await r.json(); reason = (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || ""; } catch(e){}
         throw { status: r.status, reason };
@@ -1469,6 +1590,11 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   }
   function nextMeta(){
     const free = i => tracks[i] && !tracks[i].meta && !metaNow.has(i);
+    if (NEED_SIGNIN && !tokOk()){
+      const k = metaFront.indexOf(cur);
+      if (k >= 0){ metaFront.splice(k, 1); if (free(cur)) return { i: cur, front: true }; }
+      return null;
+    }
     while (metaFront.length){ const i = metaFront.shift(); if (free(i)) return { i, front: true }; }
     while (fmtFront.length){ const i = fmtFront.shift(); if (rowNeedsFmt(tracks[i]) && !metaNow.has(i)) return { i, front: true, fmt: true }; }
     if (metaBusy > 1) return null; // songs nobody is looking at: one at a time is plenty
@@ -1922,6 +2048,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   function streamUrl(t){
     const qs = new URLSearchParams({ k: KEY, n: String(t.size || 0), t: mimeFor(t) });
     const rk = rkPairs(t.id); if (rk) qs.set("rk", rk);
+    if (NEED_SIGNIN) qs.set("au", "1"); // sw.js: download with the sign-in pass
     if (t.ext === "flac"){ qs.set("f", "1"); const at = t.meta && t.meta.fmt && t.meta.fmt.audioAt; if (at) qs.set("a", String(at)); }
     return new URL("stream/" + t.id + "?" + qs.toString(), location.href).href;
   }
@@ -1938,7 +2065,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     return list[k];
   }
 
-  let playToken = 0, attempt = null;
+  let playToken = 0, attempt = null, seekOnPlay = null; // seekOnPlay: { id, pos } to continue a song after signing in again
   const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YQAAAAA=";
   const isSilent = () => (audio.getAttribute("src") || "").startsWith("data:audio/wav");
   const badDirect = new Set(store.get("badDirect", [])); // file types this browser can't play straight from Drive
@@ -1954,7 +2081,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   const memUrls = new Map(); // song id -> blob URL, at most 2 kept, only used when streaming fails
   async function memUrl(t, my){
     if (memUrls.has(t.id)) return memUrls.get(t.id);
-    const r = await fetch(mediaUrl(t), { headers: rkHeaders(t.id) });
+    const r = await dfetch(mediaUrl(t), { headers: rkHeaders(t.id) });
     if (!r.ok) throw { status: r.status };
     const total = t.size || Number(r.headers.get("content-length")) || 0, parts = [];
     let got = 0, last = 0;
@@ -1992,7 +2119,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   async function probe(t){
     const t0 = Date.now();
     try {
-      const r = await fetch(mediaUrl(t), { headers: Object.assign({ Range: "bytes=0-1" }, rkHeaders(t.id)) });
+      const r = await dfetch(mediaUrl(t), { headers: Object.assign({ Range: "bytes=0-1" }, rkHeaders(t.id)) });
       if (r.ok){ logp("Hỏi thẳng Drive: được (" + r.status + ", " + (Date.now() - t0) + " ms)"); return { ok: true }; }
       let reason = ""; try { const j = await r.json(); reason = (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || ""; } catch(e){}
       logp("Hỏi thẳng Drive: lỗi " + r.status + (reason ? " " + reason : ""));
@@ -2052,6 +2179,10 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     // a stream that never starts counts as a failure too
     if (via === "proxy" || via === "direct") a.timer = setTimeout(() => { if (audio.readyState < 1){ logp("Chờ 20 giây chưa thấy nhạc, đổi cách"); nextStep(a); } }, 20000);
     audio.src = url;
+    if (seekOnPlay && seekOnPlay.id === a.t.id){
+      const want = seekOnPlay;
+      audio.addEventListener("loadedmetadata", () => { if (seekOnPlay === want && tracks[cur] && tracks[cur].id === want.id){ seekOnPlay = null; try { audio.currentTime = want.pos; } catch(e){} } }, { once: true });
+    }
     const pr = audio.play();
     if (pr && pr.catch) pr.catch(e => {
       if (e && e.name !== "AbortError") logp("play(): " + e.name);
@@ -2080,6 +2211,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     eqOnTap();
     if (!back && cur >= 0 && cur !== i && tracks[cur]){ played.push(tracks[cur].id); if (played.length > 200) played.shift(); }
     cur = i; const t = tracks[i]; const my = ++playToken;
+    if (seekOnPlay && seekOnPlay.id !== t.id) seekOnPlay = null;
     showNow(t);
     setState("Đang tải…");
     if (!BRIDGE && !t.demo && !swOn() && swPending){
@@ -3401,6 +3533,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       "Máy: " + navigator.userAgent,
       "Mở từ icon ngoài màn hình chính: " + ((navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches)) ? "có" : "không"),
       "Mạng: " + (navigator.onLine ? "có" : "không"),
+      "Đăng nhập Google: " + (!NEED_SIGNIN ? "chưa cài" : tokOk() ? "có (còn " + Math.round((auth.exp - Date.now()) / 60000) + " phút)" : auth && auth.had ? "hết hạn" : "chưa"),
       "Trợ lý phát nhạc: " + (swOn() ? "đang chạy" : swPending ? "đang khởi động" : "không có"),
       "Bài: " + (t ? t.title + " (" + (t.ext || "?").toUpperCase() + ", " + (Math.round((t.size || 0) / 104857.6) / 10) + " MB)" : "chưa chọn"),
       "",
@@ -3421,7 +3554,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     $("diagRun").disabled = true;
     if (!t || t.demo || BRIDGE){ out.push("Chọn một bài rồi thử lại."); show(); $("diagRun").disabled = false; return; }
     await step("Đọc thông tin bài", async () => { const j = await api("/" + t.id, { fields: "id,mimeType" }, t.id); return "được (" + j.mimeType + ")"; });
-    await step("Tải thẳng từ Drive", async () => { const r = await fetch(mediaUrl(t), { headers: Object.assign({ Range: "bytes=0-1" }, rkHeaders(t.id)) }); return r.status + " " + (r.headers.get("content-type") || ""); });
+    await step("Tải thẳng từ Drive", async () => { const r = await dfetch(mediaUrl(t), { headers: Object.assign({ Range: "bytes=0-1" }, rkHeaders(t.id)) }); return r.status + " " + (r.headers.get("content-type") || ""); });
     if (swOn()) await step("Tải qua trợ lý", async () => { const r = await fetch(streamUrl(t), { headers: { Range: "bytes=0-1" } }); return r.status + " " + (r.headers.get("content-type") || "") + " " + (r.headers.get("content-range") || ""); });
     await step("Trình duyệt đọc", async () => { const x = document.createElement("audio"); return "FLAC " + (x.canPlayType("audio/flac") || "không") + ", Opus " + (x.canPlayType('audio/ogg; codecs="opus"') || "không"); });
     $("diagRun").disabled = false;
@@ -3431,9 +3564,90 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   $("diag").addEventListener("click", e => { if (e.target === $("diag")) $("diag").hidden = true; });
   $("diagRun").addEventListener("click", diagRun);
 
+  /* ---------- Sign-in screens ---------- */
+  function gButton(){
+    const b = document.createElement("button"); b.type = "button"; b.className = "gbtn";
+    b.innerHTML = G_LOGO + "<span>Đăng nhập bằng Google</span>";
+    b.addEventListener("click", () => signIn(false));
+    return b;
+  }
+  function showSignIn(msg){
+    signGate = true;
+    const box = $("libBox"); box.replaceChildren();
+    const d = document.createElement("div"); d.className = "empty signin";
+    const s = document.createElement("strong"); s.textContent = "Đăng nhập Google để nghe nhạc";
+    const p = document.createElement("span"); p.textContent = "App tải nhạc trên Drive bằng tài khoản Google, nên ít bị Google chặn hơn tải ẩn danh.";
+    d.append(s, p);
+    if (msg){ const e = document.createElement("span"); e.className = "err"; e.textContent = msg; d.append(e); }
+    d.append(gButton());
+    box.append(d);
+    $("count").textContent = "";
+    accountPaint(msg || "");
+  }
+  function accountPaint(msg){
+    const box = $("acct"); box.hidden = !NEED_SIGNIN;
+    if (!NEED_SIGNIN) return;
+    const had = !!(auth && auth.had), ok = tokOk();
+    $("acctIn").hidden = !had;
+    if (had){
+      const who = auth.name || auth.email || "Tài khoản Google", pic = $("acctPic"), ini = $("acctIni"), old = pic.querySelector("img");
+      $("acctName").textContent = who; $("acctMail").textContent = auth.name ? (auth.email || "") : "";
+      ini.textContent = initialOf(who);
+      if (!auth.pic){ if (old) old.remove(); ini.hidden = false; }
+      else if (!old || old.getAttribute("src") !== auth.pic){
+        if (old) old.remove();
+        const im = new Image(); im.alt = ""; im.referrerPolicy = "no-referrer"; im.decoding = "async";
+        im.addEventListener("load", () => { ini.hidden = true; });
+        im.addEventListener("error", () => { im.remove(); ini.hidden = false; });
+        im.src = auth.pic; pic.append(im);
+      }
+    }
+    $("acctGo").hidden = had && ok;
+    $("acctGoText").textContent = had ? "Đăng nhập lại" : "Đăng nhập bằng Google";
+    $("acctHint").textContent = !had ? "Bắt buộc đăng nhập: app tải nhạc trên Drive bằng tài khoản Google, nên ít bị Google chặn hơn tải ẩn danh."
+      : ok ? "App đang tải nhạc bằng tài khoản này."
+      : "Phiên đăng nhập đã hết. App tự đăng nhập lại lần mở tới, hoặc bấm nút dưới đây.";
+    if (msg !== undefined) $("acctErr").textContent = msg || "";
+  }
+  $("acctGo").addEventListener("click", () => signIn(false));
+  $("acctOut").addEventListener("click", () => {
+    const b = $("acctOut");
+    if (!b.classList.contains("sure")){ b.classList.add("sure"); b.textContent = "Chắc chưa?"; clearTimeout(b.t); b.t = setTimeout(() => { b.classList.remove("sure"); b.textContent = "Đăng xuất"; }, 3000); return; }
+    const tk = auth && auth.tok;
+    if (tk) try { fetch("https://oauth2.googleapis.com/revoke", { method: "POST", mode: "no-cors", keepalive: true, headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "token=" + encodeURIComponent(tk) }).catch(() => {}); } catch(e){}
+    try { audio.pause(); } catch(e){}
+    authSet(null); store.del("gstate");
+    setTimeout(() => location.reload(), 150);
+  });
+  // Back after a while with nothing playing and the pass (nearly) over: fetch a new one now, like opening the app
+  let hiddenAt = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden){ hiddenAt = Date.now(); return; }
+    const away = hiddenAt ? Date.now() - hiddenAt : 0; hiddenAt = 0;
+    if (!NEED_SIGNIN || signGate || !auth || !auth.had) return;
+    if (away > 5 * 60000 && audio.paused && (auth.exp || 0) < Date.now() + 15 * 60000 && navigator.onLine !== false) signIn(true);
+  });
+
   /* ---------- Start ---------- */
   if (BRIDGE) $("setupHint").textContent = "Bản xài thử trong Claude: nhạc lấy qua kết nối Google Drive của ông. Dán link thư mục nhạc rồi bấm Mở.";
   if (!KEY && !BRIDGE){ startDemo(); return; }
+  let resume = null;
+  if (NEED_SIGNIN){
+    const back = authReturn(); // just came back from Google's page
+    if (back && back.tok){
+      const known = !!(auth && auth.email);
+      authSet(Object.assign({}, auth || {}, { tok: back.tok, exp: back.exp, had: 1 }));
+      if (!known || !back.quiet) whoAmI();
+    }
+    resume = back && back.resume;
+    if (!tokOk()){
+      const had = !!(auth && auth.had);
+      // signed in before: get a new pass quietly (never twice in a row, so a refusal can't loop)
+      if (had && !back && navigator.onLine !== false){ showEmpty("Đang đăng nhập Google…", "Chờ chút xíu nha."); signIn(true); return; }
+      if (!had || back){ showSignIn(back ? signInErr(back.err) : ""); return; }
+    }
+    accountPaint();
+  }
   const saved = store.get("folder", null);
   const start = (saved && saved.id) ? saved : defaultFolder;
   $("useDefault").hidden = !defaultFolder || (start && start.id === defaultFolder.id);
@@ -3441,9 +3655,17 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   openLink(start, false).then(ok => {
     if (!ok){ linkPanel(true); return; }
     const last = store.get("last", null);
-    if (last && last.folder === start.id){
-      const li = tracks.findIndex(t => t.id === last.id);
-      if (li >= 0){ cur = li; showNow(tracks[li]); setState("Bài nghe lần trước. Bấm Phát để nghe tiếp."); render(); }
+    const want = resume && resume.id ? resume.id : (last && last.folder === start.id ? last.id : "");
+    const li = want ? tracks.findIndex(t => t.id === want) : -1;
+    if (li >= 0){
+      cur = li; showNow(tracks[li]);
+      const pos = resume && resume.id === want ? Number(resume.pos) || 0 : 0;
+      if (pos > 3) seekOnPlay = { id: want, pos };
+      setState(pos > 3 ? "Bấm Phát để nghe tiếp từ " + fmt(pos) + "." : "Bài nghe lần trước. Bấm Phát để nghe tiếp."); render();
+    }
+    if (resume && resume.tab && resume.tab !== "song" && resume.tab !== "link" && TAB_PAGE[resume.tab]){
+      showTab(resume.tab);
+      if (resume.tab === "artist" && resume.artist){ if (artistsDirty) buildArtists(); if (artistMap.has(resume.artist)) openArtist(resume.artist); }
     }
   });
 })();

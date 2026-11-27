@@ -4,10 +4,45 @@
    this worker fetches the same bytes from Drive (still streaming, nothing is stored)
    and hands them to the player with the right type, e.g. audio/flac.
    For FLAC it also turns embedded picture blocks into empty padding (same size, music untouched):
-   some files carry a broken picture that makes Chrome refuse the whole song. */
+   some files carry a broken picture that makes Chrome refuse the whole song.
+   When the app asks people to sign in with Google, songs are downloaded with that sign-in (the page hands over the pass;
+   after the worker restarts it asks the page again). Without a pass it uses the API key, as before. */
 const API = "https://www.googleapis.com/drive/v3/files/";
 const maps = new Map(); // FLAC file id -> { pics: offsets of picture block headers, end: where the music starts }
 const PIECE = 16 * 1024 * 1024;
+
+// The Google sign-in pass, from the page
+let tok = "", tokExp = 0, askedAt = 0;
+self.addEventListener("message", e => {
+  const d = e.data || {};
+  if (d.type === "token"){ tok = d.tok || ""; tokExp = Number(d.exp) || 0; }
+});
+async function bearer(){
+  if (tok && tokExp > Date.now() + 30000) return tok;
+  if (Date.now() - askedAt < 20000) return ""; // asked a moment ago and got nothing
+  askedAt = Date.now();
+  try {
+    for (const c of await self.clients.matchAll({ type: "window" })){
+      const a = await new Promise(res => {
+        const ch = new MessageChannel(), t = setTimeout(() => res(null), 700);
+        ch.port1.onmessage = e => { clearTimeout(t); res(e.data); };
+        c.postMessage({ type: "needToken" }, [ch.port2]);
+      });
+      if (a && a.tok && a.exp > Date.now() + 30000){ tok = a.tok; tokExp = a.exp; askedAt = 0; return tok; }
+    }
+  } catch (e){}
+  return "";
+}
+// Download from Drive: as the signed-in person when there is a pass, else with the API key
+async function drive(id, key, headers, tk){
+  const url = API + id + "?alt=media&supportsAllDrives=true";
+  if (tk){
+    const r = await fetch(url, { headers: Object.assign({ Authorization: "Bearer " + tk }, headers), cache: "no-store" });
+    if (r.status !== 401 && r.status !== 404) return r;
+    if (r.status === 401 && tok === tk){ tok = ""; tokExp = 0; }
+  }
+  return fetch(url + "&key=" + encodeURIComponent(key), { headers, cache: "no-store" });
+}
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
@@ -30,6 +65,7 @@ self.addEventListener("fetch", e => {
 
 async function stream(id, p, req){
   const key = p.get("k") || "", size = Number(p.get("n")) || 0, type = p.get("t") || "audio/mpeg", rk = p.get("rk") || "";
+  const tk = p.get("au") === "1" ? await bearer() : "";
   const range = req.headers.get("range");
   const m = range && /^bytes=(\d*)-(\d*)$/.exec(range.trim());
   let start = 0, end = size - 1, partial = false;
@@ -48,7 +84,7 @@ async function stream(id, p, req){
   if (rk) headers["X-Goog-Drive-Resource-Keys"] = rk;
   let up;
   try {
-    up = await fetch(API + id + "?alt=media&supportsAllDrives=true&key=" + encodeURIComponent(key), { headers, cache: "no-store" });
+    up = await drive(id, key, headers, tk);
   } catch (e){
     return new Response("network", { status: 503, headers: { "Content-Type": "text/plain" } });
   }
@@ -64,7 +100,7 @@ async function stream(id, p, req){
     try {
       if (start === 0) body = body.pipeThrough(liveFlac(id));
       else if (!(audioAt && start >= audioAt)){
-        const map = maps.get(id) || await walkFlac(id, key, rk).catch(() => null);
+        const map = maps.get(id) || await walkFlac(id, key, rk, tk).catch(() => null);
         if (map && map.pics.length && start < map.end) body = body.pipeThrough(knownFlac(map.pics, start));
       }
     } catch (e){}
@@ -119,9 +155,9 @@ function knownFlac(pics, start){
     }
   });
 }
-async function walkFlac(id, key, rk){
+async function walkFlac(id, key, rk, tk){
   const get = async (a, b) => {
-    const r = await fetch(API + id + "?alt=media&supportsAllDrives=true&key=" + encodeURIComponent(key), { headers: Object.assign({ Range: "bytes=" + a + "-" + b }, rk ? { "X-Goog-Drive-Resource-Keys": rk } : {}), cache: "no-store" });
+    const r = await drive(id, key, Object.assign({ Range: "bytes=" + a + "-" + b }, rk ? { "X-Goog-Drive-Resource-Keys": rk } : {}), tk);
     return new Uint8Array(await r.arrayBuffer());
   };
   const head = await get(0, 65535);

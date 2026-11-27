@@ -1,10 +1,10 @@
 # Máy Hát Drive: hướng dẫn cài đặt
 
-App là 1 trang web (file `index.html` và mấy file icon đi kèm). Nó đọc nhạc từ 1 thư mục Google Drive được share "Anyone with the link", không cần ai đăng nhập.
+App là 1 trang web (file `index.html`, `sw.js` và mấy file icon đi kèm). Nó đọc nhạc từ 1 thư mục Google Drive được share "Anyone with the link". Người nghe đăng nhập Google một lần (bước 2b) để Google không chặn tải nhạc.
 
 ## Bước 1. Chuẩn bị thư mục nhạc
 1. Trên Google Drive, tạo 1 thư mục (vd: `Nhac`), bỏ file nhạc vào. Có thể chia thư mục con, app sẽ hiện thành từng nhóm.
-2. Nên dùng **mp3** hoặc **m4a**. iPhone không phát được FLAC/OGG.
+2. App phát được mp3, m4a, FLAC và Opus (Opus trên iPhone cần iOS 17 trở lên).
 3. Bấm chuột phải vào thư mục → **Share** → mục *General access* chọn **Anyone with the link** (quyền *Viewer*) → **Copy link**.
 
 ## Bước 2. Tạo API key Google (khoảng 5 phút, miễn phí)
@@ -18,12 +18,31 @@ API key là cái "thẻ ra vào" để app được đọc danh sách bài trong
    - *Application restrictions*: chọn **Websites**, thêm địa chỉ web của app (làm sau bước 3, vd `https://ten-ong.github.io/*`).
    - **Save**.
 
+## Bước 2b. Đăng nhập Google (bắt buộc, khoảng 5 phút)
+Tải nhạc ẩn danh nhiều quá thì Google tạm chặn cả mạng nhà. Khi đăng nhập, app tải nhạc bằng tài khoản Google của người nghe nên ít bị chặn hơn.
+Làm trong **cùng project** với API key ở bước 2:
+1. Ô tìm kiếm trên cùng gõ **Google Auth Platform** (hoặc ở trang Credentials bấm **Configure consent screen**) → **Get started**.
+   App name: `Máy Hát Drive`, User support email: Gmail của ông, Audience: **External**, Contact email: Gmail của ông → tick đồng ý → **Create**.
+2. Menu trái **Audience** → **Test users** → **Add users**: thêm Gmail của ông và của ai được nghe (tối đa 100 người). Chỉ những Gmail này đăng nhập được.
+3. Menu trái **Data Access** → **Add or remove scopes** → tick `.../auth/drive.readonly` → **Update** → **Save**.
+4. Menu trái **Clients** (hoặc Credentials → **Create credentials → OAuth client ID**) → Application type **Web application**:
+   - Authorized JavaScript origins: `https://ten-ong.github.io`
+   - Authorized redirect URIs: `https://ten-ong.github.io/ten-repo/` (đúng địa chỉ app, có dấu `/` cuối)
+   - Muốn chạy thử trên máy: thêm `http://localhost:8000` vào origins và `http://localhost:8000/` vào redirect URIs, rồi mở app bằng `python3 -m http.server 8000`.
+   - **Create** → copy **Client ID** (đuôi `.apps.googleusercontent.com`). **Client secret** không dùng tới, đừng đưa ai.
+
+Lần đầu đăng nhập Google báo "app chưa được xác minh": app cá nhân nào cũng vậy, bấm **Continue** rồi tick ô cho phép xem file Drive.
+Google ghi là app được xem mọi file Drive (Google không có quyền "chỉ 1 thư mục" cho kiểu app này), nhưng app chỉ đọc đúng thư mục nhạc trong link.
+Phiên đăng nhập của Google kéo dài 1 tiếng; app tự đăng nhập lại khi mở lên, không cần bấm gì.
+
 ## Bước 3. Dán cài đặt vào app
-Mở `index.html`, tìm đoạn `CÀI ĐẶT` ở đầu file, sửa 2 dòng:
+Mở `index.html`, tìm đoạn `CÀI ĐẶT` ở đầu file, sửa 3 dòng:
 ```js
 API_KEY: "AIza...key-cua-ong...",
+CLIENT_ID: "1234-abc....apps.googleusercontent.com",
 DEFAULT_FOLDER: "https://drive.google.com/drive/folders/....",
 ```
+Để trống `CLIENT_ID` thì app không đòi đăng nhập (chỉ dùng API key như trước).
 Chưa có API key thì app tự chạy chế độ xài thử với nhạc mẫu.
 
 ## Bước 4. Đưa lên mạng (GitHub Pages, miễn phí)
