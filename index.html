@@ -915,7 +915,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  const APP_VERSION = "27/11 #23";
+  const APP_VERSION = "27/11 #24";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
@@ -2353,7 +2353,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       const artwork = c ? [{ src: c, sizes: "512x512" }] : ICON_ART;
       const [sa, sb] = subOf(t).split(" - ");
       navigator.mediaSession.metadata = new MediaMetadata({ title: nameOf(t), artist: m.artist || sa || "", album: m.album || sb || "", artwork });
-      navigator.mediaSession.setActionHandler("play", () => audio.play());
+      navigator.mediaSession.setActionHandler("play", () => { eqKick(); audio.play(); });
       navigator.mediaSession.setActionHandler("pause", () => audio.pause());
       navigator.mediaSession.setActionHandler("nexttrack", goNext);
       navigator.mediaSession.setActionHandler("previoustrack", goPrev);
@@ -2435,6 +2435,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   audio.addEventListener("timeupdate", () => {
     if (!isSilent() && cur >= 0 && isFinite(audio.duration) && audio.duration - audio.currentTime < 40) warmNext();
     if (eq.on) eqListen();
+    eqWatch();
     $("tCur").textContent = fmt(audio.currentTime);
     const f = isFinite(audio.duration) && audio.duration > 0 ? audio.currentTime / audio.duration : 0;
     if (!seeking){ seek.value = Math.round(f * 1000); setRange(seek, f); }
@@ -2852,7 +2853,10 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       ear.fftSize = 512; src.connect(ear); // only listens: tells whether the song's sound really reaches the EQ
       Object.assign(eqAudio, { ctx, src, pre, ear, buf: new Float32Array(512), quiet: 0, heard: false, checkAt: 0 });
       const wake = () => { if (ctx.state !== "running") ctx.resume().catch(() => {}); };
-      ctx.addEventListener("statechange", () => { if (ctx.state !== "running" && !audio.paused && !isSilent()){ logp("EQ: bộ xử lý bị ngắt (" + ctx.state + "), bật lại"); wake(); } });
+      ctx.addEventListener("statechange", () => {
+        if (ctx.state === "running"){ if (eqAudio.stale){ eqAudio.stale = false; eqWire(); } return; }
+        if (!audio.paused && !isSilent()){ logp("EQ: bộ xử lý bị ngắt (" + ctx.state + "), bật lại"); wake(); }
+      });
       audio.addEventListener("play", wake);
       document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
       wake();
@@ -2866,12 +2870,46 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   function eqDeafShow(on){ $("peqDeaf").hidden = !on; $("eqDeaf").hidden = !on; }
   function eqListen(){
     const g = eqAudio;
-    if (!g.ear || !eq.on || audio.paused || isSilent() || audio.currentTime < 3) return;
+    if (!g.ear || !eq.on || audio.paused || isSilent() || audio.currentTime < 3 || g.ctx.state !== "running") return;
     const now = Date.now(); if (now - g.checkAt < 2000) return; g.checkAt = now;
     g.ear.getFloatTimeDomainData(g.buf);
     let peak = 0; for (let i = 0; i < g.buf.length; i++){ const v = Math.abs(g.buf[i]); if (v > peak) peak = v; }
     if (peak > 0){ if (g.quiet >= 3) eqDeafShow(false); g.quiet = 0; g.heard = true; return; }
     if (++g.quiet === 3){ const a = attempt, t = tracks[cur]; logp("EQ: không nhận được tiếng (" + (t ? t.ext : "?") + ", " + (a && a.via) + ", " + g.ctx.state + ")"); eqDeafShow(true); }
+  }
+  // After a long time away, iPhone can leave this sound engine stopped while the song itself goes on: the time runs and nothing
+  // is heard (once the EQ has been used, all sound goes through it). Any tap starts it again; while a song plays, a stopped engine
+  // is noticed within a few seconds and restarted, and if it stays stuck the app reopens on the same song and second.
+  function eqKick(){ const c = eqAudio.ctx; if (c && c.state !== "running" && c.state !== "closed") c.resume().catch(() => {}); }
+  for (const ev of ["touchend", "click"]) document.addEventListener(ev, eqKick, { capture: true, passive: true });
+  const eqDog = { a: 0, c: 0, w: 0, kicked: 0 };
+  audio.addEventListener("seeking", () => { eqDog.w = 0; });
+  function eqWatch(){
+    const c = eqAudio.ctx;
+    if (!c || audio.paused || isSilent() || document.hidden || audio.readyState < 3){ eqDog.w = 0; return; }
+    const now = Date.now();
+    if (!eqDog.w){ eqDog.a = audio.currentTime; eqDog.c = c.currentTime; eqDog.w = now; return; }
+    if (now - eqDog.w < 1500) return;
+    const da = audio.currentTime - eqDog.a, dc = c.currentTime - eqDog.c;
+    eqDog.a = audio.currentTime; eqDog.c = c.currentTime; eqDog.w = now;
+    if (dc > 0.2){ eqDog.kicked = 0; return; } // the engine runs
+    if (da < 1 || da > 8) return; // the song itself is not moving on (or it jumped)
+    if (!eqDog.kicked){
+      eqDog.kicked = now; logp("EQ: bộ xử lý đứng (" + c.state + "), khởi động lại");
+      (c.state === "running" ? c.suspend() : Promise.resolve()).catch(() => {}).then(() => c.resume()).catch(() => {});
+      return;
+    }
+    if (now - eqDog.kicked < 2500) return;
+    eqDog.kicked = 0; eqRevive();
+  }
+  function eqRevive(){
+    let was = 0; try { was = Number(sessionStorage.getItem("revived")) || 0; } catch(e){}
+    logp("EQ: vẫn đứng sau khi khởi động lại");
+    saveLast(); audio.pause();
+    if (Date.now() - was < 120000){ setState("iPhone đã ngắt âm thanh của app. Vuốt tắt app rồi mở lại giúp tui nha.", true); return; }
+    try { sessionStorage.setItem("revived", String(Date.now())); } catch(e){}
+    toast("iPhone ngắt âm thanh, đang mở lại app…");
+    setTimeout(() => location.reload(), 400);
   }
   function eqHearNew(){ const g = eqAudio; if (!g.ear) return; if (g.quiet >= 3) eqDeafShow(false); g.quiet = 0; g.heard = false; g.checkAt = Date.now() + 1000; }
   function eqWire(){
@@ -2888,6 +2926,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   }
   function eqLive(i){ // a slider moved: change that filter in place (no clicks)
     const g = eqAudio; if (!g.ctx || !eq.on) return;
+    if (g.ctx.state !== "running"){ g.stale = true; return; }
     const P = eqProf(), t = g.ctx.currentTime;
     if (i < 0){ g.pre.gain.setTargetAtTime(Math.pow(10, (P.preamp || 0) / 20), t, 0.02); return; }
     const n = g.map[i], b = P.bands[i]; if (!n || !b) return;
@@ -2895,16 +2934,35 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     if (!NO_GAIN[b.type]) n.gain.setTargetAtTime(b.g || 0, t, 0.02);
     n.Q.setTargetAtTime((b.type === "lowpass" || b.type === "highpass") ? 20 * Math.log10(Math.max(0.1, b.q)) : Math.max(0.1, b.q), t, 0.02);
   }
-  // Total response of the current profile, worked out by the browser's own filters (offline, silent)
+  // Total response of the current profile, from the same formulas the browser's filters use (Web Audio spec, 48 kHz).
+  // Worked out here on purpose: measuring with throwaway browser filters left every one of them in memory on iPhone
+  // (Safari never frees filters made for a context that never plays), so moving a slider for a while froze the app.
   function eqResponse(n){
     const P = eqProf(), freqs = new Float32Array(n), total = new Float32Array(n).fill(P.preamp || 0);
-    for (let i = 0; i < n; i++) freqs[i] = 20 * Math.pow(1000, i / (n - 1));
-    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-    try {
-      const oc = eqResponse.ctx || (eqResponse.ctx = new OAC(1, 128, 48000));
-      const mag = new Float32Array(n), ph = new Float32Array(n);
-      for (const b of P.bands){ if (b.off) continue; const f = oc.createBiquadFilter(); setBand(f, b); f.getFrequencyResponse(freqs, mag, ph); for (let i = 0; i < n; i++) total[i] += 20 * Math.log10(Math.max(1e-6, mag[i])); }
-    } catch(e){}
+    const cs = new Float64Array(n), sn = new Float64Array(n), c2 = new Float64Array(n), s2 = new Float64Array(n);
+    for (let i = 0; i < n; i++){
+      freqs[i] = 20 * Math.pow(1000, i / (n - 1));
+      const w = 2 * Math.PI * freqs[i] / 48000; cs[i] = Math.cos(w); sn[i] = Math.sin(w); c2[i] = Math.cos(2 * w); s2[i] = Math.sin(2 * w);
+    }
+    for (const b of P.bands){
+      if (b.off) continue;
+      const w0 = 2 * Math.PI * Math.max(10, Math.min(20000, b.f)) / 48000, c = Math.cos(w0), s = Math.sin(w0);
+      const A = Math.pow(10, (NO_GAIN[b.type] ? 0 : (b.g || 0)) / 40), al = s / (2 * Math.max(0.1, b.q)), as2 = s * Math.SQRT2 * Math.sqrt(A);
+      let k;
+      switch (b.type){
+        case "lowpass": k = [(1 - c) / 2, 1 - c, (1 - c) / 2, 1 + al, -2 * c, 1 - al]; break;
+        case "highpass": k = [(1 + c) / 2, -(1 + c), (1 + c) / 2, 1 + al, -2 * c, 1 - al]; break;
+        case "notch": k = [1, -2 * c, 1, 1 + al, -2 * c, 1 - al]; break;
+        case "lowshelf": k = [A * ((A + 1) - (A - 1) * c + as2), 2 * A * ((A - 1) - (A + 1) * c), A * ((A + 1) - (A - 1) * c - as2), (A + 1) + (A - 1) * c + as2, -2 * ((A - 1) + (A + 1) * c), (A + 1) + (A - 1) * c - as2]; break;
+        case "highshelf": k = [A * ((A + 1) + (A - 1) * c + as2), -2 * A * ((A - 1) + (A + 1) * c), A * ((A + 1) + (A - 1) * c - as2), (A + 1) - (A - 1) * c + as2, 2 * ((A - 1) - (A + 1) * c), (A + 1) - (A - 1) * c - as2]; break;
+        default: k = [1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A]; // peaking
+      }
+      const [b0, b1, b2, a0, a1, a2] = k;
+      for (let i = 0; i < n; i++){
+        const nr = b0 + b1 * cs[i] + b2 * c2[i], ni = b1 * sn[i] + b2 * s2[i], dr = a0 + a1 * cs[i] + a2 * c2[i], di = a1 * sn[i] + a2 * s2[i];
+        total[i] += 10 * Math.log10(Math.max(1e-12, (nr * nr + ni * ni) / (dr * dr + di * di)));
+      }
+    }
     return { freqs, total };
   }
   // The curve is redrawn at most once a frame while a slider moves; the canvas keeps its size and the colours are read once
@@ -3019,7 +3077,9 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   window.addEventListener("resize", () => { if (!$("eqSheet").hidden) eqDraw(); });
   $("eqBtn").setAttribute("aria-pressed", eq.on ? "true" : "false");
   // EQ was left on: the sound path is built on the first tap that plays (browsers only allow it then)
-  function eqOnTap(){ if (eq.on && !eqAudio.ctx){ if (eqGraph()) eqWire(); } else if (eqAudio.ctx && eqAudio.ctx.state !== "running") eqAudio.ctx.resume().catch(() => {}); }
+  function eqOnTap(){
+    try { if (eqAudio.ctx && navigator.audioSession && navigator.audioSession.type !== "playback") navigator.audioSession.type = "playback"; } catch(e){}
+    if (eq.on && !eqAudio.ctx){ if (eqGraph()) eqWire(); } else if (eqAudio.ctx && eqAudio.ctx.state !== "running") eqAudio.ctx.resume().catch(() => {}); }
 
 
   /* ---------- PEQ tab: the same EQ as the player's, with room to work: profiles, preamp, one card per band,
@@ -3858,6 +3918,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       const dur = (tracks[li].meta && tracks[li].meta.fmt && tracks[li].meta.fmt.dur) || 0;
       if (pos > 3){ $("tCur").textContent = fmt(pos); if (dur > pos){ $("tDur").textContent = fmt(dur); const f = pos / dur; $("seek").value = Math.round(f * 1000); setRange($("seek"), f); $("miniProg").style.width = (f * 100) + "%"; } }
       setState(pos > 3 ? "Bấm Phát để nghe tiếp từ " + fmt(pos) + "." : "Bài nghe lần trước. Bấm Phát để nghe tiếp."); render();
+      try { if (Date.now() - (Number(sessionStorage.getItem("revived")) || 0) < 15000) setTimeout(() => toast("Đã mở lại app. Bấm Phát để nghe tiếp."), 600); } catch(e){}
       // an Opus song gets made ready in the helper, so Play starts right away
       if (wantsWebm(tracks[li]) && swOn() && !swBroken){ const t = tracks[li]; setTimeout(() => { if (cur >= 0 && tracks[cur] === t && !audio.src){ warmed = t.id; fetch(streamUrl(t, noCaf ? "webm" : "caf"), { headers: { Range: "bytes=0-0" } }).then(r => r.body && r.body.cancel && r.body.cancel()).catch(() => {}); } }, 1500); }
     }
