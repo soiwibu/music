@@ -780,6 +780,10 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   const $$ = sel => Array.from(document.querySelectorAll(sel));
   const audio = $("audio");
   let tracks = [], view = [], cur = -1, shuffle = false, repeat = false;
+  // Songs from bgFrom on belong to the library that is still playing in the background (out of sight); -1: none.
+  let bgFrom = -1, shownName = "";
+  const libN = () => (bgFrom >= 0 ? bgFrom : tracks.length); // songs of the library on screen
+  const libList = () => { if (bgFrom < 0) return tracks; const a = tracks.slice(0, bgFrom); a.sc = tracks.sc; return a; };
   let ctx = null; // null: play along the Song list (with its search); { key, name, list }: along one artist's songs
   const playList = () => (ctx ? ctx.list : view);
   let folder = null, resourceKeys = {};
@@ -905,7 +909,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  const APP_VERSION = "27/11 #18";
+  const APP_VERSION = "27/11 #19";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
@@ -1090,13 +1094,27 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     list.sc = c.sc; return list;
   }
   function useTracks(out){
-    const prevId = cur >= 0 && tracks[cur] ? tracks[cur].id : null;
+    const prev = cur >= 0 ? tracks[cur] : null;
     out.sort((a, b) => (a.group + "\u0000" + a.file).localeCompare(b.group + "\u0000" + b.file, "vi"));
     out.forEach(t => { t.meta = metaCache.get(t); });
     groupInfo = null;
-    tracks = out;
-    cur = prevId ? tracks.findIndex(t => t.id === prevId) : -1;
-    ctx = null; artistsChanged();
+    // A song of another library is playing (or paused mid-way): that library stays loaded out of sight, so its next
+    // songs keep coming (Next, the lock screen, the end of a song) until a song of this library is chosen.
+    const bg = [];
+    let bgName = "";
+    if (prev && audio.src && !isSilent() && !out.some(t => t.id === prev.id)){
+      const here = new Set(out.map(t => t.id)), seen = new Set();
+      for (const i of playList()){ const t = tracks[i]; if (t && !here.has(t.id) && !seen.has(t.id)){ seen.add(t.id); bg.push(t); } }
+      if (!seen.has(prev.id)) bg.unshift(prev);
+      bgName = (ctx && ctx.name) || shownName || "thư viện trước";
+    }
+    tracks = bg.length ? out.concat(bg) : out;
+    tracks.sc = out.sc; // "pictures from subfolders were looked for" travels with the list
+    bgFrom = bg.length ? out.length : -1;
+    cur = prev ? tracks.findIndex(t => t.id === prev.id) : -1;
+    ctx = bg.length ? { key: "bg:" + out.length + ":" + bg.length, name: bgName, list: bg.map((_, k) => out.length + k) } : null;
+    shownName = $("folderName").textContent;
+    artistsChanged();
   }
 
   async function readLink(f, onProgress){
@@ -1120,7 +1138,8 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     if (cached && cached.v === 2 && cached.rows && cached.rows.length){
       $("folderName").textContent = cached.name || "Google Drive";
       useTracks(fromCache(cached));
-      render(); queueMeta();
+      if (!libN()) showEmpty("Thư mục này chưa có bài nào", "Bỏ file nhạc vào thư mục trên Drive rồi mở lại."); else render();
+      queueMeta();
       libAt = cached.at || 0;
       if (Date.now() - libAt > LIB_AGE || !cached.sc) refreshLink(f, false);
       return true;
@@ -1132,8 +1151,8 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       const got = await readLink(f, (n, songs) => showEmpty("Đang đọc Google Drive…", "Đã xem " + n + " thư mục, thấy " + songs + " bài."));
       $("folderName").textContent = got.name;
       useTracks(got.list);
-      if (!BRIDGE) libCache.set(f.id, got.name, tracks);
-      if (!tracks.length){ showEmpty("Thư mục này chưa có bài nào", "Bỏ file nhạc vào thư mục trên Drive rồi mở lại."); return true; }
+      if (!BRIDGE) libCache.set(f.id, got.name, libList());
+      if (!libN()){ showEmpty("Thư mục này chưa có bài nào", "Bỏ file nhạc vào thư mục trên Drive rồi mở lại."); return true; }
       render();
       queueMeta();
       return true;
@@ -1149,12 +1168,12 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     try {
       const got = await readLink(f, loud ? (n, songs) => setCount("Đang cập nhật… " + songs + " bài") : null);
       if (!folder || folder.id !== f.id) return false;
-      const before = tracks.length;
+      const before = libN();
       $("folderName").textContent = got.name;
       useTracks(got.list);
-      libCache.set(f.id, got.name, tracks);
-      if (!tracks.length) showEmpty("Thư mục này chưa có bài nào", "Bỏ file nhạc vào thư mục trên Drive rồi mở lại."); else { render(); queueMeta(); }
-      if (loud) setCount("Đã cập nhật: " + tracks.length + " bài" + (tracks.length > before ? " (thêm " + (tracks.length - before) + ")" : ""));
+      libCache.set(f.id, got.name, libList());
+      if (!libN()) showEmpty("Thư mục này chưa có bài nào", "Bỏ file nhạc vào thư mục trên Drive rồi mở lại."); else { render(); queueMeta(); }
+      if (loud) setCount("Đã cập nhật: " + libN() + " bài" + (libN() > before ? " (thêm " + (libN() - before) + ")" : ""));
       return true;
     } catch(e){
       if (loud) $("setupErr").textContent = errText(e);
@@ -1586,7 +1605,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   function queueMeta(first){
     if (first !== undefined && tracks[first] && !tracks[first].meta){ metaFront = metaFront.filter(i => i !== first); metaFront.unshift(first); }
     const seen = new Set();
-    metaQueue = view.concat(tracks.map((_, i) => i)).filter(i => { if (seen.has(i) || !tracks[i] || tracks[i].meta) return false; seen.add(i); return true; });
+    metaQueue = view.concat(Array.from({ length: libN() }, (_, i) => i)).filter(i => { if (seen.has(i) || !tracks[i] || tracks[i].meta) return false; seen.add(i); return true; });
     kickMeta();
   }
   function wantMeta(i, on){
@@ -1750,7 +1769,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   async function fixCover(ref){
     if (ref.thumb && !ref.renewed){
       ref.renewed = true;
-      try { const j = await api("/" + ref.id, { fields: "thumbnailLink" }, ref.id); if (j.thumbnailLink){ ref.thumb = j.thumbnailLink; ref.fixing = false; repaintCovers(ref); if (folder) libCache.set(folder.id, $("folderName").textContent, tracks); return; } } catch(e){}
+      try { const j = await api("/" + ref.id, { fields: "thumbnailLink" }, ref.id); if (j.thumbnailLink){ ref.thumb = j.thumbnailLink; ref.fixing = false; repaintCovers(ref); if (folder) libCache.set(folder.id, $("folderName").textContent, libList()); return; } } catch(e){}
     }
     if (ref.thumb && !ref.thumbBad) ref.thumbBad = true; else ref.dead = true;
     ref.fixing = false; repaintCovers(ref);
@@ -1823,7 +1842,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     dirtyGroups.add(t.group);
     if (!rowTimer) rowTimer = setTimeout(flushRows, 300);
   }
-  function viewFor(q){ return tracks.map((t, i) => i).filter(i => { if (!q) return true; const t = tracks[i], m = t.meta || {}; return [t.file, t.group, m.title, m.artist, m.album].some(x => x && x.toLowerCase().includes(q)); }); }
+  function viewFor(q){ return Array.from({ length: libN() }, (_, i) => i).filter(i => { if (!q) return true; const t = tracks[i], m = t.meta || {}; return [t.file, t.group, m.title, m.artist, m.album].some(x => x && x.toLowerCase().includes(q)); }); }
   function flushRows(){
     rowTimer = null;
     const q = $("q").value.trim().toLowerCase();
@@ -1841,16 +1860,17 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     groupInfo = null;
     const q = $("q").value.trim().toLowerCase();
     view = viewFor(q);
-    $("count").textContent = tracks.length ? (q ? view.length + " / " + tracks.length + " bài" : tracks.length + " bài") : "";
-    if (!tracks.length) return;
+    const n = libN();
+    $("count").textContent = n ? (q ? view.length + " / " + n + " bài" : n + " bài") : "";
+    if (!n) return;
     const box = $("libBox"); box.replaceChildren();
-    if (!view.length){ showEmpty("Không có bài nào khớp", "Thử gõ chữ khác xem."); $("count").textContent = "0 / " + tracks.length + " bài"; return; }
+    if (!view.length){ showEmpty("Không có bài nào khớp", "Thử gõ chữ khác xem."); $("count").textContent = "0 / " + n + " bài"; return; }
     const ul = document.createElement("ul"); ul.className = "tracks";
     rowEls = new Map();
     if (rowSeen) rowSeen.disconnect();
     for (const h of fmtWait.values()) clearTimeout(h);
     fmtWait.clear(); fmtFront = [];
-    const hasGroups = tracks.some(t => t.group);
+    const hasGroups = tracks.some((t, i) => i < n && t.group);
     let lastGroup = null;
     const playing = !audio.paused;
     for (const ti of view){
@@ -2350,7 +2370,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   }
   function linkShow(){
     $("refreshLib").hidden = !folder || !KEY || !!BRIDGE;
-    $("linkNow").textContent = tracks.length ? "Đang mở: " + $("folderName").textContent + " (" + tracks.length + " bài)" : folder ? "Đang mở: " + $("folderName").textContent + " (chưa có bài nào)" : "";
+    $("linkNow").textContent = libN() ? "Đang mở: " + $("folderName").textContent + " (" + libN() + " bài)" : folder ? "Đang mở: " + $("folderName").textContent + " (chưa có bài nào)" : "";
     libPaint();
     if (isLib(folder)) $("useDefault").hidden = true;
     if (!folder) setTimeout(() => $("folderInput").focus(), 60);
@@ -2398,8 +2418,9 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     return out.length ? out : [UNKNOWN_ARTIST];
   }
   function buildArtists(){
-    const map = new Map();
+    const map = new Map(), n = libN();
     tracks.forEach((t, i) => {
+      if (i >= n) return; // the library playing in the background is not on screen
       for (const name of artistsOf(t)){
         const k = akey(name);
         let a = map.get(k);
@@ -2468,9 +2489,9 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     let shown = 0;
     for (const b of box.querySelectorAll(".atile")){ const on = !q || b.dataset.k.includes(q); if (b.hidden === on) b.hidden = !on; if (on) shown++; }
     const old = box.querySelector(".empty"); if (old) old.remove();
-    if (!tracks.length) box.append(emptyNote("Chưa có nhạc", "Mở tab Link, dán link thư mục Google Drive để bắt đầu."));
+    if (!libN()) box.append(emptyNote("Chưa có nhạc", "Mở tab Link, dán link thư mục Google Drive để bắt đầu."));
     else if (!shown) box.append(emptyNote("Không có nghệ sĩ nào khớp", "Thử gõ chữ khác xem."));
-    $("artistsCount").textContent = artistList.length && tracks.length ? (q ? shown + " / " : "") + artistList.length + " nghệ sĩ" : "";
+    $("artistsCount").textContent = artistList.length && libN() ? (q ? shown + " / " : "") + artistList.length + " nghệ sĩ" : "";
   }
   $("aq").addEventListener("input", artistFilter);
   $("artistGrid").addEventListener("click", e => { const b = e.target.closest(".atile"); if (b) openArtist(b.dataset.k); });
@@ -2550,11 +2571,11 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   // Read the folder on Drive again, for music added since
   $("refreshLib").addEventListener("click", async () => {
     if (!folder) return;
-    const b = $("refreshLib"), before = tracks.length;
+    const b = $("refreshLib"), before = libN();
     b.disabled = true; b.classList.add("busy"); $("setupErr").textContent = ""; $("setupMsg").textContent = "Đang đọc lại thư mục trên Drive…";
     const ok = await refreshLink(folder, true);
     b.disabled = false; b.classList.remove("busy");
-    const n = tracks.length;
+    const n = libN();
     $("setupMsg").textContent = ok ? "Xong: " + n + " bài" + (n > before ? ", thêm " + (n - before) + " bài mới." : n < before ? ", bớt " + (before - n) + " bài." : ", chưa có bài mới.") : "";
   });
 
