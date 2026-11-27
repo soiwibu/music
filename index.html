@@ -201,6 +201,61 @@ body.sheet-open{overflow:hidden}
 .status{color:var(--ink2);font-size:13px;margin:0;text-align:center}
 .status:empty{display:none}
 .status.bad{color:#ffb4a8}
+.tools{display:flex;justify-content:center;gap:28px;margin-top:-4px}
+.tool{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:56px;padding:6px 4px;border-radius:12px;color:var(--ink2);font-size:11px;font-weight:600;letter-spacing:.02em}
+.tool svg{width:24px;height:24px;fill:currentColor}
+.tool[aria-pressed="true"]{color:var(--ink);background:var(--ink3)}
+.now .tool:active{transform:scale(.92)}
+.sheet2{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.42);display:flex;align-items:flex-end;justify-content:center}
+.sheet2-card{width:100%;max-width:560px;max-height:92dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--label);border-radius:14px 14px 0 0;
+  padding-bottom:env(safe-area-inset-bottom,0px);box-shadow:0 -8px 40px rgba(0,0,0,.3);animation:sheetUp .32s cubic-bezier(.32,.72,0,1)}
+@media (min-width:700px){.sheet2{align-items:center}.sheet2-card{border-radius:14px;max-height:88dvh}}
+@keyframes sheetUp{from{transform:translateY(48px);opacity:.3}to{transform:none;opacity:1}}
+.sheet2-head{display:flex;align-items:center;gap:12px;padding:14px 16px 12px;border-bottom:.5px solid var(--sep)}
+.sheet2-head h2{margin:0;font-size:17px;font-weight:600;flex:1}
+.sheet2-done{color:var(--tint);font-weight:600;font-size:17px;padding:6px 2px}
+.sheet2-body{overflow:auto;padding:14px 16px 22px;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.sheet2-body > *{flex-shrink:0}
+.switch{display:inline-flex;align-items:center;gap:8px;font-size:15px;color:var(--label2);cursor:pointer}
+.switch input{position:absolute;opacity:0;width:1px;height:1px}
+.switch span{width:51px;height:31px;border-radius:16px;background:var(--fill2);position:relative;transition:background .2s;flex:none}
+.switch span::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform .2s}
+.switch input:checked + span{background:#34c759}
+.switch input:checked + span::after{transform:translateX(20px)}
+.switch input:focus-visible + span{outline:2px solid var(--tint);outline-offset:2px}
+.switch b{font-weight:500;min-width:26px}
+.eq-prof{display:flex;gap:8px;align-items:center}
+.eqs select,.eqs input[type=text],.eqs input[type=number]{height:36px;border-radius:9px;border:none;background:var(--card);color:var(--label);font:inherit;font-size:16px;padding:0 10px;min-width:0}
+.eq-prof select{flex:1}
+.eq-name{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--label2)}
+.eq-name input{flex:1}
+.mini-btn{height:36px;padding:0 12px;border-radius:9px;background:var(--card);color:var(--tint);font-weight:600;font-size:15px;flex:none}
+.mini-btn.danger{color:var(--danger)}
+#eqCurve{width:100%;height:160px;display:block;border-radius:12px;background:var(--card)}
+.eq-warn{margin:0;font-size:13px;line-height:1.35;color:#b86e00;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.eq-warn:empty{display:none}
+.eq-warn button{color:var(--tint);font-weight:600;font-size:13px;text-decoration:underline}
+.ctl{display:grid;grid-template-columns:62px 1fr 72px;align-items:center;gap:10px;font-size:14px;color:var(--label2)}
+.ctl output{font-variant-numeric:tabular-nums;color:var(--label);text-align:right;font-size:14px}
+.ctl input[type=number]{width:72px;height:32px;padding:0 8px;text-align:right;background:var(--fill);-moz-appearance:textfield;appearance:textfield}
+.ctl input[type=number]::-webkit-inner-spin-button,.ctl input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.eq-bands{display:flex;flex-direction:column;gap:10px}
+.band{background:var(--card);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.band.off .ctl{opacity:.45}
+.band-top{display:flex;align-items:center;gap:8px}
+.band-top .b-num{font-weight:700;color:var(--label2);font-size:13px;width:20px}
+.band-top select{flex:1;height:34px;background:var(--fill)}
+.band-top .switch span{width:44px;height:27px}
+.band-top .switch span::after{width:23px;height:23px}
+.band-top .switch input:checked + span::after{transform:translateX(17px)}
+.b-del{width:34px;height:34px;border-radius:8px;background:var(--fill);color:var(--danger);font-size:20px;line-height:1;flex:none}
+.eqs input[type=range]{-webkit-appearance:none;appearance:none;height:30px;background:transparent;width:100%;margin:0}
+.eqs input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--fill2)}
+.eqs input[type=range]:active::-webkit-slider-runnable-track{height:4px;margin-top:0;background:var(--fill2)}
+.eqs input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-10px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3),0 0 0 .5px rgba(0,0,0,.08)}
+.eqs input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--fill2)}
+.eqs input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:none;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.eq-note{margin:0;font-size:12px;color:var(--label2);line-height:1.45}
 .diag-link{align-self:center;color:var(--ink2);font-size:13px;text-decoration:underline;padding:4px 10px;margin-top:-14px}
 .note{color:var(--danger);font-size:13px;line-height:1.35;margin:6px 0 0}
 .diag{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px}
@@ -304,6 +359,9 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
         <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>
         <input type="range" id="vol" min="0" max="100" value="100" aria-label="Âm lượng">
       </div>
+      <div class="tools" role="toolbar" aria-label="Công cụ">
+        <button class="tool" id="eqBtn" type="button" aria-label="EQ: chỉnh âm" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg><span>EQ</span></button>
+      </div>
       <p class="status" id="npState" aria-live="polite"></p>
       <button class="diag-link" id="npDiag" type="button" hidden>Chi tiết</button>
     </aside>
@@ -318,6 +376,31 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     <button class="c js-play" type="button" aria-label="Phát"><svg viewBox="0 0 24 24"><path class="js-play-path" d="M7 4.5v15l12.5-7.5z"/></svg></button>
     <button class="c js-next" type="button" aria-label="Bài kế"><svg viewBox="0 0 24 24"><path d="M13 12 4 18V6zm8.5 0L13 18V6z"/></svg></button>
     <div class="mini-bar"><i id="miniProg"></i></div>
+  </div>
+</div>
+
+<div class="sheet2" id="eqSheet" role="dialog" aria-modal="true" aria-labelledby="eqTitle" hidden>
+  <div class="sheet2-card eqs">
+    <header class="sheet2-head">
+      <h2 id="eqTitle">EQ</h2>
+      <label class="switch"><input type="checkbox" id="eqOn" aria-label="Bật EQ"><span></span><b id="eqOnText">Tắt</b></label>
+      <button class="sheet2-done" id="eqDone" type="button">Xong</button>
+    </header>
+    <div class="sheet2-body">
+      <div class="eq-prof">
+        <select id="eqProfile" aria-label="Chọn profile"></select>
+        <button class="mini-btn" id="eqNew" type="button">Mới</button>
+        <button class="mini-btn danger" id="eqDel" type="button">Xoá</button>
+      </div>
+      <label class="eq-name">Tên profile <input id="eqName" type="text" maxlength="40" autocomplete="off"></label>
+      <canvas id="eqCurve" aria-label="Đường cong EQ"></canvas>
+      <p class="eq-warn" id="eqWarn"></p>
+      <div class="ctl"><span>Preamp</span><input type="range" id="eqPre" min="-24" max="6" step="0.5" aria-label="Preamp"><output id="eqPreVal"></output></div>
+      <div id="eqBands" class="eq-bands"></div>
+      <button class="pop-btn" id="eqAdd" type="button">+ Thêm dải lọc</button>
+      <p class="eq-note">Mỗi dải lọc: <b>Peak</b> tăng/giảm quanh một tần số, <b>Low shelf</b>/<b>High shelf</b> tăng/giảm cả vùng trầm/cao, <b>Low pass</b>/<b>High pass</b> cắt bớt vùng cao/trầm, <b>Notch</b> khoét hẳn một tần số. Q càng lớn thì vùng chỉnh càng hẹp. Tăng dB thì nên hạ Preamp để khỏi rè.</p>
+      <p class="eq-note" id="eqIos" hidden>Trên iPhone: nếu bật EQ rồi khoá màn hình mà nhạc tắt tiếng, tắt EQ và mở lại app để nghe nền như cũ.</p>
+    </div>
   </div>
 </div>
 
@@ -380,7 +463,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  const APP_VERSION = "27/11 #5";
+  const APP_VERSION = "27/11 #6";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
@@ -1484,6 +1567,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
 
   async function playIndex(i){
     if (i < 0 || !tracks[i]) return;
+    eqOnTap();
     cur = i; const t = tracks[i]; const my = ++playToken;
     showNow(t);
     setState("Đang tải…");
@@ -1533,6 +1617,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   }
 
   function togglePlay(){
+    eqOnTap();
     if (cur < 0 || !audio.src){ const s = cur >= 0 ? cur : (shuffle ? nextIndex(1) : view[0]); if (s !== undefined && s >= 0) playIndex(s); return; }
     if (audio.paused) audio.play().catch(()=>{}); else audio.pause();
   }
@@ -1712,6 +1797,195 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       return blobUrls.get(t.id);
     }
     if (t.demo){ if (!t.url) t.url = makeWav(t.demo.notes, t.demo.bpm); return t.url; } return mediaUrl(t); }
+
+
+  /* ---------- EQ (parametric): filters between the player and the speakers ----------
+     The sound goes through Web Audio only after the EQ is first turned on, so normal playback stays untouched.
+     Profiles (filters + preamp) are kept on this device. */
+  const EQ_TYPES = [["peaking", "Peak"], ["lowshelf", "Low shelf"], ["highshelf", "High shelf"], ["lowpass", "Low pass"], ["highpass", "High pass"], ["notch", "Notch"]];
+  const NO_GAIN = { lowpass: 1, highpass: 1, notch: 1 }, NO_Q = { lowshelf: 1, highshelf: 1 };
+  const EQ_SAMPLES = [
+    { name: "Tăng bass", preamp: -7.5, bands: [{ type: "lowshelf", f: 105, g: 6, q: 0.7 }, { type: "peaking", f: 45, g: 1.5, q: 1 }] },
+    { name: "Chữ V (bass + treble)", preamp: -4.5, bands: [{ type: "lowshelf", f: 110, g: 4.5, q: 0.7 }, { type: "peaking", f: 1000, g: -2, q: 0.8 }, { type: "highshelf", f: 8000, g: 4, q: 0.7 }] },
+    { name: "Giọng hát rõ", preamp: -3.5, bands: [{ type: "highpass", f: 30, g: 0, q: 0.71 }, { type: "peaking", f: 250, g: -2, q: 1 }, { type: "peaking", f: 2500, g: 3, q: 1.2 }, { type: "highshelf", f: 9000, g: 1.5, q: 0.7 }] },
+    { name: "Giảm chói", preamp: 0, bands: [{ type: "peaking", f: 6500, g: -3.5, q: 2 }, { type: "highshelf", f: 11000, g: -2.5, q: 0.7 }] },
+    { name: "Nghe nhỏ tiếng", preamp: -5, bands: [{ type: "lowshelf", f: 90, g: 5, q: 0.7 }, { type: "highshelf", f: 10000, g: 3, q: 0.7 }] }
+  ];
+  let eq = store.get("peq", null);
+  if (!eq || !Array.isArray(eq.profiles) || !eq.profiles.length) eq = { on: false, cur: 0, profiles: JSON.parse(JSON.stringify(EQ_SAMPLES)) };
+  const eqSave = () => store.set("peq", eq);
+  const eqProf = () => eq.profiles[Math.max(0, Math.min(eq.cur, eq.profiles.length - 1))];
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+  const eqAudio = { ctx: null, src: null, pre: null, map: [] };
+  function setBand(node, b){
+    node.type = b.type;
+    node.frequency.value = b.f;
+    node.gain.value = NO_GAIN[b.type] ? 0 : (b.g || 0);
+    // Web Audio reads Q for low/high pass as resonance in dB; the screen shows the usual Q
+    node.Q.value = (b.type === "lowpass" || b.type === "highpass") ? 20 * Math.log10(Math.max(0.1, b.q)) : Math.max(0.1, b.q);
+  }
+  function eqGraph(){
+    if (eqAudio.ctx) return true;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    try {
+      try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch(e){}
+      const src0 = audio.currentSrc || "", wasRemote = /^https?:/.test(src0) && new URL(src0).origin !== location.origin;
+      audio.crossOrigin = "anonymous"; // songs straight from Drive must allow being processed
+      const ctx = new AC({ latencyHint: "playback" });
+      const src = ctx.createMediaElementSource(audio), pre = ctx.createGain();
+      src.connect(pre);
+      Object.assign(eqAudio, { ctx, src, pre });
+      const wake = () => { if (ctx.state !== "running") ctx.resume().catch(() => {}); };
+      audio.addEventListener("play", wake);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
+      wake();
+      // a song already loaded straight from Drive must load again with permission to be processed, or it would go silent
+      if (wasRemote){ const at = audio.currentTime, playing = !audio.paused; audio.src = src0; audio.currentTime = at; if (playing) audio.play().catch(() => {}); }
+      logp("EQ: bật bộ xử lý âm thanh (" + ctx.sampleRate + " Hz)");
+      return true;
+    } catch(e){ logp("EQ: không bật được (" + e.message + ")"); return false; }
+  }
+  function eqWire(){
+    const g = eqAudio; if (!g.ctx) return;
+    try { g.pre.disconnect(); } catch(e){}
+    g.map.forEach(n => { if (n) try { n.disconnect(); } catch(e){} });
+    g.map = [];
+    if (!eq.on){ g.pre.gain.value = 1; g.pre.connect(g.ctx.destination); return; }
+    const P = eqProf();
+    g.pre.gain.value = Math.pow(10, (P.preamp || 0) / 20);
+    let last = g.pre;
+    P.bands.forEach((b, i) => { if (b.off) return; const f = g.ctx.createBiquadFilter(); setBand(f, b); last.connect(f); last = f; g.map[i] = f; });
+    last.connect(g.ctx.destination);
+  }
+  function eqLive(i){ // a slider moved: change that filter in place (no clicks)
+    const g = eqAudio; if (!g.ctx || !eq.on) return;
+    const P = eqProf(), t = g.ctx.currentTime;
+    if (i < 0){ g.pre.gain.setTargetAtTime(Math.pow(10, (P.preamp || 0) / 20), t, 0.02); return; }
+    const n = g.map[i], b = P.bands[i]; if (!n || !b) return;
+    n.frequency.setTargetAtTime(b.f, t, 0.02);
+    if (!NO_GAIN[b.type]) n.gain.setTargetAtTime(b.g || 0, t, 0.02);
+    n.Q.setTargetAtTime((b.type === "lowpass" || b.type === "highpass") ? 20 * Math.log10(Math.max(0.1, b.q)) : Math.max(0.1, b.q), t, 0.02);
+  }
+  // Total response of the current profile, worked out by the browser's own filters (offline, silent)
+  function eqResponse(n){
+    const P = eqProf(), freqs = new Float32Array(n), total = new Float32Array(n).fill(P.preamp || 0);
+    for (let i = 0; i < n; i++) freqs[i] = 20 * Math.pow(1000, i / (n - 1));
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    try {
+      const oc = eqResponse.ctx || (eqResponse.ctx = new OAC(1, 128, 48000));
+      const mag = new Float32Array(n), ph = new Float32Array(n);
+      for (const b of P.bands){ if (b.off) continue; const f = oc.createBiquadFilter(); setBand(f, b); f.getFrequencyResponse(freqs, mag, ph); for (let i = 0; i < n; i++) total[i] += 20 * Math.log10(Math.max(1e-6, mag[i])); }
+    } catch(e){}
+    return { freqs, total };
+  }
+  function eqDraw(){
+    const cv = $("eqCurve"), W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+    const dpr = window.devicePixelRatio || 1; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const css = getComputedStyle(document.documentElement), sep = css.getPropertyValue("--sep").trim() || "#ccc", lab = css.getPropertyValue("--label2").trim() || "#888", tint = css.getPropertyValue("--tint").trim() || "#f60";
+    const { freqs, total } = eqResponse(200);
+    const peak = Math.max(...total), low = Math.min(...total), span = Math.max(12, Math.ceil(Math.max(Math.abs(peak), Math.abs(low)) / 3) * 3 + 3);
+    const L = 30, R = 8, T = 8, B = 18, x = f => L + Math.log10(f / 20) / 3 * (W - L - R), y = db => T + (span - db) / (2 * span) * (H - T - B);
+    g.lineWidth = 1; g.strokeStyle = sep; g.fillStyle = lab; g.font = "10px -apple-system, system-ui, sans-serif";
+    g.textAlign = "center";
+    for (const [f, t] of [[50, "50"], [100, "100"], [200, "200"], [500, "500"], [1000, "1k"], [2000, "2k"], [5000, "5k"], [10000, "10k"]]){ const xx = Math.round(x(f)) + .5; g.beginPath(); g.moveTo(xx, T); g.lineTo(xx, H - B); g.stroke(); g.fillText(t, xx, H - 5); }
+    g.textAlign = "right";
+    const step = span > 12 ? 6 : 3;
+    for (let db = -span + (span % step); db <= span; db += step){ const yy = Math.round(y(db)) + .5; g.globalAlpha = db === 0 ? 1 : .55; g.beginPath(); g.moveTo(L, yy); g.lineTo(W - R, yy); g.stroke(); g.globalAlpha = 1; g.fillText((db > 0 ? "+" : "") + db, L - 4, yy + 3); }
+    g.beginPath(); for (let i = 0; i < freqs.length; i++){ const px = x(freqs[i]), py = y(total[i]); if (i) g.lineTo(px, py); else g.moveTo(px, py); }
+    g.strokeStyle = eq.on ? tint : lab; g.lineWidth = 2.2; g.lineJoin = "round"; g.stroke();
+    g.lineTo(x(20000), y(0)); g.lineTo(x(20), y(0)); g.closePath(); g.globalAlpha = .14; g.fillStyle = eq.on ? tint : lab; g.fill(); g.globalAlpha = 1;
+    // too loud: the sum goes above 0 dB and may crackle
+    const w = $("eqWarn"); w.replaceChildren();
+    if (peak > 0.5){
+      const span2 = document.createElement("span"); span2.textContent = "Chỗ cao nhất đang +" + peak.toFixed(1) + " dB, có thể bị rè.";
+      const fix = document.createElement("button"); fix.type = "button"; fix.textContent = "Tự hạ Preamp";
+      fix.addEventListener("click", () => { const P = eqProf(); P.preamp = Math.max(-24, Math.round(((P.preamp || 0) - peak) * 2) / 2 - 0.5); eqSave(); eqFill(); eqLive(-1); });
+      w.append(span2, fix);
+    }
+  }
+  const fToPos = f => Math.round(Math.log(f / 20) / Math.log(1000) * 1000), posToF = v => Math.round(20 * Math.pow(1000, v / 1000));
+  const qToPos = q => Math.round(Math.log(q / 0.1) / Math.log(100) * 1000), posToQ = v => Math.round(0.1 * Math.pow(100, v / 1000) * 100) / 100;
+  const dbText = v => (v > 0 ? "+" : "") + (Math.round(v * 10) / 10) + " dB";
+  function eqFill(){ // draw the whole sheet from the current profile
+    const P = eqProf();
+    $("eqOn").checked = !!eq.on; $("eqOnText").textContent = eq.on ? "Bật" : "Tắt";
+    const sel = $("eqProfile"); sel.replaceChildren();
+    eq.profiles.forEach((x, i) => { const o = document.createElement("option"); o.value = i; o.textContent = x.name || "Profile " + (i + 1); sel.append(o); });
+    sel.value = String(eq.cur);
+    $("eqName").value = P.name || "";
+    $("eqDel").textContent = "Xoá"; $("eqDel").disabled = eq.profiles.length < 2;
+    $("eqPre").value = P.preamp || 0; $("eqPreVal").textContent = dbText(P.preamp || 0);
+    const box = $("eqBands"); box.replaceChildren();
+    P.bands.forEach((b, i) => box.append(bandRow(b, i)));
+    $("eqAdd").hidden = P.bands.length >= 10;
+    eqDraw();
+    $("eqBtn").setAttribute("aria-pressed", eq.on ? "true" : "false");
+  }
+  function ctlRow(label, input, out){ const r = document.createElement("div"); r.className = "ctl"; const l = document.createElement("span"); l.textContent = label; r.append(l, input, out); return r; }
+  function rangeEl(min, max, step, value, aria){ const r = document.createElement("input"); r.type = "range"; r.min = min; r.max = max; r.step = step; r.value = value; r.setAttribute("aria-label", aria); return r; }
+  function bandRow(b, i){
+    const row = document.createElement("div"); row.className = "band" + (b.off ? " off" : "");
+    const top = document.createElement("div"); top.className = "band-top";
+    const num = document.createElement("span"); num.className = "b-num"; num.textContent = i + 1;
+    const type = document.createElement("select"); type.setAttribute("aria-label", "Loại lọc dải " + (i + 1));
+    for (const [v, t] of EQ_TYPES){ const o = document.createElement("option"); o.value = v; o.textContent = t; type.append(o); }
+    type.value = b.type;
+    const sw = document.createElement("label"); sw.className = "switch"; const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !b.off; cb.setAttribute("aria-label", "Bật dải " + (i + 1)); sw.append(cb, document.createElement("span"));
+    const del = document.createElement("button"); del.type = "button"; del.className = "b-del"; del.textContent = "×"; del.setAttribute("aria-label", "Xoá dải " + (i + 1));
+    top.append(num, type, sw, del);
+    // frequency: slider (log) + exact number
+    const fr = rangeEl(0, 1000, 1, fToPos(b.f), "Tần số dải " + (i + 1));
+    const fn = document.createElement("input"); fn.type = "number"; fn.min = 20; fn.max = 20000; fn.value = b.f; fn.inputMode = "numeric"; fn.setAttribute("aria-label", "Tần số (Hz) dải " + (i + 1));
+    const gr = rangeEl(-15, 15, 0.5, b.g || 0, "Gain dải " + (i + 1)), go = document.createElement("output"); go.textContent = dbText(b.g || 0);
+    const qr = rangeEl(0, 1000, 1, qToPos(b.q || 1), "Q dải " + (i + 1)), qo = document.createElement("output"); qo.textContent = (b.q || 1).toFixed(2);
+    const fRow = ctlRow("Tần số", fr, fn), gRow = ctlRow("Gain", gr, go), qRow = ctlRow("Q", qr, qo);
+    const showRows = () => { gRow.hidden = !!NO_GAIN[b.type]; qRow.hidden = !!NO_Q[b.type]; };
+    showRows();
+    const changed = (live) => { eqSave(); eqDraw(); if (live) eqLive(i); else eqWire(); };
+    type.addEventListener("change", () => { b.type = type.value; if (b.type === "lowpass" || b.type === "highpass") b.q = 0.71; showRows(); changed(false); });
+    cb.addEventListener("change", () => { b.off = !cb.checked; row.classList.toggle("off", !!b.off); changed(false); });
+    del.addEventListener("click", () => { eqProf().bands.splice(i, 1); eqSave(); eqWire(); eqFill(); });
+    fr.addEventListener("input", () => { b.f = posToF(fr.value); fn.value = b.f; changed(true); });
+    fn.addEventListener("change", () => { b.f = Math.max(20, Math.min(20000, Math.round(Number(fn.value) || 1000))); fn.value = b.f; fr.value = fToPos(b.f); changed(true); });
+    gr.addEventListener("input", () => { b.g = Number(gr.value); go.textContent = dbText(b.g); changed(true); });
+    qr.addEventListener("input", () => { b.q = posToQ(qr.value); qo.textContent = b.q.toFixed(2); changed(true); });
+    row.append(top, fRow, gRow, qRow);
+    return row;
+  }
+  function eqOpen(){ $("eqIos").hidden = !isIOS; $("eqSheet").hidden = false; eqFill(); requestAnimationFrame(eqDraw); }
+  function eqClose(){ $("eqSheet").hidden = true; }
+  $("eqBtn").addEventListener("click", eqOpen);
+  $("eqDone").addEventListener("click", eqClose);
+  $("eqSheet").addEventListener("click", e => { if (e.target === $("eqSheet")) eqClose(); });
+  $("eqOn").addEventListener("change", () => {
+    eq.on = $("eqOn").checked;
+    if (eq.on && !eqGraph()){ eq.on = false; $("eqWarn").textContent = "Trình duyệt này không hỗ trợ EQ."; }
+    eqSave(); eqWire(); eqFill();
+  });
+  $("eqProfile").addEventListener("change", () => { eq.cur = Number($("eqProfile").value) || 0; eqSave(); eqWire(); eqFill(); });
+  $("eqName").addEventListener("input", () => { eqProf().name = $("eqName").value; eqSave(); const o = $("eqProfile").options[eq.cur]; if (o) o.textContent = eqProf().name || "Profile " + (eq.cur + 1); });
+  $("eqNew").addEventListener("click", () => {
+    const copy = JSON.parse(JSON.stringify(eqProf())); let n = 1;
+    while (eq.profiles.some(x => x.name === "Profile của tui " + n)) n++;
+    copy.name = "Profile của tui " + n;
+    eq.profiles.push(copy); eq.cur = eq.profiles.length - 1; eqSave(); eqWire(); eqFill();
+    $("eqName").focus(); $("eqName").select();
+  });
+  $("eqDel").addEventListener("click", () => {
+    const b = $("eqDel");
+    if (eq.profiles.length < 2) return;
+    if (b.textContent !== "Chắc chưa?"){ b.textContent = "Chắc chưa?"; clearTimeout(b.t); b.t = setTimeout(() => { b.textContent = "Xoá"; }, 3000); return; }
+    eq.profiles.splice(eq.cur, 1); eq.cur = Math.max(0, eq.cur - 1); eqSave(); eqWire(); eqFill();
+  });
+  $("eqPre").addEventListener("input", () => { const P = eqProf(); P.preamp = Number($("eqPre").value); $("eqPreVal").textContent = dbText(P.preamp); eqSave(); eqDraw(); eqLive(-1); });
+  $("eqAdd").addEventListener("click", () => { const P = eqProf(); if (P.bands.length >= 10) return; P.bands.push({ type: "peaking", f: 1000, g: 0, q: 1 }); eqSave(); eqWire(); eqFill(); });
+  window.addEventListener("resize", () => { if (!$("eqSheet").hidden) eqDraw(); });
+  $("eqBtn").setAttribute("aria-pressed", eq.on ? "true" : "false");
+  // EQ was left on: the sound path is built on the first tap that plays (browsers only allow it then)
+  function eqOnTap(){ if (eq.on && !eqAudio.ctx){ if (eqGraph()) eqWire(); } else if (eqAudio.ctx && eqAudio.ctx.state !== "running") eqAudio.ctx.resume().catch(() => {}); }
 
   /* ---------- "Chi tiết": what happened, plus a live check, to screenshot and send ---------- */
   function diagText(extra){
