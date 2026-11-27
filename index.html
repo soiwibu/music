@@ -126,7 +126,7 @@ body.nav-solid::before{background-color:var(--material);-webkit-backdrop-filter:
 .tracks .group:first-child{padding-top:8px}
 .row{width:100%;display:grid;grid-template-columns:48px 1fr auto;gap:12px;align-items:center;text-align:left;padding:8px 16px;position:relative;min-height:64px}
 .row::after{content:"";position:absolute;left:76px;right:0;bottom:0;height:.5px;background:var(--sep)}
-.tracks li:last-child .row::after,.tracks li:has(+ .group) .row::after{display:none}
+.tracks li:last-child .row::after,.tracks li.gend .row::after{display:none}
 .row:active{background:var(--press)}
 .thumb{width:48px;height:48px;border-radius:6px;display:grid;place-items:center;position:relative;overflow:hidden;box-shadow:0 0 0 .5px var(--sep)}
 .thumb b{font-family:var(--font-display);font-weight:700;font-size:18px;color:rgba(255,255,255,.95)}
@@ -135,10 +135,10 @@ body.nav-solid::before{background-color:var(--material);-webkit-backdrop-filter:
 .art-bg{position:absolute;inset:-15%;width:130%;height:130%;object-fit:cover;filter:blur(16px) saturate(1.2) brightness(.7)}
 .thumb .art-bg{filter:blur(4px) saturate(1.2) brightness(.7)}
 .eq{position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;gap:3px;padding:13px 0}
-.eq i{width:3px;background:#fff;border-radius:2px;height:30%;animation:eq .9s ease-in-out infinite}
+.eq i{width:3px;background:#fff;border-radius:2px;height:90%;transform-origin:50% 100%;transform:scaleY(.33);animation:eq .9s ease-in-out infinite;will-change:transform}
 .eq i:nth-child(2){animation-delay:.2s}.eq i:nth-child(3){animation-delay:.4s}
-.eq.still i{animation:none;height:35%}
-@keyframes eq{0%,100%{height:25%}50%{height:90%}}
+.eq.still i{animation:none;transform:scaleY(.39);will-change:auto}
+@keyframes eq{0%,100%{transform:scaleY(.28)}50%{transform:scaleY(1)}}
 .rt{min-width:0}
 .rt .t{display:block;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rt .s{display:block;color:var(--label2);font-size:15px;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -155,10 +155,11 @@ body.nav-solid::before{background-color:var(--material);-webkit-backdrop-filter:
 .tip{color:var(--label3);font-size:13px;margin:4px 4px 0;text-align:center}
 
 /* ---------- Tab bar (bottom) and the pages it shows ---------- */
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:31;display:grid;grid-template-columns:repeat(5,1fr);
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:31;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;
   height:calc(var(--tab-h) + env(safe-area-inset-bottom,0px));padding:0 max(4px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(4px,env(safe-area-inset-left,0px));
   background:var(--material);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--sep)}
 @media (min-width:900px){.tabbar{grid-template-columns:repeat(5,104px);justify-content:center}}
+.tab[hidden]{display:none} /* Discover is hidden for now (the user asked, 27/11) */
 .tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--label2);font-size:10px;font-weight:600;letter-spacing:.01em}
 .tab svg{width:25px;height:25px;fill:currentColor;transition:transform .15s ease}
 .tab:active svg{transform:scale(.86)}
@@ -194,6 +195,7 @@ body.sheet-open .tabbar{visibility:hidden}
 .mini-in{position:relative;display:grid;grid-template-columns:44px 1fr auto auto;gap:12px;align-items:center;height:var(--mini-h);padding:0 8px 0 10px;border-radius:16px;overflow:hidden;
   background:var(--material);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);
   box-shadow:0 8px 28px rgba(0,0,0,.18),0 0 0 .5px var(--sep);transition:transform .25s ease}
+.mini-in.dragging{transition:none}
 .mini .thumb{width:44px;height:44px}
 .mini-open{position:absolute;inset:0;z-index:0}
 .mini-in > *:not(.mini-open){position:relative;z-index:1}
@@ -465,7 +467,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
 .now .tool-n{background:var(--acc);color:var(--acc-ink)}
 .vol svg{width:18px;height:18px;fill:currentColor;flex:none}
 @media (hover:hover) and (pointer:fine){.vol{display:flex}}
-@media (prefers-reduced-motion:reduce){.now-bg,.now .c.play{transition:none}.eq i{animation:none;height:50%}.cover,.now,.mini-in,.navbar{transition:none}.pg.in,.pg.back{animation:none}.pop-btn.busy svg{animation:none}}
+@media (prefers-reduced-motion:reduce){.now-bg,.now .c.play{transition:none}.eq i{animation:none;transform:scaleY(.56)}.cover,.now,.mini-in,.navbar{transition:none}.pg.in,.pg.back{animation:none}.pop-btn.busy svg{animation:none}}
 /* Library picker in the Link tab */
 .lib-row{display:flex;align-items:center;gap:12px;margin:0 4px;font-size:15px;color:var(--label2)}
 .lib-row select{flex:1;min-width:0;height:42px;border-radius:10px;border:none;background:var(--fill);color:var(--label);font:inherit;font-size:16px;font-weight:600;padding:0 12px}
@@ -681,7 +683,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
 </div>
 
 <nav class="tabbar" id="tabbar" aria-label="Các trang">
-  <button class="tab" data-tab="discover" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2l1.9 6.1L18 10l-6.1 1.9L10 18l-1.9-6.1L2 10l6.1-1.9zm8.5 10l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/></svg><span>Discover</span></button>
+  <button class="tab" data-tab="discover" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2l1.9 6.1L18 10l-6.1 1.9L10 18l-1.9-6.1L2 10l6.1-1.9zm8.5 10l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/></svg><span>Discover</span></button>
   <button class="tab on" data-tab="song" type="button" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg><span>Song</span></button>
   <button class="tab" data-tab="artist" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/></svg><span>Artist</span></button>
   <button class="tab" data-tab="peq" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h2V6H7v12zm4 4h2V2h-2v20zm-8-8h2v-4H3v4zm12 4h2V6h-2v12zm4-8v4h2v-4h-2z"/></svg><span>PEQ</span></button>
@@ -913,7 +915,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  const APP_VERSION = "27/11 #22";
+  const APP_VERSION = "27/11 #23";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
@@ -1799,7 +1801,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     if (cover){
       if (!img){
         img = document.createElement("img"); img.alt = ""; img.className = "art-img"; img.decoding = "async";
-        if (box.closest(".tracks, .artists")) img.loading = "lazy";
+        // (pictures in lists load right away on purpose: covers are shared per album, and lazy ones popped in while scrolling)
         img.addEventListener("load", () => { img.classList.remove("bad"); if (img._ini) img._ini.hidden = true; fitArt(box, img); });
         img.addEventListener("error", () => {
           if (!img.getAttribute("src")) return;
@@ -1860,6 +1862,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       setArt(r.th, t, r.ini, 144);
     }
   }
+  let renderJob = 0;
   function render(){
     groupInfo = null;
     const q = $("q").value.trim().toLowerCase();
@@ -1867,27 +1870,44 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     const n = libN();
     $("count").textContent = n ? (q ? view.length + " / " + n + " bài" : n + " bài") : "";
     if (!n) return;
-    const box = $("libBox"); box.replaceChildren();
-    if (!view.length){ showEmpty("Không có bài nào khớp", "Thử gõ chữ khác xem."); $("count").textContent = "0 / " + n + " bài"; return; }
+    const box = $("libBox"), my = ++renderJob;
+    // keep the page as tall as before until every row is back, so the scroll position does not jump
+    box.style.minHeight = window.scrollY > 0 && box.offsetHeight ? box.offsetHeight + "px" : "";
+    box.replaceChildren();
+    if (!view.length){ box.style.minHeight = ""; showEmpty("Không có bài nào khớp", "Thử gõ chữ khác xem."); $("count").textContent = "0 / " + n + " bài"; return; }
     const ul = document.createElement("ul"); ul.className = "tracks";
     rowEls = new Map();
     if (rowSeen) rowSeen.disconnect();
     for (const h of fmtWait.values()) clearTimeout(h);
     fmtWait.clear(); fmtFront = [];
     const hasGroups = tracks.some((t, i) => i < n && t.group);
-    let lastGroup = null;
-    const playing = !audio.paused;
-    for (const ti of view){
-      const t = tracks[ti];
-      if (hasGroups && t.group !== lastGroup){
-        const g = document.createElement("li"); g.className = "group"; g.textContent = t.group ? t.group.split(" / ").pop() : "Thư mục chính";
-        ul.append(g); lastGroup = t.group;
+    let lastGroup = null, k = 0, lastLi = null;
+    const playing = !audio.paused, list = view;
+    const add = (lim, into) => {
+      const end = Math.min(list.length, k + lim);
+      for (; k < end; k++){
+        const ti = list[k], t = tracks[ti];
+        if (!t) continue;
+        if (hasGroups && t.group !== lastGroup){
+          if (lastLi) lastLi.classList.add("gend");
+          const g = document.createElement("li"); g.className = "group"; g.textContent = t.group ? t.group.split(" / ").pop() : "Thư mục chính";
+          into.append(g); lastGroup = t.group;
+        }
+        const { li, r } = makeRow(ti, playing, null);
+        rowEls.set(ti, r);
+        into.append(li); lastLi = li;
       }
-      const { li, r } = makeRow(ti, playing, null);
-      rowEls.set(ti, r);
-      ul.append(li);
-    }
+    };
+    add(40, ul);
     box.append(ul);
+    if (k >= list.length){ box.style.minHeight = ""; return; }
+    const more = () => {
+      if (my !== renderJob || !ul.isConnected) return;
+      const frag = document.createDocumentFragment();
+      add(150, frag); ul.append(frag);
+      if (k < list.length) setTimeout(more, 0); else box.style.minHeight = "";
+    };
+    requestAnimationFrame(() => setTimeout(more, 0));
   }
   function makeRow(ti, playing, onTap){
       const t = tracks[ti];
@@ -1945,12 +1965,13 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     if (tracks[cur] === t) showFmt(t);
   }
 
-  // Player: "FLAC 16-bit 44.1kHz", "OPUS 160kbps 48kHz", "MP3 320kbps"
+  // Player: "FLAC 16-bit 44.1kHz", "OPUS", "MP3 320kbps"
   const khz = r => (r % 1000 ? (r / 1000).toFixed(1) : String(r / 1000)) + "kHz";
   function fmtInfo(t){
     const f = (t.meta && t.meta.fmt) || {};
     const name = ({ flac: "FLAC", opus: "OPUS", vorbis: "OGG VORBIS", mp3: "MP3", aac: "AAC", alac: "ALAC", wav: "WAV", aiff: "AIFF" })[f.codec] || (f.codec || t.ext || "").toUpperCase();
     if (!name) return null;
+    if (name === "OPUS") return { text: name }; // Opus: just the name (the user asked, 27/11)
     const parts = [name];
     if (f.lossless){ if (f.bits) parts.push(f.bits + "-bit"); if (f.rate) parts.push(khz(f.rate)); }
     else {
@@ -2582,6 +2603,8 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     const fast = artistFast && items.length > 32, my = ++artistPageToken;
     artistFast = false;
     for (const x of (fast ? items.slice(0, 26) : items)) ul.append(make(x));
+    const ends = () => { for (const g of ul.querySelectorAll("li.group")){ const p = g.previousElementSibling; if (p) p.classList.add("gend"); } };
+    ends();
     $("artistSongs").replaceChildren(ul);
     if (fast){
       let done = false;
@@ -2589,7 +2612,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
         if (done) return; done = true; window.removeEventListener("scroll", finish);
         if (my !== artistPageToken || !ul.isConnected) return;
         const frag = document.createDocumentFragment(); for (const x of items.slice(26)) frag.append(make(x));
-        ul.append(frag); markCurrent();
+        ul.append(frag); ends(); markCurrent();
       };
       setTimeout(finish, 380); window.addEventListener("scroll", finish, { passive: true });
     }
@@ -2884,11 +2907,18 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     } catch(e){}
     return { freqs, total };
   }
+  // The curve is redrawn at most once a frame while a slider moves; the canvas keeps its size and the colours are read once
+  // (resizing a 3x canvas and re-reading the page's styles on every move made the sliders stutter).
+  let eqCols = null, eqDrawRaf = 0;
+  const eqDrawSoon = () => { if (!eqDrawRaf) eqDrawRaf = requestAnimationFrame(() => { eqDrawRaf = 0; eqDraw(); }); };
+  if (window.matchMedia) try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { eqCols = null; }); } catch(e){}
   function eqDraw(){
     const cv = $("eqCurve"), W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
-    const dpr = window.devicePixelRatio || 1; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const dpr = window.devicePixelRatio || 1, cw = Math.round(W * dpr), ch = Math.round(H * dpr);
+    if (cv.width !== cw || cv.height !== ch){ cv.width = cw; cv.height = ch; }
     const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-    const css = getComputedStyle(document.documentElement), sep = css.getPropertyValue("--sep").trim() || "#ccc", lab = css.getPropertyValue("--label2").trim() || "#888", tint = css.getPropertyValue("--tint").trim() || "#f60";
+    if (!eqCols){ const css = getComputedStyle(document.documentElement); eqCols = { sep: css.getPropertyValue("--sep").trim() || "#ccc", lab: css.getPropertyValue("--label2").trim() || "#888", tint: css.getPropertyValue("--tint").trim() || "#f60" }; }
+    const { sep, lab, tint } = eqCols;
     const { freqs, total } = eqResponse(200);
     const peak = Math.max(...total), low = Math.min(...total), span = Math.max(12, Math.ceil(Math.max(Math.abs(peak), Math.abs(low)) / 3) * 3 + 3);
     const L = 30, R = 8, T = 8, B = 18, x = f => L + Math.log10(f / 20) / 3 * (W - L - R), y = db => T + (span - db) / (2 * span) * (H - T - B);
@@ -2913,7 +2943,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   const fToPos = f => Math.round(Math.log(f / 10) / Math.log(2000) * 1000), posToF = v => Math.round(10 * Math.pow(2000, v / 1000));
   const qToPos = q => Math.round(Math.log(q / 0.1) / Math.log(100) * 1000), posToQ = v => Math.round(0.1 * Math.pow(100, v / 1000) * 100) / 100;
   const dbText = v => (v > 0 ? "+" : "") + (Math.round(v * 10) / 10) + " dB";
-  function eqFill(){ // draw the whole sheet from the current profile
+  function eqFill(noDraw){ // draw the whole sheet from the current profile
     const P = eqProf();
     $("eqOn").checked = !!eq.on; $("eqOnText").textContent = eq.on ? "Bật" : "Tắt";
     const sel = $("eqProfile"); sel.replaceChildren();
@@ -2925,7 +2955,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     const box = $("eqBands"); box.replaceChildren();
     P.bands.forEach((b, i) => box.append(bandRow(b, i)));
     $("eqAdd").hidden = P.bands.length >= EQ_MAX;
-    eqDraw();
+    if (!noDraw) eqDraw();
     $("eqBtn").setAttribute("aria-pressed", eq.on ? "true" : "false");
   }
   function ctlRow(label, input, out){ const r = document.createElement("div"); r.className = "ctl"; const l = document.createElement("span"); l.textContent = label; r.append(l, input, out); return r; }
@@ -2948,7 +2978,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     const fRow = ctlRow("Tần số", fr, fn), gRow = ctlRow("Gain", gr, go), qRow = ctlRow("Q", qr, qo);
     const showRows = () => { gRow.hidden = !!NO_GAIN[b.type]; qRow.hidden = !!NO_Q[b.type]; };
     showRows();
-    const changed = (live) => { eqSave(); eqDraw(); if (live) eqLive(i); else eqWire(); };
+    const changed = (live) => { eqSave(); eqDrawSoon(); if (live) eqLive(i); else eqWire(); };
     type.addEventListener("change", () => { b.type = type.value; if (b.type === "lowpass" || b.type === "highpass") b.q = 0.71; showRows(); changed(false); });
     cb.addEventListener("change", () => { b.off = !cb.checked; row.classList.toggle("off", !!b.off); changed(false); });
     del.addEventListener("click", () => { eqProf().bands.splice(i, 1); eqSave(); eqWire(); eqFill(); });
@@ -2959,7 +2989,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     row.append(top, fRow, gRow, qRow);
     return row;
   }
-  function eqOpen(){ $("eqIos").hidden = !isIOS; $("eqSheet").hidden = false; eqFill(); requestAnimationFrame(eqDraw); }
+  function eqOpen(){ eqCols = null; $("eqIos").hidden = !isIOS; $("eqSheet").hidden = false; eqFill(true); eqDrawSoon(); }
   function eqClose(){ $("eqSheet").hidden = true; if (tab === "peq") peqFill(); }
   $("eqBtn").addEventListener("click", eqOpen);
   $("eqDone").addEventListener("click", eqClose);
@@ -2984,7 +3014,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     if (b.textContent !== "Chắc chưa?"){ b.textContent = "Chắc chưa?"; clearTimeout(b.t); b.t = setTimeout(() => { b.textContent = "Xoá"; }, 3000); return; }
     eq.profiles.splice(eq.cur, 1); eq.cur = Math.max(0, eq.cur - 1); eqSave(); eqWire(); eqFill();
   });
-  $("eqPre").addEventListener("input", () => { const P = eqProf(); P.preamp = Number($("eqPre").value); $("eqPreVal").textContent = dbText(P.preamp); eqSave(); eqDraw(); eqLive(-1); });
+  $("eqPre").addEventListener("input", () => { const P = eqProf(); P.preamp = Number($("eqPre").value); $("eqPreVal").textContent = dbText(P.preamp); eqSave(); eqDrawSoon(); eqLive(-1); });
   $("eqAdd").addEventListener("click", () => { const P = eqProf(); if (P.bands.length >= EQ_MAX) return; P.bands.push({ type: "peaking", f: 1000, g: 0, q: 1 }); eqSave(); eqWire(); eqFill(); });
   window.addEventListener("resize", () => { if (!$("eqSheet").hidden) eqDraw(); });
   $("eqBtn").setAttribute("aria-pressed", eq.on ? "true" : "false");
@@ -3831,7 +3861,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       // an Opus song gets made ready in the helper, so Play starts right away
       if (wantsWebm(tracks[li]) && swOn() && !swBroken){ const t = tracks[li]; setTimeout(() => { if (cur >= 0 && tracks[cur] === t && !audio.src){ warmed = t.id; fetch(streamUrl(t, noCaf ? "webm" : "caf"), { headers: { Range: "bytes=0-0" } }).then(r => r.body && r.body.cancel && r.body.cancel()).catch(() => {}); } }, 1500); }
     }
-    if (resume && resume.tab && resume.tab !== "song" && resume.tab !== "link" && TAB_PAGE[resume.tab]){
+    if (resume && resume.tab && resume.tab !== "song" && resume.tab !== "link" && resume.tab !== "discover" && TAB_PAGE[resume.tab]){
       showTab(resume.tab);
       if (resume.tab === "artist" && resume.artist){ if (artistsDirty) buildArtists(); if (artistMap.has(resume.artist)) openArtist(resume.artist); }
     }
@@ -3867,14 +3897,16 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     if (!now.classList.contains("open") || now.scrollTop > 0 || e.target.closest("input")) return;
     y0 = e.touches[0].clientY; dy = 0; t0 = Date.now();
   }, { passive: true });
+  let nowRaf = 0;
   now.addEventListener("touchmove", e => {
     if (y0 === null) return;
     dy = Math.max(0, e.touches[0].clientY - y0);
-    if (dy > 4){ now.classList.add("dragging"); now.style.transform = "translateY(" + dy + "px)"; }
+    if (dy > 4 && !nowRaf) nowRaf = requestAnimationFrame(() => { nowRaf = 0; if (y0 === null) return; now.classList.add("dragging"); now.style.transform = "translateY(" + dy + "px)"; });
   }, { passive: true });
   now.addEventListener("touchend", () => {
     if (y0 === null) return;
     const fast = dy / Math.max(1, Date.now() - t0) > 0.6;
+    if (nowRaf){ cancelAnimationFrame(nowRaf); nowRaf = 0; }
     now.classList.remove("dragging"); now.style.transform = "";
     if (dy > 140 || (fast && dy > 40)) $("closeNow").click();
     y0 = null;
@@ -3883,10 +3915,15 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   // swipe the mini player left / right for next / previous song
   const mi = $("miniIn");
   let x0 = null, dx = 0;
+  let miRaf = 0;
   mi.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; dx = 0; }, { passive: true });
-  mi.addEventListener("touchmove", e => { if (x0 === null) return; dx = e.touches[0].clientX - x0; if (Math.abs(dx) > 8) mi.style.transform = "translateX(" + dx * 0.4 + "px)"; }, { passive: true });
+  mi.addEventListener("touchmove", e => {
+    if (x0 === null) return; dx = e.touches[0].clientX - x0;
+    if (Math.abs(dx) > 8 && !miRaf) miRaf = requestAnimationFrame(() => { miRaf = 0; if (x0 === null) return; mi.classList.add("dragging"); mi.style.transform = "translateX(" + dx * 0.4 + "px)"; });
+  }, { passive: true });
   mi.addEventListener("touchend", () => {
-    mi.style.transform = "";
+    if (miRaf){ cancelAnimationFrame(miRaf); miRaf = 0; }
+    mi.classList.remove("dragging"); mi.style.transform = "";
     if (x0 !== null && Math.abs(dx) > 70){ (dx < 0 ? document.querySelector(".mini .js-next") : $("prev")).click(); }
     x0 = null;
   });
