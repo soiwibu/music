@@ -256,6 +256,36 @@ body.sheet-open{overflow:hidden}
 .eqs input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--fill2)}
 .eqs input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:none;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .eq-note{margin:0;font-size:12px;color:var(--label2);line-height:1.45}
+.tool{position:relative}
+.tool-n{position:absolute;top:0;right:4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--ink);color:#000;font-size:11px;font-weight:700;font-style:normal;line-height:18px;text-align:center}
+.row{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.q-h{margin:6px 4px 0;font-size:13px;font-weight:600;color:var(--label2);text-transform:uppercase;letter-spacing:.03em}
+.q-h-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.q-clear{color:var(--tint);font-size:15px;font-weight:500;padding:4px 4px 0}
+.q-list{list-style:none;margin:0;padding:0;background:var(--card);border-radius:12px;overflow:hidden}
+.q-list:empty{display:none}
+.q-list li{display:flex;align-items:center;position:relative}
+.q-list li + li::before{content:"";position:absolute;left:62px;right:0;top:0;height:.5px;background:var(--sep)}
+.q-row{flex:1;min-width:0;display:grid;grid-template-columns:40px 1fr;gap:10px;align-items:center;text-align:left;padding:6px 12px;min-height:54px}
+.q-row:active{background:var(--press)}
+.q-row .thumb{width:40px;height:40px;border-radius:5px}
+.q-row .thumb b{font-size:15px}
+.q-row .t{font-size:16px}
+.q-row .s{font-size:13px}
+.q-row.cur .t{color:var(--tint);font-weight:600}
+.q-x{width:40px;height:40px;margin-right:6px;border-radius:50%;color:var(--label2);font-size:22px;line-height:1;flex:none}
+.q-x:active{background:var(--press)}
+.q-empty{margin:0;padding:12px 14px;border-radius:12px;background:var(--card);color:var(--label2);font-size:14px;line-height:1.4}
+.act{padding:8px 12px 12px}
+.act-song{display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:center;padding:8px 4px 12px}
+.act-btn{display:flex;align-items:center;gap:12px;height:52px;padding:0 16px;border-radius:12px;background:var(--card);color:var(--label);font-size:17px;margin-top:8px;text-align:left}
+.act-btn svg{width:22px;height:22px;fill:var(--tint);flex:none}
+.act-btn:active{background:var(--fill2)}
+.act-btn.cancel{justify-content:center;color:var(--tint);font-weight:600;margin-top:12px}
+.toast{position:fixed;left:50%;bottom:calc(var(--mini-h) + env(safe-area-inset-bottom,0px) + 28px);z-index:90;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:999px;
+  background:rgba(28,28,30,.92);color:#fff;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  opacity:0;transform:translate(-50%,10px);pointer-events:none;transition:opacity .2s,transform .2s}
+.toast.show{opacity:1;transform:translate(-50%,0)}
 .diag-link{align-self:center;color:var(--ink2);font-size:13px;text-decoration:underline;padding:4px 10px;margin-top:-14px}
 .note{color:var(--danger);font-size:13px;line-height:1.35;margin:6px 0 0}
 .diag{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px}
@@ -361,6 +391,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       </div>
       <div class="tools" role="toolbar" aria-label="Công cụ">
         <button class="tool" id="eqBtn" type="button" aria-label="EQ: chỉnh âm" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg><span>EQ</span></button>
+        <button class="tool" id="qBtn" type="button" aria-label="Hàng chờ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/></svg><span>Hàng chờ</span><i class="tool-n" id="qCount" hidden></i></button>
       </div>
       <p class="status" id="npState" aria-live="polite"></p>
       <button class="diag-link" id="npDiag" type="button" hidden>Chi tiết</button>
@@ -403,6 +434,35 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     </div>
   </div>
 </div>
+
+<div class="sheet2" id="qSheet" role="dialog" aria-modal="true" aria-labelledby="qTitle" hidden>
+  <div class="sheet2-card">
+    <header class="sheet2-head">
+      <h2 id="qTitle">Hàng chờ</h2>
+      <button class="sheet2-done" id="qDone" type="button">Xong</button>
+    </header>
+    <div class="sheet2-body qs" id="qBody">
+      <h3 class="q-h" id="qNowH">Đang phát</h3>
+      <ul class="q-list" id="qNow"></ul>
+      <div class="q-h-row"><h3 class="q-h">Phát tiếp</h3><button class="q-clear" id="qClear" type="button">Xoá hết</button></div>
+      <ul class="q-list" id="qMine"></ul>
+      <p class="q-empty" id="qEmpty">Chưa chọn bài nào. Nhấn giữ một bài trong danh sách (máy tính: bấm chuột phải) rồi chọn “Phát tiếp theo” hoặc “Thêm vào hàng chờ”.</p>
+      <h3 class="q-h" id="qAutoH">Tiếp theo trong danh sách</h3>
+      <ul class="q-list" id="qAuto"></ul>
+    </div>
+  </div>
+</div>
+
+<div class="sheet2" id="actSheet" role="dialog" aria-modal="true" aria-labelledby="actTitle" hidden>
+  <div class="sheet2-card act">
+    <div class="act-song"><span class="thumb" id="actThumb"><b id="actIni"></b></span><span class="rt"><span class="t" id="actTitle"></span><span class="s" id="actSub"></span></span></div>
+    <button class="act-btn" id="actNext" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v2H4zm0 4h11v2H4zm0 4h7v2H4zm13-4v4h-4v2h4v4h2v-4h4v-2h-4v-4z"/></svg>Phát tiếp theo</button>
+    <button class="act-btn" id="actLast" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/></svg>Thêm vào cuối hàng chờ</button>
+    <button class="act-btn cancel" id="actCancel" type="button">Huỷ</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <div class="diag" id="diag" role="dialog" aria-modal="true" aria-labelledby="diagTitle" hidden>
   <div class="diag-card">
@@ -463,7 +523,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  const APP_VERSION = "27/11 #6";
+  const APP_VERSION = "27/11 #7";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
@@ -1429,19 +1489,16 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     return new URL("stream/" + t.id + "?" + qs.toString(), location.href).href;
   }
 
+  // The song after (dir 1) or before (dir -1) the current one, in list order or in the shuffle order
   function nextIndex(dir){
     if (!view.length) return -1;
-    if (shuffle && dir > 0){
-      if (view.length === 1) return view[0];
-      let r; do { r = view[Math.floor(Math.random()*view.length)]; } while (r === cur);
-      return r;
-    }
-    let k = view.indexOf(cur);
-    if (k < 0) return view[0];
+    const list = shuffle ? shuffleOrder() : view;
+    let k = list.indexOf(cur);
+    if (k < 0) return list[0];
     k += dir;
-    if (k >= view.length) return repeat ? view[0] : -1;
-    if (k < 0) return view[view.length-1];
-    return view[k];
+    if (k >= list.length) return repeat ? list[0] : -1;
+    if (k < 0) return list[list.length - 1];
+    return list[k];
   }
 
   let playToken = 0, attempt = null;
@@ -1565,9 +1622,10 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     });
   }
 
-  async function playIndex(i){
+  async function playIndex(i, back){
     if (i < 0 || !tracks[i]) return;
     eqOnTap();
+    if (!back && cur >= 0 && cur !== i && tracks[cur]){ played.push(tracks[cur].id); if (played.length > 200) played.shift(); }
     cur = i; const t = tracks[i]; const my = ++playToken;
     showNow(t);
     setState("Đang tải…");
@@ -1587,6 +1645,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     }
     store.set("last", { folder: folder && folder.id, id: t.id });
     render();
+    if (!$("qSheet").hidden) qRender();
     if (!t.meta) queueMeta(i); else upgradeFmt(t);
     attempt = { t, i, my, plan: planFor(t), step: 0 };
     logp("Bấm phát. Trợ lý: " + (swOn() ? "đang chạy" : "không có") + ". Cách sẽ thử: " + attempt.plan.join(" > "));
@@ -1618,18 +1677,23 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
 
   function togglePlay(){
     eqOnTap();
-    if (cur < 0 || !audio.src){ const s = cur >= 0 ? cur : (shuffle ? nextIndex(1) : view[0]); if (s !== undefined && s >= 0) playIndex(s); return; }
+    if (cur < 0 || !audio.src){ const s = cur >= 0 ? cur : takeNext(); if (s !== undefined && s >= 0) playIndex(s); return; }
     if (audio.paused) audio.play().catch(()=>{}); else audio.pause();
   }
-  function goNext(){ const n = nextIndex(1); playIndex(n >= 0 ? n : view[0]); }
-  function goPrev(){ if (audio.currentTime > 4){ audio.currentTime = 0; return; } playIndex(nextIndex(-1)); }
+  function goNext(){ const n = takeNext(); playIndex(n >= 0 ? n : (shuffle ? shuffleOrder()[0] : view[0])); }
+  // Back: restart the song if it has played a while, else the song played before it
+  function goPrev(){
+    if (audio.currentTime > 4){ audio.currentTime = 0; return; }
+    while (played.length){ const i = idxOf(played.pop()); if (i >= 0 && i !== cur){ playIndex(i, true); return; } }
+    playIndex(nextIndex(-1), true);
+  }
 
   $$(".js-play").forEach(b => b.addEventListener("click", togglePlay));
   $$(".js-next").forEach(b => b.addEventListener("click", goNext));
   $("prev").addEventListener("click", goPrev);
-  $("playAll").addEventListener("click", () => { if (!view.length) return; playIndex(shuffle ? view[Math.floor(Math.random()*view.length)] : view[0]); });
-  $("shuffle").addEventListener("click", () => { shuffle = !shuffle; store.set("shuffle", shuffle); syncToggles(); });
-  $("repeat").addEventListener("click", () => { repeat = !repeat; store.set("repeat", repeat); syncToggles(); });
+  $("playAll").addEventListener("click", () => { if (!view.length) return; playIndex(shuffle ? shuffleOrder(true, true)[0] : view[0]); });
+  $("shuffle").addEventListener("click", () => { shuffle = !shuffle; store.set("shuffle", shuffle); if (shuffle) shuffleOrder(true); syncToggles(); if (!$("qSheet").hidden) qRender(); });
+  $("repeat").addEventListener("click", () => { repeat = !repeat; store.set("repeat", repeat); syncToggles(); if (!$("qSheet").hidden) qRender(); });
   $("q").addEventListener("input", render);
   function sheet(on){ $("now").classList.toggle("open", on); document.body.classList.toggle("sheet-open", on); }
   $("openNow").addEventListener("click", () => sheet(true));
@@ -1654,7 +1718,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   audio.addEventListener("loadedmetadata", () => { const a = attempt; if (a && !isSilent()) clearTimeout(a.timer); });
   audio.addEventListener("waiting", () => { if (!isSilent()) setState("Đang tải…"); });
   audio.addEventListener("pause", () => { if (!isSilent()) setPlaying(false); });
-  audio.addEventListener("ended", () => { if (isSilent()) return; const n = nextIndex(1); if (n >= 0) playIndex(n); else { setPlaying(false); setState("Hết danh sách"); } });
+  audio.addEventListener("ended", () => { if (isSilent()) return; const n = takeNext(); if (n >= 0) playIndex(n); else { setPlaying(false); setState("Hết danh sách"); } });
   audio.addEventListener("error", () => {
     if (cur < 0 || isSilent()) return;
     const a = attempt, src = audio.currentSrc || audio.src;
@@ -1986,6 +2050,127 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   $("eqBtn").setAttribute("aria-pressed", eq.on ? "true" : "false");
   // EQ was left on: the sound path is built on the first tap that plays (browsers only allow it then)
   function eqOnTap(){ if (eq.on && !eqAudio.ctx){ if (eqGraph()) eqWire(); } else if (eqAudio.ctx && eqAudio.ctx.state !== "running") eqAudio.ctx.resume().catch(() => {}); }
+
+
+  /* ---------- Hàng chờ (queue): songs picked to play next come first, then the list (or the shuffle order) ---------- */
+  let upNext = (store.get("upNext", []) || []).filter(x => typeof x === "string"); // song ids, kept on this device
+  const played = []; // songs played before, for the back button
+  const idxOf = id => tracks.findIndex(t => t.id === id);
+  function queueSave(){
+    store.set("upNext", upNext);
+    const c = $("qCount"), n = upNext.length;
+    c.textContent = n > 99 ? "99+" : String(n); c.hidden = !n;
+    if (!$("qSheet").hidden) qRender();
+  }
+  function takeNext(){
+    if (!upNext.length) return nextIndex(1);
+    let i = -1;
+    while (upNext.length && i < 0) i = idxOf(upNext.shift());
+    queueSave();
+    return i >= 0 ? i : nextIndex(1);
+  }
+  // Shuffle plays every song once in a random order (so the queue can show what comes next)
+  let order = [], orderKey = "";
+  function shuffleOrder(fresh, curLast){
+    const key = (folder && folder.id) + "|" + tracks.length + "|" + $("q").value.trim().toLowerCase();
+    if (fresh || key !== orderKey || order.length !== view.length){
+      orderKey = key; order = view.slice();
+      for (let k = order.length - 1; k > 0; k--){ const j = Math.floor(Math.random() * (k + 1)); const x = order[k]; order[k] = order[j]; order[j] = x; }
+      const at = order.indexOf(cur);
+      if (at >= 0 && order.length > 1){ order.splice(at, 1); if (curLast) order.push(cur); else order.unshift(cur); }
+    }
+    return order;
+  }
+  function enqueue(i, front){
+    const t = tracks[i]; if (!t) return;
+    upNext = upNext.filter(id => id !== t.id);
+    if (front) upNext.unshift(t.id); else upNext.push(t.id);
+    queueSave();
+    toast((front ? "Phát tiếp theo: " : "Đã thêm vào hàng chờ: ") + nameOf(t));
+  }
+  let toastT = null;
+  function toast(msg){ const el = $("toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2200); }
+
+  function qRow(i, kind, pos){
+    const t = tracks[i], li = document.createElement("li");
+    const b = document.createElement("button"); b.type = "button"; b.className = "q-row" + (kind === "now" ? " cur" : "");
+    b.dataset.i = i; b.dataset.k = kind; if (pos !== undefined) b.dataset.pos = pos;
+    const th = document.createElement("span"); th.className = "thumb"; const ini = document.createElement("b"); th.append(ini); setArt(th, t, ini, 144);
+    const rt = document.createElement("span"); rt.className = "rt";
+    const tt = document.createElement("span"); tt.className = "t"; tt.textContent = nameOf(t);
+    const ss = document.createElement("span"); ss.className = "s"; ss.textContent = subOf(t);
+    rt.append(tt, ss); b.append(th, rt); li.append(b);
+    if (kind === "mine"){ const x = document.createElement("button"); x.type = "button"; x.className = "q-x"; x.dataset.pos = pos; x.textContent = "×"; x.setAttribute("aria-label", "Bỏ " + nameOf(t) + " khỏi hàng chờ"); li.append(x); }
+    return li;
+  }
+  function qRender(){
+    if (tracks.length){ const ok = upNext.filter(id => idxOf(id) >= 0); if (ok.length !== upNext.length){ upNext = ok; store.set("upNext", upNext); } }
+    const has = cur >= 0 && !!tracks[cur];
+    $("qNow").replaceChildren(...(has ? [qRow(cur, "now")] : []));
+    $("qNowH").hidden = !has;
+    $("qMine").replaceChildren(...upNext.map((id, pos) => qRow(idxOf(id), "mine", pos)));
+    $("qEmpty").hidden = !!upNext.length; $("qClear").hidden = !upNext.length;
+    const c = $("qCount"); c.textContent = upNext.length > 99 ? "99+" : String(upNext.length); c.hidden = !upNext.length;
+    // what plays after that (first 30)
+    const list = shuffle ? shuffleOrder() : view, out = [];
+    let k = list.indexOf(cur);
+    for (let n = 0; n < 30 && list.length; n++){
+      k++;
+      if (k >= list.length){ if (!repeat) break; k = 0; }
+      if (list[k] === cur) break;
+      out.push(list[k]);
+    }
+    $("qAuto").replaceChildren(...out.map(i => qRow(i, "auto")));
+    $("qAutoH").textContent = shuffle ? "Tiếp theo (trộn bài)" : "Tiếp theo trong danh sách";
+    $("qAutoH").hidden = !out.length;
+  }
+  function qOpen(){ qRender(); $("qSheet").hidden = false; $("qBody").scrollTop = 0; }
+  function qClose(){ $("qSheet").hidden = true; }
+  $("qBtn").addEventListener("click", qOpen);
+  $("qDone").addEventListener("click", qClose);
+  $("qSheet").addEventListener("click", e => {
+    if (e.target === $("qSheet")){ qClose(); return; }
+    const x = e.target.closest(".q-x");
+    if (x){ upNext.splice(Number(x.dataset.pos), 1); queueSave(); return; }
+    const r = e.target.closest(".q-row"); if (!r || r.dataset.k === "now") return;
+    if (r.dataset.k === "mine") upNext.splice(Number(r.dataset.pos), 1);
+    queueSave();
+    playIndex(Number(r.dataset.i));
+  });
+  $("qClear").addEventListener("click", () => { upNext = []; queueSave(); });
+  queueSave();
+
+  // Hold a song in the list (or right-click it) for "play next" / "add to the queue"
+  let actI = -1, lpTimer = null, lpAt = null, swallowClick = false;
+  function actOpen(i){
+    const t = tracks[i]; if (!t) return;
+    actI = i;
+    setArt($("actThumb"), t, $("actIni"), 144);
+    $("actTitle").textContent = nameOf(t); $("actSub").textContent = subOf(t);
+    $("actSheet").hidden = false;
+  }
+  function actClose(){ $("actSheet").hidden = true; actI = -1; }
+  $("actNext").addEventListener("click", () => { const i = actI; actClose(); enqueue(i, true); });
+  $("actLast").addEventListener("click", () => { const i = actI; actClose(); enqueue(i, false); });
+  $("actCancel").addEventListener("click", actClose);
+  $("actSheet").addEventListener("click", e => { if (e.target === $("actSheet")) actClose(); });
+  // the finger lifting after a hold must not also play the song or press a button in the menu
+  document.addEventListener("pointerdown", () => { swallowClick = false; }, true);
+  document.addEventListener("click", e => { if (swallowClick){ swallowClick = false; e.preventDefault(); e.stopPropagation(); } }, true);
+  const lib = $("libBox");
+  lib.addEventListener("pointerdown", e => {
+    const row = e.target.closest(".row"); if (!row || e.button > 0) return;
+    clearTimeout(lpTimer); lpAt = [e.clientX, e.clientY];
+    lpTimer = setTimeout(() => { lpTimer = null; swallowClick = true; actOpen(Number(row.dataset.i)); }, 500);
+  });
+  lib.addEventListener("pointermove", e => { if (lpTimer && lpAt && Math.hypot(e.clientX - lpAt[0], e.clientY - lpAt[1]) > 10){ clearTimeout(lpTimer); lpTimer = null; } });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) lib.addEventListener(ev, () => { clearTimeout(lpTimer); lpTimer = null; });
+  lib.addEventListener("contextmenu", e => {
+    const row = e.target.closest(".row"); if (!row) return;
+    e.preventDefault(); clearTimeout(lpTimer); lpTimer = null;
+    if ($("actSheet").hidden) actOpen(Number(row.dataset.i));
+  });
+  document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (!$("actSheet").hidden) actClose(); else if (!$("qSheet").hidden) qClose(); });
 
   /* ---------- "Chi tiết": what happened, plus a live check, to screenshot and send ---------- */
   function diagText(extra){
