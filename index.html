@@ -169,10 +169,13 @@ body.sheet-open .mini{display:none}
 body.sheet-open{overflow:hidden}
 
 /* ---------- Now playing: full-screen sheet on phone, sidebar on desktop ---------- */
-.now{--ink:#ffffff;--ink2:rgba(255,255,255,.62);--ink3:rgba(255,255,255,.25);
-  display:flex;flex-direction:column;gap:20px;color:var(--ink);border-radius:16px;padding:20px;
-  background:linear-gradient(180deg,color-mix(in srgb,var(--glow) 62%,#000) 0%,color-mix(in srgb,var(--glow) 22%,#0b0b0d) 70%,#0b0b0d 100%)}
-@media (min-width:900px){.now{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--nav-h) + 12px)}}
+.now{--ink:#ffffff;--ink2:rgba(255,255,255,.66);--ink3:rgba(255,255,255,.2);--acc:#ffb28a;--acc-ink:#101012;--np-base:#1a1311;
+  display:flex;flex-direction:column;gap:20px;color:var(--ink);border-radius:16px;padding:20px;isolation:isolate;background:var(--np-base)}
+/* two backdrops that cross-fade when the song changes (opacity only, so it stays smooth) */
+.now-bg{position:absolute;inset:0;z-index:-1;opacity:0;pointer-events:none;border-radius:inherit;transition:opacity .9s ease}
+.now-bg.on{opacity:1}
+.now-bg::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(0,0,0,0) 40%,rgba(0,0,0,.32) 100%)}
+@media (min-width:900px){.now{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--nav-h) + 12px);overflow:hidden}}
 @media (max-width:899px){
   .now{position:fixed;inset:0;z-index:50;border-radius:12px 12px 0 0;overflow-y:auto;overscroll-behavior:contain;
     padding:calc(env(safe-area-inset-top,0px) + 8px) max(28px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(28px,env(safe-area-inset-left,0px));
@@ -184,8 +187,8 @@ body.sheet-open{overflow:hidden}
 .grabber span{display:block;width:36px;height:5px;border-radius:3px;background:var(--ink3)}
 @media (max-width:899px){.grabber{display:grid}}
 
-.cover{position:relative;width:100%;max-width:400px;margin:0 auto;aspect-ratio:1;border-radius:10px;overflow:hidden;
-  box-shadow:0 22px 50px rgba(0,0,0,.45);transition:transform .45s cubic-bezier(.32,.72,0,1)}
+.cover{position:relative;width:100%;max-width:400px;margin:0 auto;aspect-ratio:1;border-radius:14px;overflow:hidden;
+  box-shadow:0 28px 60px -14px rgba(0,0,0,.65),0 0 0 .5px rgba(255,255,255,.08);transition:transform .45s cubic-bezier(.32,.72,0,1)}
 .cover.paused{transform:scale(.8)}
 .art{position:absolute;inset:0;display:grid;place-items:center}
 .art .initial{font-family:var(--font-display);font-weight:700;font-size:clamp(3.5rem,18vw,6rem);color:rgba(255,255,255,.92)}
@@ -335,9 +338,26 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
 .c.play svg{width:46px;height:46px}
 .now .c:active{transform:scale(.88);background:rgba(255,255,255,.12)}
 .vol{display:none;align-items:center;gap:10px;color:var(--ink2)}
+/* player controls in the cover's accent colour */
+.now input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(to right,var(--acc) var(--p),var(--ink3) var(--p))}
+.now input[type=range]:active::-webkit-slider-runnable-track{height:5px;margin-top:0;background:linear-gradient(to right,var(--acc) var(--p),var(--ink3) var(--p))}
+.now input[type=range]::-webkit-slider-thumb{width:13px;height:13px;margin-top:-4px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35);transition:transform .15s ease}
+.now input[type=range]:active::-webkit-slider-thumb{transform:scale(1.4)}
+.now input[type=range]::-moz-range-track{height:5px;border-radius:3px;background:linear-gradient(to right,var(--acc) var(--p),var(--ink3) var(--p))}
+.now input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#fff;border:none;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.now .c.play{width:76px;height:76px;background:var(--acc);color:var(--acc-ink);box-shadow:0 14px 34px -12px var(--acc);
+  transition:background-color .6s ease,color .6s ease,box-shadow .6s ease,transform .15s ease}
+.now .c.play svg{width:38px;height:38px}
+.now .c.play:active{background:var(--acc);transform:scale(.92)}
+.now .c.small.on{color:var(--acc);background:none}
+.now .c.small.on::after{content:"";position:absolute;bottom:4px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor}
+.now .tools{gap:0;justify-content:space-around;margin-top:-2px;padding:6px;border-radius:20px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.08)}
+.now .tool{flex:1;min-width:0}
+.now .tool[aria-pressed="true"]{color:var(--acc);background:rgba(255,255,255,.08)}
+.now .tool-n{background:var(--acc);color:var(--acc-ink)}
 .vol svg{width:18px;height:18px;fill:currentColor;flex:none}
 @media (hover:hover) and (pointer:fine){.vol{display:flex}}
-@media (prefers-reduced-motion:reduce){.eq i{animation:none;height:50%}.cover,.now,.mini-in,.navbar,.linkpop{transition:none}.pop-btn.busy svg{animation:none}}
+@media (prefers-reduced-motion:reduce){.now-bg,.now .c.play{transition:none}.eq i{animation:none;height:50%}.cover,.now,.mini-in,.navbar,.linkpop{transition:none}.pop-btn.busy svg{animation:none}}
 </style>
 </head>
 <body>
@@ -388,6 +408,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     </main>
 
     <aside class="now" id="now" aria-label="Đang phát">
+      <div class="now-bg" aria-hidden="true"></div><div class="now-bg" aria-hidden="true"></div>
       <button class="grabber" id="closeNow" type="button" aria-label="Thu nhỏ trình phát"><span></span></button>
       <div class="cover paused" id="cover"><div class="art" id="art"><div class="rings"></div><span class="initial" id="artInitial">♪</span></div></div>
       <div class="meta-block">
@@ -561,7 +582,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  const APP_VERSION = "27/11 #9";
+  const APP_VERSION = "27/11 #10";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
@@ -1545,10 +1566,90 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     } catch(e){ if (isNetErr(e)) fmtTried.delete(t.id); }
   }
 
+  /* ---------- Player colours from the cover: a dark tinted backdrop with two soft glows, and an accent for the
+     play button, the bars and the switches. Read from a tiny copy of the cover (72 px), kept for 80 covers. ---------- */
+  const toneCache = new Map();
+  let toneKey = "", toneLayer = 0;
+  const clampN = (x, a, b) => Math.max(a, Math.min(b, x));
+  const hslCss = (h, s, l) => "hsl(" + Math.round(h) + " " + Math.round(s * 100) + "% " + Math.round(l * 100) + "%)";
+  function rgbHsl(r, g, b){
+    r /= 255; g /= 255; b /= 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    let h = 0, sat = 0;
+    if (d > 1e-6){ sat = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; }
+    return { h, s: Math.min(1, sat), l };
+  }
+  function hslLum(h, sat, l){ // how bright a colour looks, to pick dark or white icons on it
+    const a = sat * Math.min(l, 1 - l), f = n => { const k = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+    const lin = c => c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    return 0.2126 * lin(f(0)) + 0.7152 * lin(f(8)) + 0.0722 * lin(f(4));
+  }
+  function toneFrom(cols){ // cols: colours of the cover, most common first
+    const main = cols[0];
+    let acc = cols[0], best = -1;
+    for (const c of cols){ const sc = c.n * (0.08 + c.s * c.s) * Math.max(0.05, 1 - Math.abs(c.l - 0.55) * 1.6); if (sc > best){ best = sc; acc = c; } }
+    const grey = acc.s < 0.18;
+    const far = (a, b) => { const d = Math.abs(a - b) % 360; return (d > 180 ? 360 - d : d) > 35; };
+    const other = cols.find(c => c !== acc && c.s > 0.2 && c.l > 0.12 && far(c.h, acc.h)) || main;
+    const ah = grey ? main.h : acc.h, as = grey ? 0.08 : clampN(acc.s, 0.5, 0.9), al = grey ? 0.84 : clampN(acc.l, 0.62, 0.74);
+    return {
+      base: hslCss(main.h, clampN(main.s * 0.6, 0.06, 0.4), 0.11),
+      glow1: hslCss(ah, grey ? 0.06 : clampN(as * 0.75, 0.3, 0.65), grey ? 0.24 : 0.3),
+      glow2: hslCss(other.h, clampN(other.s * 0.7, 0.08, 0.55), 0.22),
+      acc: hslCss(ah, as, al),
+      ink: hslLum(ah, as, al) > 0.33 ? "#101012" : "#ffffff"
+    };
+  }
+  function toneOfName(name){ const h = hash(name || "?") % 360; return toneFrom([{ h, s: 0.6, l: 0.45, n: 3 }, { h: (h + 50) % 360, s: 0.5, l: 0.35, n: 1 }]); }
+  function readTone(url){
+    return new Promise(res => {
+      const im = new Image();
+      im.crossOrigin = "anonymous"; im.decoding = "async";
+      im.onload = () => {
+        try {
+          const N = 24, c = document.createElement("canvas"); c.width = c.height = N;
+          const g = c.getContext("2d", { willReadFrequently: true });
+          g.drawImage(im, 0, 0, N, N);
+          const d = g.getImageData(0, 0, N, N).data, bins = new Map();
+          for (let i = 0; i < d.length; i += 4){
+            if (d[i + 3] < 128) continue;
+            const k = (d[i] >> 5) << 6 | (d[i + 1] >> 5) << 3 | (d[i + 2] >> 5);
+            let e = bins.get(k); if (!e){ e = [0, 0, 0, 0]; bins.set(k, e); }
+            e[0]++; e[1] += d[i]; e[2] += d[i + 1]; e[3] += d[i + 2];
+          }
+          const cols = Array.from(bins.values(), e => Object.assign(rgbHsl(e[1] / e[0], e[2] / e[0], e[3] / e[0]), { n: e[0] })).sort((a, b) => b.n - a.n);
+          res(cols.length ? toneFrom(cols) : null);
+        } catch(e){ res(null); } // a picture whose server does not let pages read it: colours from the name
+      };
+      im.onerror = () => res(null);
+      im.src = url;
+    });
+  }
+  async function applyTone(t){
+    const url = coverOf(t, 72), key = url || "name:" + nameOf(t);
+    if (key === toneKey) return;
+    toneKey = key;
+    let tone = toneCache.get(key);
+    if (!tone){
+      tone = (url && await readTone(url)) || toneOfName(nameOf(t));
+      toneCache.set(key, tone);
+      if (toneCache.size > 80) toneCache.delete(toneCache.keys().next().value);
+      if (toneKey !== key) return; // another song meanwhile
+    }
+    paintTone(tone);
+  }
+  function paintTone(tone){
+    const box = $("now"), layers = box.querySelectorAll(".now-bg");
+    toneLayer ^= 1;
+    const next = layers[toneLayer];
+    next.style.background = "radial-gradient(130% 75% at 12% 0%, " + tone.glow1 + " 0%, transparent 70%), radial-gradient(120% 70% at 100% 100%, " + tone.glow2 + " 0%, transparent 72%), " + tone.base;
+    next.classList.add("on"); layers[toneLayer ^ 1].classList.remove("on");
+    box.style.setProperty("--acc", tone.acc); box.style.setProperty("--acc-ink", tone.ink); box.style.setProperty("--np-base", tone.base);
+  }
+
   function showNow(t){
-    const p = palette(nameOf(t));
     setArt($("art"), t, $("artInitial"), 1200);
-    document.documentElement.style.setProperty("--glow", p.glow);
+    applyTone(t);
     $("npTitle").textContent = nameOf(t);
     $("npSub").textContent = subOf(t);
     showFmt(t);
