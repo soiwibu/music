@@ -173,6 +173,10 @@ body.sheet-open{overflow:hidden}
 .now-title{font-family:var(--font-display);font-weight:600;font-size:22px;line-height:1.2;margin:0;overflow-wrap:anywhere}
 .now-sub{color:var(--ink2);margin:4px 0 0;font-size:20px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (min-width:900px){.now-title{font-size:20px}.now-sub{font-size:16px}}
+.now-fmt{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.now-fmt:empty{display:none}
+.chip{font-size:11px;font-weight:700;letter-spacing:.05em;line-height:1;padding:5px 8px;border-radius:6px;background:rgba(255,255,255,.15);color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip.hires{background:linear-gradient(135deg,#ffe29a,#f7b267);color:#3b2400}
 .status{color:var(--ink2);font-size:13px;margin:0;text-align:center}
 .status:empty{display:none}
 .status.bad{color:#ffb4a8}
@@ -256,6 +260,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       <div class="meta-block">
         <p class="now-title" id="npTitle">Chưa chọn bài nào</p>
         <p class="now-sub" id="npSub">Chọn một bài trong danh sách</p>
+        <p class="now-fmt" id="npFmt" aria-label="Loại file và chất lượng"></p>
       </div>
       <div class="seek">
         <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Tua bài hát">
@@ -671,6 +676,34 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     return out;
   }
 
+  function mp4Info(moov){
+    let fmt = null, dur = 0;
+    function kids(a, b, cb){ let p = a; while (p + 8 <= b){ let sz = be32(moov, p); const type = str(moov, p + 4, p + 8); let h = 8; if (sz === 1){ sz = be32(moov, p + 12); h = 16; } if (sz < h || p + sz > b) sz = b - p; cb(type, p + h, p + sz); p += sz; } }
+    const path = (a, b, names, cb) => kids(a, b, (t, x, y) => { if (t !== names[0]) return; if (names.length === 1) cb(x, y); else path(x, y, names.slice(1), cb); });
+    path(8, moov.length, ["mvhd"], (a) => { const v = moov[a]; const ts = be32(moov, a + (v === 1 ? 20 : 12)); const du = v === 1 ? be32(moov, a + 24) * 4294967296 + be32(moov, a + 28) : be32(moov, a + 16); if (ts) dur = du / ts; });
+    path(8, moov.length, ["trak", "mdia", "minf", "stbl", "stsd"], (a, b) => {
+      if (fmt) return;
+      const e = a + 8; if (e + 36 > b) return;
+      const type = str(moov, e + 4, e + 8);
+      const codec = ({ mp4a: "aac", alac: "alac", fLaC: "flac", Opus: "opus", "ac-3": "ac3", "ec-3": "eac3" })[type] || type.trim().toLowerCase();
+      fmt = { codec, ch: (moov[e + 24] << 8) | moov[e + 25], rate: (moov[e + 32] << 8) | moov[e + 33] };
+      const bits = (moov[e + 26] << 8) | moov[e + 27];
+      if (codec === "alac" || codec === "flac"){ fmt.lossless = 1; fmt.bits = bits; }
+      kids(e + 36, Math.min(b, e + be32(moov, e)), (t, x) => {
+        if (t === "alac" && x + 28 <= b){ const q = x + 4; fmt.bits = moov[q + 5]; fmt.ch = moov[q + 9]; fmt.rate = be32(moov, q + 20) || fmt.rate; }
+        if (t === "dfLa" && x + 42 <= b && (moov[x + 4] & 0x7f) === 0){ const si = flacInfo(moov.subarray(x + 8, x + 42)); fmt.rate = si.rate; fmt.bits = si.bits; fmt.ch = si.ch; }
+        if (t === "esds"){
+          let q = x + 4; const len = () => { let n = 0; for (let k = 0; k < 4; k++){ const c = moov[q++]; n = (n << 7) | (c & 0x7f); if (!(c & 0x80)) break; } return n; };
+          if (moov[q++] !== 3) return; len(); q += 2; const fl = moov[q++]; if (fl & 0x80) q += 2; if (fl & 0x40) q += 1 + moov[q]; if (fl & 0x20) q += 2;
+          if (moov[q++] !== 4) return; len(); q += 5; const avg = be32(moov, q + 4) || be32(moov, q);
+          if (avg > 8000 && avg < 2e6) fmt.kbps = Math.round(avg / 1000);
+        }
+      });
+    });
+    if (fmt) fmt.dur = Math.round(dur);
+    return fmt;
+  }
+
   function readVorbisComments(b, out){
     // b: comment block body (vendor + list), little-endian lengths
     const le = (o) => b[o] + (b[o+1] << 8) + (b[o+2] << 16) + (b[o+3] * 16777216);
@@ -693,8 +726,14 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     return out;
   }
   // Ogg container (Opus or Vorbis): the 2nd packet holds the tags. Returns null when more bytes are needed.
+  function oggInfo(h){
+    const le32 = o => h[o] + (h[o + 1] << 8) + (h[o + 2] << 16) + h[o + 3] * 16777216;
+    if (str(h, 0, 8) === "OpusHead") return { codec: "opus", rate: 48000, inRate: le32(12), ch: h[9] };
+    if (h[0] === 1 && str(h, 1, 7) === "vorbis"){ const nom = le32(20); return { codec: "vorbis", rate: le32(12), ch: h[11], kbps: nom > 0 && nom < 2e6 ? Math.round(nom / 1000) : 0 }; }
+    return null;
+  }
   function parseOgg(d){
-    let p = 0, packet = 0; const chunks = [];
+    let p = 0, packet = 0, fmt = null; const chunks = [], head = [];
     while (p + 27 <= d.length && str(d, p, p + 4) === "OggS"){
       const segs = d[p + 26]; if (p + 27 + segs > d.length) return null;
       let body = p + 27 + segs;
@@ -702,13 +741,16 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
         const len = d[p + 27 + i];
         if (body + len > d.length) return null;
         if (packet === 1) chunks.push(d.subarray(body, body + len));
+        else if (packet === 0) head.push(d.subarray(body, body + len));
         body += len;
+        if (len < 255 && packet === 0){ const h = new Uint8Array(head.reduce((a, c) => a + c.length, 0)); let o = 0; for (const c of head){ h.set(c, o); o += c.length; } fmt = oggInfo(h); }
         if (len < 255){ packet++; if (packet === 2){
           const total = chunks.reduce((a, c) => a + c.length, 0), pk = new Uint8Array(total); let o = 0; for (const c of chunks){ pk.set(c, o); o += c.length; }
           const out = {};
           if (str(pk, 0, 8) === "OpusTags") readVorbisComments(pk.subarray(8), out);
           else if (pk[0] === 3 && str(pk, 1, 7) === "vorbis") readVorbisComments(pk.subarray(7), out);
           if (out.year) out.year = out.year.slice(0, 4);
+          if (fmt){ fmt.audioAt = body; out.fmt = fmt; } // audioAt: tags (and cover) end here, so size - audioAt is the music
           return out;
         } }
       }
@@ -754,6 +796,11 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       const hd = (p + 8 <= d.length) ? d.subarray(p, p + 8) : await read(p, p + 7);
       if (hd.length < 8) break;
       const id = str(hd, 0, 4), len = sz(hd, 4);
+      if ((id === "fmt " || id === "COMM") && len >= 16 && len < 4096 && !out.fmt){
+        const b = (p + 8 + len <= d.length) ? d.subarray(p + 8, p + 8 + len) : await read(p + 8, p + 8 + len - 1);
+        if (id === "fmt "){ const le16 = o => b[o] | (b[o + 1] << 8); out.fmt = { codec: "wav", lossless: 1, ch: le16(2), rate: sz(b, 4), bits: le16(14) }; }
+        else { const ex = ((b[8] & 0x7f) << 8 | b[9]) - 16383, rate = Math.round(be32(b, 10) * Math.pow(2, ex - 31)); out.fmt = { codec: "aiff", lossless: 1, ch: (b[0] << 8) | b[1], bits: (b[6] << 8) | b[7], rate }; }
+      }
       if (/^(id3 |ID3 )$/.test(id) || (id === "LIST")){
         if (len > TAG_MAX) break;
         const body = (p + 8 + len <= d.length) ? d.subarray(p + 8, p + 8 + len) : await read(p + 8, p + 8 + len - 1);
@@ -770,14 +817,35 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     return out;
   }
 
+  // MP3 quality: the first audio frame says bitrate and sample rate; a Xing header (VBR) gives the length.
+  async function mp3Info(d, read, at, t){
+    const b = (at + 4096 <= d.length) ? d.subarray(at, at + 4096) : await read(at, at + 4095);
+    let k = 0;
+    while (k + 4 <= b.length && !(b[k] === 0xFF && (b[k + 1] & 0xE0) === 0xE0 && ((b[k + 1] >> 1) & 3) === 1 && (b[k + 2] >> 4) !== 15 && ((b[k + 2] >> 2) & 3) !== 3)) k++;
+    if (k + 4 > b.length) return null;
+    const v = (b[k + 1] >> 3) & 3, mpeg1 = v === 3, mono = (b[k + 3] >> 6) === 3;
+    const rate = (mpeg1 ? [44100, 48000, 32000] : v === 2 ? [22050, 24000, 16000] : [11025, 12000, 8000])[(b[k + 2] >> 2) & 3];
+    let kbps = (mpeg1 ? [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320] : [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160])[b[k + 2] >> 4];
+    const x = k + 4 + (mpeg1 ? (mono ? 17 : 32) : (mono ? 9 : 17)), tag = str(b, x, x + 4);
+    let vbr = false, dur = 0;
+    if ((tag === "Xing" || tag === "Info") && x + 12 <= b.length){
+      if (be32(b, x + 4) & 1) dur = be32(b, x + 8) * (mpeg1 ? 1152 : 576) / rate;
+      if (tag === "Xing" && dur && t.size){ vbr = true; kbps = Math.round((t.size - at - k) * 8 / dur / 1000); }
+    }
+    return { codec: "mp3", rate, kbps, vbr, ch: mono ? 1 : 2, dur: Math.round(dur) };
+  }
+
   async function readTags(t, wantPic){
     const read = rangeReader(t);
     let d = await read(0, (t.ext === "flac" ? 12 * 1024 : TAG_FIRST) - 1);
     if (str(d, 0, 3) === "ID3"){
-      const need = 10 + syncsafe(d, 6);
+      const need = 10 + syncsafe(d, 6) + ((d[5] & 0x10) ? 10 : 0);
       if (need > d.length && need <= TAG_MAX){ const more = await read(d.length, need - 1); const all = new Uint8Array(d.length + more.length); all.set(d); all.set(more, d.length); d = all; }
-      return parseID3(d);
+      const out = parseID3(d);
+      if (t.ext === "mp3" && need <= TAG_MAX){ try { out.fmt = await mp3Info(d, read, need, t); } catch(e){} }
+      return out;
     }
+    if (t.ext === "mp3" && d[0] === 0xFF && (d[1] & 0xE0) === 0xE0){ try { return { fmt: await mp3Info(d, read, 0, t) }; } catch(e){ return {}; } }
     if (str(d, 0, 4) === "fLaC") return await readFLAC(d, read, wantPic);
     if ((str(d, 0, 4) === "RIFF" && str(d, 8, 12) === "WAVE") || (str(d, 0, 4) === "FORM" && /AIF[FC]/.test(str(d, 8, 12)))) return await parseChunks(d, read, t, str(d, 0, 4) === "RIFF");
     if (str(d, 0, 4) === "OggS"){
@@ -801,7 +869,9 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
         if (type === "moov"){
           if (sz > TAG_MAX) break;
           const moov = (p + sz <= d.length) ? d.subarray(p, p + sz) : await read(p, p + sz - 1);
-          return parseMP4Meta(moov);
+          const out = parseMP4Meta(moov);
+          try { const f = mp4Info(moov); if (f){ if (!f.kbps && !f.lossless && f.dur && t.size) f.kbps = Math.round((t.size - sz) * 8 / f.dur / 1000); out.fmt = f; } } catch(e){}
+          return out;
         }
         p += sz;
         if (t.size && p >= t.size) break;
@@ -1129,12 +1199,50 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     box.append(ul);
   }
 
+  // "FLAC 16-bit 44.1kHz", "OPUS 160kbps 48kHz", plus a Hi-Res tag for better-than-CD files
+  const khz = r => (r % 1000 ? (r / 1000).toFixed(1) : String(r / 1000)) + "kHz";
+  function fmtInfo(t){
+    const f = (t.meta && t.meta.fmt) || {};
+    const name = ({ flac: "FLAC", opus: "OPUS", vorbis: "OGG VORBIS", mp3: "MP3", aac: "AAC", alac: "ALAC", wav: "WAV", aiff: "AIFF" })[f.codec] || (f.codec || t.ext || "").toUpperCase();
+    if (!name) return null;
+    const parts = [name];
+    if (f.lossless){ if (f.bits) parts.push(f.bits + "-bit"); if (f.rate) parts.push(khz(f.rate)); }
+    else {
+      let kbps = f.kbps || 0;
+      const dur = (tracks[cur] === t && isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (f.dur || 0);
+      if (!kbps && dur && t.size) kbps = Math.round((t.size - (f.audioAt || 0)) * 8 / dur / 1000);
+      if (kbps) parts.push(kbps + "kbps");
+      if (f.rate) parts.push(khz(f.rate));
+    }
+    return { text: parts.join(" "), hires: !!(f.lossless && (f.bits > 16 || f.rate > 48000)) };
+  }
+  function showFmt(t){
+    const box = $("npFmt"), info = t ? fmtInfo(t) : null;
+    box.replaceChildren();
+    if (!info) return;
+    const c = document.createElement("span"); c.className = "chip"; c.textContent = info.text; box.append(c);
+    if (info.hires){ const h = document.createElement("span"); h.className = "chip hires"; h.textContent = "Hi-Res"; box.append(h); }
+  }
+  // Songs remembered before quality was read get it once, a moment after they start playing.
+  const fmtTried = new Set();
+  async function upgradeFmt(t){
+    if (!t.meta || t.meta.fmt || t.meta.failed || t.demo || BRIDGE || fmtTried.has(t.id)) return;
+    fmtTried.add(t.id);
+    await sleep(3000);
+    if (Date.now() < metaWaitUntil || !t.meta) return;
+    try {
+      const tags = await readTags(t, false);
+      if (tags.fmt){ t.meta.fmt = tags.fmt; if (tags.lyrics) t.meta.lyr = 1; metaCache.set(t, t.meta); if (tracks[cur] === t) showFmt(t); }
+    } catch(e){}
+  }
+
   function showNow(t){
     const p = palette(nameOf(t));
     setArt($("art"), t, $("artInitial"), 1200);
     document.documentElement.style.setProperty("--glow", p.glow);
     $("npTitle").textContent = nameOf(t);
     $("npSub").textContent = subOf(t);
+    showFmt(t);
     setArt($("miniThumb"), t, $("miniInitial"), 144);
     $("miniTitle").textContent = nameOf(t);
     $("miniSub").textContent = subOf(t);
@@ -1310,7 +1418,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     }
     store.set("last", { folder: folder && folder.id, id: t.id });
     render();
-    if (!t.meta) queueMeta(i);
+    if (!t.meta) queueMeta(i); else upgradeFmt(t);
     attempt = { t, i, my, plan: planFor(t), step: 0 };
     logp("Bấm phát. Trợ lý: " + (swOn() ? "đang chạy" : "không có") + ". Cách sẽ thử: " + attempt.plan.join(" > "));
     runStep(attempt);
@@ -1383,7 +1491,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     if (a && a.my === playToken && a.url && src === a.url){ const er = audio.error; logp("Trình phát báo lỗi: mã " + (er ? er.code : "?") + (er && er.message ? " " + er.message : "")); setPlaying(false); nextStep(a); return; }
     if (!a){ setPlaying(false); setState("Không phát được bài này.", true); }
   });
-  audio.addEventListener("loadedmetadata", () => { $("tDur").textContent = fmt(audio.duration); });
+  audio.addEventListener("loadedmetadata", () => { $("tDur").textContent = fmt(audio.duration); if (!isSilent() && tracks[cur]) showFmt(tracks[cur]); });
   let seeking = false;
   const seek = $("seek");
   audio.addEventListener("timeupdate", () => {
