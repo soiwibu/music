@@ -772,7 +772,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  const APP_VERSION = "27/11 #14";
+  const APP_VERSION = "27/11 #15";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
@@ -959,6 +959,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     const prevId = cur >= 0 && tracks[cur] ? tracks[cur].id : null;
     out.sort((a, b) => (a.group + "\u0000" + a.file).localeCompare(b.group + "\u0000" + b.file, "vi"));
     out.forEach(t => { t.meta = metaCache.get(t); });
+    groupInfo = null;
     tracks = out;
     cur = prevId ? tracks.findIndex(t => t.id === prevId) : -1;
     ctx = null; artistsChanged();
@@ -1554,12 +1555,18 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   const cleanFile = f => (f || "").replace(/^\s*(?:track\s*\d{1,3}[\s.)_\-–]*|(?:\d{1,2}[-.])?(?:\d{1,3}\s*[.)_\-–]+\s*|0\d\s+))/i, "").trim() || f;
   const nameOf = t => (t.meta && t.meta.title) || cleanFile(t.file);
   // Artist - Album. Songs without tags borrow them from another song in the same folder, else the folder name.
+  let groupInfo = null; // folder -> artist and album from its songs already read (rebuilt after song info changes)
+  function groupOf(g){
+    if (!groupInfo){
+      groupInfo = new Map();
+      for (const o of tracks){ if (!o.meta) continue; let x = groupInfo.get(o.group); if (!x) groupInfo.set(o.group, x = { artist: "", album: "" }); x.artist = x.artist || o.meta.artist || ""; x.album = x.album || o.meta.album || ""; }
+    }
+    return groupInfo.get(g);
+  }
   const subOf = t => {
     const m = t.meta || {};
     let artist = m.artist, album = m.album;
-    if (!artist || !album){
-      for (const o of tracks){ if (o === t || o.group !== t.group || !o.meta) continue; artist = artist || o.meta.artist; album = album || o.meta.album; if (artist && album) break; }
-    }
+    if (!artist || !album){ const x = groupOf(t.group); if (x){ artist = artist || x.artist; album = album || x.album; } }
     const parts = [artist, album].filter(Boolean);
     if (parts.length) return parts.join(" - ");
     if (!t.meta) return "Đang đọc thông tin…";
@@ -1671,13 +1678,16 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   let rowEls = new Map(), dirtyGroups = new Set(), rowTimer = null;
   function rowChanged(i){
     const t = tracks[i]; if (!t) return;
+    groupInfo = null;
     artistsChanged();
     dirtyGroups.add(t.group);
     if (!rowTimer) rowTimer = setTimeout(flushRows, 300);
   }
+  function viewFor(q){ return tracks.map((t, i) => i).filter(i => { if (!q) return true; const t = tracks[i], m = t.meta || {}; return [t.file, t.group, m.title, m.artist, m.album].some(x => x && x.toLowerCase().includes(q)); }); }
   function flushRows(){
     rowTimer = null;
-    if ($("q").value.trim()){ dirtyGroups.clear(); render(); return; } // a search needs the full list again
+    const q = $("q").value.trim().toLowerCase();
+    if (q){ const v = viewFor(q); if (v.length !== view.length || v.some((x, k) => x !== view[k])){ dirtyGroups.clear(); render(); return; } } // a search: redraw only when the matching songs changed
     const groups = dirtyGroups; dirtyGroups = new Set();
     for (const [i, r] of rowEls){
       const t = tracks[i]; if (!t || !groups.has(t.group)) continue;
@@ -1688,8 +1698,9 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     }
   }
   function render(){
+    groupInfo = null;
     const q = $("q").value.trim().toLowerCase();
-    view = tracks.map((t,i) => i).filter(i => { if (!q) return true; const t = tracks[i], m = t.meta || {}; return [t.file, t.group, m.title, m.artist, m.album].some(x => x && x.toLowerCase().includes(q)); });
+    view = viewFor(q);
     $("count").textContent = tracks.length ? (q ? view.length + " / " + tracks.length + " bài" : tracks.length + " bài") : "";
     if (!tracks.length) return;
     const box = $("libBox"); box.replaceChildren();
@@ -1708,7 +1719,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
         const g = document.createElement("li"); g.className = "group"; g.textContent = t.group ? t.group.split(" / ").pop() : "Thư mục chính";
         ul.append(g); lastGroup = t.group;
       }
-      const { li, r } = makeRow(ti, playing, () => { ctx = null; playIndex(ti); });
+      const { li, r } = makeRow(ti, playing, null);
       rowEls.set(ti, r);
       ul.append(li);
     }
@@ -1732,7 +1743,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       b.append(th, rt, tg);
       b.dataset.i = ti;
       if (rowSeen && (!t.meta || rowNeedsFmt(t))) rowSeen.observe(b);
-      b.addEventListener("click", onTap);
+      if (onTap) b.addEventListener("click", onTap);
       li.append(b);
       return { li, r: { b, th, ini, tt, ss, bd } };
   }
@@ -2044,6 +2055,22 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     });
   }
 
+  // The playing song's row(s), in the Song list and on an artist's page: only the old and new rows change
+  // (rebuilding all 600 rows on every tap made the phone stall for a moment).
+  function markCurrent(){
+    const playing = !audio.paused;
+    for (const b of document.querySelectorAll(".row.cur")){
+      if (Number(b.dataset.i) === cur) continue;
+      b.classList.remove("cur"); const e = b.querySelector(".thumb .eq"); if (e) e.remove();
+    }
+    if (cur < 0) return;
+    for (const b of document.querySelectorAll('.row[data-i="' + cur + '"]')){
+      if (b.classList.contains("cur")) continue;
+      b.classList.add("cur");
+      const th = b.querySelector(".thumb");
+      if (th && !th.querySelector(".eq")){ const eq = document.createElement("span"); eq.className = "eq" + (playing ? "" : " still"); eq.innerHTML = "<i></i><i></i><i></i>"; th.append(eq); }
+    }
+  }
   async function playIndex(i, back){
     if (i < 0 || !tracks[i]) return;
     eqOnTap();
@@ -2058,7 +2085,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     }
     if (BRIDGE){
       unlockAudio();
-      render();
+      markCurrent();
       try { const bytes = await getBytes(t); if (!blobUrls.has(t.id)) blobUrls.set(t.id, URL.createObjectURL(new Blob([bytes], { type: mimeFor(t) }))); }
       catch(e){ if (my === playToken){ setState(errText(e), true); setPlaying(false); } return; }
       if (my !== playToken) return;
@@ -2066,8 +2093,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       prefetchNext();
     }
     store.set("last", { folder: folder && folder.id, id: t.id });
-    render();
-    if (tab === "artist" && artistOpen) artistPage();
+    markCurrent();
     if (!$("qSheet").hidden) qRender();
     if (!$("lyrSheet").hidden) lyrShow();
     if (!t.meta) queueMeta(i); else upgradeFmt(t);
@@ -2118,7 +2144,12 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   $("playAll").addEventListener("click", () => { if (!view.length) return; ctx = null; playIndex(shuffle ? shuffleOrder(true, true)[0] : view[0]); });
   $("shuffle").addEventListener("click", () => { shuffle = !shuffle; store.set("shuffle", shuffle); if (shuffle) shuffleOrder(true); syncToggles(); if (!$("qSheet").hidden) qRender(); });
   $("repeat").addEventListener("click", () => { repeat = !repeat; store.set("repeat", repeat); syncToggles(); if (!$("qSheet").hidden) qRender(); });
-  $("q").addEventListener("input", render);
+  // Search: the list is redrawn once typing pauses (90 ms), not on every letter
+  let searchT = 0;
+  $("q").addEventListener("input", () => { clearTimeout(searchT); searchT = setTimeout(render, 90); });
+  // one listener for all the rows (not one per row)
+  $("libBox").addEventListener("click", e => { const b = e.target.closest(".row"); if (!b) return; ctx = null; playIndex(Number(b.dataset.i)); });
+  $("artistSongs").addEventListener("click", e => { const b = e.target.closest(".row"), a = b && artistMap.get(artistOpen); if (a) playArtist(a, Number(b.dataset.i)); });
   function sheet(on){ $("now").classList.toggle("open", on); document.body.classList.toggle("sheet-open", on); }
   $("openNow").addEventListener("click", () => sheet(true));
   $("closeNow").addEventListener("click", () => sheet(false));
@@ -2295,7 +2326,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   }
   $("aq").addEventListener("input", artistFilter);
   $("artistGrid").addEventListener("click", e => { const b = e.target.closest(".atile"); if (b) openArtist(b.dataset.k); });
-  let artistPageWas = "";
+  let artistPageWas = "", artistPageToken = 0, artistFast = false;
   const artistPageSig = a => a.songs.map(i => { const t = tracks[i]; return t ? i + (t.meta ? ":" + nameOf(t) + "\u0001" + subOf(t) + "\u0001" + qualityOf(t) : "") : ""; }).join("\u0002");
   function artistPage(){
     if (artistsDirty) buildArtists();
@@ -2305,14 +2336,28 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     $("artistName").textContent = a.name;
     $("artistCount").textContent = a.songs.length + " bài";
     const ul = document.createElement("ul"); ul.className = "tracks";
-    const playing = !audio.paused, many = new Set(a.songs.map(i => albumOf(tracks[i]))).size > 1;
+    const many = new Set(a.songs.map(i => albumOf(tracks[i]))).size > 1, items = [];
     let last = null;
     for (const ti of a.songs){
       const al = albumOf(tracks[ti]);
-      if (many && al !== last){ const g = document.createElement("li"); g.className = "group"; g.textContent = al || "Khác"; ul.append(g); last = al; }
-      ul.append(makeRow(ti, playing, () => playArtist(a, ti)).li);
+      if (many && al !== last){ items.push(al || "Khác"); last = al; } // a text = an album heading
+      items.push(ti);
     }
+    const make = x => { if (typeof x === "string"){ const g = document.createElement("li"); g.className = "group"; g.textContent = x; return g; } return makeRow(x, !audio.paused, null).li; };
+    const fast = artistFast && items.length > 32, my = ++artistPageToken;
+    artistFast = false;
+    for (const x of (fast ? items.slice(0, 26) : items)) ul.append(make(x));
     $("artistSongs").replaceChildren(ul);
+    if (fast){
+      let done = false;
+      const finish = () => {
+        if (done) return; done = true; window.removeEventListener("scroll", finish);
+        if (my !== artistPageToken || !ul.isConnected) return;
+        const frag = document.createDocumentFragment(); for (const x of items.slice(26)) frag.append(make(x));
+        ul.append(frag); markCurrent();
+      };
+      setTimeout(finish, 380); window.addEventListener("scroll", finish, { passive: true });
+    }
   }
   function playArtist(a, ti){
     ctx = { key: "artist:" + a.key, name: a.name, list: a.songs.slice() };
@@ -2323,7 +2368,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   // One artist's page sits on top of the grid; the back button (and the phone's back) returns to it
   function openArtist(key){
     if (!artistMap.has(key)) return;
-    artistOpen = key; pageScroll.pgArtistOne = 0;
+    artistOpen = key; pageScroll.pgArtistOne = 0; artistFast = true;
     try { history.pushState({ artist: key }, ""); } catch(e){}
     showTab("artist", { anim: "in", top: true });
   }
