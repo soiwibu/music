@@ -286,6 +286,13 @@ body.sheet-open{overflow:hidden}
   background:rgba(28,28,30,.92);color:#fff;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   opacity:0;transform:translate(-50%,10px);pointer-events:none;transition:opacity .2s,transform .2s}
 .toast.show{opacity:1;transform:translate(-50%,0)}
+.lyr-card{height:min(92dvh,860px)}
+.lyr-song{margin:0 2px;display:flex;flex-direction:column;gap:2px}
+.lyr-song b{font-size:17px;font-weight:600}
+.lyr-song span{font-size:14px;color:var(--label2)}
+.lyr-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:21px;line-height:1.55;font-weight:600;letter-spacing:-.01em;color:var(--label);padding:6px 2px 48px}
+.lyr-text:empty{display:none}
+.lyr-none{margin:32px 8px;text-align:center;color:var(--label2);font-size:16px;line-height:1.45}
 .diag-link{align-self:center;color:var(--ink2);font-size:13px;text-decoration:underline;padding:4px 10px;margin-top:-14px}
 .note{color:var(--danger);font-size:13px;line-height:1.35;margin:6px 0 0}
 .diag{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px}
@@ -392,6 +399,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       <div class="tools" role="toolbar" aria-label="Công cụ">
         <button class="tool" id="eqBtn" type="button" aria-label="EQ: chỉnh âm" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg><span>EQ</span></button>
         <button class="tool" id="qBtn" type="button" aria-label="Hàng chờ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/></svg><span>Hàng chờ</span><i class="tool-n" id="qCount" hidden></i></button>
+        <button class="tool" id="lyrBtn" type="button" aria-label="Lời bài hát"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm0 14H5.17L4 17.17V4h16v12zM14 6h-3v4.56a2.5 2.5 0 1 0 1.5 2.29V8H14V6z"/></svg><span>Lời</span></button>
       </div>
       <p class="status" id="npState" aria-live="polite"></p>
       <button class="diag-link" id="npDiag" type="button" hidden>Chi tiết</button>
@@ -462,6 +470,20 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   </div>
 </div>
 
+<div class="sheet2" id="lyrSheet" role="dialog" aria-modal="true" aria-labelledby="lyrTitle" hidden>
+  <div class="sheet2-card lyr-card">
+    <header class="sheet2-head">
+      <h2 id="lyrTitle">Lời bài hát</h2>
+      <button class="sheet2-done" id="lyrDone" type="button">Xong</button>
+    </header>
+    <div class="sheet2-body" id="lyrBody">
+      <p class="lyr-song"><b id="lyrSong"></b><span id="lyrSub"></span></p>
+      <div class="lyr-text" id="lyrText"></div>
+      <p class="lyr-none" id="lyrNone" hidden></p>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <div class="diag" id="diag" role="dialog" aria-modal="true" aria-labelledby="diagTitle" hidden>
@@ -523,7 +545,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  const APP_VERSION = "27/11 #7";
+  const APP_VERSION = "27/11 #8";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
@@ -790,6 +812,15 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     for (let i = from; i < d.length; i++) if (d[i] === 0) return i; return d.length;
   }
 
+  function decodeLyrics(enc, d){ // like decodeText, but keeps every line
+    let s;
+    if (enc === 0) s = latin1.decode(d);
+    else if (enc === 3) s = utf8.decode(d);
+    else if (enc === 2) s = u16be.decode(d);
+    else if (d[0] === 0xFE && d[1] === 0xFF) s = u16be.decode(d.subarray(2));
+    else s = u16le.decode((d[0] === 0xFF && d[1] === 0xFE) ? d.subarray(2) : d);
+    return s.replace(/\u0000+$/, "");
+  }
   function unsync(d){ const out = new Uint8Array(d.length); let n = 0; for (let i = 0; i < d.length; i++){ out[n++] = d[i]; if (d[i] === 0xFF && d[i+1] === 0x00) i++; } return out.subarray(0, n); }
   function parseID3(d){
     const ver = d[3], flags = d[5], size = syncsafe(d, 6);
@@ -808,6 +839,10 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       const hdr = v22 ? 6 : 10;
       const body = d.subarray(p + hdr, Math.min(p + hdr + fsize, end));
       if (map[id] && body.length > 1){ const v = decodeText(body[0], body.subarray(1)).trim(); if (v && !out[map[id]]) out[map[id]] = v; }
+      if ((id === "USLT" || id === "ULT") && !out.lyrics && body.length > 5){ // lyrics: encoding, language, description, text
+        const enc = body[0], e = endOfString(body, 4, enc) + ((enc === 1 || enc === 2) ? 2 : 1);
+        if (e < body.length){ const v = decodeLyrics(enc, body.subarray(e)); if (v.trim()) out.lyrics = v; }
+      }
       if ((id === "APIC" || id === "PIC") && !out.picture && body.length > 4){
         const enc = body[0]; let q, mime;
         if (v22){ const fmt = str(body, 1, 4).toLowerCase(); mime = fmt === "png" ? "image/png" : "image/jpeg"; q = 4; }
@@ -828,7 +863,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     // walk moov > udta > meta > ilst
     const out = {};
     function children(d, a, b, cb){ let p = a; while (p + 8 <= b){ let sz = be32(d, p); const type = str(d, p+4, p+8); let h = 8; if (sz === 1){ sz = be32(d, p+12); h = 16; } if (sz < h || p + sz > b) sz = b - p; cb(type, p + h, p + sz); p += sz; } }
-    const keys = { "©nam":"title", "©ART":"artist", "©alb":"album", "aART":"albumArtist", "©day":"year" };
+    const keys = { "©nam":"title", "©ART":"artist", "©alb":"album", "aART":"albumArtist", "©day":"year", "©lyr":"lyrics" };
     children(moov, 8, moov.length, (t, a, b) => { if (t !== "udta") return;
       children(moov, a, b, (t2, a2, b2) => { if (t2 !== "meta") return;
         children(moov, a2 + 4, b2, (t3, a3, b3) => { if (t3 !== "ilst") return;
@@ -1646,6 +1681,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     store.set("last", { folder: folder && folder.id, id: t.id });
     render();
     if (!$("qSheet").hidden) qRender();
+    if (!$("lyrSheet").hidden) lyrShow();
     if (!t.meta) queueMeta(i); else upgradeFmt(t);
     attempt = { t, i, my, plan: planFor(t), step: 0 };
     logp("Bấm phát. Trợ lý: " + (swOn() ? "đang chạy" : "không có") + ". Cách sẽ thử: " + attempt.plan.join(" > "));
@@ -2171,6 +2207,52 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     if ($("actSheet").hidden) actOpen(Number(row.dataset.i));
   });
   document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (!$("actSheet").hidden) actClose(); else if (!$("qSheet").hidden) qClose(); });
+
+
+  /* ---------- Lời bài hát: the lyrics stored inside the music file (LYRICS tag, MP3 USLT, M4A ©lyr) ----------
+     Read when asked (a few KB), kept for the last 30 songs. LRC times like [01:02.50] are hidden for now. */
+  const lyrCache = new Map(); // song id -> text ("" = none)
+  let lyrFor = null;
+  function plainLyrics(s){
+    const meta = /^\s*\[(ar|ti|al|au|by|offset|length|re|ve|tool|#)\s*:.*\]\s*$/i, time = /^\s*(\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]\s*)+/;
+    return String(s || "").replace(/\r\n?/g, "\n").split("\n")
+      .filter(l => !meta.test(l))
+      .map(l => l.replace(time, "").replace(/<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>/g, "").replace(/\s+$/, ""))
+      .join("\n").replace(/^\n+|\n+$/g, "").replace(/\n{3,}/g, "\n\n");
+  }
+  async function lyrShow(){
+    const t = tracks[cur], box = $("lyrText"), none = $("lyrNone");
+    const say = msg => { box.textContent = ""; none.textContent = msg; none.hidden = false; };
+    $("lyrSong").textContent = t ? nameOf(t) : ""; $("lyrSub").textContent = t ? subOf(t) : "";
+    $("lyrBody").scrollTop = 0;
+    if (!t){ say("Chưa chọn bài nào."); return; }
+    lyrFor = t.id;
+    let text = lyrCache.get(t.id);
+    // FLAC/Opus songs read since quality labels came in already know whether they have lyrics
+    if (text === undefined && t.meta && t.meta.lyr === 0 && /^(flac|ogg|oga|opus)$/.test(t.ext)) text = "";
+    if (text === undefined && (t.demo || BRIDGE)) text = "";
+    if (text === undefined){
+      if (Date.now() < metaWaitUntil){ say(BLOCK_TEXT); return; }
+      say("Đang đọc lời…");
+      try { text = plainLyrics((await readTags(t, false)).lyrics); }
+      catch(e){
+        if (lyrFor === t.id) say(isNetErr(e) ? "Chưa tải được lời: mạng yếu hoặc Google đang tạm chặn. Thử lại sau nha." : "Không đọc được lời của bài này.");
+        return;
+      }
+      lyrCache.set(t.id, text);
+      if (lyrCache.size > 30) lyrCache.delete(lyrCache.keys().next().value);
+      if (t.meta && t.meta.lyr !== (text ? 1 : 0)){ t.meta.lyr = text ? 1 : 0; metaCache.set(t, t.meta); }
+      if (lyrFor !== t.id) return; // the song changed meanwhile
+    }
+    if (text){ none.hidden = true; box.textContent = text; }
+    else say("Bài này chưa có lời trong file nhạc.");
+  }
+  function lyrOpen(){ $("lyrSheet").hidden = false; lyrShow(); }
+  function lyrClose(){ $("lyrSheet").hidden = true; lyrFor = null; }
+  $("lyrBtn").addEventListener("click", lyrOpen);
+  $("lyrDone").addEventListener("click", lyrClose);
+  $("lyrSheet").addEventListener("click", e => { if (e.target === $("lyrSheet")) lyrClose(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("lyrSheet").hidden) lyrClose(); });
 
   /* ---------- "Chi tiết": what happened, plus a live check, to screenshot and send ---------- */
   function diagText(extra){
