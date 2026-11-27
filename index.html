@@ -33,7 +33,7 @@ window.APP_CONFIG = {
   --sep:rgba(60,60,67,.18); --fill:rgba(118,118,128,.12); --fill2:rgba(118,118,128,.2); --press:rgba(0,0,0,.06);
   --material:rgba(249,249,249,.78); --tint:#ff5f2e; --tint-ink:#ffffff; --danger:#ff3b30; --glow:#ff5f2e;
   --gold:#8f5300; --gold-bg:rgba(255,184,60,.24); --gold-ring:rgba(205,135,20,.38);
-  --blue:#0a5fd1; --blue-bg:rgba(10,132,255,.13); --blue-ring:rgba(10,110,240,.3); --lyr-dim:rgba(0,0,0,.24);
+  --blue:#0a5fd1; --blue-bg:rgba(10,132,255,.13); --blue-ring:rgba(10,110,240,.3); --seg-on:#ffffff; --lyr-dim:rgba(0,0,0,.24);
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Be Vietnam Pro",system-ui,"Segoe UI",sans-serif;
   --font-display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Be Vietnam Pro",system-ui,sans-serif;
   --nav-h:44px; --mini-h:64px; --tab-h:50px;
@@ -42,11 +42,11 @@ window.APP_CONFIG = {
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#000000; --card:#1c1c1e; --label:#ffffff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.3);
   --sep:rgba(84,84,88,.6); --fill:rgba(118,118,128,.24); --fill2:rgba(118,118,128,.32); --press:rgba(255,255,255,.08);
-  --material:rgba(30,30,30,.72); --tint:#ff7043; --tint-ink:#ffffff; --danger:#ff453a; --gold:#ffd06e; --gold-bg:rgba(255,190,70,.2); --gold-ring:rgba(255,208,110,.4); --blue:#80bfff; --blue-bg:rgba(10,132,255,.2); --blue-ring:rgba(110,175,255,.32); --lyr-dim:rgba(255,255,255,.3); color-scheme:dark}}
+  --material:rgba(30,30,30,.72); --tint:#ff7043; --tint-ink:#ffffff; --danger:#ff453a; --gold:#ffd06e; --gold-bg:rgba(255,190,70,.2); --gold-ring:rgba(255,208,110,.4); --blue:#80bfff; --blue-bg:rgba(10,132,255,.2); --blue-ring:rgba(110,175,255,.32); --seg-on:#636366; --lyr-dim:rgba(255,255,255,.3); color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#000000; --card:#1c1c1e; --label:#ffffff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.3);
   --sep:rgba(84,84,88,.6); --fill:rgba(118,118,128,.24); --fill2:rgba(118,118,128,.32); --press:rgba(255,255,255,.08);
-  --material:rgba(30,30,30,.72); --tint:#ff7043; --tint-ink:#ffffff; --danger:#ff453a; --gold:#ffd06e; --gold-bg:rgba(255,190,70,.2); --gold-ring:rgba(255,208,110,.4); --blue:#80bfff; --blue-bg:rgba(10,132,255,.2); --blue-ring:rgba(110,175,255,.32); --lyr-dim:rgba(255,255,255,.3); color-scheme:dark}
+  --material:rgba(30,30,30,.72); --tint:#ff7043; --tint-ink:#ffffff; --danger:#ff453a; --gold:#ffd06e; --gold-bg:rgba(255,190,70,.2); --gold-ring:rgba(255,208,110,.4); --blue:#80bfff; --blue-bg:rgba(10,132,255,.2); --blue-ring:rgba(110,175,255,.32); --seg-on:#636366; --lyr-dim:rgba(255,255,255,.3); color-scheme:dark}
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%;min-height:calc(100% + env(safe-area-inset-top,0px))}
@@ -292,6 +292,71 @@ body.sheet-open{overflow:hidden}
 .eqs input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--fill2)}
 .eqs input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:none;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .eq-note{margin:0;font-size:12px;color:var(--label2);line-height:1.45}
+/* ---------- PEQ tab: profiles, preamp, one card per band, or the whole EQ as text ---------- */
+.peq-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.peq-profs{position:relative;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.peq-profs::-webkit-scrollbar{display:none}
+.pchip{flex:none;height:34px;max-width:70vw;padding:0 14px;border-radius:17px;background:var(--card);color:var(--label);font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background-color .2s,color .2s,transform .12s}
+.pchip:active{transform:scale(.95)}
+.pchip.on{background:var(--tint);color:var(--tint-ink)}
+.pchip.add{background:transparent;color:var(--tint);box-shadow:inset 0 0 0 1px var(--sep)}
+.peqp input[type=range]{height:30px;--trk:var(--fill2);--a:0%;--b:0%}
+.peqp input[type=range]::-webkit-slider-runnable-track,.peqp input[type=range]:active::-webkit-slider-runnable-track{height:4px;margin-top:0;border-radius:2px;background:linear-gradient(to right,var(--trk) var(--a),var(--rc,var(--tint)) var(--a),var(--rc,var(--tint)) var(--b),var(--trk) var(--b))}
+.peqp input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-9px;border-radius:50%;background:#fff;border:none;box-shadow:0 1px 4px rgba(0,0,0,.3),0 0 0 .5px rgba(0,0,0,.08)}
+.peqp input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--trk) var(--a),var(--rc,var(--tint)) var(--a),var(--rc,var(--tint)) var(--b),var(--trk) var(--b))}
+.peqp input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:none;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.peq-pre{display:grid;grid-template-columns:auto 1fr 64px auto;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:6px 8px 6px 14px;font-size:15px;color:var(--label2)}
+.peq-pre output{text-align:right;color:var(--label);font-size:14px;font-variant-numeric:tabular-nums}
+.peq-pre .mini-btn,.peq-tools .mini-btn,.peq-actions .mini-btn{background:var(--fill)}
+.seg{display:grid;grid-template-columns:1fr 1fr;padding:2px;border-radius:9px;background:var(--fill)}
+.seg button{height:32px;border-radius:7px;font-size:14px;font-weight:600;color:var(--label);transition:background-color .2s,box-shadow .2s}
+.seg button[aria-selected="true"]{background:var(--seg-on);box-shadow:0 2px 6px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
+.peq-table{display:flex;flex-direction:column;gap:10px}
+.peq-bands{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px}
+.peq-bands:empty{display:none}
+.pband{background:var(--card);border-radius:14px;padding:10px 12px 8px;display:flex;flex-direction:column;gap:8px;box-shadow:inset 3px 0 0 var(--c);transition:opacity .2s}
+.pband.off .pb-f,.pband.off .pb-g,.pband.off .pb-top select{opacity:.45}
+.pb-top{display:flex;align-items:center;gap:8px}
+.pb-n{width:26px;height:26px;border-radius:50%;background:var(--c);color:#0b0d12;font-size:12px;font-weight:700;display:grid;place-items:center;flex:none;font-variant-numeric:tabular-nums;transition:background-color .2s,color .2s}
+.pband.off .pb-n{background:transparent;color:var(--c);box-shadow:inset 0 0 0 2px var(--c)}
+.pb-top select{flex:1;min-width:0;height:36px;border-radius:9px;border:none;background:var(--fill);color:var(--label);font:inherit;font-size:16px;padding:0 10px}
+.pb-f{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:8px}
+.pb-f label{position:relative;display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--label2);min-width:0}
+.pb-f input{width:100%;min-width:0;height:38px;border-radius:9px;border:none;background:var(--fill);color:var(--label);font:inherit;font-size:16px;padding:0 28px 0 10px;font-variant-numeric:tabular-nums}
+.pb-f input:focus{outline:2px solid var(--c);outline-offset:0}
+.pb-f input:disabled{color:var(--label3)}
+.pb-f input.err{outline:2px solid var(--danger);outline-offset:0}
+.pb-f i{position:absolute;right:9px;bottom:11px;font-style:normal;font-size:12px;color:var(--label3);pointer-events:none}
+.pb-g{--rc:var(--c);display:block}
+.pb-g[hidden]{display:none}
+.switch.sm span{width:44px;height:27px}
+.switch.sm span::after{width:23px;height:23px}
+.switch.sm input:checked + span::after{transform:translateX(17px)}
+.peq-x{width:36px;height:36px;border-radius:9px;background:var(--fill);color:var(--danger);display:grid;place-items:center;flex:none}
+.peq-x svg{width:18px;height:18px;fill:currentColor}
+.peq-none{margin:0;padding:18px 0;text-align:center;color:var(--label2);font-size:14px}
+.peq-textbox{display:flex;flex-direction:column;gap:8px}
+#peqText{width:100%;min-height:200px;resize:vertical;border:none;border-radius:14px;background:var(--card);color:var(--label);font:16px/1.6 ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;padding:12px 14px;white-space:pre;overflow-x:auto;overflow-wrap:normal;tab-size:4}
+#peqText:focus{outline:2px solid var(--tint);outline-offset:0}
+.peq-tools{display:flex;align-items:flex-start;gap:8px}
+.peq-msg{flex:1;margin:6px 4px 0;font-size:13px;line-height:1.45;white-space:pre-line;color:var(--label2)}
+.peq-msg.ok{color:#2a9d4f}
+.peq-msg.bad{color:var(--danger)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .peq-msg.ok{color:#30d158}}
+:root[data-theme="dark"] .peq-msg.ok{color:#30d158}
+.peq-help{background:var(--card);border-radius:14px;padding:2px 14px;font-size:13px;line-height:1.5;color:var(--label2)}
+.peq-help summary{cursor:pointer;padding:10px 0;font-size:15px;font-weight:600;color:var(--label);list-style:none;display:flex;justify-content:space-between;align-items:center}
+.peq-help summary::-webkit-details-marker{display:none}
+.peq-help summary::after{content:"›";color:var(--label3);font-size:20px;line-height:1;transition:transform .2s}
+.peq-help[open] summary::after{transform:rotate(90deg)}
+.peq-help p{margin:0 0 10px}
+.peq-help pre{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:var(--fill);color:var(--label);font:12.5px/1.6 ui-monospace,"SF Mono",Menlo,monospace;overflow-x:auto}
+.peq-help code{font:12.5px ui-monospace,"SF Mono",Menlo,monospace;color:var(--label);background:var(--fill);border-radius:4px;padding:1px 4px}
+.peq-namerow{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--label2);margin:0 4px}
+.peq-namerow input{flex:1;min-width:0;height:38px;border-radius:9px;border:none;background:var(--fill);color:var(--label);font:inherit;font-size:16px;padding:0 12px}
+.peq-actions{display:flex;gap:8px}
+.peq-actions .mini-btn{flex:1}
+.peq-actions .mini-btn:disabled{opacity:.4}
 .tool{position:relative}
 .tool-n{position:absolute;top:0;right:4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--ink);color:#000;font-size:11px;font-weight:700;font-style:normal;line-height:18px;text-align:center}
 .row{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
@@ -447,9 +512,56 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
         <div id="artistSongs"></div>
       </section>
 
-      <section class="pg" id="pgPeq" hidden>
-        <header class="large"><h1>PEQ</h1></header>
-        <div class="wip" id="peqSoon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h2V6H7v12zm4 4h2V2h-2v20zm-8-8h2v-4H3v4zm12 4h2V6h-2v12zm4-8v4h2v-4h-2z"/></svg><strong>Đang làm, xong ngay sau bước này</strong></div>
+      <section class="pg peqp" id="pgPeq" hidden>
+        <header class="large peq-head"><h1>PEQ</h1>
+          <label class="switch"><input type="checkbox" id="peqOn" aria-label="Bật EQ"><span></span><b id="peqOnText">Tắt</b></label>
+        </header>
+        <div class="peq-profs" id="peqProfs" aria-label="Profile EQ"></div>
+        <div class="peq-pre">
+          <span>Preamp</span>
+          <input type="range" id="peqPre" min="-24" max="6" step="0.5" aria-label="Preamp">
+          <output id="peqPreV"></output>
+          <button class="mini-btn" id="peqAuto" type="button">Tự chỉnh</button>
+        </div>
+        <p class="eq-warn" id="peqWarn"></p>
+        <div class="seg" role="tablist" aria-label="Cách sửa">
+          <button type="button" role="tab" id="peqModeTable" aria-selected="true">Bảng</button>
+          <button type="button" role="tab" id="peqModeText" aria-selected="false">Chữ</button>
+        </div>
+        <div class="peq-table" id="peqTable">
+          <div class="peq-bands" id="peqBands"></div>
+          <p class="peq-none" id="peqNone" hidden>Profile này chưa có dải lọc nào.</p>
+          <button class="pop-btn" id="peqAdd" type="button">+ Thêm dải lọc</button>
+        </div>
+        <div class="peq-textbox" id="peqTextBox" hidden>
+          <textarea id="peqText" rows="8" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="EQ viết bằng chữ"></textarea>
+          <div class="peq-tools">
+            <p class="peq-msg" id="peqMsg" aria-live="polite"></p>
+            <button class="mini-btn" id="peqCopy" type="button">Chép</button>
+          </div>
+          <details class="peq-help" open>
+            <summary>Cách viết</summary>
+            <p>Mỗi dòng một dải lọc: <b>loại, tần số, gain, Q</b>. Sửa tới đâu nghe tới đó.</p>
+            <pre>name Tăng bass      # tên profile
+preamp -6          # hạ tổng cho khỏi rè
+peak 1k +3 q1.4    # tăng 3 dB quanh 1 kHz
+lowshelf 105 +6    # tăng cả vùng bass
+highshelf 8k -2    # giảm vùng cao
+highpass 30        # cắt rung dưới 30 Hz
+lowpass 16k        # cắt phía trên 16 kHz
+notch 3k q5        # khoét hẳn 3 kHz</pre>
+            <p>Loại: <code>peak</code> (pk), <code>lowshelf</code> (ls), <code>highshelf</code> (hs), <code>lowpass</code> (lp), <code>highpass</code> (hp), <code>notch</code>. <code>1k</code> là 1000 Hz. Thêm <code>off</code> cuối dòng để tạm tắt dải đó, <code>#</code> để ghi chú. Dán nguyên file AutoEQ hay Equalizer APO (<code>Preamp: -6 dB</code>, <code>Filter 1: ON PK Fc 105 Hz Gain 6 dB Q 0.7</code>) cũng được.</p>
+          </details>
+        </div>
+        <section class="linkcard peq-prof">
+          <h2>Profile</h2>
+          <label class="peq-namerow">Tên <input id="peqName" type="text" maxlength="40" autocomplete="off" enterkeyhint="done"></label>
+          <div class="peq-actions">
+            <button class="mini-btn" id="peqDup" type="button">Nhân bản</button>
+            <button class="mini-btn danger" id="peqDel" type="button">Xoá profile</button>
+          </div>
+        </section>
+        <p class="eq-note" id="peqIos" hidden>Trên iPhone: nếu bật EQ rồi khoá màn hình mà nhạc tắt tiếng, tắt EQ và mở lại app để nghe nền như cũ.</p>
       </section>
 
       <section class="pg" id="pgLink" hidden>
@@ -660,7 +772,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  const APP_VERSION = "27/11 #13";
+  const APP_VERSION = "27/11 #14";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
@@ -2083,6 +2195,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     if (id === "pgArtist") artistGrid();
     else if (id === "pgArtistOne") artistPage();
     else if (id === "pgLink") linkShow();
+    else if (id === "pgPeq") peqShow();
     window.scrollTo(0, opts.top ? 0 : (pageScroll[id] || 0));
     window.dispatchEvent(new CustomEvent("pagechange", { detail: pg.querySelector("h1") }));
   }
@@ -2356,7 +2469,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
      The sound goes through Web Audio only after the EQ is first turned on, so normal playback stays untouched.
      Profiles (filters + preamp) are kept on this device. */
   const EQ_TYPES = [["peaking", "Peak"], ["lowshelf", "Low shelf"], ["highshelf", "High shelf"], ["lowpass", "Low pass"], ["highpass", "High pass"], ["notch", "Notch"]];
-  const NO_GAIN = { lowpass: 1, highpass: 1, notch: 1 }, NO_Q = { lowshelf: 1, highshelf: 1 };
+  const NO_GAIN = { lowpass: 1, highpass: 1, notch: 1 }, NO_Q = { lowshelf: 1, highshelf: 1 }, EQ_MAX = 16;
   const EQ_SAMPLES = [
     { name: "Tăng bass", preamp: -7.5, bands: [{ type: "lowshelf", f: 105, g: 6, q: 0.7 }, { type: "peaking", f: 45, g: 1.5, q: 1 }] },
     { name: "Chữ V (bass + treble)", preamp: -4.5, bands: [{ type: "lowshelf", f: 110, g: 4.5, q: 0.7 }, { type: "peaking", f: 1000, g: -2, q: 0.8 }, { type: "highshelf", f: 8000, g: 4, q: 0.7 }] },
@@ -2473,7 +2586,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     $("eqPre").value = P.preamp || 0; $("eqPreVal").textContent = dbText(P.preamp || 0);
     const box = $("eqBands"); box.replaceChildren();
     P.bands.forEach((b, i) => box.append(bandRow(b, i)));
-    $("eqAdd").hidden = P.bands.length >= 10;
+    $("eqAdd").hidden = P.bands.length >= EQ_MAX;
     eqDraw();
     $("eqBtn").setAttribute("aria-pressed", eq.on ? "true" : "false");
   }
@@ -2509,7 +2622,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     return row;
   }
   function eqOpen(){ $("eqIos").hidden = !isIOS; $("eqSheet").hidden = false; eqFill(); requestAnimationFrame(eqDraw); }
-  function eqClose(){ $("eqSheet").hidden = true; }
+  function eqClose(){ $("eqSheet").hidden = true; if (tab === "peq") peqFill(); }
   $("eqBtn").addEventListener("click", eqOpen);
   $("eqDone").addEventListener("click", eqClose);
   $("eqSheet").addEventListener("click", e => { if (e.target === $("eqSheet")) eqClose(); });
@@ -2534,11 +2647,350 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     eq.profiles.splice(eq.cur, 1); eq.cur = Math.max(0, eq.cur - 1); eqSave(); eqWire(); eqFill();
   });
   $("eqPre").addEventListener("input", () => { const P = eqProf(); P.preamp = Number($("eqPre").value); $("eqPreVal").textContent = dbText(P.preamp); eqSave(); eqDraw(); eqLive(-1); });
-  $("eqAdd").addEventListener("click", () => { const P = eqProf(); if (P.bands.length >= 10) return; P.bands.push({ type: "peaking", f: 1000, g: 0, q: 1 }); eqSave(); eqWire(); eqFill(); });
+  $("eqAdd").addEventListener("click", () => { const P = eqProf(); if (P.bands.length >= EQ_MAX) return; P.bands.push({ type: "peaking", f: 1000, g: 0, q: 1 }); eqSave(); eqWire(); eqFill(); });
   window.addEventListener("resize", () => { if (!$("eqSheet").hidden) eqDraw(); });
   $("eqBtn").setAttribute("aria-pressed", eq.on ? "true" : "false");
   // EQ was left on: the sound path is built on the first tap that plays (browsers only allow it then)
   function eqOnTap(){ if (eq.on && !eqAudio.ctx){ if (eqGraph()) eqWire(); } else if (eqAudio.ctx && eqAudio.ctx.state !== "running") eqAudio.ctx.resume().catch(() => {}); }
+
+
+  /* ---------- PEQ tab: the same EQ as the player's, with room to work: profiles, preamp, one card per band,
+     or the whole profile written as text ("peak 1k +3 q1.4"; AutoEQ / Equalizer APO lines are read too). ---------- */
+  const PEQ_COL = ["#ff6b5b", "#ffa94d", "#ffd43b", "#8ce99a", "#38d9a9", "#3bc9db", "#4dabf7", "#748ffc", "#9775fa", "#da77f2", "#f783ac", "#ff8787", "#c0eb75", "#66d9e8", "#91a7ff", "#e599f7"];
+  const peqCol = i => PEQ_COL[i % PEQ_COL.length];
+  const peq = { mode: store.get("peqMode", "table") === "text" ? "text" : "table", saveT: 0, textT: 0, warnRaf: 0, warnWas: null, live: new Set(), liveRaf: 0 };
+  const PEQ_TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4l1-2zM6 9h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h2v-8h-2z"/></svg>';
+  const r10 = v => Math.round(v * 10) / 10;
+  const isCut = t => t === "lowpass" || t === "highpass";
+  const peqClampQ = q => Math.round(Math.max(0.1, Math.min(30, q)) * 100) / 100;
+  function peqRoundF(f){ f = Math.max(20, Math.min(20000, f)); return f < 1000 ? Math.round(f) : f < 10000 ? Math.round(f / 10) * 10 : Math.round(f / 100) * 100; }
+  const typeName = t => (EQ_TYPES.find(x => x[0] === t) || [, t])[1];
+  const fTxt = f => f >= 1000 ? +(f / 1000).toFixed(2) + "k" : String(+f.toFixed(1));
+  const gTxt = g => (g > 0 ? "+" : "") + r10(g).toFixed(1);
+  const qTxt = q => q.toFixed(2);
+  function dbLabel(g){ g = r10(g); return (g > 0 ? "+" : g < 0 ? "−" : "") + Math.abs(g).toFixed(1) + " dB"; }
+  function parseFreq(s){ const m = /^\s*(\d*\.?\d+)\s*(k|khz|hz)?\s*$/i.exec(s || ""); if (!m) return null; let v = parseFloat(m[1]); if (/^k/i.test(m[2] || "")) v *= 1000; return v >= 20 && v <= 20000 ? v : null; }
+  function parseGain(s){ const m = /^\s*([+\-−]?)\s*(\d*\.?\d+)\s*(db)?\s*$/i.exec(s || ""); if (!m) return null; const v = parseFloat(m[2]) * (m[1] && m[1] !== "+" ? -1 : 1); return v >= -30 && v <= 30 ? v : null; }
+  function parseQ(s){ const m = /^\s*q?\s*=?\s*(\d*\.?\d+)\s*$/i.exec(s || ""); if (!m) return null; const v = parseFloat(m[1]); return v >= 0.1 && v <= 30 ? v : null; }
+  // sliders fill from their 0 dB point
+  function peqFillRange(r){
+    const lo = Number(r.min), hi = Number(r.max), at = v => (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * 100;
+    const z = at(0), p = at(Number(r.value));
+    r.style.setProperty("--a", Math.min(z, p) + "%"); r.style.setProperty("--b", Math.max(z, p) + "%");
+  }
+  const peqSaveSoon = () => { clearTimeout(peq.saveT); peq.saveT = setTimeout(eqSave, 300); };
+  // live sound changes are applied once per frame, however fast a slider moves
+  function peqLive(i){ peq.live.add(i); if (!peq.liveRaf) peq.liveRaf = requestAnimationFrame(() => { peq.liveRaf = 0; for (const k of peq.live) eqLive(k); peq.live.clear(); }); }
+  function peqSetType(b, type){
+    if (isCut(type) !== isCut(b.type)) b.q = isCut(type) ? 0.71 : 1;
+    b.type = type;
+  }
+  // "+X dB at the loudest point": the sum of the bands plus the preamp, worked out by the browser's own filters
+  function peqWarnSoon(){ if (!peq.warnRaf) peq.warnRaf = requestAnimationFrame(peqWarn); }
+  function peqTop(){ const { total } = eqResponse(160); let hi = -99; for (const v of total) if (v > hi) hi = v; return hi; }
+  function peqWarn(){
+    peq.warnRaf = 0;
+    const top = peqTop(), key = top > 0.5 ? top.toFixed(1) : "";
+    if (key === peq.warnWas) return;
+    peq.warnWas = key;
+    const w = $("peqWarn"); w.replaceChildren();
+    if (!key) return;
+    const sp = document.createElement("span"); sp.textContent = "Chỗ cao nhất đang +" + key + " dB, nhạc to có thể bị rè.";
+    const fix = document.createElement("button"); fix.type = "button"; fix.textContent = "Tự hạ Preamp"; fix.addEventListener("click", peqAutoPre);
+    w.append(sp, fix);
+  }
+  function peqAutoPre(){
+    const P = eqProf(), bands = peqTop() - (P.preamp || 0);
+    P.preamp = Math.max(-24, Math.min(0, Math.floor(-bands * 2) / 2));
+    eqSave(); peqLive(-1); peqPreFill(); peqWarnSoon(); peqSync();
+    toast("Preamp: " + dbLabel(P.preamp));
+  }
+  // keep the other places that show the EQ in step
+  function peqSync(){
+    $("eqBtn").setAttribute("aria-pressed", eq.on ? "true" : "false");
+    if (!$("eqSheet").hidden) eqFill();
+    if (peq.mode === "text" && document.activeElement !== $("peqText")) peqTextFill();
+  }
+
+  function peqHead(){
+    $("peqOn").checked = !!eq.on; $("peqOnText").textContent = eq.on ? "Bật" : "Tắt";
+    $("pgPeq").classList.toggle("eq-off", !eq.on);
+  }
+  function peqChips(){
+    const box = $("peqProfs"), frag = document.createDocumentFragment();
+    eq.profiles.forEach((x, i) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "pchip" + (i === eq.cur ? " on" : ""); b.dataset.i = i;
+      b.textContent = x.name || "Profile " + (i + 1); b.setAttribute("aria-pressed", i === eq.cur ? "true" : "false"); frag.append(b);
+    });
+    const add = document.createElement("button"); add.type = "button"; add.className = "pchip add"; add.dataset.add = "1"; add.textContent = "+ Mới"; frag.append(add);
+    box.replaceChildren(frag);
+    const on = box.querySelector(".pchip.on");
+    if (on && (on.offsetLeft < box.scrollLeft || on.offsetLeft + on.offsetWidth > box.scrollLeft + box.clientWidth)) box.scrollLeft = Math.max(0, on.offsetLeft - 16);
+  }
+  function peqPreFill(){ const P = eqProf(), r = $("peqPre"); r.value = P.preamp || 0; peqFillRange(r); $("peqPreV").textContent = dbLabel(P.preamp || 0); }
+
+  function peqField(label, unit, aria){
+    const l = document.createElement("label"), s = document.createElement("span"); s.textContent = label;
+    const inp = document.createElement("input"); inp.type = "text"; inp.inputMode = "decimal"; inp.autocomplete = "off"; inp.spellcheck = false;
+    inp.setAttribute("enterkeyhint", "done"); inp.setAttribute("aria-label", aria);
+    l.append(s, inp);
+    if (unit){ const u = document.createElement("i"); u.textContent = unit; l.append(u); }
+    return { l, inp };
+  }
+  function peqCard(b, i){
+    const n = i + 1, c = document.createElement("div");
+    c.className = "pband" + (b.off ? " off" : ""); c.dataset.i = i; c.style.setProperty("--c", peqCol(i));
+    const top = document.createElement("div"); top.className = "pb-top";
+    const num = document.createElement("span"); num.className = "pb-n"; num.textContent = n;
+    const sel = document.createElement("select"); sel.setAttribute("aria-label", "Loại lọc dải " + n);
+    for (const [v, t] of EQ_TYPES){ const o = document.createElement("option"); o.value = v; o.textContent = t; sel.append(o); }
+    const sw = document.createElement("label"); sw.className = "switch sm";
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.setAttribute("aria-label", "Bật dải " + n); sw.append(cb, document.createElement("span"));
+    const del = document.createElement("button"); del.type = "button"; del.className = "peq-x"; del.innerHTML = PEQ_TRASH; del.setAttribute("aria-label", "Xoá dải " + n);
+    top.append(num, sel, sw, del);
+    const row = document.createElement("div"); row.className = "pb-f";
+    const F = peqField("Tần số", "Hz", "Tần số dải " + n), G = peqField("Gain", "dB", "Gain dải " + n), Q = peqField("Q", "", "Q dải " + n);
+    row.append(F.l, G.l, Q.l);
+    const gs = document.createElement("input"); gs.type = "range"; gs.className = "pb-g"; gs.min = -15; gs.max = 15; gs.step = 0.1; gs.setAttribute("aria-label", "Kéo gain dải " + n);
+    c.append(top, row, gs);
+    const upd = () => {
+      const ng = !!NO_GAIN[b.type], nq = !!NO_Q[b.type];
+      if (document.activeElement !== F.inp) F.inp.value = fTxt(b.f);
+      G.inp.disabled = ng; if (document.activeElement !== G.inp) G.inp.value = ng ? "—" : gTxt(b.g || 0);
+      Q.inp.disabled = nq; if (document.activeElement !== Q.inp) Q.inp.value = nq ? "—" : qTxt(b.q);
+      for (const x of [F.inp, G.inp, Q.inp]) x.classList.remove("err");
+      gs.hidden = ng; if (!ng){ gs.value = b.g || 0; peqFillRange(gs); }
+      sel.value = b.type; cb.checked = !b.off; c.classList.toggle("off", !!b.off);
+    };
+    c._u = upd; upd();
+    sel.addEventListener("change", () => { peqSetType(b, sel.value); upd(); peqChanged(true); });
+    cb.addEventListener("change", () => { b.off = !cb.checked; upd(); peqChanged(true); });
+    del.addEventListener("click", () => peqDelete(i));
+    gs.addEventListener("input", () => { b.g = r10(Number(gs.value)); peqFillRange(gs); if (document.activeElement !== G.inp) G.inp.value = gTxt(b.g); peqLive(i); peqSaveSoon(); peqWarnSoon(); });
+    gs.addEventListener("change", () => peqSync());
+    const commit = (inp, parse, set) => () => {
+      const v = parse(inp.value);
+      if (v === null){ inp.classList.add("err"); return; }
+      set(v); upd(); peqLive(i); peqChanged(false);
+    };
+    const fields = [[F.inp, commit(F.inp, parseFreq, v => { b.f = Math.round(v * 10) / 10; })], [G.inp, commit(G.inp, parseGain, v => { b.g = r10(v); })], [Q.inp, commit(Q.inp, parseQ, v => { b.q = peqClampQ(v); })]];
+    for (const [inp, fn] of fields){
+      inp.addEventListener("change", fn);
+      inp.addEventListener("focus", () => { try { inp.select(); } catch(e){} });
+      inp.addEventListener("blur", () => { if (inp.classList.contains("err")){ toast("Số chưa đúng, giữ giá trị cũ"); upd(); } });
+      inp.addEventListener("keydown", e => {
+        if (e.key === "Enter"){ inp.blur(); return; }
+        if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+        e.preventDefault();
+        const up = e.key === "ArrowUp" ? 1 : -1;
+        if (inp === F.inp) b.f = peqRoundF(b.f * Math.pow(2, up * (e.shiftKey ? 1 / 3 : 1 / 12)));
+        else if (inp === G.inp){ if (NO_GAIN[b.type]) return; b.g = r10(Math.max(-30, Math.min(30, (b.g || 0) + up * (e.shiftKey ? 0.1 : 0.5)))); }
+        else { if (NO_Q[b.type]) return; b.q = peqClampQ(b.q * Math.pow(1.1, up)); }
+        inp.value = inp === F.inp ? fTxt(b.f) : inp === G.inp ? gTxt(b.g) : qTxt(b.q);
+        if (!gs.hidden){ gs.value = b.g || 0; peqFillRange(gs); }
+        peqLive(i); peqChanged(false);
+      });
+    }
+    return c;
+  }
+  function peqBandsFill(){
+    const P = eqProf(), frag = document.createDocumentFragment();
+    P.bands.forEach((b, i) => frag.append(peqCard(b, i)));
+    $("peqBands").replaceChildren(frag);
+    $("peqNone").hidden = P.bands.length > 0;
+    $("peqAdd").hidden = P.bands.length >= EQ_MAX;
+  }
+  // a band changed: sound (rebuilt when the chain itself changed), saved, warning, other views
+  function peqChanged(rewire){ if (rewire) eqWire(); peqSaveSoon(); peqWarnSoon(); peqSync(); }
+  function peqDelete(i){
+    const P = eqProf(), c = $("peqBands").children[i];
+    const go = () => { P.bands.splice(i, 1); eqSave(); eqWire(); peqBandsFill(); peqWarnSoon(); peqSync(); };
+    if (c && c.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches){ const a = c.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.96)" }], { duration: 160, easing: "ease-in" }); a.onfinish = go; }
+    else go();
+  }
+  // "+ Thêm dải lọc": a flat peak in the widest stretch without a band, ready to be tuned
+  $("peqAdd").addEventListener("click", () => {
+    const P = eqProf(); if (P.bands.length >= EQ_MAX){ toast("Tối đa " + EQ_MAX + " dải lọc"); return; }
+    const fs = P.bands.map(b => b.f).concat([20, 20000]).sort((a, b) => a - b);
+    let best = 1000, gap = 0;
+    for (let k = 1; k < fs.length; k++){ const g = Math.log(fs[k] / fs[k - 1]); if (g > gap){ gap = g; best = Math.sqrt(fs[k] * fs[k - 1]); } }
+    P.bands.push({ type: "peaking", f: peqRoundF(best), g: 0, q: 1.41 });
+    eqSave(); eqWire(); peqBandsFill(); peqSync();
+    const c = $("peqBands").lastElementChild;
+    if (c){ c.scrollIntoView({ block: "nearest", behavior: "smooth" }); if (c.animate) c.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "ease-out" }); }
+  });
+
+  /* The text view. One line per band, words in any order after the type:
+       name Tăng bass | preamp -6 | peak 1k +3 q1.4 | lowshelf 105 +6 | highpass 30 | notch 3k q5 off   (# starts a note)
+     Also read: AutoEQ / Equalizer APO ("Preamp: -6.2 dB", "Filter 1: ON PK Fc 105 Hz Gain 6.0 dB Q 0.70"). */
+  const PEQ_WORD = { peaking: "peak", lowshelf: "lowshelf", highshelf: "highshelf", lowpass: "lowpass", highpass: "highpass", notch: "notch" };
+  const PEQ_ALIAS = { peak: "peaking", peaking: "peaking", pk: "peaking", peq: "peaking", bell: "peaking",
+    lowshelf: "lowshelf", ls: "lowshelf", lsc: "lowshelf", lsq: "lowshelf", highshelf: "highshelf", hs: "highshelf", hsc: "highshelf", hsq: "highshelf",
+    lowpass: "lowpass", lp: "lowpass", lpq: "lowpass", lpf: "lowpass", highpass: "highpass", hp: "highpass", hpq: "highpass", hpf: "highpass", notch: "notch", no: "notch" };
+  const numT = (v, d) => String(+v.toFixed(d));
+  function peqToText(P){
+    const out = ["name " + (P.name || ""), "preamp " + numT(P.preamp || 0, 1)];
+    for (const b of P.bands){
+      const parts = [PEQ_WORD[b.type].padEnd(9), fTxt(b.f).padEnd(6)];
+      if (!NO_GAIN[b.type]) parts.push((((b.g || 0) > 0 ? "+" : "") + numT(b.g || 0, 1)).padEnd(6));
+      if (!NO_Q[b.type]) parts.push("q" + numT(b.q, 2));
+      if (b.off) parts.push("off");
+      out.push(parts.join(" ").replace(/\s+$/, ""));
+    }
+    return out.join("\n") + "\n";
+  }
+  function peqParse(text){
+    const r = { name: null, preamp: 0, bands: [], errs: [] };
+    const bad = (n, s) => { r.errs.push("Dòng " + n + ": " + s); };
+    String(text || "").split(/\r?\n/).forEach((raw, k) => {
+      const n = k + 1;
+      const nm = /^\s*name(?:\s*[:=]\s*|\s+|$)(.*)$/i.exec(raw);
+      if (nm){ r.name = nm[1].replace(/\s+#.*$/, "").trim().slice(0, 40); return; }
+      let line = raw.replace(/(^|\s)(#|\/\/).*$/, "").trim();
+      if (!line) return;
+      const pm = /^preamp\s*[:=]?\s*([+\-−]?\d*\.?\d+)\s*(db)?$/i.exec(line);
+      if (pm){ const v = parseFloat(pm[1].replace("−", "-")); if (v < -30 || v > 30) bad(n, "preamp chỉ từ -30 đến +30 dB"); else r.preamp = v; return; }
+      if (/^preamp\b/i.test(line)){ bad(n, "viết preamp như: preamp -6"); return; }
+      line = line.replace(/^filter\s*\d*\s*:\s*/i, "");
+      const toks = line.toLowerCase().replace(/,/g, " ").split(/\s+/).filter(Boolean);
+      let off = false;
+      if (toks[0] === "on") toks.shift(); else if (toks[0] === "off"){ off = true; toks.shift(); }
+      const word = toks.shift() || "", type = PEQ_ALIAS[word];
+      if (!type){ bad(n, "không hiểu “" + word + "”. Viết như: peak 1k +3 q1.4"); return; }
+      if (/^\d+db$/.test(toks[0] || "") && toks[1] === "fc") toks.shift(); // "LS 6dB Fc …"
+      let f = null, g = null, q = null;
+      for (let j = 0; j < toks.length; j++){
+        const t = toks[j];
+        if (t === "off"){ off = true; continue; }
+        if (t === "on" || t === "hz" || t === "db") continue;
+        let key = null, v = t;
+        const km = /^(fc|freq|f|gain|g|q)[=:]?(.*)$/.exec(t);
+        if (km && (km[2] === "" || /^[+\-−.\d]/.test(km[2]))){
+          key = { fc: "f", freq: "f", f: "f", gain: "g", g: "g", q: "q" }[km[1]]; v = km[2];
+          if (v === ""){ v = toks[++j]; if (v === undefined){ bad(n, "thiếu số sau “" + t + "”"); return; } }
+        }
+        const nv = /^([+\-−]?\d*\.?\d+)(k|khz|hz|db)?$/.exec(v);
+        if (!nv){ bad(n, "không hiểu “" + v + "”"); return; }
+        let x = parseFloat(nv[1].replace("−", "-")), unit = nv[2] || "";
+        if (!unit && /^(k|khz|hz|db)$/.test(toks[j + 1] || "")) unit = toks[++j];
+        if (unit === "k" || unit === "khz"){ x *= 1000; key = key || "f"; }
+        else if (unit === "hz") key = key || "f";
+        else if (unit === "db") key = key || "g";
+        if (!key && f !== null && /^[+\-−]/.test(v)) key = "g"; // a signed number after the frequency is a gain
+        if (!key) key = f === null ? "f" : (g === null && !NO_GAIN[type]) ? "g" : q === null ? "q" : null;
+        if (!key){ bad(n, "thừa số “" + t + "”"); return; }
+        if (key === "f") f = x; else if (key === "g") g = x; else q = x;
+      }
+      if (f === null){ bad(n, "thiếu tần số (vd: " + word + " 1k)"); return; }
+      if (f < 20 || f > 20000){ bad(n, "tần số chỉ từ 20 đến 20k Hz"); return; }
+      if (g !== null && g !== 0 && NO_GAIN[type]){ bad(n, typeName(type) + " không có gain"); return; }
+      if (g !== null && (g < -30 || g > 30)){ bad(n, "gain chỉ từ -30 đến +30 dB"); return; }
+      if (q !== null && (q < 0.1 || q > 30)){ bad(n, "Q chỉ từ 0.1 đến 30"); return; }
+      if (r.bands.length >= EQ_MAX){ bad(n, "tối đa " + EQ_MAX + " dải lọc"); return; }
+      const b = { type, f: Math.round(f * 10) / 10, g: NO_GAIN[type] ? 0 : r10(g || 0), q: q !== null ? peqClampQ(q) : isCut(type) ? 0.71 : type === "notch" ? 5 : NO_Q[type] ? 0.71 : 1 };
+      if (off) b.off = true;
+      r.bands.push(b);
+    });
+    return r;
+  }
+  function peqTextFill(){
+    const ta = $("peqText"), t = peqToText(eqProf());
+    if (ta.value !== t) ta.value = t;
+    ta.rows = Math.max(8, t.split("\n").length + 1);
+  }
+  function peqTextApply(){
+    const ta = $("peqText"), msg = $("peqMsg"), r = peqParse(ta.value);
+    if (r.errs.length){
+      msg.className = "peq-msg bad";
+      msg.textContent = r.errs.slice(0, 3).join("\n") + (r.errs.length > 3 ? "\n(còn " + (r.errs.length - 3) + " lỗi nữa)" : "");
+      return;
+    }
+    const P = eqProf(), shape = bs => bs.map(b => b.type + (b.off ? "-" : "")).join(","), sameShape = shape(P.bands) === shape(r.bands);
+    const name = r.name ? r.name : P.name;
+    const changed = JSON.stringify([P.name, P.preamp || 0, P.bands.map(b => [b.type, b.f, b.g || 0, b.q, !!b.off])]) !== JSON.stringify([name, r.preamp, r.bands.map(b => [b.type, b.f, b.g || 0, b.q, !!b.off])]);
+    if (changed){
+      P.name = name; P.preamp = r.preamp; P.bands = r.bands;
+      if (sameShape){ for (let i = 0; i < P.bands.length; i++) peqLive(i); peqLive(-1); } else eqWire();
+      peqSaveSoon(); peqChips(); $("peqName").value = P.name || ""; peqPreFill(); peqWarnSoon();
+      if (!$("eqSheet").hidden) eqFill();
+    }
+    msg.className = "peq-msg ok";
+    msg.textContent = "✓ Đang dùng: " + P.bands.length + " dải lọc, preamp " + dbLabel(P.preamp || 0);
+    ta.rows = Math.max(8, ta.value.split("\n").length + 1);
+  }
+  $("peqText").addEventListener("input", () => { clearTimeout(peq.textT); peq.textT = setTimeout(peqTextApply, 350); });
+  $("peqText").addEventListener("blur", () => { clearTimeout(peq.textT); peqTextApply(); });
+  $("peqCopy").addEventListener("click", async () => {
+    const t = $("peqText").value;
+    try { await navigator.clipboard.writeText(t); toast("Đã chép EQ"); }
+    catch(e){ const ta = $("peqText"); ta.focus(); ta.select(); toast("Bấm giữ để chép"); }
+  });
+
+  function peqMode(m){
+    peq.mode = m; store.set("peqMode", m);
+    $("peqModeTable").setAttribute("aria-selected", m === "table" ? "true" : "false");
+    $("peqModeText").setAttribute("aria-selected", m === "text" ? "true" : "false");
+    $("peqTable").hidden = m !== "table"; $("peqTextBox").hidden = m !== "text";
+    if (m === "text"){ peqTextFill(); $("peqMsg").className = "peq-msg"; $("peqMsg").textContent = ""; }
+    else peqBandsFill();
+  }
+  $("peqModeTable").addEventListener("click", () => { if (peq.mode !== "table") peqMode("table"); });
+  $("peqModeText").addEventListener("click", () => { if (peq.mode !== "text") peqMode("text"); });
+
+  function peqFill(){ // the whole page from the current profile
+    const P = eqProf();
+    peqHead(); peqChips(); peqPreFill();
+    $("peqName").value = P.name || "";
+    const d = $("peqDel"); clearTimeout(d.t); d.textContent = "Xoá profile"; d.disabled = eq.profiles.length < 2;
+    peqMode(peq.mode);
+    peq.warnWas = null; peqWarnSoon();
+  }
+  function peqShow(){ $("peqIos").hidden = !isIOS; peqFill(); }
+
+  $("peqOn").addEventListener("change", () => {
+    eq.on = $("peqOn").checked;
+    if (eq.on && !eqGraph()){ eq.on = false; toast("Trình duyệt này không hỗ trợ EQ."); }
+    eqSave(); eqWire(); peqHead(); peqSync();
+  });
+  $("peqProfs").addEventListener("click", e => {
+    const b = e.target.closest(".pchip"); if (!b) return;
+    if (b.dataset.add){
+      let n = 1; while (eq.profiles.some(x => x.name === "Profile của tui " + n)) n++;
+      eq.profiles.push({ name: "Profile của tui " + n, preamp: 0, bands: [] });
+      eq.cur = eq.profiles.length - 1;
+      toast("Profile mới, bấm “+ Thêm dải lọc” hoặc viết bằng chữ");
+    } else {
+      const i = Number(b.dataset.i); if (i === eq.cur) return;
+      eq.cur = i;
+    }
+    eqSave(); eqWire(); peqFill(); peqSync();
+  });
+  $("peqPre").addEventListener("input", () => {
+    const P = eqProf(); P.preamp = Number($("peqPre").value);
+    $("peqPreV").textContent = dbLabel(P.preamp); peqFillRange($("peqPre"));
+    peqLive(-1); peqSaveSoon(); peqWarnSoon();
+  });
+  $("peqPre").addEventListener("change", () => peqSync());
+  $("peqAuto").addEventListener("click", peqAutoPre);
+  $("peqName").addEventListener("input", () => {
+    const P = eqProf(); P.name = $("peqName").value; peqSaveSoon();
+    const c = $("peqProfs").querySelector(".pchip.on"); if (c) c.textContent = P.name || "Profile " + (eq.cur + 1);
+  });
+  $("peqName").addEventListener("change", () => peqSync());
+  $("peqName").addEventListener("keydown", e => { if (e.key === "Enter") $("peqName").blur(); });
+  $("peqDup").addEventListener("click", () => {
+    const copy = JSON.parse(JSON.stringify(eqProf())), base = (copy.name || "Profile") + " (bản sao";
+    let name = base + ")", k = 2; while (eq.profiles.some(x => x.name === name)) name = base + " " + k++ + ")";
+    copy.name = name; eq.profiles.push(copy); eq.cur = eq.profiles.length - 1;
+    eqSave(); eqWire(); peqFill(); peqSync(); toast("Đã nhân bản: " + name);
+  });
+  $("peqDel").addEventListener("click", () => {
+    const b = $("peqDel"); if (eq.profiles.length < 2) return;
+    if (b.textContent !== "Chắc chưa?"){ b.textContent = "Chắc chưa?"; clearTimeout(b.t); b.t = setTimeout(() => { b.textContent = "Xoá profile"; }, 3000); return; }
+    const gone = eqProf().name;
+    eq.profiles.splice(eq.cur, 1); eq.cur = Math.max(0, eq.cur - 1);
+    eqSave(); eqWire(); peqFill(); peqSync(); toast("Đã xoá: " + (gone || "profile"));
+  });
 
 
   /* ---------- Hàng chờ (queue): songs picked to play next come first, then the list (or the shuffle order) ---------- */
