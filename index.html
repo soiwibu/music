@@ -176,6 +176,14 @@ body.sheet-open{overflow:hidden}
 .status{color:var(--ink2);font-size:13px;margin:0;text-align:center}
 .status:empty{display:none}
 .status.bad{color:#ffb4a8}
+.diag-link{align-self:center;color:var(--ink2);font-size:13px;text-decoration:underline;padding:4px 10px;margin-top:-14px}
+.note{color:var(--danger);font-size:13px;line-height:1.35;margin:6px 0 0}
+.diag{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px}
+.diag-card{width:100%;max-width:560px;max-height:calc(100dvh - 32px);overflow:auto;background:var(--card);color:var(--label);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.diag-card h2{margin:0;font-size:17px;font-weight:600}
+.diag-hint{margin:0;color:var(--label2);font-size:13px;line-height:1.35}
+.diag-card pre{margin:0;white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--fill);border-radius:8px;padding:10px;max-height:58dvh;overflow:auto}
+.diag-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 
 .seek{display:flex;flex-direction:column;gap:6px}
 .times{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums;font-weight:500}
@@ -213,6 +221,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       <header class="large">
         <h1 id="folderName">Thư viện</h1>
         <p class="count" id="count"></p>
+        <p class="note" id="libNote" role="status" hidden></p>
       </header>
 
       <section class="linkbar" id="setup" aria-label="Link Google Drive">
@@ -264,6 +273,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
         <input type="range" id="vol" min="0" max="100" value="100" aria-label="Âm lượng">
       </div>
       <p class="status" id="npState" aria-live="polite"></p>
+      <button class="diag-link" id="npDiag" type="button" hidden>Chi tiết</button>
     </aside>
   </div>
 </div>
@@ -276,6 +286,18 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     <button class="c js-play" type="button" aria-label="Phát"><svg viewBox="0 0 24 24"><path class="js-play-path" d="M7 4.5v15l12.5-7.5z"/></svg></button>
     <button class="c js-next" type="button" aria-label="Bài kế"><svg viewBox="0 0 24 24"><path d="M13 12 4 18V6zm8.5 0L13 18V6z"/></svg></button>
     <div class="mini-bar"><i id="miniProg"></i></div>
+  </div>
+</div>
+
+<div class="diag" id="diag" role="dialog" aria-modal="true" aria-labelledby="diagTitle" hidden>
+  <div class="diag-card">
+    <h2 id="diagTitle">Chi tiết lỗi</h2>
+    <p class="diag-hint">Chụp màn hình này gửi cho người làm app. Bấm “Kiểm tra lại” để thử kết nối ngay.</p>
+    <pre id="diagText"></pre>
+    <div class="diag-btns">
+      <button class="pill press" id="diagRun" type="button">Kiểm tra lại</button>
+      <button class="pill press" id="diagClose" type="button">Đóng</button>
+    </div>
   </div>
 </div>
 
@@ -326,7 +348,15 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  function setState(msg, bad){ const el = $("npState"); el.textContent = msg || ""; el.classList.toggle("bad", !!bad); }
+  const APP_VERSION = "27/11 #3";
+  /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
+  const plog = [];
+  function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
+  function setState(msg, bad){
+    const el = $("npState"); el.textContent = msg || ""; el.classList.toggle("bad", !!bad);
+    $("npDiag").hidden = !bad;
+    if (bad && msg) logp("Báo lỗi: " + msg);
+  }
   function fmt(s){ if (!isFinite(s)) return "0:00"; s = Math.floor(s); return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0"); }
   function syncToggles(){
     $("shuffle").classList.toggle("on", shuffle); $("shuffle").setAttribute("aria-pressed", String(shuffle));
@@ -428,7 +458,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     const rank = f => { const n = (f.name || "").toLowerCase(); return /^(cover|folder|front|album|artwork)\b/.test(n) ? 0 : /cover|front|folder|album/.test(n) ? 1 : /back|cd|disc|inlay/.test(n) ? 3 : 2; };
     images.sort((a, b) => rank(a) - rank(b) || (a.name || "").localeCompare(b.name || ""));
     const im = images[0], dim = (im && im.imageMediaMetadata) || {};
-    const pic = im ? { id: im.id, thumb: im.thumbnailLink || "", w: dim.width || 0, h: dim.height || 0, ext: ((im.name || "").match(/\.(\w+)$/) || [,"jpg"])[1].toLowerCase(), mime: im.mimeType || "" } : null;
+    const pic = im ? { id: im.id, thumb: im.thumbnailLink || "", w: dim.width || 0, h: dim.height || 0, size: Number(im.size) || 0, ext: ((im.name || "").match(/\.(\w+)$/) || [,"jpg"])[1].toLowerCase(), mime: im.mimeType || "" } : null;
     for (const t of here){ t.folderCover = pic; out.push(t); }
   }
   // Read the linked folder and every folder inside it, however deep, a few folders at a time.
@@ -556,7 +586,10 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     const url = mediaUrl(t);
     return async (a, b) => {
       const r = await fetch(url, { headers: Object.assign({ Range: "bytes=" + a + "-" + b }, rkHeaders(t.id)) });
-      if (!r.ok && r.status !== 206) throw { status: r.status };
+      if (!r.ok && r.status !== 206){
+        let reason = ""; try { const j = await r.json(); reason = (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || ""; } catch(e){}
+        throw { status: r.status, reason };
+      }
       const buf = new Uint8Array(await r.arrayBuffer());
       return r.status === 200 ? buf.slice(a, b + 1) : buf;
     };
@@ -783,10 +816,18 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       const img = new Image();
       img.onload = () => {
         try {
-          const S = 400, c = document.createElement("canvas"); c.width = S; c.height = S;
-          const k = Math.max(S / img.width, S / img.height), w = img.width * k, h = img.height * k;
-          c.getContext("2d").drawImage(img, (S - w) / 2, (S - h) / 2, w, h);
-          resolve(c.toDataURL("image/jpeg", 0.82));
+          const M = 600, k = Math.min(1, M / Math.max(img.width, img.height));
+          const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+          let src = img, sw = img.width, sh = img.height;
+          while (sw / 2 >= w * 1.5){
+            const c2 = document.createElement("canvas"); c2.width = Math.round(sw / 2); c2.height = Math.round(sh / 2);
+            const g2 = c2.getContext("2d"); g2.imageSmoothingQuality = "high"; g2.drawImage(src, 0, 0, c2.width, c2.height);
+            src = c2; sw = c2.width; sh = c2.height;
+          }
+          const c = document.createElement("canvas"); c.width = w; c.height = h;
+          const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.fillStyle = "#111"; g.fillRect(0, 0, w, h);
+          g.drawImage(src, 0, 0, w, h);
+          resolve(c.toDataURL("image/jpeg", 0.85));
         } catch(e){ resolve(null); }
         URL.revokeObjectURL(url);
       };
@@ -824,36 +865,108 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     }
   };
 
-  let metaQueue = [], metaBusy = 0, renderTimer = null;
+  /* Google blocks a network that downloads too much too fast ("automated queries"):
+     downloads then fail while plain file info still works. The app notices, says so, and waits. */
+  const BLOCK_TEXT = "Google đang tạm chặn tải nhạc từ mạng này vì thấy tải nhiều quá nhanh. Đợi một lúc (thường vài chục phút) rồi thử lại nha.";
+  async function whyDownloadFailed(t){
+    try { await api("/" + t.id, { fields: "id" }, t.id); return { blocked: true }; }
+    catch(e){ return (e && e.status) ? { status: e.status, reason: e.reason || "" } : { status: 0 }; }
+  }
+  function showBlocked(on){
+    const n = $("libNote");
+    if (on){ n.textContent = BLOCK_TEXT; n.hidden = false; }
+    else if (!n.hidden){ n.hidden = true; n.textContent = ""; }
+  }
+  // Errors that are not the file's fault (network, Google busy or blocking): try that song again later.
+  const isNetErr = e => e instanceof TypeError || !!(e && (e.status === 0 || e.status === 429 || e.status >= 500 || (e.status === 403 && (!e.reason || /rate|limit/i.test(e.reason)))));
+
+  /* Song info (title, artist, quality…) comes from the first few KB of each file, read gently:
+     songs on screen first (2 at a time), the rest one by one with a pause in between,
+     and a long wait when Google refuses. Each song is read once; the result stays on this device. */
+  let metaQueue = [], metaFront = [], metaBusy = 0, metaWaitUntil = 0, metaFails = 0, metaTimer = null, renderTimer = null;
+  const metaNow = new Set(); // songs being read right now
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
   function queueMeta(first){
-    const order = (first !== undefined ? [first] : []).concat(view, tracks.map((_, i) => i));
+    if (first !== undefined && tracks[first] && !tracks[first].meta){ metaFront = metaFront.filter(i => i !== first); metaFront.unshift(first); }
     const seen = new Set();
-    metaQueue = order.filter(i => { if (seen.has(i) || !tracks[i] || tracks[i].meta) return false; seen.add(i); return true; });
-    for (let n = metaBusy; n < (BRIDGE ? 2 : 6); n++) metaWorker();
+    metaQueue = view.concat(tracks.map((_, i) => i)).filter(i => { if (seen.has(i) || !tracks[i] || tracks[i].meta) return false; seen.add(i); return true; });
+    kickMeta();
+  }
+  function wantMeta(i, on){
+    if (!on){ const k = metaFront.indexOf(i); if (k >= 0) metaFront.splice(k, 1); return; }
+    if (tracks[i] && !tracks[i].meta && !metaFront.includes(i)){ metaFront.push(i); kickMeta(); }
+  }
+  function kickMeta(){
+    const wait = metaWaitUntil - Date.now();
+    if (wait > 0){ clearTimeout(metaTimer); metaTimer = setTimeout(kickMeta, wait + 100); return; }
+    for (let n = metaBusy; n < 2; n++) metaWorker();
+  }
+  function nextMeta(){
+    const free = i => tracks[i] && !tracks[i].meta && !metaNow.has(i);
+    while (metaFront.length){ const i = metaFront.shift(); if (free(i)) return { i, front: true }; }
+    if (metaBusy > 1) return null; // songs nobody is looking at: one at a time is plenty
+    while (metaQueue.length){ const i = metaQueue.shift(); if (free(i)) return { i, front: false }; }
+    return null;
+  }
+  async function metaTrouble(t){
+    if (Date.now() < metaWaitUntil) return; // another reader already decided how long to wait
+    metaWaitUntil = Date.now() + 60000;
+    metaFails++;
+    const w = await whyDownloadFailed(t);
+    if (w.blocked){
+      const min = Math.min(60, 10 * Math.pow(2, metaFails - 1));
+      metaWaitUntil = Date.now() + min * 60000;
+      showBlocked(true);
+      logp("Đọc thông tin bài: Google đang chặn tải, chờ " + min + " phút rồi đọc tiếp");
+    } else logp("Đọc thông tin bài: không kết nối được Google, chờ 1 phút");
+    kickMeta();
   }
   async function metaWorker(){
     metaBusy++;
-    while (metaQueue.length){
-      const i = metaQueue.shift(), t = tracks[i];
-      if (!t || t.meta) continue;
-      let m = { title: "", artist: "", album: "", year: "", cover: null };
-      try {
-        const wantPic = !t.folderCover;
-        const tags = await readTags(t, wantPic);
-        m = { title: tags.title || "", artist: tags.artist || tags.albumArtist || "", album: tags.album || "", year: tags.year || "", cover: (wantPic && tags.picture) ? await coverThumb(tags.picture) : null, fmt: tags.fmt || null, lyr: tags.lyrics ? 1 : 0 };
-        if (!m.cover && !t.folderCover){
-          const o = await lookupOnline(t, m);
-          if (o){ m.cover = o.cover; m.online = true; if (!m.title && !m.artist){ m.title = o.title; m.artist = o.artist; m.album = m.album || o.album; m.year = m.year || o.year; } }
+    try {
+      for (;;){
+        if (Date.now() < metaWaitUntil){ kickMeta(); break; }
+        const job = nextMeta(); if (!job) break;
+        const i = job.i, t = tracks[i];
+        let m = { title: "", artist: "", album: "", year: "", cover: null };
+        metaNow.add(i);
+        try {
+          const wantPic = !t.folderCover;
+          const tags = await readTags(t, wantPic);
+          m = { title: tags.title || "", artist: tags.artist || tags.albumArtist || "", album: tags.album || "", year: tags.year || "", cover: (wantPic && tags.picture) ? await coverThumb(tags.picture) : null, fmt: tags.fmt || null, lyr: tags.lyrics ? 1 : 0 };
+          if (!m.cover && !t.folderCover){
+            const o = await lookupOnline(t, m);
+            if (o){ m.cover = o.cover; m.online = true; if (!m.title && !m.artist){ m.title = o.title; m.artist = o.artist; m.album = m.album || o.album; m.year = m.year || o.year; } }
+          }
+          metaFails = 0; showBlocked(false);
+        } catch(e){
+          if (isNetErr(e)){ // not this file's fault: put it back and wait before reading more
+            metaNow.delete(i);
+            if (job.front) metaFront.unshift(i); else metaQueue.unshift(i);
+            await metaTrouble(t);
+            break;
+          }
+          m.failed = true;
         }
-      } catch(e){ m.failed = true; }
-      if (tracks[i] !== t) continue;
-      t.meta = m;
-      if (!m.failed) metaCache.set(t, m);
-      if (i === cur) showNow(t);
-      rowChanged(i);
-    }
-    metaBusy--;
+        metaNow.delete(i);
+        if (tracks[i] === t){
+          t.meta = m;
+          if (!m.failed) metaCache.set(t, m);
+          if (i === cur) showNow(t);
+          rowChanged(i);
+        }
+        await sleep(job.front ? 150 : 1000);
+      }
+    } finally { metaBusy--; }
   }
+  // Rows coming on screen get their song info first; rows scrolled away are dropped from the hurry list.
+  const rowSeen = ("IntersectionObserver" in window) ? new IntersectionObserver(es => {
+    for (const e of es){
+      const i = Number(e.target.dataset.i), t = tracks[i];
+      if (!t || t.meta){ rowSeen.unobserve(e.target); continue; }
+      wantMeta(i, e.isIntersecting);
+    }
+  }, { rootMargin: "150px 0px" }) : null;
 
   // "01. Killa", "01 - Killa", "1-01 Killa", "Track 01 Killa" -> "Killa"
   const cleanFile = f => (f || "").replace(/^\s*(?:track\s*\d{1,3}[\s.)_\-–]*|(?:\d{1,2}[-.])?(?:\d{1,3}\s*[.)_\-–]+\s*|0\d\s+))/i, "").trim() || f;
@@ -888,20 +1001,36 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     }
     if (ref.dead) return null;
     if (ref.thumb && !ref.thumbBad) return ref.thumb.replace(/=[sw]\d+[^=/]*$/, "") + "=s" + (px || 600) + "-rj";
+    // No small copy from Drive: only the big player may download the picture itself, and only a light one
+    // (downloading many full pictures counts toward Google's limit).
+    if ((px || 600) < 500 || !(ref.size > 0 && ref.size <= 3 * 1048576)) return null;
     return API + "/" + ref.id + "?" + new URLSearchParams({ alt: "media", key: KEY, supportsAllDrives: "true" }).toString();
   }
   // A Drive picture link only lasts some hours: on failure ask Drive for a fresh one, then fall back to the full picture.
+  const renewQ = []; let renewBusy = false;
   async function coverFailed(ref){
     if (!ref || BRIDGE || ref.fixing) return;
     ref.fixing = true;
+    renewQ.push(ref);
+    if (renewBusy) return;
+    renewBusy = true;
+    while (renewQ.length){ await fixCover(renewQ.shift()); await sleep(150); }
+    renewBusy = false;
+  }
+  async function fixCover(ref){
     if (ref.thumb && !ref.renewed){
       ref.renewed = true;
-      try { const j = await api("/" + ref.id, { fields: "thumbnailLink" }, ref.id); if (j.thumbnailLink){ ref.thumb = j.thumbnailLink; ref.fixing = false; repaintCovers(); if (folder) libCache.set(folder.id, $("folderName").textContent, tracks); return; } } catch(e){}
+      try { const j = await api("/" + ref.id, { fields: "thumbnailLink" }, ref.id); if (j.thumbnailLink){ ref.thumb = j.thumbnailLink; ref.fixing = false; repaintCovers(ref); if (folder) libCache.set(folder.id, $("folderName").textContent, tracks); return; } } catch(e){}
     }
     if (ref.thumb && !ref.thumbBad) ref.thumbBad = true; else ref.dead = true;
-    ref.fixing = false; repaintCovers();
+    ref.fixing = false; repaintCovers(ref);
   }
-  function repaintCovers(){ clearTimeout(renderTimer); renderTimer = setTimeout(render, 60); if (cur >= 0 && tracks[cur]) showNow(tracks[cur]); }
+  // Only the rows using this picture are redrawn (redrawing all 600 rows each time is slow on a phone).
+  function repaintCovers(ref){
+    if (!ref){ clearTimeout(renderTimer); renderTimer = setTimeout(render, 60); }
+    else { for (const i of rowEls.keys()){ const t = tracks[i]; if (t && t.folderCover === ref) dirtyGroups.add(t.group); } if (!rowTimer) rowTimer = setTimeout(flushRows, 300); }
+    if (cur >= 0 && tracks[cur] && (!ref || tracks[cur].folderCover === ref)) showNow(tracks[cur]);
+  }
   function siblingCover(t){ if (!t.group && !t.meta) return null; for (const o of tracks){ if (o !== t && o.group === t.group && o.meta && o.meta.cover && !o.meta.online) return o.meta.cover; } return null; }
   function coverOf(t, px){
     const f = folderCoverUrl(t.folderCover, px);
@@ -969,6 +1098,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     if (!view.length){ showEmpty("Không có bài nào khớp", "Thử gõ chữ khác xem."); $("count").textContent = "0 / " + tracks.length + " bài"; return; }
     const ul = document.createElement("ul"); ul.className = "tracks";
     rowEls = new Map();
+    if (rowSeen) rowSeen.disconnect();
     const hasGroups = tracks.some(t => t.group);
     let lastGroup = null;
     const playing = !audio.paused;
@@ -991,6 +1121,8 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       const bd = document.createElement("span"); bd.className = "badge"; bd.textContent = (t.meta && t.meta.year) ? t.meta.year : t.ext;
       b.append(th, rt, bd);
       rowEls.set(ti, { b, th, ini, tt, ss, bd });
+      b.dataset.i = ti;
+      if (rowSeen && !t.meta) rowSeen.observe(b);
       b.addEventListener("click", () => playIndex(ti));
       li.append(b); ul.append(li);
     }
@@ -1017,6 +1149,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   function streamUrl(t){
     const qs = new URLSearchParams({ k: KEY, n: String(t.size || 0), t: mimeFor(t) });
     const rk = rkPairs(t.id); if (rk) qs.set("rk", rk);
+    if (t.ext === "flac"){ qs.set("f", "1"); const at = t.meta && t.meta.fmt && t.meta.fmt.audioAt; if (at) qs.set("a", String(at)); }
     return new URL("stream/" + t.id + "?" + qs.toString(), location.href).href;
   }
 
@@ -1064,21 +1197,51 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
         if (total && Date.now() - last > 250){ last = Date.now(); setState("Đang tải bài… " + Math.floor(got / total * 100) + "%"); }
       }
     } else parts.push(new Uint8Array(await r.arrayBuffer()));
+    if (t.ext === "flac") hideFlacPictures(parts);
     const u = URL.createObjectURL(new Blob(parts, { type: mimeFor(t) }));
     memUrls.set(t.id, u);
     while (memUrls.size > 2){ const [k, old] = memUrls.entries().next().value; memUrls.delete(k); URL.revokeObjectURL(old); }
     return u;
   }
+  // Turn embedded picture blocks into empty padding: the music is untouched, and players that choke on a broken picture are happy.
+  // The song arrives in pieces; this works on the pieces in place, so a big file is never copied.
+  function hideFlacPictures(parts){
+    const starts = []; let total = 0;
+    for (const x of parts){ starts.push(total); total += x.length; }
+    let k = 0;
+    const at = off => { if (off >= total) return null; while (off < starts[k]) k--; while (off >= starts[k] + parts[k].length) k++; return [parts[k], off - starts[k]]; };
+    const get = off => { const w = at(off); return w ? w[0][w[1]] : -1; };
+    if (get(0) !== 0x66 || get(1) !== 0x4C || get(2) !== 0x61 || get(3) !== 0x43) return; // "fLaC"
+    let p = 4;
+    for (let g = 0; g < 64 && p + 4 <= total; g++){
+      const b0 = get(p), last = b0 & 0x80, len = (get(p + 1) << 16) | (get(p + 2) << 8) | get(p + 3);
+      if ((b0 & 0x7f) === 6){ const w = at(p); w[0][w[1]] = last | 1; }
+      p += 4 + len; if (last) break;
+    }
+  }
   async function probe(t){
+    const t0 = Date.now();
     try {
       const r = await fetch(mediaUrl(t), { headers: Object.assign({ Range: "bytes=0-1" }, rkHeaders(t.id)) });
-      if (r.ok) return { ok: true };
+      if (r.ok){ logp("Hỏi thẳng Drive: được (" + r.status + ", " + (Date.now() - t0) + " ms)"); return { ok: true }; }
       let reason = ""; try { const j = await r.json(); reason = (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || ""; } catch(e){}
+      logp("Hỏi thẳng Drive: lỗi " + r.status + (reason ? " " + reason : ""));
+      if (r.status === 429 || (r.status === 403 && (!reason || /rate|limit/i.test(reason)))){
+        const w = await whyDownloadFailed(t);
+        if (w.blocked){ logp("Thông tin bài vẫn đọc được, vậy là Google đang chặn tải"); showBlocked(true); metaWaitUntil = Math.max(metaWaitUntil, Date.now() + 10 * 60000); return { ok: false, blocked: true }; }
+      }
       return { ok: false, status: r.status, reason };
-    } catch(e){ return { ok: false, status: 0 }; }
+    } catch(e){
+      logp("Hỏi thẳng Drive: không tải được (" + ((e && e.message) || e) + ", " + (Date.now() - t0) + " ms)");
+      const w = await whyDownloadFailed(t);
+      logp(w.blocked ? "Thông tin bài vẫn đọc được, vậy là Google đang chặn tải" : "Thông tin bài cũng không đọc được: mất mạng?");
+      if (w.blocked){ showBlocked(true); metaWaitUntil = Math.max(metaWaitUntil, Date.now() + 10 * 60000); }
+      return w.blocked ? { ok: false, blocked: true } : { ok: false, status: w.status || 0, reason: w.reason || "" };
+    }
   }
   function failText(t, why){
     const ext = (t.ext || "").toUpperCase();
+    if (why.blocked) return BLOCK_TEXT;
     if (why.ok) return /ogg|oga|opus/i.test(t.ext) ? "Máy này chưa phát được file " + ext + " (iPhone cần iOS 17 trở lên)." : "Trình duyệt này không đọc được file " + ext + " này.";
     if (why.status === 403 && /downloadQuotaExceeded/i.test(why.reason)) return "Google tạm khoá tải bài này vì có quá nhiều lượt nghe. Thử lại sau vài tiếng nha.";
     if (why.status === 404) return "Không thấy bài này trên Drive nữa (có thể đã xoá hoặc chuyển chỗ). Mở lại link để cập nhật danh sách.";
@@ -1108,18 +1271,20 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       setPlaying(false); setState(failText(a.t, why), true); return;
     }
     a.via = via;
+    logp("Thử phát " + ({ proxy: "qua trợ lý", direct: "thẳng từ Drive", memory: "sau khi tải hết bài", plain: "thường" })[via] + ": " + (a.t.title || ""));
     let url;
     if (via === "memory"){
       try { url = await memUrl(a.t, a.my); }
-      catch(e){ if (!e || !e.aborted) nextStep(a); return; }
+      catch(e){ if (!e || !e.aborted){ logp("Tải hết bài: lỗi " + ((e && (e.message || e.status)) || e)); nextStep(a); } return; }
       if (a !== attempt || a.my !== playToken) return;
     } else url = via === "proxy" ? streamUrl(a.t) : via === "direct" ? mediaUrl(a.t) : playUrl(a.t);
     a.url = new URL(url, location.href).href;
     // a stream that never starts counts as a failure too
-    if (via === "proxy" || via === "direct") a.timer = setTimeout(() => { if (audio.readyState < 1) nextStep(a); }, 20000);
+    if (via === "proxy" || via === "direct") a.timer = setTimeout(() => { if (audio.readyState < 1){ logp("Chờ 20 giây chưa thấy nhạc, đổi cách"); nextStep(a); } }, 20000);
     audio.src = url;
     const pr = audio.play();
     if (pr && pr.catch) pr.catch(e => {
+      if (e && e.name !== "AbortError") logp("play(): " + e.name);
       if (e && e.name === "NotAllowedError") setState("Bấm nút Phát để nghe.");
     });
   }
@@ -1147,6 +1312,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     render();
     if (!t.meta) queueMeta(i);
     attempt = { t, i, my, plan: planFor(t), step: 0 };
+    logp("Bấm phát. Trợ lý: " + (swOn() ? "đang chạy" : "không có") + ". Cách sẽ thử: " + attempt.plan.join(" > "));
     runStep(attempt);
   }
 
@@ -1194,17 +1360,6 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   vol.value = Math.round(store.get("vol", 1) * 100); audio.volume = vol.value / 100; setRange(vol, audio.volume);
   vol.addEventListener("input", () => { audio.volume = vol.value / 100; setRange(vol, audio.volume); store.set("vol", audio.volume); });
 
-  // Real app: warm up the next song in memory (nothing is saved on the phone) so skipping is quick.
-  const warm = new Audio(); warm.preload = "auto"; warm.muted = true;
-  function warmNext(){
-    if (BRIDGE || shuffle || !KEY) return;
-    const n = nextIndex(1); const t = tracks[n];
-    if (!t || t.demo) return;
-    const via = planFor(t)[0];
-    if (via !== "proxy" && via !== "direct") return;
-    const u = via === "proxy" ? streamUrl(t) : mediaUrl(t);
-    if (warm.src !== u){ warm.src = u; try { warm.load(); } catch(e){} }
-  }
   audio.addEventListener("playing", () => {
     if (isSilent()) return;
     const a = attempt;
@@ -1215,7 +1370,8 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
         if (a.directFailed && !badDirect.has(a.t.ext)){ badDirect.add(a.t.ext); store.set("badDirect", Array.from(badDirect)); }
       }
     }
-    setPlaying(true); setState(""); setTimeout(warmNext, 4000);
+    if (a && a.my === playToken) logp("Đang phát (" + a.via + ")");
+    setPlaying(true); setState(""); showBlocked(false);
   });
   audio.addEventListener("loadedmetadata", () => { const a = attempt; if (a && !isSilent()) clearTimeout(a.timer); });
   audio.addEventListener("waiting", () => { if (!isSilent()) setState("Đang tải…"); });
@@ -1224,7 +1380,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   audio.addEventListener("error", () => {
     if (cur < 0 || isSilent()) return;
     const a = attempt, src = audio.currentSrc || audio.src;
-    if (a && a.my === playToken && a.url && src === a.url){ setPlaying(false); nextStep(a); return; }
+    if (a && a.my === playToken && a.url && src === a.url){ const er = audio.error; logp("Trình phát báo lỗi: mã " + (er ? er.code : "?") + (er && er.message ? " " + er.message : "")); setPlaying(false); nextStep(a); return; }
     if (!a){ setPlaying(false); setState("Không phát được bài này.", true); }
   });
   audio.addEventListener("loadedmetadata", () => { $("tDur").textContent = fmt(audio.duration); });
@@ -1342,6 +1498,44 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       return blobUrls.get(t.id);
     }
     if (t.demo){ if (!t.url) t.url = makeWav(t.demo.notes, t.demo.bpm); return t.url; } return mediaUrl(t); }
+
+  /* ---------- "Chi tiết": what happened, plus a live check, to screenshot and send ---------- */
+  function diagText(extra){
+    const t = tracks[cur];
+    const lines = [
+      "Bản app: " + APP_VERSION,
+      "Máy: " + navigator.userAgent,
+      "Mở từ icon ngoài màn hình chính: " + ((navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches)) ? "có" : "không"),
+      "Mạng: " + (navigator.onLine ? "có" : "không"),
+      "Trợ lý phát nhạc: " + (swOn() ? "đang chạy" : swPending ? "đang khởi động" : "không có"),
+      "Bài: " + (t ? t.title + " (" + (t.ext || "?").toUpperCase() + ", " + (Math.round((t.size || 0) / 104857.6) / 10) + " MB)" : "chưa chọn"),
+      "",
+      "Các bước đã thử:"
+    ].concat(plog.slice(-30));
+    if (extra && extra.length) lines.push("", "Kiểm tra lại:", ...extra);
+    return lines.join("\n");
+  }
+  async function diagRun(){
+    const t = tracks[cur], out = [];
+    const show = () => { $("diagText").textContent = diagText(out); };
+    const step = async (name, fn) => {
+      const t0 = Date.now();
+      try { out.push(name + ": " + await fn() + " (" + (Date.now() - t0) + " ms)"); }
+      catch(e){ out.push(name + ": lỗi " + ((e && (e.message || e.status)) || e) + (e && e.reason ? " " + e.reason : "") + " (" + (Date.now() - t0) + " ms)"); }
+      show();
+    };
+    $("diagRun").disabled = true;
+    if (!t || t.demo || BRIDGE){ out.push("Chọn một bài rồi thử lại."); show(); $("diagRun").disabled = false; return; }
+    await step("Đọc thông tin bài", async () => { const j = await api("/" + t.id, { fields: "id,mimeType" }, t.id); return "được (" + j.mimeType + ")"; });
+    await step("Tải thẳng từ Drive", async () => { const r = await fetch(mediaUrl(t), { headers: Object.assign({ Range: "bytes=0-1" }, rkHeaders(t.id)) }); return r.status + " " + (r.headers.get("content-type") || ""); });
+    if (swOn()) await step("Tải qua trợ lý", async () => { const r = await fetch(streamUrl(t), { headers: { Range: "bytes=0-1" } }); return r.status + " " + (r.headers.get("content-type") || "") + " " + (r.headers.get("content-range") || ""); });
+    await step("Trình duyệt đọc", async () => { const x = document.createElement("audio"); return "FLAC " + (x.canPlayType("audio/flac") || "không") + ", Opus " + (x.canPlayType('audio/ogg; codecs="opus"') || "không"); });
+    $("diagRun").disabled = false;
+  }
+  $("npDiag").addEventListener("click", () => { $("diagText").textContent = diagText(); $("diag").hidden = false; });
+  $("diagClose").addEventListener("click", () => { $("diag").hidden = true; });
+  $("diag").addEventListener("click", e => { if (e.target === $("diag")) $("diag").hidden = true; });
+  $("diagRun").addEventListener("click", diagRun);
 
   /* ---------- Start ---------- */
   if (BRIDGE) $("setupHint").textContent = "Bản xài thử trong Claude: nhạc lấy qua kết nối Google Drive của ông. Dán link thư mục nhạc rồi bấm Mở.";
