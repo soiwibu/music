@@ -929,7 +929,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  const APP_VERSION = "27/11 #26";
+  const APP_VERSION = "27/11 #27";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
@@ -2350,12 +2350,13 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     $$(".row.cur .eq").forEach(e => e.classList.toggle("still", !on));
   }
 
+  let holdPos = null, holdFor = null; // while a song loads again at a spot, the lock screen keeps showing that spot (not 0:00)
   function mediaPos(){
     if (!("mediaSession" in navigator)) return;
     try {
       navigator.mediaSession.playbackState = (audio.paused || isSilent()) ? "paused" : "playing";
       if (navigator.mediaSession.setPositionState && !isSilent() && isFinite(audio.duration) && audio.duration > 0)
-        navigator.mediaSession.setPositionState({ duration: audio.duration, position: Math.min(audio.currentTime, audio.duration), playbackRate: audio.playbackRate || 1 });
+        navigator.mediaSession.setPositionState({ duration: audio.duration, position: Math.min(holdPos !== null && holdFor === attempt ? holdPos : audio.currentTime, audio.duration), playbackRate: audio.playbackRate || 1 });
     } catch(e){}
   }
   for (const ev of ["play", "pause", "loadedmetadata", "durationchange", "seeked", "ratechange"]) audio.addEventListener(ev, mediaPos);
@@ -2371,10 +2372,24 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       navigator.mediaSession.setActionHandler("pause", () => audio.pause());
       navigator.mediaSession.setActionHandler("nexttrack", goNext);
       navigator.mediaSession.setActionHandler("previoustrack", goPrev);
-      navigator.mediaSession.setActionHandler("seekto", d => { if (d && isFinite(d.seekTime)){ if (cur >= 0 && !audio.src){ seekOnPlay = { id: tracks[cur].id, pos: d.seekTime }; return; } audio.currentTime = d.seekTime; mediaPos(); } });
+      navigator.mediaSession.setActionHandler("seekto", lockSeek);
     } catch(e){}
   }
 
+  // Seeking from the lock screen / Control Center. The engine is woken up first (iPhone counts this as a tap), the bar there
+  // shows the new spot right away, and a burst of seeks (dragging back and forth) loads only the last spot.
+  let lsT = 0, lsWant = null, lsAt = 0;
+  function lockSeek(d){
+    if (!d || !isFinite(d.seekTime)) return;
+    eqKick();
+    const pos = Math.max(0, d.seekTime);
+    if (cur >= 0 && !audio.src){ seekOnPlay = { id: tracks[cur].id, pos }; return; }
+    try { if (navigator.mediaSession.setPositionState && isFinite(audio.duration) && audio.duration > 0) navigator.mediaSession.setPositionState({ duration: audio.duration, position: Math.min(pos, audio.duration), playbackRate: audio.playbackRate || 1 }); } catch(e){}
+    const now = Date.now(), quick = now - lsAt < 350; lsAt = now;
+    if (!quick && !lsT){ audio.currentTime = pos; return; }
+    lsWant = pos;
+    if (!lsT) lsT = setTimeout(() => { lsT = 0; const p = lsWant; lsWant = null; if (p !== null) audio.currentTime = p; }, 300);
+  }
   function togglePlay(){
     eqOnTap();
     if (cur < 0 || !audio.src){ const s = cur >= 0 ? cur : takeNext(); if (s !== undefined && s >= 0) playIndex(s); return; }
@@ -2411,7 +2426,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     if (isSilent()) return;
     const a = attempt;
     if (a && a.my === playToken){
-      clearTimeout(a.timer);
+      clearTimeout(a.timer); a.started = true;
       // the player refused CAF but took WebM: if the CAF itself was fine (not a one-off odd file), skip CAF from now on
       if (a.via === "webm" && a.cafBad && !noCaf){
         const t = a.t;
@@ -2427,12 +2442,25 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   });
   audio.addEventListener("loadedmetadata", () => { const a = attempt; if (a && !isSilent()) clearTimeout(a.timer); });
   audio.addEventListener("waiting", () => { if (!isSilent()) setState("Đang tải…"); });
+  let seekStall = 0;
+  audio.addEventListener("seeking", () => {
+    clearTimeout(seekStall); const a = attempt;
+    if (!a || !a.started || isSilent()) return;
+    seekStall = setTimeout(() => { if (attempt === a && !audio.paused && audio.readyState < 3 && (a.redo || 0) < 3){ a.redo = (a.redo || 0) + 1; reloadHere("Tua xong chờ 12 giây chưa có nhạc"); } }, 12000);
+  });
+  for (const ev of ["playing", "pause", "emptied"]) audio.addEventListener(ev, () => clearTimeout(seekStall));
   audio.addEventListener("pause", () => { if (!isSilent()) setPlaying(false); });
   audio.addEventListener("ended", () => { if (isSilent()) return; const n = takeNext(); if (n >= 0) playIndex(n); else { setPlaying(false); setState("Hết danh sách"); } });
   audio.addEventListener("error", () => {
     if (cur < 0 || isSilent()) return;
     const a = attempt, src = audio.currentSrc || audio.src;
-    if (a && a.my === playToken && a.url && src === a.url){ const er = audio.error; if (a.via === "caf" && er && (er.code === 3 || er.code === 4)) a.cafBad = true; logp("Trình phát báo lỗi: mã " + (er ? er.code : "?") + (er && er.message ? " " + er.message : "")); setPlaying(false); nextStep(a); return; }
+    if (a && a.my === playToken && a.url && src === a.url){
+      const er = audio.error;
+      logp("Trình phát báo lỗi: mã " + (er ? er.code : "?") + (er && er.message ? " " + er.message : ""));
+      if (a.started && (a.redo || 0) < 2 && navigator.onLine !== false){ a.redo = (a.redo || 0) + 1; reloadHere("Lỗi giữa bài"); return; }
+      if (a.via === "caf" && er && (er.code === 3 || er.code === 4)) a.cafBad = true;
+      setPlaying(false); nextStep(a); return;
+    }
     if (!a){ setPlaying(false); setState("Không phát được bài này.", true); }
   });
   audio.addEventListener("loadedmetadata", () => { $("tDur").textContent = fmt(audio.duration); if (!isSilent() && tracks[cur]) showFmt(tracks[cur]); });
@@ -2896,25 +2924,53 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   // is noticed within a few seconds and restarted, and if it stays stuck the app reopens on the same song and second.
   function eqKick(){ const c = eqAudio.ctx; if (c && c.state !== "running" && c.state !== "closed") c.resume().catch(() => {}); }
   for (const ev of ["touchend", "click"]) document.addEventListener(ev, eqKick, { capture: true, passive: true });
-  const eqDog = { a: 0, c: 0, w: 0, kicked: 0 };
-  audio.addEventListener("seeking", () => { eqDog.w = 0; });
+  // The same happens when a song is moved on the lock screen: the engine stops, or the song's sound stops reaching it.
+  // So this also runs with the screen locked (there it only restarts the engine; reopening the app waits until it is on screen),
+  // and for 20 seconds after any seek it checks that sound still arrives; if not, the song is loaded again at that second.
+  const eqDog = { a: 0, c: 0, w: 0, kicked: 0, att: null, heard: false, quiet: 0, fixedAt: 0, fixes: 0 };
+  let seekAt = 0;
+  audio.addEventListener("seeking", () => { eqDog.w = 0; eqDog.quiet = 0; seekAt = Date.now(); });
+  for (const ev of ["seeked", "playing"]) audio.addEventListener(ev, eqKick);
+  audio.addEventListener("seeked", () => { if (holdPos !== null){ holdPos = null; mediaPos(); } });
+  function eqHears(){ const g = eqAudio; g.ear.getFloatTimeDomainData(g.buf); for (let i = 0; i < g.buf.length; i++) if (g.buf[i] !== 0) return true; return false; }
   function eqWatch(){
-    const c = eqAudio.ctx;
-    if (!c || audio.paused || isSilent() || document.hidden || audio.readyState < 3){ eqDog.w = 0; return; }
+    const g = eqAudio, c = g.ctx;
+    if (!c || audio.paused || isSilent() || audio.seeking || audio.readyState < 3){ eqDog.w = 0; return; }
+    if (eqDog.att !== attempt){ Object.assign(eqDog, { att: attempt, heard: false, quiet: 0, fixes: 0 }); }
     const now = Date.now();
     if (!eqDog.w){ eqDog.a = audio.currentTime; eqDog.c = c.currentTime; eqDog.w = now; return; }
     if (now - eqDog.w < 1500) return;
     const da = audio.currentTime - eqDog.a, dc = c.currentTime - eqDog.c;
     eqDog.a = audio.currentTime; eqDog.c = c.currentTime; eqDog.w = now;
-    if (dc > 0.2){ eqDog.kicked = 0; return; } // the engine runs
     if (da < 1 || da > 8) return; // the song itself is not moving on (or it jumped)
-    if (!eqDog.kicked){
-      eqDog.kicked = now; logp("EQ: bộ xử lý đứng (" + c.state + "), khởi động lại");
+    if (dc > 0.2){ // the engine runs
+      eqDog.kicked = 0;
+      if (!g.ear) return;
+      if (eqHears()){ eqDog.heard = true; eqDog.quiet = 0; return; }
+      // silent although it was heard before in this song, right after a seek: load the song again at this second
+      if (eqDog.heard && now - seekAt < 20000 && ++eqDog.quiet >= 2 && eqDog.fixes < 2 && now - eqDog.fixedAt > 15000){
+        eqDog.quiet = 0; eqDog.fixes++; eqDog.fixedAt = now; reloadHere("Tua xong mà EQ không nhận được tiếng");
+      }
+      return;
+    }
+    if (!eqDog.kicked || (document.hidden && now - eqDog.kicked > 3000)){
+      eqDog.kicked = now; logp("EQ: bộ xử lý đứng (" + c.state + (document.hidden ? ", đang khóa màn hình" : "") + "), khởi động lại");
       (c.state === "running" ? c.suspend() : Promise.resolve()).catch(() => {}).then(() => c.resume()).catch(() => {});
       return;
     }
-    if (now - eqDog.kicked < 2500) return;
+    if (document.hidden || now - eqDog.kicked < 2500) return;
     eqDog.kicked = 0; eqRevive();
+  }
+  // Load the playing song again from the same place (a seek that broke the sound, or the player failing mid-song)
+  function reloadHere(why){
+    const a = attempt; if (!a || a.my !== playToken || !a.url || isSilent()) return false;
+    const pos = audio.currentTime, playing = !audio.paused || a.started;
+    logp(why + ", nạp lại bài ở " + fmt(pos));
+    holdPos = pos > 0 ? pos : null; holdFor = a;
+    audio.src = a.url;
+    audio.addEventListener("loadedmetadata", () => { if (attempt === a && pos > 0) try { audio.currentTime = pos; } catch(e){ holdPos = null; } else holdPos = null; }, { once: true });
+    if (playing) audio.play().catch(() => {});
+    return true;
   }
   function eqRevive(){
     let was = 0; try { was = Number(sessionStorage.getItem("revived")) || 0; } catch(e){}
