@@ -200,14 +200,14 @@ body.sheet-open .tabbar{visibility:hidden}
 .mini-in.dragging{transition:none}
 .mini .thumb{width:44px;height:44px}
 .mini-open{position:absolute;inset:0;z-index:0}
-.mini-in > *:not(.mini-open){position:relative;z-index:1}
+.mini-in > *:not(.mini-open):not(.mini-bar){position:relative;z-index:1}
 .mini .rt{pointer-events:none}
 .mini .rt .t{font-size:15px;font-weight:600}
 .mini .rt .s{font-size:13px}
 .mini .c{width:40px;height:40px;display:grid;place-items:center}
 .mini .c svg{width:26px;height:26px;fill:var(--label)}
-.mini-bar{position:absolute;left:12px;right:12px;bottom:0;height:2px;border-radius:2px;background:var(--fill);overflow:hidden;z-index:1}
-.mini-bar i{display:block;height:100%;width:0;background:var(--tint)}
+.mini-bar{position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--fill);overflow:hidden;z-index:1;pointer-events:none}
+.mini-bar i{display:block;height:100%;width:100%;background:var(--tint);transform:scaleX(0);transform-origin:0 50%}
 @media (min-width:900px){.mini{display:none}}
 body.sheet-open .mini{display:none}
 body.sheet-open{overflow:hidden}
@@ -537,7 +537,7 @@ img{-webkit-user-drag:none;user-drag:none;-webkit-touch-callout:none;-webkit-use
   body.np-min .mini .c:hover{background:var(--fill)}
   body.np-min .mini .c svg{width:22px;height:22px}
   body.np-min .mini .js-prev{display:grid}
-  body.np-min .mini-bar{left:10px;right:10px;height:3px}
+  body.np-min .mini-bar{height:3px}
 }
 @keyframes npPop{from{opacity:0;transform:translateY(28px) scale(.97)}}
 @keyframes miniIn{from{opacity:0;transform:translateY(14px)}}
@@ -995,14 +995,20 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
 
   /* ---------- cover art generated from the song name ---------- */
   function hash(s){ let h = 2166136261; for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  const palMemo = new Map();
+  let sibMemo = null; // album -> the first picture read from one of its songs (cleared whenever song info changes)
   function palette(name){
-    const h = hash(name || "?"), hue = h % 360, hue2 = (hue + 35 + (h >> 9) % 60) % 360;
-    return { a: `hsl(${hue} 70% 52%)`, b: `hsl(${hue2} 65% 30%)`, glow: `hsl(${hue} 85% 58%)` };
+    const key = name || "?", got = palMemo.get(key); if (got) return got;
+    const h = hash(key), hue = h % 360, hue2 = (hue + 35 + (h >> 9) % 60) % 360;
+    const p = { a: `hsl(${hue} 70% 52%)`, b: `hsl(${hue2} 65% 30%)`, glow: `hsl(${hue} 85% 58%)` };
+    p.bg = `linear-gradient(140deg, ${p.a}, ${p.b})`;
+    if (palMemo.size > 4000) palMemo.clear();
+    palMemo.set(key, p); return p;
   }
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
-  function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
+  function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "27/11 #29";
+  const APP_VERSION = "27/11 #30";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
@@ -1191,7 +1197,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     const prev = cur >= 0 ? tracks[cur] : null;
     out.sort((a, b) => (a.group + "\u0000" + a.file).localeCompare(b.group + "\u0000" + b.file, "vi"));
     out.forEach(t => { t.meta = (t.local && t.meta) || metaCache.get(t); });
-    groupInfo = null;
+    groupInfo = null; sibMemo = null;
     // A song of another library is playing (or paused mid-way): that library stays loaded out of sight, so its next
     // songs keep coming (Next, the lock screen, the end of a song) until a song of this library is chosen.
     const bg = [];
@@ -1626,7 +1632,9 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     return new Promise(resolve => {
       const url = URL.createObjectURL(new Blob([pic.data], { type: pic.mime }));
       const img = new Image();
-      img.onload = () => {
+      const done = u => { URL.revokeObjectURL(url); resolve(u); };
+      img.onload = () => { if (img.decode) img.decode().then(draw, draw); else draw(); };
+      const draw = () => {
         try {
           const k = Math.min(1, M / Math.max(img.width, img.height));
           const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
@@ -1639,11 +1647,18 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
           const c = document.createElement("canvas"); c.width = w; c.height = h;
           const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.fillStyle = "#111"; g.fillRect(0, 0, w, h);
           g.drawImage(src, 0, 0, w, h);
-          resolve(c.toDataURL("image/jpeg", 0.85));
-        } catch(e){ resolve(null); }
-        URL.revokeObjectURL(url);
+          const sync = () => { try { done(c.toDataURL("image/jpeg", 0.85)); } catch(e){ done(null); } };
+          if (!c.toBlob || typeof FileReader === "undefined") return sync();
+          c.toBlob(b => {
+            if (!b) return sync();
+            const fr = new FileReader();
+            fr.onload = () => done(typeof fr.result === "string" ? fr.result : null);
+            fr.onerror = sync;
+            fr.readAsDataURL(b);
+          }, "image/jpeg", 0.85);
+        } catch(e){ done(null); }
       };
-      img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+      img.onerror = () => done(null);
       img.src = url;
     });
   }
@@ -1698,6 +1713,11 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   let metaQueue = [], metaFront = [], fmtFront = [], metaBusy = 0, metaWaitUntil = 0, metaFails = 0, metaTimer = null, renderTimer = null;
   const metaNow = new Set(); // songs being read right now
   const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // the user is touching, scrolling or wheeling right now (background work waits a moment)
+  let lastInputAt = 0;
+  for (const ev of ["scroll", "touchstart", "touchmove", "wheel", "pointerdown"]) window.addEventListener(ev, () => { lastInputAt = Date.now(); }, { passive: true, capture: true });
+  const userBusy = () => Date.now() - lastInputAt < 450;
+  const SLICE_MS = 6; // long lists are added in slices of this many milliseconds
   function queueMeta(first){
     if (first !== undefined && tracks[first] && !tracks[first].meta){ metaFront = metaFront.filter(i => i !== first); metaFront.unshift(first); }
     const seen = new Set();
@@ -1744,6 +1764,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     try {
       for (;;){
         if (Date.now() < metaWaitUntil){ kickMeta(); break; }
+        while (userBusy()) await sleep(200);
         const job = nextMeta(); if (!job) break;
         const i = job.i, t = tracks[i];
         if (job.fmt){ // a row on screen that only lacks its Hi-Res / Lossless label
@@ -1861,6 +1882,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   async function localCoverPump(){
     if (localCoverBusy) return; localCoverBusy = true;
     while (localCoverQ.length){
+      while (userBusy()) await sleep(200);
       const [ref, k] = localCoverQ.shift();
       let u = null;
       try { u = await coverThumb({ data: ref.local, mime: ref.local.type || (ref.ext === "png" ? "image/png" : "image/jpeg") }, k.endsWith(":s") ? 240 : 600); } catch(e){}
@@ -1897,31 +1919,41 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     if (cur >= 0 && tracks[cur] && (!ref || tracks[cur].folderCover === ref)) showNow(tracks[cur]);
     if (artistsBuilt) for (const b of $("artistGrid").children) if (b._a && (!ref || b._ref === ref || b._noArt)) paintTile(b);
   }
-  function siblingCover(t){ if (!t.group && !t.meta) return null; for (const o of tracks){ if (o !== t && o.group === t.group && o.meta && o.meta.cover && !o.meta.online) return o.meta.cover; } return null; }
+  function siblingCover(t){
+    if (!t.group && !t.meta) return null;
+    if (!sibMemo || sibMemo.n !== tracks.length || sibMemo.of !== tracks){
+      sibMemo = new Map(); sibMemo.n = tracks.length; sibMemo.of = tracks;
+      for (const o of tracks) if (o.meta && o.meta.cover && !o.meta.online && !sibMemo.has(o.group)) sibMemo.set(o.group, o.meta.cover);
+    }
+    return sibMemo.get(t.group) || null; // (only asked for songs without a picture of their own, so never their own)
+  }
   function coverOf(t, px){
     const f = folderCoverUrl(t.folderCover, px);
     if (f) return f;
     return (t.meta && t.meta.cover) || siblingCover(t) || null;
   }
   const badArt = new Set(); // picture links that failed to load this time
+  function artLoaded(){ const img = this; img.classList.remove("bad"); if (img._ini) img._ini.hidden = true; fitArt(img._box, img); }
+  function artFailed(){
+    const img = this, box = img._box;
+    if (!img.getAttribute("src")) return;
+    img.classList.add("bad"); badArt.add(img.getAttribute("src"));
+    if (img._ini){ img._ini.hidden = false; if (!img._ini.textContent && img._track) img._ini.textContent = initialOf(nameOf(img._track)); }
+    const bg = box.querySelector("img.art-bg"); if (bg) bg.remove();
+    box.classList.remove("odd");
+    const tt = img._track; if (tt && tt.folderCover && (/googleusercontent/.test(img.src) || img.src.indexOf(tt.folderCover.id) >= 0)) coverFailed(tt.folderCover);
+    if (img._onFail) img._onFail();
+  }
   function setArt(box, t, initialEl, px){
     paintArt(box, nameOf(t));
     let img = box.querySelector("img.art-img");
     const cover = coverOf(t, px);
     if (cover){
       if (!img){
-        img = document.createElement("img"); img.alt = ""; img.className = "art-img"; img.decoding = "async";
+        img = document.createElement("img"); img.alt = ""; img.className = "art-img"; img.decoding = "async"; img._box = box;
         // (pictures in lists load right away on purpose: covers are shared per album, and lazy ones popped in while scrolling)
-        img.addEventListener("load", () => { img.classList.remove("bad"); if (img._ini) img._ini.hidden = true; fitArt(box, img); });
-        img.addEventListener("error", () => {
-          if (!img.getAttribute("src")) return;
-          img.classList.add("bad"); badArt.add(img.getAttribute("src"));
-          if (img._ini){ img._ini.hidden = false; if (!img._ini.textContent && img._track) img._ini.textContent = initialOf(nameOf(img._track)); }
-          const bg = box.querySelector("img.art-bg"); if (bg) bg.remove();
-          box.classList.remove("odd");
-          const tt = img._track; if (tt && tt.folderCover && (/googleusercontent/.test(img.src) || img.src.indexOf(tt.folderCover.id) >= 0)) coverFailed(tt.folderCover);
-          if (img._onFail) img._onFail();
-        });
+        img.addEventListener("load", artLoaded);
+        img.addEventListener("error", artFailed);
         box.append(img);
       }
       img._track = t; img._ini = initialEl || null; img._onFail = null;
@@ -1953,7 +1985,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   let rowEls = new Map(), dirtyGroups = new Set(), rowTimer = null;
   function rowChanged(i){
     const t = tracks[i]; if (!t) return;
-    groupInfo = null;
+    groupInfo = null; sibMemo = null;
     artistsChanged();
     dirtyGroups.add(t.group);
     if (!rowTimer) rowTimer = setTimeout(flushRows, 300);
@@ -1961,20 +1993,23 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   function viewFor(q){ return Array.from({ length: libN() }, (_, i) => i).filter(i => { if (!q) return true; const t = tracks[i], m = t.meta || {}; return [t.file, t.group, m.title, m.artist, m.album].some(x => x && x.toLowerCase().includes(q)); }); }
   function flushRows(){
     rowTimer = null;
+    if (userBusy()){ rowTimer = setTimeout(flushRows, 250); return; }
     const q = $("q").value.trim().toLowerCase();
     if (q){ const v = viewFor(q); if (v.length !== view.length || v.some((x, k) => x !== view[k])){ dirtyGroups.clear(); render(); return; } } // a search: redraw only when the matching songs changed
     const groups = dirtyGroups; dirtyGroups = new Set();
     for (const [i, r] of rowEls){
       const t = tracks[i]; if (!t || !groups.has(t.group)) continue;
       r.b.classList.toggle("loading-meta", !t.meta);
-      r.tt.textContent = nameOf(t); r.ss.textContent = subOf(t);
+      const nm = nameOf(t), sb = subOf(t);
+      if (r.tt.textContent !== nm) r.tt.textContent = nm;
+      if (r.ss.textContent !== sb) r.ss.textContent = sb;
       paintTags(t, r.bd);
       setArt(r.th, t, r.ini, 144);
     }
   }
   let renderJob = 0;
   function render(){
-    groupInfo = null;
+    groupInfo = null; sibMemo = null;
     const q = $("q").value.trim().toLowerCase();
     view = viewFor(q);
     const n = libN();
@@ -2008,13 +2043,14 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
         into.append(li); lastLi = li;
       }
     };
-    add(40, ul);
+    add(window.scrollY > 0 ? 40 : 24, ul);
     box.append(ul);
     if (k >= list.length){ box.style.minHeight = ""; return; }
     const more = () => {
       if (my !== renderJob || !ul.isConnected) return;
-      const frag = document.createDocumentFragment();
-      add(150, frag); ul.append(frag);
+      const frag = document.createDocumentFragment(), t0 = performance.now();
+      do add(8, frag); while (k < list.length && performance.now() - t0 < SLICE_MS);
+      ul.append(frag);
       if (k < list.length) setTimeout(more, 0); else box.style.minHeight = "";
     };
     requestAnimationFrame(() => setTimeout(more, 0));
@@ -2731,14 +2767,16 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     warmed = t.id;
     fetch(streamUrl(t, noCaf ? "webm" : "caf"), { headers: { Range: "bytes=0-0" } }).then(r => r.body && r.body.cancel && r.body.cancel()).catch(() => {});
   }
+  // the small player's bar (a transform: no layout) and the time, written only when they change
+  function miniProg(f){ const el = $("miniProg"), v = Math.round(Math.max(0, Math.min(1, f || 0)) * 1000) / 1000; if (el._f !== v){ el._f = v; el.style.transform = "scaleX(" + v + ")"; } }
   audio.addEventListener("timeupdate", () => {
     if (!isSilent() && cur >= 0 && isFinite(audio.duration) && audio.duration - audio.currentTime < 40) warmNext();
     if (eq.on) eqListen();
     eqWatch();
-    $("tCur").textContent = fmt(audio.currentTime);
+    const tc = $("tCur"), ts = fmt(audio.currentTime); if (tc.textContent !== ts) tc.textContent = ts;
     const f = isFinite(audio.duration) && audio.duration > 0 ? audio.currentTime / audio.duration : 0;
-    if (!seeking){ seek.value = Math.round(f * 1000); setRange(seek, f); }
-    $("miniProg").style.width = (f * 100) + "%";
+    if (!seeking){ const v = Math.round(f * 1000); if (+seek.value !== v || !seek.style.getPropertyValue("--p")){ seek.value = v; setRange(seek, f); } }
+    miniProg(f);
   });
   const durOk = () => isFinite(audio.duration) && audio.duration > 0;
   seek.addEventListener("input", () => { seeking = true; setRange(seek, seek.value/1000); if (durOk()) $("tCur").textContent = fmt(seek.value/1000*audio.duration); });
@@ -2781,11 +2819,11 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     for (const b of $("tabbar").children){ const on = b.dataset.tab === tab; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
     $("navBack").hidden = id !== "pgArtistOne";
     pg.classList.remove("in", "back");
-    if (opts.anim){ void pg.offsetWidth; pg.classList.add(opts.anim); }
     if (id === "pgArtist") artistGrid();
     else if (id === "pgArtistOne") artistPage();
     else if (id === "pgLink") linkShow();
     else if (id === "pgPeq") peqShow();
+    if (opts.anim){ void getComputedStyle(pg).animationName; pg.classList.add(opts.anim); }
     window.scrollTo(0, opts.top ? 0 : (pageScroll[id] || 0));
     window.dispatchEvent(new CustomEvent("pagechange", { detail: pg.querySelector("h1") }));
   }
@@ -2915,8 +2953,15 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       const finish = () => {
         if (done) return; done = true; window.removeEventListener("scroll", finish);
         if (my !== artistPageToken || !ul.isConnected) return;
-        const frag = document.createDocumentFragment(); for (const x of items.slice(26)) frag.append(make(x));
-        ul.append(frag); ends(); markCurrent();
+        let k = 26;
+        const step = () => {
+          if (my !== artistPageToken || !ul.isConnected) return;
+          const frag = document.createDocumentFragment(), t0 = performance.now();
+          do frag.append(make(items[k++])); while (k < items.length && performance.now() - t0 < SLICE_MS);
+          ul.append(frag);
+          if (k < items.length) setTimeout(step, 0); else { ends(); markCurrent(); }
+        };
+        step();
       };
       setTimeout(finish, 380); window.addEventListener("scroll", finish, { passive: true });
     }
@@ -4477,7 +4522,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       if (pos > 3) seekOnPlay = { id: want, pos };
       // the time bar shows where it will go on
       const dur = (tracks[li].meta && tracks[li].meta.fmt && tracks[li].meta.fmt.dur) || 0;
-      if (pos > 3){ $("tCur").textContent = fmt(pos); if (dur > pos){ $("tDur").textContent = fmt(dur); const f = pos / dur; $("seek").value = Math.round(f * 1000); setRange($("seek"), f); $("miniProg").style.width = (f * 100) + "%"; } }
+      if (pos > 3){ $("tCur").textContent = fmt(pos); if (dur > pos){ $("tDur").textContent = fmt(dur); const f = pos / dur; $("seek").value = Math.round(f * 1000); setRange($("seek"), f); miniProg(f); } }
       setState(pos > 3 ? "Bấm Phát để nghe tiếp từ " + fmt(pos) + "." : "Bài nghe lần trước. Bấm Phát để nghe tiếp."); render();
       try { if (Date.now() - (Number(sessionStorage.getItem("revived")) || 0) < 15000) setTimeout(() => toast("Đã mở lại app. Bấm Phát để nghe tiếp."), 600); } catch(e){}
       // an Opus song gets made ready in the helper, so Play starts right away
