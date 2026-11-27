@@ -101,6 +101,8 @@ body.nav-solid::before{background-color:var(--material);-webkit-backdrop-filter:
 .link-go{height:36px;padding:0 14px;border-radius:10px;background:var(--tint);color:var(--tint-ink);font-weight:600;font-size:15px}
 .link-go:disabled{opacity:.5}
 .hint{color:var(--label2);font-size:13px;margin:0 4px;line-height:1.35}
+.app-ver{text-align:center;margin-top:6px}
+.link-btn{color:var(--tint);font-size:13px;font-weight:600;padding:6px 2px}
 .err{color:var(--danger);font-size:13px;margin:0 4px}
 .err:empty{display:none}
 .hint:empty{display:none}
@@ -310,7 +312,7 @@ body.sheet-open{overflow:hidden}
 .pchip:active{transform:scale(.95)}
 .pchip.on{background:var(--tint);color:var(--tint-ink)}
 .pchip.add{background:transparent;color:var(--tint);box-shadow:inset 0 0 0 1px var(--sep)}
-.peqp input[type=range]{height:30px;--trk:var(--fill2);--a:0%;--b:0%}
+.peqp input[type=range]{height:30px;--trk:var(--fill2);--a:0%;--b:0%;touch-action:pan-y}
 .peqp input[type=range]::-webkit-slider-runnable-track,.peqp input[type=range]:active::-webkit-slider-runnable-track{height:4px;margin-top:0;border-radius:2px;background:linear-gradient(to right,var(--trk) var(--a),var(--rc,var(--tint)) var(--a),var(--rc,var(--tint)) var(--b),var(--trk) var(--b))}
 .peqp input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-9px;border-radius:50%;background:#fff;border:none;box-shadow:0 1px 4px rgba(0,0,0,.3),0 0 0 .5px rgba(0,0,0,.08)}
 .peqp input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--trk) var(--a),var(--rc,var(--tint)) var(--a),var(--rc,var(--tint)) var(--b),var(--trk) var(--b))}
@@ -374,9 +376,9 @@ body.sheet-open{overflow:hidden}
 .row.holding{background:var(--press);transition:background-color .45s ease}
 /* swipe a song sideways: "play next" shows underneath, lights up past the line, the song springs back */
 .tracks .row{touch-action:pan-y;touch-action:pan-y pinch-zoom}
-.tracks li.swiping{position:relative}
+.tracks li{position:relative}
 .row.swiping,.row.swiping:active,.row.swiping.holding{background:var(--card);z-index:1;will-change:transform;transition:none}
-.row.settle{transition:transform .38s cubic-bezier(.22,1,.36,1)}
+.row.swiping.settle{transition:transform .36s cubic-bezier(.22,1,.36,1)}
 .swipe-act{position:absolute;inset:0;overflow:hidden;background:var(--fill2);color:var(--label2);transition:background-color .18s ease,color .18s ease}
 .swipe-act .in{position:absolute;top:0;bottom:0;left:0;width:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;white-space:nowrap}
 .swipe-act.r .in{left:auto;right:0}
@@ -647,6 +649,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
         </div>
         <p class="hint" id="setupMsg" aria-live="polite"></p>
       </section>
+        <p class="hint app-ver"><span id="appVer"></span> · <button class="link-btn" id="diagOpen" type="button">Chi tiết kỹ thuật</button></p>
       </section>
     </main>
 
@@ -675,7 +678,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
         <input type="range" id="vol" min="0" max="100" value="100" aria-label="Âm lượng">
       </div>
       <div class="tools" role="toolbar" aria-label="Công cụ">
-        <button class="tool" id="eqBtn" type="button" aria-label="EQ: chỉnh âm" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg><span>EQ</span></button>
+        <button class="tool" id="eqBtn" type="button" aria-label="PEQ: chỉnh âm" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg><span>PEQ</span></button>
         <button class="tool" id="qBtn" type="button" aria-label="Hàng chờ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/></svg><span>Hàng chờ</span><i class="tool-n" id="qCount" hidden></i></button>
         <button class="tool" id="lyrBtn" type="button" aria-label="Lời bài hát"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm0 14H5.17L4 17.17V4h16v12zM14 6h-3v4.56a2.5 2.5 0 1 0 1.5 2.29V8H14V6z"/></svg><span>Lời</span></button>
       </div>
@@ -707,8 +710,8 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
 <div class="sheet2" id="eqSheet" role="dialog" aria-modal="true" aria-labelledby="eqTitle" hidden>
   <div class="sheet2-card eqs">
     <header class="sheet2-head">
-      <h2 id="eqTitle">EQ</h2>
-      <label class="switch"><input type="checkbox" id="eqOn" aria-label="Bật EQ"><span></span><b id="eqOnText">Tắt</b></label>
+      <h2 id="eqTitle">PEQ</h2>
+      <label class="switch"><input type="checkbox" id="eqOn" aria-label="Bật PEQ"><span></span><b id="eqOnText">Tắt</b></label>
       <button class="sheet2-done" id="eqDone" type="button">Xong</button>
     </header>
     <div class="sheet2-body">
@@ -929,7 +932,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  const APP_VERSION = "27/11 #27";
+  const APP_VERSION = "27/11 #28";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
@@ -3656,12 +3659,14 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   }
   function swPaint(){
     const o = sw; if (!o) return; o.raf = 0;
-    const a = Math.abs(o.dx), lim = o.w * 0.6;
+    // where the swipe was recognised the song is still at rest, then it catches up with the finger over 48 px (no jump)
+    const k = Math.min(1, Math.max(0, 1 - (Math.abs(o.dx) - Math.abs(o.lock)) / 48)), d = o.dx - o.lock * k;
+    const a = Math.abs(d), lim = o.w * 0.6;
     let x = a <= SW_GO ? a : SW_GO + (a - SW_GO) * 0.45; // past the line it pulls harder
-    x = Math.min(x, lim) * Math.sign(o.dx);
+    x = Math.min(x, lim) * Math.sign(d);
     o.row.style.transform = "translate3d(" + x + "px,0,0)";
     const go = a >= SW_GO;
-    o.act.classList.toggle("r", o.dx < 0);
+    o.act.classList.toggle("r", d < 0);
     if (go !== o.go){ o.go = go; o.act.classList.toggle("go", go); }
   }
   function swBegin(o){
@@ -3681,7 +3686,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     if (add){ o.act.classList.add("go", "done"); enqueue(Number(o.row.dataset.i), true); }
     if (reduceMotion()){ swClean(o); o.row._sw = null; return; }
     o.fin = e => { if (e && (e.target !== o.row || e.propertyName !== "transform")) return; swClean(o); if (o.row._sw === o) o.row._sw = null; };
-    o.row.classList.add("settle"); o.row.classList.remove("swiping");
+    o.row.classList.add("settle");
     o.row.style.transform = "translate3d(0,0,0)";
     o.row.addEventListener("transitionend", o.fin);
     o.t = setTimeout(o.fin, 520);
@@ -3691,7 +3696,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       if (e.pointerType === "mouse" || !e.isPrimary) return;
       const row = e.target.closest(".row"); if (!row) return;
       if (sw) swEnd(false);
-      sw = { row, li: row.parentElement, id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, on: false, go: false, raf: 0, act: null };
+      sw = { row, li: row.parentElement, id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, lock: 0, on: false, go: false, raf: 0, act: null };
     });
     lib.addEventListener("pointermove", e => {
       const o = sw; if (!o || e.pointerId !== o.id) return;
@@ -3699,7 +3704,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       if (!o.on){
         if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)){ sw = null; return; } // scrolling
         if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
-        swBegin(o);
+        o.lock = dx; swBegin(o);
       }
       o.dx = dx;
       if (!o.raf) o.raf = requestAnimationFrame(swPaint);
@@ -3890,6 +3895,45 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   $("lyrDone").addEventListener("click", lyrClose);
   lyrSheetEl.addEventListener("click", e => { if (e.target === lyrSheetEl) lyrClose(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !lyrSheetEl.hidden) lyrClose(); });
+
+  $("appVer").textContent = "Bản app " + APP_VERSION;
+  $("diagOpen").addEventListener("click", () => { $("diagText").textContent = diagText(); $("diag").hidden = false; });
+  // Notes for "Chi tiết kỹ thuật": what got touched on the PEQ page, whether it scrolled, and any moment the app stopped answering
+  let lastTouch = "", touchLogAt = 0, scrollLogAt = 0;
+  const elName = d => !d || !d.tagName ? "?" : d.id ? "#" + d.id : d.tagName.toLowerCase() + (typeof d.className === "string" && d.className ? "." + d.className.trim().split(/\s+/)[0] : "");
+  document.addEventListener("pointerdown", e => {
+    lastTouch = elName(e.target);
+    if (tab === "peq" && Date.now() - touchLogAt > 1500){ touchLogAt = Date.now(); logp("Chạm trang PEQ: " + lastTouch + " (" + Math.round(e.clientX) + ", " + Math.round(e.clientY) + ")"); }
+  }, { capture: true, passive: true });
+  window.addEventListener("scroll", () => { if (tab === "peq" && Date.now() - scrollLogAt > 3000){ scrollLogAt = Date.now(); logp("Trang PEQ cuộn tới " + Math.round(window.scrollY)); } }, { passive: true });
+  let beat = performance.now();
+  document.addEventListener("visibilitychange", () => { beat = performance.now(); });
+  setInterval(() => { const now = performance.now(), gap = now - beat; beat = now; if (gap > 1500 && !document.hidden) logp("App không phản hồi " + (gap / 1000).toFixed(1) + " giây (tab " + tab + (lastTouch ? ", vừa chạm " + lastTouch : "") + ")"); }, 500);
+  // A newer version on the web gets picked up when the app comes back from the background with the music paused
+  // (iPhone keeps an opened app running as it was, so an update only showed after the app was closed and opened again).
+  let verTag = null, verAt = 0, verNew = false;
+  async function verCheck(){
+    if (BRIDGE || !/^https?:$/.test(location.protocol)) return;
+    verAt = Date.now();
+    try {
+      const r = await fetch(location.pathname, { method: "HEAD", cache: "no-store" });
+      const tag = r.ok && (r.headers.get("last-modified") || r.headers.get("etag")); // the time it was put online
+      if (!tag) return;
+      if (verTag === null){ verTag = tag; return; }
+      if (tag !== verTag && !verNew){ verNew = true; logp("Có bản mới trên web"); }
+      if (verNew) verApply();
+    } catch(e){}
+  }
+  function verApply(){
+    if (!verNew) return;
+    if (audio.paused || isSilent()){ if (cur >= 0 && !isSilent()) saveLast(); location.reload(); return; }
+    $("appVer").textContent = "Bản app " + APP_VERSION + " · có bản mới, dừng nhạc rồi mở lại app là cập nhật";
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden){ if (verNew && (audio.paused || isSilent())) location.reload(); return; }
+    if (verNew) verApply(); else if (Date.now() - verAt > 60000) verCheck();
+  });
+  setTimeout(verCheck, 3000);
 
   /* ---------- "Chi tiết": what happened, plus a live check, to screenshot and send ---------- */
   function diagText(extra){
