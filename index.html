@@ -785,7 +785,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   const audio = $("audio");
   let tracks = [], view = [], cur = -1, shuffle = false, repeat = false;
   // Songs from bgFrom on belong to the library that is still playing in the background (out of sight); -1: none.
-  let bgFrom = -1, shownName = "";
+  let bgFrom = -1, shownName = "", shownLib = "";
   const libN = () => (bgFrom >= 0 ? bgFrom : tracks.length); // songs of the library on screen
   const libList = () => { if (bgFrom < 0) return tracks; const a = tracks.slice(0, bgFrom); a.sc = tracks.sc; return a; };
   let ctx = null; // null: play along the Song list (with its search); { key, name, list }: along one artist's songs
@@ -913,7 +913,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  const APP_VERSION = "27/11 #21";
+  const APP_VERSION = "27/11 #22";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
@@ -1116,8 +1116,8 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     tracks.sc = out.sc; // "pictures from subfolders were looked for" travels with the list
     bgFrom = bg.length ? out.length : -1;
     cur = prev ? tracks.findIndex(t => t.id === prev.id) : -1;
-    ctx = bg.length ? { key: "bg:" + out.length + ":" + bg.length, name: bgName, list: bg.map((_, k) => out.length + k) } : null;
-    shownName = $("folderName").textContent;
+    ctx = bg.length ? { key: "bg:" + out.length + ":" + bg.length, name: bgName, list: bg.map((_, k) => out.length + k), lib: (ctx && ctx.lib) || shownLib } : null;
+    shownName = $("folderName").textContent; shownLib = (folder && folder.id) || "";
     artistsChanged();
   }
 
@@ -2277,7 +2277,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       if (!t.meta) queueMeta(i);
       prefetchNext();
     }
-    store.set("last", { folder: folder && folder.id, id: t.id });
+    saveLast(0);
     markCurrent();
     if (!$("qSheet").hidden) qRender();
     if (!$("lyrSheet").hidden) lyrShow();
@@ -2288,6 +2288,26 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     runStep(attempt);
   }
 
+  // What is playing and where, kept up to date: iPhone may close the app while it sits in the background
+  // (always possible once the music is paused), and opening it again must land on the same song, same spot, same list.
+  let lastSaveAt = 0;
+  function saveLast(pos){
+    const t = cur >= 0 ? tracks[cur] : null; if (!t || t.demo || BRIDGE) return;
+    // only the time of this song's own sound counts (while the next one loads, the old one may still be playing)
+    const a = attempt, live = a && a.t === t && a.url && (audio.currentSrc === a.url || audio.src === a.url) && !isSilent();
+    if (pos === undefined) pos = live && isFinite(audio.currentTime) ? audio.currentTime : (seekOnPlay && seekOnPlay.id === t.id ? seekOnPlay.pos : 0);
+    const bgSong = bgFrom >= 0 && cur >= bgFrom;
+    const v = { folder: folder && folder.id, id: t.id, pos: Math.max(0, Math.round(pos * 10) / 10), at: Date.now(), lib: bgSong ? (ctx && ctx.lib) || "" : (folder && folder.id) };
+    if (ctx && /^artist:/.test(ctx.key)) v.artist = ctx.key.slice(7);
+    lastSaveAt = Date.now();
+    store.set("last", v);
+  }
+  audio.addEventListener("timeupdate", () => { if (!isSilent() && !audio.paused && Date.now() - lastSaveAt > 5000) saveLast(); });
+  audio.addEventListener("pause", () => { if (!isSilent()) saveLast(); });
+  audio.addEventListener("seeked", () => { if (!isSilent()) saveLast(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && cur >= 0 && !isSilent()) saveLast(); });
+  window.addEventListener("pagehide", () => { if (cur >= 0 && !isSilent()) saveLast(); });
+
   function setPlaying(on){
     $$(".js-play-path").forEach(p => p.setAttribute("d", on ? "M6 4.5h4v15H6zm8 0h4v15h-4z" : "M7 4.5v15l12.5-7.5z"));
     $$(".js-play").forEach(b => b.setAttribute("aria-label", on ? "Tạm dừng" : "Phát"));
@@ -2295,6 +2315,15 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     $$(".row.cur .eq").forEach(e => e.classList.toggle("still", !on));
   }
 
+  function mediaPos(){
+    if (!("mediaSession" in navigator)) return;
+    try {
+      navigator.mediaSession.playbackState = (audio.paused || isSilent()) ? "paused" : "playing";
+      if (navigator.mediaSession.setPositionState && !isSilent() && isFinite(audio.duration) && audio.duration > 0)
+        navigator.mediaSession.setPositionState({ duration: audio.duration, position: Math.min(audio.currentTime, audio.duration), playbackRate: audio.playbackRate || 1 });
+    } catch(e){}
+  }
+  for (const ev of ["play", "pause", "loadedmetadata", "durationchange", "seeked", "ratechange"]) audio.addEventListener(ev, mediaPos);
   function updateMediaSession(t){
     if (!("mediaSession" in navigator)) return;
     try {
@@ -2307,7 +2336,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       navigator.mediaSession.setActionHandler("pause", () => audio.pause());
       navigator.mediaSession.setActionHandler("nexttrack", goNext);
       navigator.mediaSession.setActionHandler("previoustrack", goPrev);
-      navigator.mediaSession.setActionHandler("seekto", d => { if (d && isFinite(d.seekTime)) audio.currentTime = d.seekTime; });
+      navigator.mediaSession.setActionHandler("seekto", d => { if (d && isFinite(d.seekTime)){ if (cur >= 0 && !audio.src){ seekOnPlay = { id: tracks[cur].id, pos: d.seekTime }; return; } audio.currentTime = d.seekTime; mediaPos(); } });
     } catch(e){}
   }
 
@@ -2800,6 +2829,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       ear.fftSize = 512; src.connect(ear); // only listens: tells whether the song's sound really reaches the EQ
       Object.assign(eqAudio, { ctx, src, pre, ear, buf: new Float32Array(512), quiet: 0, heard: false, checkAt: 0 });
       const wake = () => { if (ctx.state !== "running") ctx.resume().catch(() => {}); };
+      ctx.addEventListener("statechange", () => { if (ctx.state !== "running" && !audio.paused && !isSilent()){ logp("EQ: bộ xử lý bị ngắt (" + ctx.state + "), bật lại"); wake(); } });
       audio.addEventListener("play", wake);
       document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
       wake();
@@ -3762,6 +3792,19 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   }
   const saved = store.get("folder", null);
   const start = (saved && saved.id) ? saved : defaultFolder;
+  // the song was from another library that kept playing in the background: load that list out of sight again
+  function restoreBg(libId){
+    const c = libId && libCache.get(libId); if (!c || !c.rows || bgFrom >= 0) return false;
+    const list = fromCache(c), n = tracks.length, here = new Set(tracks.map(t => t.id));
+    list.sort((a, b) => (a.group + "\u0000" + a.file).localeCompare(b.group + "\u0000" + b.file, "vi"));
+    const add = list.filter(t => !here.has(t.id)); if (!add.length) return false;
+    add.forEach(t => { t.meta = metaCache.get(t); });
+    const sc = tracks.sc; tracks = tracks.concat(add); tracks.sc = sc; bgFrom = n;
+    const lib = LIBS.find(x => x.id === libId);
+    ctx = { key: "bg:" + n + ":" + add.length, name: (lib && lib.name) || c.name || "thư viện trước", list: add.map((_, k) => n + k), lib: libId };
+    artistsChanged();
+    return true;
+  }
   $("useDefault").hidden = !defaultFolder || (start && start.id === defaultFolder.id) || isLib(start);
   // song lists saved for folders no longer used (e.g. an old default) only take room on the phone
   try { for (const k of Object.keys(localStorage)) if (k.startsWith("lib:")){ const id = k.slice(4); if (!LIBS.some(x => x.id === id) && !(start && start.id === id)) localStorage.removeItem(k); } } catch(e){}
@@ -3770,12 +3813,23 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     if (!ok){ linkPanel(true); return; }
     const last = store.get("last", null);
     const want = resume && resume.id ? resume.id : (last && last.folder === start.id ? last.id : "");
-    const li = want ? tracks.findIndex(t => t.id === want) : -1;
+    let li = want ? tracks.findIndex(t => t.id === want) : -1;
+    if (li < 0 && want && last && last.id === want && last.lib && last.lib !== start.id && restoreBg(last.lib)) li = tracks.findIndex(t => t.id === want);
     if (li >= 0){
       cur = li; showNow(tracks[li]);
-      const pos = resume && resume.id === want ? Number(resume.pos) || 0 : 0;
+      if (last && last.id === want && last.artist && li < libN()){ // it was playing along one artist's songs
+        if (artistsDirty) buildArtists();
+        const a = artistMap.get(last.artist);
+        if (a && a.songs.includes(li)) ctx = { key: "artist:" + a.key, name: a.name, list: a.songs.slice() };
+      }
+      const pos = resume && resume.id === want ? Number(resume.pos) || 0 : (last && last.id === want ? Number(last.pos) || 0 : 0);
       if (pos > 3) seekOnPlay = { id: want, pos };
+      // the time bar shows where it will go on
+      const dur = (tracks[li].meta && tracks[li].meta.fmt && tracks[li].meta.fmt.dur) || 0;
+      if (pos > 3){ $("tCur").textContent = fmt(pos); if (dur > pos){ $("tDur").textContent = fmt(dur); const f = pos / dur; $("seek").value = Math.round(f * 1000); setRange($("seek"), f); $("miniProg").style.width = (f * 100) + "%"; } }
       setState(pos > 3 ? "Bấm Phát để nghe tiếp từ " + fmt(pos) + "." : "Bài nghe lần trước. Bấm Phát để nghe tiếp."); render();
+      // an Opus song gets made ready in the helper, so Play starts right away
+      if (wantsWebm(tracks[li]) && swOn() && !swBroken){ const t = tracks[li]; setTimeout(() => { if (cur >= 0 && tracks[cur] === t && !audio.src){ warmed = t.id; fetch(streamUrl(t, noCaf ? "webm" : "caf"), { headers: { Range: "bytes=0-0" } }).then(r => r.body && r.body.cancel && r.body.cancel()).catch(() => {}); } }, 1500); }
     }
     if (resume && resume.tab && resume.tab !== "song" && resume.tab !== "link" && TAB_PAGE[resume.tab]){
       showTab(resume.tab);
