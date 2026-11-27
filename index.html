@@ -35,7 +35,7 @@ window.APP_CONFIG = {
   --gold:#94570a; --gold-bg:rgba(255,176,59,.2); --lyr-dim:rgba(0,0,0,.24);
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Be Vietnam Pro",system-ui,"Segoe UI",sans-serif;
   --font-display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Be Vietnam Pro",system-ui,sans-serif;
-  --nav-h:44px; --mini-h:64px;
+  --nav-h:44px; --mini-h:64px; --tab-h:50px;
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
@@ -69,7 +69,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 
 .page{max-width:1100px;margin:0 auto;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
-  padding-bottom:calc(env(safe-area-inset-bottom,0px) + var(--mini-h) + 32px)}
+  padding-bottom:calc(env(safe-area-inset-bottom,0px) + var(--mini-h) + var(--tab-h) + 32px)}
 .layout{display:grid;grid-template-columns:1fr;gap:32px}
 @media (min-width:900px){.layout{grid-template-columns:1fr 360px;align-items:start}:root{--mini-h:0px}}
 .lib{min-width:0;display:flex;flex-direction:column;gap:14px}
@@ -98,14 +98,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .nav-icon{width:36px;height:36px;padding:0;border-radius:50%;display:grid;place-items:center;transition:background .15s}
 .nav-icon svg{width:22px;height:22px;fill:var(--tint)}
 .nav-icon[aria-expanded="true"]{background:var(--fill2)}
-.linkpop{position:fixed;z-index:45;top:calc(env(safe-area-inset-top,0px) + var(--nav-h) + 6px);right:max(12px,env(safe-area-inset-right,0px));
-  width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - env(safe-area-inset-top,0px) - var(--nav-h) - 24px);overflow:auto;
-  background:var(--card);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;
-  box-shadow:0 14px 44px rgba(0,0,0,.24),0 0 0 .5px var(--sep);transform-origin:top right;
-  opacity:0;transform:scale(.9) translateY(-6px);visibility:hidden;pointer-events:none;
-  transition:opacity .18s ease,transform .22s cubic-bezier(.32,.72,0,1),visibility 0s linear .22s}
-.linkpop.open{opacity:1;transform:none;visibility:visible;pointer-events:auto;transition:opacity .18s ease,transform .22s cubic-bezier(.32,.72,0,1),visibility 0s}
-.linkpop h2{margin:0 4px;font-size:13px;font-weight:600;color:var(--label2);text-transform:uppercase;letter-spacing:.03em}
+.linkcard{background:var(--card);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.linkcard h2{margin:0 4px;font-size:13px;font-weight:600;color:var(--label2);text-transform:uppercase;letter-spacing:.03em}
 .pop-btns{display:flex;flex-direction:column;gap:8px}
 .pop-btn{height:44px;border-radius:10px;background:var(--fill);color:var(--tint);font-weight:600;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px}
 .pop-btn svg{width:18px;height:18px;fill:currentColor}
@@ -148,9 +142,42 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .empty strong{color:var(--label);font-size:17px}
 .tip{color:var(--label3);font-size:13px;margin:4px 4px 0;text-align:center}
 
+/* ---------- Tab bar (bottom) and the pages it shows ---------- */
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:31;display:grid;grid-template-columns:repeat(5,1fr);
+  height:calc(var(--tab-h) + env(safe-area-inset-bottom,0px));padding:0 max(4px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(4px,env(safe-area-inset-left,0px));
+  background:var(--material);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--sep)}
+@media (min-width:900px){.tabbar{grid-template-columns:repeat(5,104px);justify-content:center}}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--label2);font-size:10px;font-weight:600;letter-spacing:.01em}
+.tab svg{width:25px;height:25px;fill:currentColor;transition:transform .15s ease}
+.tab:active svg{transform:scale(.86)}
+.tab.on{color:var(--tint)}
+body.sheet-open .tabbar{visibility:hidden}
+.pg{display:flex;flex-direction:column;gap:14px;min-width:0}
+.pg.in{animation:pgIn .32s cubic-bezier(.2,.8,.2,1)}
+.pg.back{animation:pgBack .32s cubic-bezier(.2,.8,.2,1)}
+@keyframes pgIn{from{opacity:0;transform:translateX(28px)}}
+@keyframes pgBack{from{opacity:0;transform:translateX(-28px)}}
+.nav-back{grid-column:1;justify-self:start;display:flex;align-items:center;gap:1px;color:var(--tint);font-size:17px;padding:8px 8px 8px 0;margin-left:-7px;white-space:nowrap}
+.nav-back svg{width:26px;height:26px;fill:currentColor}
+.wip{min-height:46vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
+.wip svg{width:46px;height:46px;fill:var(--tint)}
+.wip strong{font-size:21px;font-weight:600;letter-spacing:-.01em}
+.artists{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:20px 14px}
+@media (max-width:430px){.artists{grid-template-columns:1fr 1fr}}
+.atile{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;text-align:center;content-visibility:auto;contain-intrinsic-size:auto 210px}
+.acover{position:relative;width:100%;aspect-ratio:1;border-radius:50%;overflow:hidden;display:grid;place-items:center;margin-bottom:4px;
+  box-shadow:0 6px 18px rgba(0,0,0,.14),0 0 0 .5px var(--sep);transition:transform .15s ease}
+.atile:active .acover{transform:scale(.95)}
+.acover b{font-family:var(--font-display);font-weight:700;font-size:44px;color:rgba(255,255,255,.95)}
+.aname{max-width:100%;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.anum{font-size:13px;color:var(--label2)}
+.artists .empty{grid-column:1/-1}
+/* long lists: rows off screen skip layout and painting, so showing the Song tab stays quick */
+.tracks > li{content-visibility:auto;contain-intrinsic-size:auto 64px}
+
 /* ---------- Mini player ---------- */
-.mini{position:fixed;left:0;right:0;bottom:0;z-index:30;
-  padding:0 max(8px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 8px) max(8px,env(safe-area-inset-left,0px))}
+.mini{position:fixed;left:0;right:0;bottom:calc(var(--tab-h) + env(safe-area-inset-bottom,0px));z-index:30;
+  padding:0 max(8px,env(safe-area-inset-right,0px)) 6px max(8px,env(safe-area-inset-left,0px))}
 .mini-in{position:relative;display:grid;grid-template-columns:44px 1fr auto auto;gap:12px;align-items:center;height:var(--mini-h);padding:0 8px 0 10px;border-radius:16px;overflow:hidden;
   background:var(--material);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);
   box-shadow:0 8px 28px rgba(0,0,0,.18),0 0 0 .5px var(--sep);transition:transform .25s ease}
@@ -285,7 +312,7 @@ body.sheet-open{overflow:hidden}
 .act-btn svg{width:22px;height:22px;fill:var(--tint);flex:none}
 .act-btn:active{background:var(--fill2)}
 .act-btn.cancel{justify-content:center;color:var(--tint);font-weight:600;margin-top:12px}
-.toast{position:fixed;left:50%;bottom:calc(var(--mini-h) + env(safe-area-inset-bottom,0px) + 28px);z-index:90;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:999px;
+.toast{position:fixed;left:50%;bottom:calc(var(--mini-h) + var(--tab-h) + env(safe-area-inset-bottom,0px) + 28px);z-index:90;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:999px;
   background:rgba(28,28,30,.92);color:#fff;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   opacity:0;transform:translate(-50%,10px);pointer-events:none;transition:opacity .2s,transform .2s}
 .toast.show{opacity:1;transform:translate(-50%,0)}
@@ -357,26 +384,73 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
 .now .tool-n{background:var(--acc);color:var(--acc-ink)}
 .vol svg{width:18px;height:18px;fill:currentColor;flex:none}
 @media (hover:hover) and (pointer:fine){.vol{display:flex}}
-@media (prefers-reduced-motion:reduce){.now-bg,.now .c.play{transition:none}.eq i{animation:none;height:50%}.cover,.now,.mini-in,.navbar,.linkpop{transition:none}.pop-btn.busy svg{animation:none}}
+@media (prefers-reduced-motion:reduce){.now-bg,.now .c.play{transition:none}.eq i{animation:none;height:50%}.cover,.now,.mini-in,.navbar{transition:none}.pg.in,.pg.back{animation:none}.pop-btn.busy svg{animation:none}}
 </style>
 </head>
 <body>
 <nav class="navbar" id="navbar">
   <span class="nav-title" id="navTitle">Máy Hát</span>
-  <button class="nav-btn nav-icon press" id="linkToggle" type="button" aria-label="Thư mục nhạc: đổi link, cập nhật bài mới" aria-expanded="false" aria-controls="setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 12a3.1 3.1 0 0 1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7A3.1 3.1 0 0 1 3.9 12zM8 13h8v-2H8v2zm9-6h-4v1.9h4a3.1 3.1 0 0 1 0 6.2h-4V17h4a5 5 0 0 0 0-10z"/></svg></button>
+  <button class="nav-back press" id="navBack" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 4.6 8 12l7.4 7.4-1.4 1.4L5.2 12l8.8-8.8z"/></svg><span>Artist</span></button>
 </nav>
 
 <div class="page">
   <div class="layout">
-    <main class="lib" aria-label="Danh sách bài">
+    <main class="lib" aria-label="Thư viện">
+      <section class="pg" id="pgDiscover" hidden>
+        <header class="large"><h1>Discover</h1></header>
+        <div class="wip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2l1.9 6.1L18 10l-6.1 1.9L10 18l-1.9-6.1L2 10l6.1-1.9zm8.5 10l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/></svg><strong>Work in progress</strong></div>
+      </section>
+
+      <section class="pg" id="pgSong">
       <header class="large">
         <h1 id="folderName">Thư viện</h1>
         <p class="count" id="count"></p>
         <p class="note" id="libNote" role="status" hidden></p>
       </header>
 
-      <section class="linkpop" id="setup" aria-label="Thư mục nhạc trên Google Drive">
+
+      <div class="actions">
+        <button class="pill press" id="playAll" type="button"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg>Phát</button>
+        <button class="pill press" id="shuffleAll" type="button"><svg viewBox="0 0 24 24"><path d="M10.6 9.2 5.4 4 4 5.4l5.2 5.2 1.4-1.4ZM14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4h-5.5Zm.3 9.4-1.4 1.4 3.1 3.1-2 2H20v-5.5l-2 2-3.2-3Z"/></svg>Trộn bài</button>
+      </div>
+
+      <label class="input">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>
+        <input id="q" type="search" enterkeyhint="search" placeholder="Tìm bài, ca sĩ, album" aria-label="Tìm bài hát" autocomplete="off">
+      </label>
+
+      <div id="libBox"></div>
+      <p class="tip">Mở bằng Safari, bấm Chia sẻ → “Thêm vào MH chính” để có icon như app.</p>
+      </section>
+
+      <section class="pg" id="pgArtist" hidden>
+        <header class="large"><h1>Artist</h1><p class="count" id="artistsCount"></p></header>
+        <label class="input">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>
+          <input id="aq" type="search" enterkeyhint="search" placeholder="Tìm nghệ sĩ" aria-label="Tìm nghệ sĩ" autocomplete="off">
+        </label>
+        <div class="artists" id="artistGrid"></div>
+      </section>
+
+      <section class="pg" id="pgArtistOne" hidden>
+        <header class="large"><h1 id="artistName"></h1><p class="count" id="artistCount"></p></header>
+        <div class="actions">
+          <button class="pill press" id="aPlay" type="button"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg>Phát</button>
+          <button class="pill press" id="aShuffle" type="button"><svg viewBox="0 0 24 24"><path d="M10.6 9.2 5.4 4 4 5.4l5.2 5.2 1.4-1.4ZM14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4h-5.5Zm.3 9.4-1.4 1.4 3.1 3.1-2 2H20v-5.5l-2 2-3.2-3Z"/></svg>Trộn bài</button>
+        </div>
+        <div id="artistSongs"></div>
+      </section>
+
+      <section class="pg" id="pgPeq" hidden>
+        <header class="large"><h1>PEQ</h1></header>
+        <div class="wip" id="peqSoon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h2V6H7v12zm4 4h2V2h-2v20zm-8-8h2v-4H3v4zm12 4h2V6h-2v12zm4-8v4h2v-4h-2z"/></svg><strong>Đang làm, xong ngay sau bước này</strong></div>
+      </section>
+
+      <section class="pg" id="pgLink" hidden>
+        <header class="large"><h1>Link</h1></header>
+      <section class="linkcard" id="setup" aria-label="Thư mục nhạc trên Google Drive">
         <h2>Thư mục nhạc</h2>
+        <p class="hint" id="linkNow"></p>
         <form class="field-row" id="folderForm">
           <label class="input">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 12a3.1 3.1 0 0 1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7A3.1 3.1 0 0 1 3.9 12zM8 13h8v-2H8v2zm9-6h-4v1.9h4a3.1 3.1 0 0 1 0 6.2h-4V17h4a5 5 0 0 0 0-10z"/></svg>
@@ -392,19 +466,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
         </div>
         <p class="hint" id="setupMsg" aria-live="polite"></p>
       </section>
-
-      <div class="actions">
-        <button class="pill press" id="playAll" type="button"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg>Phát</button>
-        <button class="pill press" id="shuffleAll" type="button"><svg viewBox="0 0 24 24"><path d="M10.6 9.2 5.4 4 4 5.4l5.2 5.2 1.4-1.4ZM14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4h-5.5Zm.3 9.4-1.4 1.4 3.1 3.1-2 2H20v-5.5l-2 2-3.2-3Z"/></svg>Trộn bài</button>
-      </div>
-
-      <label class="input">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>
-        <input id="q" type="search" enterkeyhint="search" placeholder="Tìm bài, ca sĩ, album" aria-label="Tìm bài hát" autocomplete="off">
-      </label>
-
-      <div id="libBox"></div>
-      <p class="tip">Mở bằng Safari, bấm Chia sẻ → “Thêm vào MH chính” để có icon như app.</p>
+      </section>
     </main>
 
     <aside class="now" id="now" aria-label="Đang phát">
@@ -452,6 +514,14 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     <div class="mini-bar"><i id="miniProg"></i></div>
   </div>
 </div>
+
+<nav class="tabbar" id="tabbar" aria-label="Các trang">
+  <button class="tab" data-tab="discover" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2l1.9 6.1L18 10l-6.1 1.9L10 18l-1.9-6.1L2 10l6.1-1.9zm8.5 10l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/></svg><span>Discover</span></button>
+  <button class="tab on" data-tab="song" type="button" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg><span>Song</span></button>
+  <button class="tab" data-tab="artist" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/></svg><span>Artist</span></button>
+  <button class="tab" data-tab="peq" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h2V6H7v12zm4 4h2V2h-2v20zm-8-8h2v-4H3v4zm12 4h2V6h-2v12zm4-8v4h2v-4h-2z"/></svg><span>PEQ</span></button>
+  <button class="tab" data-tab="link" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 12a3.1 3.1 0 0 1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7A3.1 3.1 0 0 1 3.9 12zM8 13h8v-2H8v2zm9-6h-4v1.9h4a3.1 3.1 0 0 1 0 6.2h-4V17h4a5 5 0 0 0 0-10z"/></svg><span>Link</span></button>
+</nav>
 
 <div class="sheet2" id="eqSheet" role="dialog" aria-modal="true" aria-labelledby="eqTitle" hidden>
   <div class="sheet2-card eqs">
@@ -548,6 +618,8 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   const $$ = sel => Array.from(document.querySelectorAll(sel));
   const audio = $("audio");
   let tracks = [], view = [], cur = -1, shuffle = false, repeat = false;
+  let ctx = null; // null: play along the Song list (with its search); { key, name, list }: along one artist's songs
+  const playList = () => (ctx ? ctx.list : view);
   let folder = null, resourceKeys = {};
   const BRIDGE = window.DRIVE_BRIDGE || null; // set only in the in-Claude prototype
 
@@ -582,7 +654,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  const APP_VERSION = "27/11 #10";
+  const APP_VERSION = "27/11 #11";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
@@ -744,6 +816,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     out.forEach(t => { t.meta = metaCache.get(t); });
     tracks = out;
     cur = prevId ? tracks.findIndex(t => t.id === prevId) : -1;
+    ctx = null; artistsChanged();
   }
 
   async function readLink(f, onProgress){
@@ -1407,7 +1480,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     if (cover){
       if (!img){
         img = document.createElement("img"); img.alt = ""; img.className = "art-img"; img.decoding = "async";
-        if (box.closest(".tracks")) img.loading = "lazy";
+        if (box.closest(".tracks, .artists")) img.loading = "lazy";
         img.addEventListener("load", () => fitArt(box, img));
         img.addEventListener("error", () => { const tt = img._track; if (tt && tt.folderCover && (/googleusercontent/.test(img.src) || img.src.indexOf(tt.folderCover.id) >= 0)) coverFailed(tt.folderCover); });
         box.append(img);
@@ -1437,6 +1510,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   let rowEls = new Map(), dirtyGroups = new Set(), rowTimer = null;
   function rowChanged(i){
     const t = tracks[i]; if (!t) return;
+    artistsChanged();
     dirtyGroups.add(t.group);
     if (!rowTimer) rowTimer = setTimeout(flushRows, 300);
   }
@@ -1473,6 +1547,14 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
         const g = document.createElement("li"); g.className = "group"; g.textContent = t.group ? t.group.split(" / ").pop() : "Thư mục chính";
         ul.append(g); lastGroup = t.group;
       }
+      const { li, r } = makeRow(ti, playing, () => { ctx = null; playIndex(ti); });
+      rowEls.set(ti, r);
+      ul.append(li);
+    }
+    box.append(ul);
+  }
+  function makeRow(ti, playing, onTap){
+      const t = tracks[ti];
       const li = document.createElement("li");
       const b = document.createElement("button"); b.type = "button"; b.className = "row" + (ti === cur ? " cur" : "") + (t.meta ? "" : " loading-meta");
       const th = document.createElement("span"); th.className = "thumb";
@@ -1487,13 +1569,11 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       const qb = document.createElement("span"), bd = document.createElement("span");
       tg.append(qb, bd); paintTags(t, qb, bd);
       b.append(th, rt, tg);
-      rowEls.set(ti, { b, th, ini, tt, ss, bd, qb });
       b.dataset.i = ti;
       if (rowSeen && (!t.meta || rowNeedsFmt(t))) rowSeen.observe(b);
-      b.addEventListener("click", () => playIndex(ti));
-      li.append(b); ul.append(li);
-    }
-    box.append(ul);
+      b.addEventListener("click", onTap);
+      li.append(b);
+      return { li, r: { b, th, ini, tt, ss, bd, qb } };
   }
 
   // List label: "Hi-Res" for lossless files better than CD (more than 16-bit or above 48kHz), else "Lossless";
@@ -1673,8 +1753,8 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
 
   // The song after (dir 1) or before (dir -1) the current one, in list order or in the shuffle order
   function nextIndex(dir){
-    if (!view.length) return -1;
-    const list = shuffle ? shuffleOrder() : view;
+    if (!playList().length) return -1;
+    const list = shuffle ? shuffleOrder() : playList();
     let k = list.indexOf(cur);
     if (k < 0) return list[0];
     k += dir;
@@ -1827,6 +1907,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     }
     store.set("last", { folder: folder && folder.id, id: t.id });
     render();
+    if (tab === "artist" && artistOpen) artistPage();
     if (!$("qSheet").hidden) qRender();
     if (!$("lyrSheet").hidden) lyrShow();
     if (!t.meta) queueMeta(i); else upgradeFmt(t);
@@ -1863,7 +1944,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     if (cur < 0 || !audio.src){ const s = cur >= 0 ? cur : takeNext(); if (s !== undefined && s >= 0) playIndex(s); return; }
     if (audio.paused) audio.play().catch(()=>{}); else audio.pause();
   }
-  function goNext(){ const n = takeNext(); playIndex(n >= 0 ? n : (shuffle ? shuffleOrder()[0] : view[0])); }
+  function goNext(){ const n = takeNext(); playIndex(n >= 0 ? n : (shuffle ? shuffleOrder()[0] : playList()[0])); }
   // Back: restart the song if it has played a while, else the song played before it
   function goPrev(){
     if (audio.currentTime > 4){ audio.currentTime = 0; return; }
@@ -1874,7 +1955,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   $$(".js-play").forEach(b => b.addEventListener("click", togglePlay));
   $$(".js-next").forEach(b => b.addEventListener("click", goNext));
   $("prev").addEventListener("click", goPrev);
-  $("playAll").addEventListener("click", () => { if (!view.length) return; playIndex(shuffle ? shuffleOrder(true, true)[0] : view[0]); });
+  $("playAll").addEventListener("click", () => { if (!view.length) return; ctx = null; playIndex(shuffle ? shuffleOrder(true, true)[0] : view[0]); });
   $("shuffle").addEventListener("click", () => { shuffle = !shuffle; store.set("shuffle", shuffle); if (shuffle) shuffleOrder(true); syncToggles(); if (!$("qSheet").hidden) qRender(); });
   $("repeat").addEventListener("click", () => { repeat = !repeat; store.set("repeat", repeat); syncToggles(); if (!$("qSheet").hidden) qRender(); });
   $("q").addEventListener("input", render);
@@ -1925,17 +2006,161 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     if (e.key === "Escape") sheet(false);
   });
 
-  /* ---------- Music folder panel: pops out from the link button in the top bar ---------- */
-  const pop = $("setup"), popBtn = $("linkToggle");
-  function linkPanel(on){
-    pop.classList.toggle("open", on);
-    popBtn.setAttribute("aria-expanded", on ? "true" : "false");
-    if (on){ $("refreshLib").hidden = !folder || !KEY || !!BRIDGE; if (!folder) setTimeout(() => $("folderInput").focus(), 60); }
-    else { $("folderInput").blur(); if (!$("refreshLib").disabled) $("setupMsg").textContent = ""; }
+  /* ---------- Music folder (Link tab) ---------- */
+  function linkPanel(on){ // on: go to the Link tab; off: a folder was opened, back to the songs
+    if (on){ if (tab !== "link") showTab("link"); else linkShow(); }
+    else { $("folderInput").blur(); if (!$("refreshLib").disabled) $("setupMsg").textContent = ""; if (tab === "link") showTab("song"); }
   }
-  popBtn.addEventListener("click", () => linkPanel(!pop.classList.contains("open")));
-  document.addEventListener("pointerdown", e => { if (pop.classList.contains("open") && !pop.contains(e.target) && !popBtn.contains(e.target)) linkPanel(false); });
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && pop.classList.contains("open")) linkPanel(false); });
+  function linkShow(){
+    $("refreshLib").hidden = !folder || !KEY || !!BRIDGE;
+    $("linkNow").textContent = tracks.length ? "Đang mở: " + $("folderName").textContent + " (" + tracks.length + " bài)" : "";
+    if (!folder) setTimeout(() => $("folderInput").focus(), 60);
+  }
+
+  /* ---------- Tabs: Discover, Song, Artist (and one artist's page), PEQ, Link ---------- */
+  const TAB_PAGE = { discover: "pgDiscover", song: "pgSong", artist: "pgArtist", peq: "pgPeq", link: "pgLink" };
+  const pageScroll = {};
+  let tab = "song", artistOpen = null, artistsDirty = true, artistsBuilt = false, artistList = [], artistMap = new Map(), artistTimer = null, artistSig = "";
+  const curPage = () => (tab === "artist" && artistOpen) ? "pgArtistOne" : TAB_PAGE[tab];
+  function showTab(next, opts){
+    opts = opts || {};
+    pageScroll[curPage()] = window.scrollY;
+    tab = next;
+    const id = curPage(), pg = $(id);
+    for (const el of document.querySelectorAll(".pg")) if (el.hidden !== (el.id !== id)) el.hidden = el.id !== id;
+    for (const b of $("tabbar").children){ const on = b.dataset.tab === tab; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
+    $("navBack").hidden = id !== "pgArtistOne";
+    pg.classList.remove("in", "back");
+    if (opts.anim){ void pg.offsetWidth; pg.classList.add(opts.anim); }
+    if (id === "pgArtist") artistGrid();
+    else if (id === "pgArtistOne") artistPage();
+    else if (id === "pgLink") linkShow();
+    window.scrollTo(0, opts.top ? 0 : (pageScroll[id] || 0));
+    window.dispatchEvent(new CustomEvent("pagechange", { detail: pg.querySelector("h1") }));
+  }
+  $("tabbar").addEventListener("click", e => {
+    const b = e.target.closest(".tab"); if (!b) return;
+    if (b.dataset.tab !== tab){ showTab(b.dataset.tab); return; }
+    if (tab === "artist" && artistOpen){ closeArtist(); return; } // tapping the open tab again: back to its start
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  // Artists come from the song tags (ARTIST); songs not read yet use the folder name "Artist - Album".
+  const UNKNOWN_ARTIST = "Không rõ nghệ sĩ";
+  const ARTIST_SPLIT = /\s*(?:;|、|，|,|\s\/\s|\sfeat\.?\s|\sft\.?\s|\sfeaturing\s|\s&\s|\s×\s)\s*/i;
+  const akey = s => String(s || "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+  const albumOf = t => (t.meta && t.meta.album) || (t.group ? t.group.split(" / ").pop() : "");
+  function artistsOf(t){
+    let a = t.meta && t.meta.artist;
+    if (!a && t.group){ const g = t.group.split(" / ").pop(), k = g.indexOf(" - "); if (k > 0) a = g.slice(0, k); }
+    const out = [];
+    for (const x of String(a || "").split(ARTIST_SPLIT)){ const n = x.trim(); if (n && !out.includes(n)) out.push(n); }
+    return out.length ? out : [UNKNOWN_ARTIST];
+  }
+  function buildArtists(){
+    const map = new Map();
+    tracks.forEach((t, i) => {
+      for (const name of artistsOf(t)){
+        const k = akey(name);
+        let a = map.get(k);
+        if (!a){ a = { key: k, name, songs: [], spell: new Map() }; map.set(k, a); }
+        if (a.songs[a.songs.length - 1] !== i) a.songs.push(i);
+        a.spell.set(name, (a.spell.get(name) || 0) + 1);
+      }
+    });
+    const col = new Intl.Collator("vi", { numeric: true, sensitivity: "base" }), unk = akey(UNKNOWN_ARTIST);
+    for (const a of map.values()){ let best = 0; for (const [sp, n] of a.spell) if (n > best){ best = n; a.name = sp; } a.spell = null; }
+    artistList = Array.from(map.values()).sort((x, y) => (x.key === unk) - (y.key === unk) || col.compare(x.name, y.name));
+    artistMap = map; artistsDirty = false;
+  }
+  function emptyNote(title, body){
+    const d = document.createElement("div"); d.className = "empty";
+    const st = document.createElement("strong"); st.textContent = title;
+    const sp = document.createElement("span"); sp.textContent = body;
+    d.append(st, sp); return d;
+  }
+  function artistGrid(){
+    if (artistsDirty) buildArtists();
+    const sig = artistList.map(a => a.key + ":" + a.songs.length).join("|");
+    if (!artistsBuilt || sig !== artistSig){
+      artistSig = sig; artistsBuilt = true;
+      const frag = document.createDocumentFragment();
+      for (const a of artistList){
+        const b = document.createElement("button"); b.type = "button"; b.className = "atile"; b.dataset.k = a.key;
+        const cv = document.createElement("span"); cv.className = "acover";
+        const ini = document.createElement("b"); cv.append(ini);
+        const withCover = a.songs.find(i => coverOf(tracks[i], 300));
+        const t = tracks[withCover === undefined ? a.songs[0] : withCover];
+        setArt(cv, t, ini, 300);
+        if (withCover === undefined){ paintArt(cv, a.name); ini.textContent = initialOf(a.name); }
+        const nm = document.createElement("span"); nm.className = "aname"; nm.textContent = a.name;
+        const nn = document.createElement("span"); nn.className = "anum"; nn.textContent = a.songs.length + " bài";
+        b.append(cv, nm, nn); frag.append(b);
+      }
+      $("artistGrid").replaceChildren(frag);
+    }
+    artistFilter();
+  }
+  function artistFilter(){
+    const q = akey($("aq").value), box = $("artistGrid");
+    let shown = 0;
+    for (const b of box.querySelectorAll(".atile")){ const on = !q || b.dataset.k.includes(q); if (b.hidden === on) b.hidden = !on; if (on) shown++; }
+    const old = box.querySelector(".empty"); if (old) old.remove();
+    if (!tracks.length) box.append(emptyNote("Chưa có nhạc", "Mở tab Link, dán link thư mục Google Drive để bắt đầu."));
+    else if (!shown) box.append(emptyNote("Không có nghệ sĩ nào khớp", "Thử gõ chữ khác xem."));
+    $("artistsCount").textContent = artistList.length && tracks.length ? (q ? shown + " / " : "") + artistList.length + " nghệ sĩ" : "";
+  }
+  $("aq").addEventListener("input", artistFilter);
+  $("artistGrid").addEventListener("click", e => { const b = e.target.closest(".atile"); if (b) openArtist(b.dataset.k); });
+  function artistPage(){
+    if (artistsDirty) buildArtists();
+    const a = artistMap.get(artistOpen);
+    if (!a){ artistOpen = null; $("artistSongs").replaceChildren(); return; }
+    $("artistName").textContent = a.name;
+    $("artistCount").textContent = a.songs.length + " bài";
+    const ul = document.createElement("ul"); ul.className = "tracks";
+    const playing = !audio.paused, many = new Set(a.songs.map(i => albumOf(tracks[i]))).size > 1;
+    let last = null;
+    for (const ti of a.songs){
+      const al = albumOf(tracks[ti]);
+      if (many && al !== last){ const g = document.createElement("li"); g.className = "group"; g.textContent = al || "Khác"; ul.append(g); last = al; }
+      ul.append(makeRow(ti, playing, () => playArtist(a, ti)).li);
+    }
+    $("artistSongs").replaceChildren(ul);
+  }
+  function playArtist(a, ti){
+    ctx = { key: "artist:" + a.key, name: a.name, list: a.songs.slice() };
+    playIndex(ti === undefined ? (shuffle ? shuffleOrder(true, true)[0] : a.songs[0]) : ti);
+  }
+  $("aPlay").addEventListener("click", () => { const a = artistMap.get(artistOpen); if (a) playArtist(a); });
+  $("aShuffle").addEventListener("click", () => { if (!shuffle) $("shuffle").click(); const a = artistMap.get(artistOpen); if (a) playArtist(a); });
+  // One artist's page sits on top of the grid; the back button (and the phone's back) returns to it
+  function openArtist(key){
+    if (!artistMap.has(key)) return;
+    artistOpen = key; pageScroll.pgArtistOne = 0;
+    try { history.pushState({ artist: key }, ""); } catch(e){}
+    showTab("artist", { anim: "in", top: true });
+  }
+  function closeArtist(fromHistory){
+    if (!artistOpen) return;
+    if (!fromHistory && history.state && history.state.artist){ history.back(); return; } // finishes in popstate
+    artistOpen = null;
+    if (tab === "artist") showTab("artist", { anim: "back" });
+  }
+  window.addEventListener("popstate", e => {
+    const k = e.state && e.state.artist;
+    if (k && artistMap.has(k)){ artistOpen = k; if (tab === "artist") showTab("artist", { anim: "in" }); }
+    else closeArtist(true);
+  });
+  if (history.state && history.state.artist){ try { history.replaceState(null, ""); } catch(e){} }
+  $("navBack").addEventListener("click", () => closeArtist());
+  // Song info keeps arriving while tags are read: refresh the artist pages a moment later, only if they show
+  function artistsChanged(){
+    artistsDirty = true;
+    if (tab !== "artist") return;
+    clearTimeout(artistTimer);
+    artistTimer = setTimeout(() => { if (tab !== "artist") return; if (artistOpen) artistPage(); else artistGrid(); }, 1500);
+  }
   // Read the folder on Drive again, for music added since
   $("refreshLib").addEventListener("click", async () => {
     if (!folder) return;
@@ -2015,6 +2240,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     $("setupHint").textContent = "Bản xài thử: đang dùng 4 bài mẫu. Khi có API key, dán link Drive vào đây là app tự lấy bài và thông tin bài.";
     tracks = DEMO.map((d, i) => ({ id: "demo" + i, title: d.file + ".mp3", file: d.file, group: "", ext: "mp3", size: 0, meta: null,
       demo: Object.assign({}, d, { tagBytes: id3Tag(d, demoCover(d.hue, d.shape)) }) }));
+    ctx = null; artistsChanged();
     render();
     queueMeta();
   }
@@ -2255,9 +2481,9 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   // Shuffle plays every song once in a random order (so the queue can show what comes next)
   let order = [], orderKey = "";
   function shuffleOrder(fresh, curLast){
-    const key = (folder && folder.id) + "|" + tracks.length + "|" + $("q").value.trim().toLowerCase();
-    if (fresh || key !== orderKey || order.length !== view.length){
-      orderKey = key; order = view.slice();
+    const base = playList(), key = (folder && folder.id) + "|" + tracks.length + "|" + (ctx ? ctx.key : $("q").value.trim().toLowerCase());
+    if (fresh || key !== orderKey || order.length !== base.length){
+      orderKey = key; order = base.slice();
       for (let k = order.length - 1; k > 0; k--){ const j = Math.floor(Math.random() * (k + 1)); const x = order[k]; order[k] = order[j]; order[j] = x; }
       const at = order.indexOf(cur);
       if (at >= 0 && order.length > 1){ order.splice(at, 1); if (curLast) order.push(cur); else order.unshift(cur); }
@@ -2295,7 +2521,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     $("qEmpty").hidden = !!upNext.length; $("qClear").hidden = !upNext.length;
     const c = $("qCount"); c.textContent = upNext.length > 99 ? "99+" : String(upNext.length); c.hidden = !upNext.length;
     // what plays after that (first 30)
-    const list = shuffle ? shuffleOrder() : view, out = [];
+    const list = shuffle ? shuffleOrder() : playList(), out = [];
     let k = list.indexOf(cur);
     for (let n = 0; n < 30 && list.length; n++){
       k++;
@@ -2304,7 +2530,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       out.push(list[k]);
     }
     $("qAuto").replaceChildren(...out.map(i => qRow(i, "auto")));
-    $("qAutoH").textContent = shuffle ? "Tiếp theo (trộn bài)" : "Tiếp theo trong danh sách";
+    $("qAutoH").textContent = (shuffle ? "Tiếp theo (trộn bài)" : "Tiếp theo trong danh sách") + (ctx ? ": " + ctx.name : "");
     $("qAutoH").hidden = !out.length;
   }
   function qOpen(){ qRender(); $("qSheet").hidden = false; $("qBody").scrollTop = 0; }
@@ -2582,7 +2808,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   const saved = store.get("folder", null);
   const start = (saved && saved.id) ? saved : defaultFolder;
   $("useDefault").hidden = !defaultFolder || (start && start.id === defaultFolder.id);
-  if (!start){ showEmpty("Chưa có nhạc", "Dán link thư mục Google Drive vào ô ở trên để bắt đầu."); linkPanel(true); return; }
+  if (!start){ showEmpty("Chưa có nhạc", "Mở tab Link ở dưới cùng, dán link thư mục Google Drive để bắt đầu."); linkPanel(true); return; }
   openLink(start, false).then(ok => {
     if (!ok){ linkPanel(true); return; }
     const last = store.get("last", null);
@@ -2597,12 +2823,18 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
 /* iOS touches: collapsing large title, drag the player down to close, swipe the mini player to change song */
 (function(){
   const $ = id => document.getElementById(id);
-  const nav = $("navbar"), h1 = $("folderName"), navTitle = $("navTitle");
-  const syncTitle = () => { navTitle.textContent = h1.textContent; };
-  new MutationObserver(syncTitle).observe(h1, { childList: true, characterData: true, subtree: true }); syncTitle();
-  if ("IntersectionObserver" in window){
-    new IntersectionObserver(([e]) => nav.classList.toggle("solid", !e.isIntersecting), { rootMargin: "-60px 0px 0px 0px" }).observe(h1);
+  const nav = $("navbar"), navTitle = $("navTitle");
+  let h1 = null;
+  const seen = "IntersectionObserver" in window ? new IntersectionObserver(([e]) => nav.classList.toggle("solid", !e.isIntersecting), { rootMargin: "-60px 0px 0px 0px" }) : null;
+  const typed = new MutationObserver(() => { if (h1) navTitle.textContent = h1.textContent; });
+  function watchTitle(el){
+    if (!el) return;
+    h1 = el; navTitle.textContent = el.textContent;
+    if (seen){ seen.disconnect(); seen.observe(el); }
+    typed.disconnect(); typed.observe(el, { childList: true, characterData: true, subtree: true });
   }
+  watchTitle(document.querySelector(".pg:not([hidden]) h1") || $("folderName"));
+  window.addEventListener("pagechange", e => watchTitle(e.detail));
 
   $("shuffleAll").addEventListener("click", () => {
     if ($("shuffle").getAttribute("aria-pressed") !== "true") $("shuffle").click();
