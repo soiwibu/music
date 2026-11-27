@@ -187,6 +187,26 @@ body.sheet-open .tabbar{visibility:hidden}
 .aname{max-width:100%;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .anum{font-size:13px;color:var(--label2)}
 .artists .empty{grid-column:1/-1}
+/* Song tab: the Song / Album picker (a native list on tap), the album grid and one album's page */
+.lib-top{display:flex;align-items:center;gap:12px}
+.lib-top h1{flex:1;min-width:0}
+.vpick{position:relative;flex:none;display:inline-flex;align-items:center;gap:2px;height:34px;padding:0 8px 0 14px;border-radius:17px;background:var(--fill);color:var(--tint);font-size:15px;font-weight:600}
+.vpick[hidden]{display:none}
+.vpick svg{width:20px;height:20px;fill:currentColor}
+.vpick select{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:none;font-size:16px;-webkit-appearance:none;appearance:none;cursor:pointer}
+.albums{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:22px 14px}
+@media (max-width:430px){.albums{grid-template-columns:1fr 1fr}}
+.altile{display:flex;flex-direction:column;align-items:stretch;gap:2px;min-width:0;text-align:left;content-visibility:auto;contain-intrinsic-size:auto 230px}
+.altile .acover{border-radius:10px;margin-bottom:7px}
+.altile:active .acover{transform:scale(.96)}
+.alname{font-size:15px;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alby{font-size:13px;line-height:1.3;color:var(--label2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.album-head{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding-top:2px}
+.album-head .acover{width:min(64vw,260px);border-radius:12px;margin-bottom:12px;box-shadow:0 18px 40px -14px rgba(0,0,0,.45),0 0 0 .5px var(--sep)}
+.album-head .acover b{font-size:76px}
+.album-head h1{font-family:var(--font-display);font-size:clamp(22px,6.4vw,28px);line-height:1.2;font-weight:700;margin:0;overflow-wrap:anywhere;text-wrap:balance}
+.album-by{margin:0;color:var(--tint);font-size:17px;font-weight:500;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.album-head .count{margin:0}
 /* long lists: rows off screen skip layout and painting, so showing the Song tab stays quick */
 .tracks > li{content-visibility:auto;contain-intrinsic-size:auto 64px}
 
@@ -210,6 +230,8 @@ body.sheet-open .tabbar{visibility:hidden}
 @media (min-width:900px){.mini{display:none}}
 body.sheet-open .mini{display:none}
 body.sheet-open{overflow:hidden}
+html.page-lock{overscroll-behavior:none}
+html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;overscroll-behavior:none}
 
 /* ---------- Now playing: full-screen sheet on phone, sidebar on desktop ---------- */
 .now{--ink:#ffffff;--ink2:rgba(255,255,255,.66);--ink3:rgba(255,255,255,.2);--acc:#ffb28a;--acc-ink:#101012;--np-base:#1a1311;
@@ -238,13 +260,20 @@ body.sheet-open{overflow:hidden}
 .art .initial{font-family:var(--font-display);font-weight:700;font-size:clamp(3.5rem,18vw,6rem);color:rgba(255,255,255,.92)}
 .art .rings{position:absolute;inset:0;opacity:.16;background:repeating-radial-gradient(circle at 78% 82%,transparent 0 14px,rgba(255,255,255,.7) 15px 16px)}
 
-.meta-block{min-width:0}
+.meta-block{min-width:0;display:flex;align-items:flex-start;gap:14px}
+.meta-text{flex:1;min-width:0}
 .now-title{font-family:var(--font-display);font-weight:600;font-size:22px;line-height:1.2;margin:0;overflow-wrap:anywhere}
 .now-sub{color:var(--ink2);margin:4px 0 0;font-size:20px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (min-width:900px){.now-title{font-size:20px}.now-sub{font-size:16px}}
-.now-fmt{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.now-fmt{flex:none;display:flex;margin:3px 0 0}
 .now-fmt:empty{display:none}
-.chip{font-size:11px;font-weight:700;letter-spacing:.05em;line-height:1;padding:5px 8px;border-radius:6px;background:rgba(255,255,255,.15);color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* the quality badge next to the title: codec on top, depth / rate (or bit rate) under it; colour = class, like the list */
+.qb{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:58px;max-width:42vw;padding:7px 9px 6px;border-radius:10px;line-height:1;white-space:nowrap;
+  font-variant-numeric:tabular-nums;color:var(--ink);background:rgba(255,255,255,.13);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.22)}
+.qb b{font-size:12.5px;font-weight:800;letter-spacing:.09em}
+.qb small{font-size:10px;font-weight:600;letter-spacing:0;opacity:.9}
+.qb.hires{color:#ffd98e;background:linear-gradient(140deg,rgba(255,213,120,.34),rgba(255,176,58,.10) 70%);box-shadow:inset 0 0 0 .5px rgba(255,216,140,.6),0 6px 18px -10px rgba(255,190,80,.7)}
+.qb.lossless{color:#b0d8ff;background:linear-gradient(140deg,rgba(128,190,255,.32),rgba(70,140,255,.10) 70%);box-shadow:inset 0 0 0 .5px rgba(160,206,255,.6),0 6px 18px -10px rgba(90,160,255,.7)}
 .status{color:var(--ink2);font-size:13px;margin:0;text-align:center}
 .status:empty{display:none}
 .status.bad{color:#ffb4a8}
@@ -464,7 +493,8 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
 .c.play{width:72px;height:72px}
 .c.play svg{width:46px;height:46px}
 .now .c:active{transform:scale(.88);background:rgba(255,255,255,.12)}
-.vol{display:none;align-items:center;gap:10px;color:var(--ink2)}
+.vol{display:flex;align-items:center;gap:12px;width:100%;color:var(--ink2)}
+.vol input[type=range]{flex:1;min-width:0}
 /* player controls in the cover's accent colour */
 .now input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(to right,var(--acc) var(--p),var(--ink3) var(--p))}
 .now input[type=range]:active::-webkit-slider-runnable-track{height:5px;margin-top:0;background:linear-gradient(to right,var(--acc) var(--p),var(--ink3) var(--p))}
@@ -482,8 +512,12 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
 .now .tool{flex:1;min-width:0}
 .now .tool[aria-pressed="true"]{color:var(--acc);background:rgba(255,255,255,.08)}
 .now .tool-n{background:var(--acc);color:var(--acc-ink)}
-.vol svg{width:18px;height:18px;fill:currentColor;flex:none}
-@media (hover:hover) and (pointer:fine){.vol{display:flex}}
+.vol svg{width:16px;height:16px;fill:currentColor;flex:none}
+.vol svg.hi{width:20px;height:20px}
+/* volume: a quieter bar than the song's progress (white, not the cover colour) */
+.now .vol input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(to right,var(--ink2) var(--p),var(--ink3) var(--p))}
+.now .vol input[type=range]:active::-webkit-slider-runnable-track{background:linear-gradient(to right,var(--ink) var(--p),var(--ink3) var(--p))}
+.now .vol input[type=range]::-moz-range-track{background:linear-gradient(to right,var(--ink2) var(--p),var(--ink3) var(--p))}
 @media (prefers-reduced-motion:reduce){.now-bg,.now .c.play{transition:none}.eq i{animation:none;transform:scaleY(.56)}.cover,.now,.mini-in,.navbar{transition:none}.pg.in,.pg.back{animation:none}.pop-btn.busy svg{animation:none}}
 /* Library picker in the Link tab */
 .lib-row{display:flex;align-items:center;gap:12px;margin:0 4px;font-size:15px;color:var(--label2)}
@@ -586,7 +620,11 @@ img{-webkit-user-drag:none;user-drag:none;-webkit-touch-callout:none;-webkit-use
 
       <section class="pg" id="pgSong">
       <header class="large">
-        <h1 id="folderName">Thư viện</h1>
+        <div class="lib-top">
+          <h1 id="folderName">Thư viện</h1>
+          <label class="vpick press" id="vpick" hidden><span id="vpickLbl">Song</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
+            <select id="songView" aria-label="Hiển thị theo"><option value="song">Song</option><option value="album">Album</option></select></label>
+        </div>
         <p class="count" id="count"></p>
         <p class="note" id="libNote" role="status" hidden></p>
       </header>
@@ -596,11 +634,6 @@ img{-webkit-user-drag:none;user-drag:none;-webkit-touch-callout:none;-webkit-use
         <button class="pill press" id="playAll" type="button"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg>Phát</button>
         <button class="pill press" id="shuffleAll" type="button"><svg viewBox="0 0 24 24"><path d="M10.6 9.2 5.4 4 4 5.4l5.2 5.2 1.4-1.4ZM14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4h-5.5Zm.3 9.4-1.4 1.4 3.1 3.1-2 2H20v-5.5l-2 2-3.2-3Z"/></svg>Trộn bài</button>
       </div>
-
-      <label class="input">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>
-        <input id="q" type="search" enterkeyhint="search" placeholder="Tìm bài, ca sĩ, album" aria-label="Tìm bài hát" autocomplete="off">
-      </label>
 
       <div id="libBox"></div>
       <p class="tip">Mở bằng Safari, bấm Chia sẻ → “Thêm vào MH chính” để có icon như app.</p>
@@ -622,6 +655,20 @@ img{-webkit-user-drag:none;user-drag:none;-webkit-touch-callout:none;-webkit-use
           <button class="pill press" id="aShuffle" type="button"><svg viewBox="0 0 24 24"><path d="M10.6 9.2 5.4 4 4 5.4l5.2 5.2 1.4-1.4ZM14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4h-5.5Zm.3 9.4-1.4 1.4 3.1 3.1-2 2H20v-5.5l-2 2-3.2-3Z"/></svg>Trộn bài</button>
         </div>
         <div id="artistSongs"></div>
+      </section>
+
+      <section class="pg" id="pgAlbumOne" hidden>
+        <header class="album-head">
+          <span class="acover" id="albumCover"><b></b></span>
+          <h1 id="albumName"></h1>
+          <p class="album-by" id="albumBy"></p>
+          <p class="count" id="albumCount"></p>
+        </header>
+        <div class="actions">
+          <button class="pill press" id="alPlay" type="button"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg>Phát</button>
+          <button class="pill press" id="alShuffle" type="button"><svg viewBox="0 0 24 24"><path d="M10.6 9.2 5.4 4 4 5.4l5.2 5.2 1.4-1.4ZM14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4h-5.5Zm.3 9.4-1.4 1.4 3.1 3.1-2 2H20v-5.5l-2 2-3.2-3Z"/></svg>Trộn bài</button>
+        </div>
+        <div id="albumSongs"></div>
       </section>
 
       <section class="pg peqp" id="pgPeq" hidden>
@@ -655,15 +702,16 @@ img{-webkit-user-drag:none;user-drag:none;-webkit-touch-callout:none;-webkit-use
           <details class="peq-help" open>
             <summary>Cách viết</summary>
             <p>Mỗi dòng một dải lọc: <b>loại, tần số, gain, Q</b>. Sửa tới đâu nghe tới đó.</p>
-            <pre>name Tăng bass      # tên profile
-preamp -6          # hạ tổng cho khỏi rè
-peak 1k +3 q1.4    # tăng 3 dB quanh 1 kHz
-lowshelf 105 +6    # tăng cả vùng bass
-highshelf 8k -2    # giảm vùng cao
-highpass 30        # cắt rung dưới 30 Hz
-lowpass 16k        # cắt phía trên 16 kHz
-notch 3k q5        # khoét hẳn 3 kHz</pre>
-            <p>Loại: <code>peak</code> (pk), <code>lowshelf</code> (ls), <code>highshelf</code> (hs), <code>lowpass</code> (lp), <code>highpass</code> (hp), <code>notch</code>. <code>1k</code> là 1000 Hz. Thêm <code>off</code> cuối dòng để tạm tắt dải đó, <code>#</code> để ghi chú. Dán nguyên file AutoEQ hay Equalizer APO (<code>Preamp: -6 dB</code>, <code>Filter 1: ON PK Fc 105 Hz Gain 6 dB Q 0.7</code>) cũng được.</p>
+            <pre>Name Tăng bass           # tên profile
+Preamp -6                # hạ tổng cho khỏi rè
+Parametric 1k +3 Q1.41   # tăng 3 dB quanh 1 kHz
+Low Shelf  105 +6 Q0.71  # tăng cả vùng bass
+High Shelf 8k -2 Q0.71   # giảm vùng cao
+High Pass  30 Q0.71      # cắt rung dưới 30 Hz
+Low Pass   16k Q0.71     # cắt phía trên 16 kHz
+Band Pass  1k Q1.41      # chỉ giữ quanh 1 kHz
+Notch      3k Q5         # khoét hẳn 3 kHz</pre>
+            <p>Loại giống app Equaliser: <code>Parametric</code>, <code>Low Pass</code>, <code>High Pass</code>, <code>Low Shelf</code>, <code>High Shelf</code>, <code>Band Pass</code>, <code>Notch</code> (viết tắt <code>pk</code>, <code>lp</code>, <code>hp</code>, <code>ls</code>, <code>hs</code>, <code>bp</code> cũng được). Công thức tính giống hệt Equaliser. <code>1k</code> là 1000 Hz. Thêm <code>bypass</code> cuối dòng để tạm tắt dải đó, <code>#</code> để ghi chú. Dán nguyên file AutoEQ, Equalizer APO, REW (<code>Filter 1: ON PK Fc 105 Hz Gain 6 dB Q 0.7</code>) hay file EasyEffects (.json) cũng được.</p>
           </details>
         </div>
         <section class="linkcard peq-prof">
@@ -733,9 +781,11 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       <div class="cover-box"><div class="cover paused" id="cover"><div class="art" id="art"><div class="rings"></div><span class="initial" id="artInitial">♪</span></div></div></div>
       <div class="np-side">
       <div class="meta-block">
-        <p class="now-title" id="npTitle">Chưa chọn bài nào</p>
-        <p class="now-sub" id="npSub">Chọn một bài trong danh sách</p>
-        <p class="now-fmt" id="npFmt" aria-label="Loại file và chất lượng"></p>
+        <div class="meta-text">
+          <p class="now-title" id="npTitle">Chưa chọn bài nào</p>
+          <p class="now-sub" id="npSub">Chọn một bài trong danh sách</p>
+        </div>
+        <div class="now-fmt" id="npFmt" aria-label="Loại file và chất lượng"></div>
       </div>
       <div class="seek">
         <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Tua bài hát">
@@ -749,13 +799,15 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
         <button class="c small" id="repeat" type="button" aria-label="Lặp lại cả danh sách" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg></button>
       </div>
       <div class="vol">
-        <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9v6h4l5 5V4l-5 5H7z"/></svg>
         <input type="range" id="vol" min="0" max="100" value="100" aria-label="Âm lượng">
+        <svg class="hi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>
       </div>
       <div class="tools" role="toolbar" aria-label="Công cụ">
         <button class="tool" id="eqBtn" type="button" aria-label="PEQ: chỉnh âm" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg><span>PEQ</span></button>
         <button class="tool" id="qBtn" type="button" aria-label="Hàng chờ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/></svg><span>Hàng chờ</span><i class="tool-n" id="qCount" hidden></i></button>
         <button class="tool" id="lyrBtn" type="button" aria-label="Lời bài hát"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm0 14H5.17L4 17.17V4h16v12zM14 6h-3v4.56a2.5 2.5 0 1 0 1.5 2.29V8H14V6z"/></svg><span>Lời</span></button>
+        <button class="tool" id="apBtn" type="button" aria-label="AirPlay: chọn loa" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.64 18.36A9 9 0 1 1 18.36 18.36l-1.41-1.41a7 7 0 1 0-9.9 0zm2.82-2.82a5 5 0 1 1 7.08 0l-1.42-1.42a3 3 0 1 0-4.24 0zM12 14.6l5.4 6.9H6.6z"/></svg><span>AirPlay</span></button>
       </div>
       <p class="status" id="npState" aria-live="polite"></p>
       <button class="diag-link" id="npDiag" type="button" hidden>Chi tiết</button>
@@ -869,7 +921,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   </div>
 </div>
 
-<audio id="audio" preload="metadata" playsinline></audio>
+<audio id="audio" preload="metadata" playsinline x-webkit-airplay="allow"></audio>
 
 <script>
 (function(){
@@ -881,6 +933,8 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   const $ = id => document.getElementById(id);
   const $$ = sel => Array.from(document.querySelectorAll(sel));
   const audio = $("audio");
+  const apOk = !!(window.WebKitPlaybackTargetAvailabilityEvent && audio.webkitShowPlaybackTargetPicker); // AirPlay (Safari)
+  let apAvail = "";
   let tracks = [], view = [], cur = -1, shuffle = false, repeat = false;
   // Songs from bgFrom on belong to the library that is still playing in the background (out of sight); -1: none.
   let bgFrom = -1, shownName = "", shownLib = "";
@@ -1017,7 +1071,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "27/11 #31";
+  const APP_VERSION = "27/11 #32";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -1228,7 +1282,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     cur = prev ? tracks.findIndex(t => t.id === prev.id) : -1;
     ctx = bg.length ? { key: "bg:" + out.length + ":" + bg.length, name: bgName, list: bg.map((_, k) => out.length + k), lib: (ctx && ctx.lib) || shownLib } : null;
     shownName = $("folderName").textContent; shownLib = (folder && folder.id) || "";
-    artistsChanged();
+    artistsChanged(); albumsChanged();
   }
 
   async function readLink(f, onProgress){
@@ -1731,6 +1785,25 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   let lastInputAt = 0;
   for (const ev of ["scroll", "touchstart", "touchmove", "wheel", "pointerdown"]) window.addEventListener(ev, () => { lastInputAt = Date.now(); }, { passive: true, capture: true });
   const userBusy = () => Date.now() - lastInputAt < 450;
+  // where the page is scrolled to, also while it is pinned under the open player
+  let lockY = null;
+  const pageY = () => lockY !== null ? lockY : window.scrollY;
+  function pageTo(y){
+    if (lockY === null){ window.scrollTo(0, y); return; }
+    lockY = Math.max(0, y); document.body.style.top = -lockY + "px";
+  }
+  function pageLock(on){
+    if (on && lockY === null){
+      lockY = window.scrollY;
+      document.body.style.top = -lockY + "px";
+      document.documentElement.classList.add("page-lock");
+    } else if (!on && lockY !== null){
+      const y = lockY; lockY = null;
+      document.documentElement.classList.remove("page-lock");
+      document.body.style.top = "";
+      window.scrollTo({ top: y, left: 0, behavior: "instant" });
+    }
+  }
   const SLICE_MS = 6; // long lists are added in slices of this many milliseconds
   function queueMeta(first){
     if (first !== undefined && tracks[first] && !tracks[first].meta){ metaFront = metaFront.filter(i => i !== first); metaFront.unshift(first); }
@@ -2000,16 +2073,14 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   function rowChanged(i){
     const t = tracks[i]; if (!t) return;
     groupInfo = null; sibMemo = null;
-    artistsChanged();
+    artistsChanged(); albumsChanged();
     dirtyGroups.add(t.group);
     if (!rowTimer) rowTimer = setTimeout(flushRows, 300);
   }
-  function viewFor(q){ return Array.from({ length: libN() }, (_, i) => i).filter(i => { if (!q) return true; const t = tracks[i], m = t.meta || {}; return [t.file, t.group, m.title, m.artist, m.album].some(x => x && x.toLowerCase().includes(q)); }); }
+  function viewFor(){ return Array.from({ length: libN() }, (_, i) => i); } // every song, in library order (no search any more)
   function flushRows(){
     rowTimer = null;
     if (userBusy()){ rowTimer = setTimeout(flushRows, 250); return; }
-    const q = $("q").value.trim().toLowerCase();
-    if (q){ const v = viewFor(q); if (v.length !== view.length || v.some((x, k) => x !== view[k])){ dirtyGroups.clear(); render(); return; } } // a search: redraw only when the matching songs changed
     const groups = dirtyGroups; dirtyGroups = new Set();
     for (const [i, r] of rowEls){
       const t = tracks[i]; if (!t || !groups.has(t.group)) continue;
@@ -2024,14 +2095,15 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   let renderJob = 0, peqBeat = 9;
   function render(){
     groupInfo = null; sibMemo = null;
-    const q = $("q").value.trim().toLowerCase();
-    view = viewFor(q);
+    view = viewFor();
     const n = libN();
-    $("count").textContent = n ? (q ? view.length + " / " + n + " bài" : n + " bài") : "";
+    $("vpick").hidden = !n;
+    $("count").textContent = n ? n + " bài" : "";
     if (!n) return;
+    if (songView === "album"){ renderAlbums(); return; }
     const box = $("libBox"), my = ++renderJob;
     // keep the page as tall as before until every row is back, so the scroll position does not jump
-    box.style.minHeight = window.scrollY > 0 && box.offsetHeight ? box.offsetHeight + "px" : "";
+    box.style.minHeight = pageY() > 0 && box.offsetHeight ? box.offsetHeight + "px" : "";
     box.replaceChildren();
     if (!view.length){ box.style.minHeight = ""; showEmpty("Không có bài nào khớp", "Thử gõ chữ khác xem."); $("count").textContent = "0 / " + n + " bài"; return; }
     const ul = document.createElement("ul"); ul.className = "tracks";
@@ -2057,7 +2129,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
         into.append(li); lastLi = li;
       }
     };
-    add(window.scrollY > 0 ? 40 : 24, ul);
+    add(pageY() > 0 ? 40 : 24, ul);
     box.append(ul);
     if (k >= list.length){ box.style.minHeight = ""; return; }
     const more = () => {
@@ -2131,7 +2203,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     const f = (t.meta && t.meta.fmt) || {};
     const name = ({ flac: "FLAC", opus: "OPUS", vorbis: "OGG VORBIS", mp3: "MP3", aac: "AAC", alac: "ALAC", wav: "WAV", aiff: "AIFF" })[f.codec] || (f.codec || t.ext || "").toUpperCase();
     if (!name) return null;
-    if (name === "OPUS") return { text: name }; // Opus: just the name (the user asked, 27/11)
+    if (name === "OPUS") return { text: name, name, detail: "", q: "" }; // Opus: just the name, no colour (the user asked, 27/11)
     const parts = [name];
     if (f.lossless){ if (f.bits) parts.push(f.bits + "-bit"); if (f.rate) parts.push(khz(f.rate)); }
     else {
@@ -2141,13 +2213,18 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       if (kbps) parts.push(kbps + "kbps");
       if (f.rate) parts.push(khz(f.rate));
     }
-    return { text: parts.join(" ") };
+    return { text: parts.join(" "), name, detail: parts.slice(1).join(" · "), q: f.lossless ? qualityOf(t) : "" };
   }
   function showFmt(t){
     const box = $("npFmt"), info = t ? fmtInfo(t) : null;
+    if (box._k === (info ? info.text + info.q : "")) return;
+    box._k = info ? info.text + info.q : "";
     box.replaceChildren();
     if (!info) return;
-    const c = document.createElement("span"); c.className = "chip"; c.textContent = info.text; box.append(c);
+    const c = document.createElement("span"); c.className = "qb" + (info.q ? " " + info.q : ""); c.title = info.text;
+    const b = document.createElement("b"); b.textContent = info.name; c.append(b);
+    if (info.detail){ const d = document.createElement("small"); d.textContent = info.detail; c.append(d); }
+    box.append(c);
   }
   // Songs remembered before quality was read get it once, a moment after they start playing.
   const fmtTried = new Set();
@@ -2452,7 +2529,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     const r = await dfetch(mediaUrl(t), { headers: rkHeaders(t.id) });
     if (!r.ok) throw { status: r.status };
     const total = t.size || Number(r.headers.get("content-length")) || 0, parts = [];
-    let got = 0, last = 0;
+    let got = 0, last = Date.now() + 1750;
     if (r.body && r.body.getReader){
       const rd = r.body.getReader();
       for (;;){
@@ -2591,7 +2668,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     cur = i; const t = tracks[i]; const my = ++playToken;
     if (seekOnPlay && seekOnPlay.id !== t.id) seekOnPlay = null;
     showNow(t);
-    setState("Đang tải…");
+    setState("");
     if (!BRIDGE && !t.demo && !t.local && !swOn() && swPending){
       unlockAudio(); // keep the tap's permission to play while the helper finishes starting
       await swReady;
@@ -2703,16 +2780,18 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   $("playAll").addEventListener("click", () => { if (!view.length) return; ctx = null; playIndex(shuffle ? shuffleOrder(true, true)[0] : view[0]); });
   $("shuffle").addEventListener("click", () => { shuffle = !shuffle; store.set("shuffle", shuffle); if (shuffle) shuffleOrder(true); syncToggles(); if (!$("qSheet").hidden) qRender(); });
   $("repeat").addEventListener("click", () => { repeat = !repeat; store.set("repeat", repeat); syncToggles(); if (!$("qSheet").hidden) qRender(); });
-  // Search: the list is redrawn once typing pauses (90 ms), not on every letter
-  let searchT = 0;
-  $("q").addEventListener("input", () => { clearTimeout(searchT); searchT = setTimeout(render, 90); });
   // one listener for all the rows (not one per row)
   $("libBox").addEventListener("click", e => { const b = e.target.closest(".row"); if (!b) return; ctx = null; playIndex(Number(b.dataset.i)); });
   $("artistSongs").addEventListener("click", e => { const b = e.target.closest(".row"), a = b && artistMap.get(artistOpen); if (a) playArtist(a, Number(b.dataset.i)); });
-  function sheet(on){ $("now").classList.toggle("open", on); document.body.classList.toggle("sheet-open", on); }
+  const deskMQ = window.matchMedia ? matchMedia("(min-width:900px)") : { matches: false };
+  function sheet(on){
+    $("now").classList.toggle("open", on); document.body.classList.toggle("sheet-open", on);
+    pageLock(on && !deskMQ.matches);
+  }
   $("openNow").addEventListener("click", () => { if (deskMin()){ npMin(false); return; } sheet(true); });
   // laptop/desktop: fold the side player into the small bar at the bottom right, and back
-  const deskMQ = window.matchMedia ? matchMedia("(min-width:900px)") : { matches: false };
+  // (a phone turned sideways or a window made wide while the player is open lets the page go again)
+  if (deskMQ.addEventListener) deskMQ.addEventListener("change", () => { if (deskMQ.matches) pageLock(false); else if ($("now").classList.contains("open")) pageLock(true); });
   const deskMin = () => deskMQ.matches && document.body.classList.contains("np-min");
   function npMin(on){
     document.body.classList.toggle("np-min", on); store.set("npMin", on);
@@ -2724,9 +2803,9 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   $("now").addEventListener("animationend", e => { if (e.target === $("now")) $("now").classList.toggle("pop", false); });
   $$(".js-prev").forEach(b => b.addEventListener("click", goPrev));
   $("closeNow").addEventListener("click", () => sheet(false));
+  // Volume: the slider's place (0..1) is kept; how it reaches the sound is set up with the EQ below
   const vol = $("vol");
-  vol.value = Math.round(store.get("vol", 1) * 100); audio.volume = vol.value / 100; setRange(vol, audio.volume);
-  vol.addEventListener("input", () => { audio.volume = vol.value / 100; setRange(vol, audio.volume); store.set("vol", audio.volume); });
+  vol.value = Math.round(Math.max(0, Math.min(1, Number(store.get("volP", Math.sqrt(Number(store.get("vol", 1)) || 0))) || 0)) * 100); setRange(vol, vol.value / 100);
 
   audio.addEventListener("playing", () => {
     if (isSilent()) return;
@@ -2748,7 +2827,6 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     setPlaying(true); setState(""); showBlocked(false);
   });
   audio.addEventListener("loadedmetadata", () => { const a = attempt; if (a && !isSilent()) clearTimeout(a.timer); });
-  audio.addEventListener("waiting", () => { if (!isSilent()) setState("Đang tải…"); });
   let seekStall = 0;
   audio.addEventListener("seeking", () => {
     clearTimeout(seekStall); const a = attempt;
@@ -2823,18 +2901,23 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   const TAB_PAGE = { discover: "pgDiscover", song: "pgSong", artist: "pgArtist", peq: "pgPeq", link: "pgLink" };
   const pageScroll = {};
   let tab = "song", artistOpen = null, artistsDirty = true, artistsBuilt = false, artistList = [], artistMap = new Map(), artistTimer = null, artistSig = "";
-  const curPage = () => (tab === "artist" && artistOpen) ? "pgArtistOne" : TAB_PAGE[tab];
+  let songView = store.get("songView", "song") === "album" ? "album" : "song";
+  let albumOpen = null, albumsDirty = true, albumList = [], albumMap = new Map(), albumTimer = null, albumSig = "", albumPageWas = "", albumPageToken = 0;
+  const curPage = () => (tab === "artist" && artistOpen) ? "pgArtistOne" : (tab === "song" && albumOpen) ? "pgAlbumOne" : TAB_PAGE[tab];
   function showTab(next, opts){
     opts = opts || {};
-    pageScroll[curPage()] = window.scrollY;
+    pageScroll[curPage()] = pageY();
     tab = next;
     const id = curPage(), pg = $(id);
     for (const el of document.querySelectorAll(".pg")) if (el.hidden !== (el.id !== id)) el.hidden = el.id !== id;
     for (const b of $("tabbar").children){ const on = b.dataset.tab === tab; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
-    $("navBack").hidden = id !== "pgArtistOne"; document.body.classList.toggle("nav-back-on", id === "pgArtistOne");
+    const backOn = id === "pgArtistOne" || id === "pgAlbumOne";
+    $("navBack").hidden = !backOn; document.body.classList.toggle("nav-back-on", backOn);
+    if (backOn) $("navBack").querySelector("span").textContent = id === "pgAlbumOne" ? "Song" : "Artist";
     pg.classList.remove("in", "back");
     if (id === "pgArtist") artistGrid();
     else if (id === "pgArtistOne") artistPage();
+    else if (id === "pgAlbumOne") albumPage();
     else if (id === "pgLink") linkShow();
     else if (id === "pgPeq"){
       const t0 = performance.now(); logp("Mở trang PEQ (" + eqProf().bands.length + " dải, kiểu " + peq.mode + ")");
@@ -2844,13 +2927,14 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       peqBeat = 0;
     }
     if (opts.anim){ void getComputedStyle(pg).animationName; pg.classList.add(opts.anim); }
-    window.scrollTo(0, opts.top ? 0 : (pageScroll[id] || 0));
+    pageTo(opts.top ? 0 : (pageScroll[id] || 0));
     window.dispatchEvent(new CustomEvent("pagechange", { detail: pg.querySelector("h1") }));
   }
   $("tabbar").addEventListener("click", e => {
     const b = e.target.closest(".tab"); if (!b) return;
     if (b.dataset.tab !== tab){ showTab(b.dataset.tab); return; }
     if (tab === "artist" && artistOpen){ closeArtist(); return; } // tapping the open tab again: back to its start
+    if (tab === "song" && albumOpen){ closeAlbum(); return; }
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
@@ -3006,12 +3090,164 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     if (tab === "artist") showTab("artist", { anim: "back" });
   }
   window.addEventListener("popstate", e => {
-    const k = e.state && e.state.artist;
+    const st = e.state || {}, al = st.album && albumMap.has(st.album) ? st.album : null, k = st.artist;
+    if (al){ if (albumOpen !== al){ albumOpen = al; if (tab === "song") showTab("song", { anim: "in" }); } }
+    else if (albumOpen) closeAlbum(true);
     if (k && artistMap.has(k)){ artistOpen = k; if (tab === "artist") showTab("artist", { anim: "in" }); }
     else closeArtist(true);
   });
-  if (history.state && history.state.artist){ try { history.replaceState(null, ""); } catch(e){} }
-  $("navBack").addEventListener("click", () => closeArtist());
+  if (history.state && (history.state.artist || history.state.album)){ try { history.replaceState(null, ""); } catch(e){} }
+  $("navBack").addEventListener("click", () => { if (curPage() === "pgAlbumOne") closeAlbum(); else closeArtist(); });
+
+  /* ---------- Albums: the Song tab can show the library as albums (one folder = one album, in library order);
+     tapping one opens its own page. Built in small slices like the song list, covers like the artist tiles. ---------- */
+  const albumKeyOf = t => t.group ? "g" + t.group : "a" + akey(albumOf(t)) + "\u0001" + akey(artistsOf(t)[0]);
+  function buildAlbums(){
+    const map = new Map(), n = libN();
+    for (let i = 0; i < n; i++){
+      const t = tracks[i]; if (!t) continue;
+      const k = albumKeyOf(t);
+      let a = map.get(k);
+      if (!a){ a = { key: k, name: "", by: "", year: "", songs: [], names: new Map(), arts: new Map() }; map.set(k, a); }
+      a.songs.push(i);
+      const al = albumOf(t); if (al) a.names.set(al, (a.names.get(al) || 0) + (t.meta && t.meta.album ? 10 : 1)); // tags count more than the folder name
+      for (const nm of artistsOf(t)) a.arts.set(nm, (a.arts.get(nm) || 0) + 1);
+      if (!a.year && t.meta && t.meta.year) a.year = String(t.meta.year).slice(0, 4);
+    }
+    for (const a of map.values()){
+      const top = m => Array.from(m).sort((x, y) => y[1] - x[1]);
+      const nm = top(a.names), ar = top(a.arts);
+      a.name = nm.length ? nm[0][0] : "Không rõ album";
+      a.by = !ar.length ? UNKNOWN_ARTIST : (ar.length === 1 || ar[0][1] === a.songs.length) ? ar[0][0] : ar.length === 2 ? ar[0][0] + " & " + ar[1][0] : "Nhiều nghệ sĩ";
+      a.names = a.arts = null;
+    }
+    albumList = Array.from(map.values()); albumMap = map; albumsDirty = false;
+  }
+  const albumsSig = () => albumList.map(a => a.key + ":" + a.songs.length).join("|");
+  function paintAlbumCover(cv, a, px){
+    const ini = cv.querySelector("b");
+    let pick = -1, size = px;
+    for (const sz of [px, 300, 144]){
+      for (const i of a.songs){ const u = tracks[i] && coverOf(tracks[i], sz); if (u && !badArt.has(u)){ pick = i; size = sz; break; } }
+      if (pick >= 0) break;
+    }
+    if (pick >= 0){
+      setArt(cv, tracks[pick], ini, size);
+      const img = cv.querySelector("img.art-img");
+      if (img) img._onFail = () => requestAnimationFrame(() => paintAlbumCover(cv, a, px));
+    } else {
+      for (const im of cv.querySelectorAll("img")) im.remove();
+      cv.classList.remove("odd"); ini.hidden = false;
+      const u = a.songs.find(i => tracks[i] && !tracks[i].meta); // its picture may come with the song info
+      if (u !== undefined) wantMeta(u, true);
+    }
+    paintArt(cv, a.name); ini.textContent = initialOf(a.name);
+  }
+  function albumTile(a){
+    const b = document.createElement("button"); b.type = "button"; b.className = "altile"; b.dataset.k = a.key;
+    const cv = document.createElement("span"); cv.className = "acover";
+    const ini = document.createElement("b"); cv.append(ini);
+    const nm = document.createElement("span"); nm.className = "alname"; nm.textContent = a.name;
+    const by = document.createElement("span"); by.className = "alby"; by.textContent = a.by;
+    b.append(cv, nm, by); paintAlbumCover(cv, a, 300);
+    return b;
+  }
+  function renderAlbums(){
+    if (albumsDirty) buildAlbums();
+    const box = $("libBox"), my = ++renderJob, list = albumList;
+    rowEls = new Map();
+    if (rowSeen) rowSeen.disconnect();
+    albumSig = albumsSig();
+    $("count").textContent = libN() + " bài · " + list.length + " album";
+    box.style.minHeight = pageY() > 0 && box.offsetHeight ? box.offsetHeight + "px" : "";
+    const grid = document.createElement("div"); grid.className = "albums";
+    box.replaceChildren(grid);
+    let k = 0;
+    const add = lim => { const end = Math.min(list.length, k + lim), frag = document.createDocumentFragment(); for (; k < end; k++) frag.append(albumTile(list[k])); grid.append(frag); };
+    add(pageY() > 0 ? 24 : 12);
+    if (k >= list.length){ box.style.minHeight = ""; return; }
+    const more = () => {
+      if (my !== renderJob || !grid.isConnected) return;
+      const t0 = performance.now();
+      do add(4); while (k < list.length && performance.now() - t0 < SLICE_MS);
+      if (k < list.length) setTimeout(more, 0); else box.style.minHeight = "";
+    };
+    requestAnimationFrame(() => setTimeout(more, 0));
+  }
+  // song info keeps arriving: names, artists and pictures of the tiles follow a moment later (only if they show)
+  function albumsChanged(){
+    albumsDirty = true;
+    if (tab !== "song" || (songView !== "album" && !albumOpen) || albumTimer) return;
+    albumTimer = setTimeout(() => {
+      albumTimer = null;
+      if (tab !== "song" || (songView !== "album" && !albumOpen)) return;
+      if (userBusy()){ albumsChanged(); return; }
+      if (albumsDirty) buildAlbums();
+      if (albumOpen){ const a = albumMap.get(albumOpen); if (!a || albumPageSig(a) !== albumPageWas) albumPage(); return; }
+      if (albumsSig() !== albumSig){ render(); return; }
+      for (const b of $("libBox").querySelectorAll(".altile")){
+        const a = albumMap.get(b.dataset.k); if (!a) continue;
+        const nm = b.querySelector(".alname"), by = b.querySelector(".alby");
+        if (nm.textContent !== a.name){ nm.textContent = a.name; paintArt(b.firstChild, a.name); }
+        if (by.textContent !== a.by) by.textContent = a.by;
+        if (!b.querySelector("img.art-img")) paintAlbumCover(b.firstChild, a, 300);
+      }
+    }, 1500);
+  }
+  const albumPageSig = a => a.name + "\u0003" + a.by + "\u0003" + a.year + "\u0003" + a.songs.map(i => { const t = tracks[i]; return t ? i + (t.meta ? ":" + nameOf(t) + "\u0001" + subOf(t) + "\u0001" + qualityOf(t) : "") : ""; }).join("\u0002");
+  function albumPage(){
+    if (albumsDirty) buildAlbums();
+    const a = albumMap.get(albumOpen);
+    if (!a){ albumOpen = null; $("albumSongs").replaceChildren(); return; }
+    albumPageWas = albumPageSig(a);
+    $("albumName").textContent = a.name;
+    $("albumBy").textContent = a.by;
+    $("albumCount").textContent = (a.year ? a.year + " · " : "") + a.songs.length + " bài";
+    paintAlbumCover($("albumCover"), a, 600);
+    const ul = document.createElement("ul"), my = ++albumPageToken; ul.className = "tracks";
+    const playing = !audio.paused;
+    let k = 0;
+    const add = lim => { const end = Math.min(a.songs.length, k + lim), frag = document.createDocumentFragment(); for (; k < end; k++) frag.append(makeRow(a.songs[k], playing, null).li); ul.append(frag); };
+    add(30);
+    $("albumSongs").replaceChildren(ul);
+    if (k < a.songs.length){
+      const more = () => {
+        if (my !== albumPageToken || !ul.isConnected) return;
+        const t0 = performance.now();
+        do add(8); while (k < a.songs.length && performance.now() - t0 < SLICE_MS);
+        if (k < a.songs.length) setTimeout(more, 0); else markCurrent();
+      };
+      requestAnimationFrame(() => setTimeout(more, 0));
+    }
+  }
+  function playAlbum(a, ti){
+    ctx = { key: "album:" + a.key, name: a.name, list: a.songs.slice() };
+    playIndex(ti === undefined ? (shuffle ? shuffleOrder(true, true)[0] : a.songs[0]) : ti);
+  }
+  $("alPlay").addEventListener("click", () => { const a = albumMap.get(albumOpen); if (a) playAlbum(a); });
+  $("alShuffle").addEventListener("click", () => { if (!shuffle) $("shuffle").click(); const a = albumMap.get(albumOpen); if (a) playAlbum(a); });
+  $("albumSongs").addEventListener("click", e => { const b = e.target.closest(".row"), a = b && albumMap.get(albumOpen); if (a) playAlbum(a, Number(b.dataset.i)); });
+  function openAlbum(key){
+    if (!albumMap.has(key)) return;
+    albumOpen = key; pageScroll.pgAlbumOne = 0;
+    try { history.pushState({ album: key }, ""); } catch(e){}
+    showTab("song", { anim: "in", top: true });
+  }
+  function closeAlbum(fromHistory){
+    if (!albumOpen) return;
+    if (!fromHistory && history.state && history.state.album){ history.back(); return; } // finishes in popstate
+    albumOpen = null;
+    if (tab === "song") showTab("song", { anim: "back" });
+  }
+  $("libBox").addEventListener("click", e => { const b = e.target.closest(".altile"); if (b) openAlbum(b.dataset.k); });
+  // the picker: Song (every song, the default) or Album
+  const vSel = $("songView");
+  const vPaint = () => { vSel.value = songView; $("vpickLbl").textContent = songView === "album" ? "Album" : "Song"; };
+  vPaint();
+  vSel.addEventListener("change", () => {
+    songView = vSel.value === "album" ? "album" : "song"; store.set("songView", songView); vPaint();
+    pageTo(0); render();
+  });
   // Song info keeps arriving while tags are read: refresh the artist pages a moment later, only if they show
   function artistsChanged(){
     artistsDirty = true;
@@ -3449,7 +3685,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     $("setupHint").textContent = "Bản xài thử: đang dùng 4 bài mẫu. Khi có API key, dán link Drive vào đây là app tự lấy bài và thông tin bài.";
     tracks = DEMO.map((d, i) => ({ id: "demo" + i, title: d.file + ".mp3", file: d.file, group: "", ext: "mp3", size: 0, meta: null,
       demo: Object.assign({}, d, { tagBytes: id3Tag(d, demoCover(d.hue, d.shape)) }) }));
-    ctx = null; artistsChanged();
+    ctx = null; artistsChanged(); albumsChanged();
     render();
     queueMeta();
   }
@@ -3484,8 +3720,11 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   /* ---------- EQ (parametric): filters between the player and the speakers ----------
      The sound goes through Web Audio only after the EQ is first turned on, so normal playback stays untouched.
      Profiles (filters + preamp) are kept on this device. */
-  const EQ_TYPES = [["peaking", "Peak"], ["lowshelf", "Low shelf"], ["highshelf", "High shelf"], ["lowpass", "Low pass"], ["highpass", "High pass"], ["notch", "Notch"]];
-  const NO_GAIN = { lowpass: 1, highpass: 1, notch: 1 }, NO_Q = { lowshelf: 1, highshelf: 1 }, EQ_MAX = 16;
+  // The same filter types, names and order as the Equaliser app; every type has a Q (shelves too), gain only where it means something
+  const EQ_TYPES = [["peaking", "Parametric"], ["lowpass", "Low Pass"], ["highpass", "High Pass"], ["lowshelf", "Low Shelf"], ["highshelf", "High Shelf"], ["bandpass", "Band Pass"], ["notch", "Notch"]];
+  const NO_GAIN = { lowpass: 1, highpass: 1, bandpass: 1, notch: 1 }, NO_Q = {}, EQ_MAX = 16;
+  // the Q a band gets when it is made or changes kind: 0.71 (Butterworth) for cuts and shelves, Equaliser's 1.41 for the rest
+  const qStart = t => (t === "lowpass" || t === "highpass" || t === "lowshelf" || t === "highshelf") ? 0.71 : 1.41;
   // Built-in profiles (the owner's own, made in EasyEffects): every new device starts with them, they stay editable,
   // and "bi" remembers which one a profile was, for "Về mặc định".
   const pk = list => list.map(([f, g, q]) => ({ type: "peaking", f, g, q }));
@@ -3504,30 +3743,112 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     { name: "Giảm chói", preamp: 0, bands: [{ type: "peaking", f: 6500, g: -3.5, q: 2 }, { type: "highshelf", f: 11000, g: -2.5, q: 0.7 }] },
     { name: "Nghe nhỏ tiếng", preamp: -5, bands: [{ type: "lowshelf", f: 90, g: 5, q: 0.7 }, { type: "highshelf", f: 10000, g: 3, q: 0.7 }] }
   ];
-  const bandKey = b => [b.type, +b.f, NO_GAIN[b.type] ? 0 : +(b.g || 0), NO_Q[b.type] ? 0 : +(+b.q || 0).toFixed(2), b.off ? 1 : 0].join(",");
+  const bandKey = b => [b.type, +b.f, NO_GAIN[b.type] ? 0 : +(b.g || 0), +(+b.q || 0).toFixed(2), b.off ? 1 : 0].join(",");
   const profKey = P => [P.name || "", +(P.preamp || 0), (P.bands || []).map(bandKey).join(";")].join("|");
   const builtinCopy = B => JSON.parse(JSON.stringify(B));
   const builtinOf = P => (P && P.bi && EQ_BUILTIN.find(B => B.bi === P.bi)) || null;
   let eq = store.get("peq", null);
-  if (!eq || !Array.isArray(eq.profiles) || !eq.profiles.length) eq = { v: 2, on: false, cur: 0, profiles: EQ_BUILTIN.map(builtinCopy) };
-  else if (eq.v !== 2){
+  if (!eq || !Array.isArray(eq.profiles) || !eq.profiles.length) eq = { v: 3, on: false, cur: 0, profiles: EQ_BUILTIN.map(builtinCopy) };
+  else if (eq.v !== 2 && eq.v !== 3){
     const old = new Set(EQ_OLD.map(profKey)), was = eq.profiles[eq.cur];
     const keep = eq.profiles.filter(P => P && Array.isArray(P.bands) && !old.has(profKey(P))); // changed or made by hand: stays
     eq.profiles = EQ_BUILTIN.map(builtinCopy).concat(keep);
     const k = keep.indexOf(was); eq.cur = k >= 0 ? EQ_BUILTIN.length + k : 0;
     eq.v = 2; store.set("peq", eq);
   }
+  // v3 (27/11 #32): shelves now follow their Q like Equaliser. Before, the browser's shelf ignored Q and always sounded like
+  // Q 0.71, so the shelves already saved get Q 0.71: they keep sounding exactly as they did.
+  if (eq.v === 2){ for (const P of eq.profiles) for (const b of (P && P.bands) || []) if (b.type === "lowshelf" || b.type === "highshelf") b.q = 0.71; eq.v = 3; store.set("peq", eq); }
   const eqSave = () => store.set("peq", eq);
   const eqProf = () => eq.profiles[Math.max(0, Math.min(eq.cur, eq.profiles.length - 1))];
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
-  const eqAudio = { ctx: null, src: null, pre: null, map: [] };
+  const eqAudio = { ctx: null, src: null, pre: null, out: null, wn: null, map: [] };
+  // One band, worked out exactly as Equaliser does (RBJ Audio EQ Cookbook, Q for every type, shelves too),
+  // normalised: [b0, b1, b2, a1, a2] (all divided by a0). Used for the sound and for every curve and peak shown.
+  function bqCoef(b, fs){
+    const f = Math.max(1, Math.min(fs * 0.499, b.f)), Q = Math.max(0.1, +b.q || 0.71);
+    const w = 2 * Math.PI * f / fs, c = Math.cos(w), al = Math.sin(w) / (2 * Q);
+    const A = Math.pow(10, (NO_GAIN[b.type] ? 0 : (b.g || 0)) / 40), sa = 2 * Math.sqrt(A) * al;
+    let k;
+    switch (b.type){
+      case "lowpass": k = [(1 - c) / 2, 1 - c, (1 - c) / 2, 1 + al, -2 * c, 1 - al]; break;
+      case "highpass": k = [(1 + c) / 2, -(1 + c), (1 + c) / 2, 1 + al, -2 * c, 1 - al]; break;
+      case "bandpass": k = [al, 0, -al, 1 + al, -2 * c, 1 - al]; break; // 0 dB at the centre
+      case "notch": k = [1, -2 * c, 1, 1 + al, -2 * c, 1 - al]; break;
+      case "lowshelf": k = [A * ((A + 1) - (A - 1) * c + sa), 2 * A * ((A - 1) - (A + 1) * c), A * ((A + 1) - (A - 1) * c - sa), (A + 1) + (A - 1) * c + sa, -2 * ((A - 1) + (A + 1) * c), (A + 1) + (A - 1) * c - sa]; break;
+      case "highshelf": k = [A * ((A + 1) + (A - 1) * c + sa), -2 * A * ((A - 1) + (A + 1) * c), A * ((A + 1) + (A - 1) * c - sa), (A + 1) - (A - 1) * c + sa, 2 * ((A - 1) - (A + 1) * c), (A + 1) - (A - 1) * c - sa]; break;
+      default: k = [1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A]; // Parametric (peaking)
+    }
+    const a0 = k[3];
+    return [k[0] / a0, k[1] / a0, k[2] / a0, k[4] / a0, k[5] / a0];
+  }
+  // The EQ's own filters run in the sound thread (AudioWorklet): a chain of biquads with those exact numbers, both channels,
+  // in double precision. Moving a slider only swaps the numbers (the filters keep their state, so no clicks), as in Equaliser.
+  const PEQ_PROC = `class PeqBiquads extends AudioWorkletProcessor {
+  constructor(){
+    super();
+    this.n = 0; this.k = new Float64Array(320); this.s = new Float64Array(512); this.w = new Float64Array(128);
+    this.port.onmessage = e => { const d = e.data; const n = d && d.length ? Math.min(64, Math.floor(d.length / 5)) : 0; for (let i = 0; i < n * 5; i++) this.k[i] = d[i]; this.n = n; };
+  }
+  process(inputs, outputs){
+    const inp = inputs[0], out = outputs[0];
+    if (!inp || !inp.length){ for (let c = 0; c < out.length; c++) out[c].fill(0); return true; }
+    const n = this.n, k = this.k, s = this.s;
+    for (let c = 0; c < out.length && c < 2; c++){
+      const x = inp[c < inp.length ? c : inp.length - 1], y = out[c], len = y.length;
+      if (this.w.length < len) this.w = new Float64Array(len);
+      const w = this.w;
+      for (let i = 0; i < len; i++) w[i] = x[i];
+      for (let b = 0; b < n; b++){
+        const o = b * 5, b0 = k[o], b1 = k[o + 1], b2 = k[o + 2], a1 = k[o + 3], a2 = k[o + 4], so = (c * 64 + b) * 4;
+        if (b0 === 1 && b1 === 0 && b2 === 0 && a1 === 0 && a2 === 0){ // switched off: the sound passes, the state follows it
+          if (len > 1){ s[so] = s[so + 2] = w[len - 1]; s[so + 1] = s[so + 3] = w[len - 2]; }
+          continue;
+        }
+        let x1 = s[so], x2 = s[so + 1], y1 = s[so + 2], y2 = s[so + 3];
+        for (let i = 0; i < len; i++){
+          const xi = w[i];
+          let yi = b0 * xi + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+          if (yi < 1e-30 && yi > -1e-30) yi = 0;
+          x2 = x1; x1 = xi; y2 = y1; y1 = yi; w[i] = yi;
+        }
+        s[so] = x1; s[so + 1] = x2; s[so + 2] = y1; s[so + 3] = y2;
+      }
+      for (let i = 0; i < len; i++) y[i] = w[i];
+    }
+    return true;
+  }
+}
+registerProcessor("peq-biquads", PeqBiquads);`;
+  function eqWorklet(ctx){
+    if (!ctx.audioWorklet || typeof AudioWorkletNode !== "function"){ logp("EQ: máy không có AudioWorklet, dùng bộ lọc của trình duyệt"); return; }
+    let url = "";
+    try { url = URL.createObjectURL(new Blob([PEQ_PROC], { type: "text/javascript" })); } catch(e){ return; }
+    ctx.audioWorklet.addModule(url).then(() => {
+      if (eqAudio.ctx !== ctx || eqAudio.wn) return;
+      const wn = new AudioWorkletNode(ctx, "peq-biquads", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: "explicit", channelInterpretation: "speakers" });
+      wn.onprocessorerror = () => { logp("EQ: bộ lọc riêng bị lỗi, chuyển về bộ lọc của trình duyệt"); try { wn.disconnect(); } catch(e){} if (eqAudio.wn === wn){ eqAudio.wn = null; eqWire(); } };
+      wn.connect(eqAudio.out);
+      eqAudio.wn = wn;
+      logp("EQ: bộ lọc theo công thức Equaliser (" + ctx.sampleRate + " Hz)");
+      eqWire();
+    }).catch(e => { logp("EQ: dùng bộ lọc của trình duyệt (" + ((e && e.message) || e) + ")"); })
+      .finally(() => { try { URL.revokeObjectURL(url); } catch(e){} });
+  }
+  function eqPost(){
+    const g = eqAudio; if (!g.wn) return;
+    const P = eqProf(), fs = g.ctx.sampleRate, k = new Float64Array(P.bands.length * 5);
+    P.bands.forEach((b, i) => k.set(b.off ? [1, 0, 0, 0, 0] : bqCoef(b, fs), i * 5));
+    g.wn.port.postMessage(k);
+  }
+  // Fallback when AudioWorklet is missing: the browser's filters (the same maths, except that a shelf there ignores Q)
+  const qWeb = b => (b.type === "lowpass" || b.type === "highpass") ? 20 * Math.log10(Math.max(0.1, b.q)) : Math.max(0.1, b.q); // Web Audio: Q of a cut in dB
   function setBand(node, b){
     node.type = b.type;
     node.frequency.value = b.f;
     node.gain.value = NO_GAIN[b.type] ? 0 : (b.g || 0);
-    // Web Audio reads Q for low/high pass as resonance in dB; the screen shows the usual Q
-    node.Q.value = (b.type === "lowpass" || b.type === "highpass") ? 20 * Math.log10(Math.max(0.1, b.q)) : Math.max(0.1, b.q);
+    node.Q.value = qWeb(b);
   }
   function eqGraph(){
     if (eqAudio.ctx) return true;
@@ -3538,10 +3859,12 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       const src0 = audio.currentSrc || "", wasRemote = /^https?:/.test(src0) && new URL(src0).origin !== location.origin;
       audio.crossOrigin = "anonymous"; // songs straight from Drive must allow being processed
       const ctx = new AC({ latencyHint: "playback" });
-      const src = ctx.createMediaElementSource(audio), pre = ctx.createGain(), ear = ctx.createAnalyser();
-      src.connect(pre);
+      const src = ctx.createMediaElementSource(audio), pre = ctx.createGain(), ear = ctx.createAnalyser(), out = ctx.createGain();
+      src.connect(pre); out.connect(ctx.destination); // out = the volume, last before the speakers
       ear.fftSize = 512; src.connect(ear); // only listens: tells whether the song's sound really reaches the EQ
-      Object.assign(eqAudio, { ctx, src, pre, ear, buf: new Float32Array(512), quiet: 0, heard: false, checkAt: 0 });
+      Object.assign(eqAudio, { ctx, src, pre, out, ear, buf: new Float32Array(512), quiet: 0, heard: false, checkAt: 0 });
+      volApply();
+      eqWorklet(ctx);
       const wake = () => { if (ctx.state !== "running") ctx.resume().catch(() => {}); };
       ctx.addEventListener("statechange", () => {
         if (ctx.state === "running"){ if (eqAudio.stale){ eqAudio.stale = false; eqWire(); } return; }
@@ -3635,53 +3958,46 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     try { g.pre.disconnect(); } catch(e){}
     g.map.forEach(n => { if (n) try { n.disconnect(); } catch(e){} });
     g.map = [];
-    if (!eq.on){ g.pre.gain.value = 1; g.pre.connect(g.ctx.destination); eqDeafShow(false); g.quiet = 0; return; }
+    if (!eq.on){ g.pre.gain.value = 1; g.pre.connect(g.out); eqDeafShow(false); g.quiet = 0; return; }
     const P = eqProf();
     g.pre.gain.value = Math.pow(10, (P.preamp || 0) / 20);
+    if (g.wn){ eqPost(); g.pre.connect(g.wn); return; }
     let last = g.pre;
     P.bands.forEach((b, i) => { if (b.off) return; const f = g.ctx.createBiquadFilter(); setBand(f, b); last.connect(f); last = f; g.map[i] = f; });
-    last.connect(g.ctx.destination);
+    last.connect(g.out);
   }
   function eqLive(i){ // a slider moved: change that filter in place (no clicks)
     const g = eqAudio; if (!g.ctx || !eq.on) return;
     if (g.ctx.state !== "running"){ g.stale = true; return; }
     const P = eqProf(), t = g.ctx.currentTime;
     if (i < 0){ g.pre.gain.setTargetAtTime(Math.pow(10, (P.preamp || 0) / 20), t, 0.02); return; }
+    if (g.wn){ eqPost(); return; }
     const n = g.map[i], b = P.bands[i]; if (!n || !b) return;
     n.frequency.setTargetAtTime(b.f, t, 0.02);
     if (!NO_GAIN[b.type]) n.gain.setTargetAtTime(b.g || 0, t, 0.02);
-    n.Q.setTargetAtTime((b.type === "lowpass" || b.type === "highpass") ? 20 * Math.log10(Math.max(0.1, b.q)) : Math.max(0.1, b.q), t, 0.02);
+    n.Q.setTargetAtTime(qWeb(b), t, 0.02);
   }
-  // Total response of the current profile, from the same formulas the browser's filters use (Web Audio spec, 48 kHz).
-  // Worked out here on purpose: measuring with throwaway browser filters left every one of them in memory on iPhone
-  // (Safari never frees filters made for a context that never plays), so moving a slider for a while froze the app.
-  function eqResponse(n){
-    const P = eqProf(), freqs = new Float32Array(n), total = new Float32Array(n).fill(P.preamp || 0);
+  // Total response (dB, preamp included) of the current profile at the given frequencies, from the very numbers the EQ uses,
+  // at the sound engine's real sample rate (48 kHz until it runs). Worked out here on purpose: measuring with throwaway
+  // browser filters left every one of them in memory on iPhone, so moving a slider for a while froze the app.
+  function eqTotalAt(freqs){
+    const P = eqProf(), fs = eqAudio.ctx ? eqAudio.ctx.sampleRate : 48000, n = freqs.length, total = new Float32Array(n).fill(P.preamp || 0);
     const cs = new Float64Array(n), sn = new Float64Array(n), c2 = new Float64Array(n), s2 = new Float64Array(n);
-    for (let i = 0; i < n; i++){
-      freqs[i] = 20 * Math.pow(1000, i / (n - 1));
-      const w = 2 * Math.PI * freqs[i] / 48000; cs[i] = Math.cos(w); sn[i] = Math.sin(w); c2[i] = Math.cos(2 * w); s2[i] = Math.sin(2 * w);
-    }
+    for (let i = 0; i < n; i++){ const w = 2 * Math.PI * freqs[i] / fs; cs[i] = Math.cos(w); sn[i] = Math.sin(w); c2[i] = Math.cos(2 * w); s2[i] = Math.sin(2 * w); }
     for (const b of P.bands){
       if (b.off) continue;
-      const w0 = 2 * Math.PI * Math.max(10, Math.min(20000, b.f)) / 48000, c = Math.cos(w0), s = Math.sin(w0);
-      const A = Math.pow(10, (NO_GAIN[b.type] ? 0 : (b.g || 0)) / 40), al = s / (2 * Math.max(0.1, b.q)), as2 = s * Math.SQRT2 * Math.sqrt(A);
-      let k;
-      switch (b.type){
-        case "lowpass": k = [(1 - c) / 2, 1 - c, (1 - c) / 2, 1 + al, -2 * c, 1 - al]; break;
-        case "highpass": k = [(1 + c) / 2, -(1 + c), (1 + c) / 2, 1 + al, -2 * c, 1 - al]; break;
-        case "notch": k = [1, -2 * c, 1, 1 + al, -2 * c, 1 - al]; break;
-        case "lowshelf": k = [A * ((A + 1) - (A - 1) * c + as2), 2 * A * ((A - 1) - (A + 1) * c), A * ((A + 1) - (A - 1) * c - as2), (A + 1) + (A - 1) * c + as2, -2 * ((A - 1) + (A + 1) * c), (A + 1) + (A - 1) * c - as2]; break;
-        case "highshelf": k = [A * ((A + 1) + (A - 1) * c + as2), -2 * A * ((A - 1) + (A + 1) * c), A * ((A + 1) + (A - 1) * c - as2), (A + 1) - (A - 1) * c + as2, 2 * ((A - 1) - (A + 1) * c), (A + 1) - (A - 1) * c - as2]; break;
-        default: k = [1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A]; // peaking
-      }
-      const [b0, b1, b2, a0, a1, a2] = k;
+      const [b0, b1, b2, a1, a2] = bqCoef(b, fs);
       for (let i = 0; i < n; i++){
-        const nr = b0 + b1 * cs[i] + b2 * c2[i], ni = b1 * sn[i] + b2 * s2[i], dr = a0 + a1 * cs[i] + a2 * c2[i], di = a1 * sn[i] + a2 * s2[i];
-        total[i] += 10 * Math.log10(Math.max(1e-12, (nr * nr + ni * ni) / (dr * dr + di * di)));
+        const nr = b0 + b1 * cs[i] + b2 * c2[i], ni = b1 * sn[i] + b2 * s2[i], dr = 1 + a1 * cs[i] + a2 * c2[i], di = a1 * sn[i] + a2 * s2[i];
+        total[i] += 10 * Math.log10(Math.max(1e-12, (nr * nr + ni * ni) / Math.max(1e-24, dr * dr + di * di)));
       }
     }
-    return { freqs, total };
+    return total;
+  }
+  function eqResponse(n){
+    const freqs = new Float32Array(n);
+    for (let i = 0; i < n; i++) freqs[i] = 20 * Math.pow(1000, i / (n - 1));
+    return { freqs, total: eqTotalAt(freqs) };
   }
   // The curve is redrawn at most once a frame while a slider moves; the canvas keeps its size and the colours are read once
   // (resizing a 3x canvas and re-reading the page's styles on every move made the sliders stutter).
@@ -3755,7 +4071,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     const showRows = () => { gRow.hidden = !!NO_GAIN[b.type]; qRow.hidden = !!NO_Q[b.type]; };
     showRows();
     const changed = (live) => { eqSave(); eqDrawSoon(); if (live) eqLive(i); else eqWire(); };
-    type.addEventListener("change", () => { b.type = type.value; if (b.type === "lowpass" || b.type === "highpass") b.q = 0.71; showRows(); changed(false); });
+    type.addEventListener("change", () => { peqSetType(b, type.value); qr.value = qToPos(b.q); qo.textContent = b.q.toFixed(2); showRows(); changed(false); });
     cb.addEventListener("change", () => { b.off = !cb.checked; row.classList.toggle("off", !!b.off); changed(false); });
     del.addEventListener("click", () => { eqProf().bands.splice(i, 1); eqSave(); eqWire(); eqFill(); });
     fr.addEventListener("input", () => { b.f = posToF(fr.value); fn.value = b.f; changed(true); });
@@ -3791,13 +4107,28 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     eq.profiles.splice(eq.cur, 1); eq.cur = Math.max(0, eq.cur - 1); eqSave(); eqWire(); eqFill();
   });
   $("eqPre").addEventListener("input", () => { const P = eqProf(); P.preamp = Number($("eqPre").value); $("eqPreVal").textContent = dbText(P.preamp); eqSave(); eqDrawSoon(); eqLive(-1); });
-  $("eqAdd").addEventListener("click", () => { const P = eqProf(); if (P.bands.length >= EQ_MAX) return; P.bands.push({ type: "peaking", f: 1000, g: 0, q: 1 }); eqSave(); eqWire(); eqFill(); });
+  $("eqAdd").addEventListener("click", () => { const P = eqProf(); if (P.bands.length >= EQ_MAX) return; P.bands.push({ type: "peaking", f: 1000, g: 0, q: 1.41 }); eqSave(); eqWire(); eqFill(); });
   window.addEventListener("resize", () => { if (!$("eqSheet").hidden) eqDraw(); });
   $("eqBtn").setAttribute("aria-pressed", eq.on ? "true" : "false");
   // EQ was left on: the sound path is built on the first tap that plays (browsers only allow it then)
   function eqOnTap(){
     try { if (eqAudio.ctx && navigator.audioSession && navigator.audioSession.type !== "playback") navigator.audioSession.type = "playback"; } catch(e){}
-    if (eq.on && !eqAudio.ctx){ if (eqGraph()) eqWire(); } else if (eqAudio.ctx && eqAudio.ctx.state !== "running") eqAudio.ctx.resume().catch(() => {}); }
+    if ((eq.on || volNeedsEngine()) && !eqAudio.ctx){ if (eqGraph()) eqWire(); } else if (eqAudio.ctx && eqAudio.ctx.state !== "running") eqAudio.ctx.resume().catch(() => {}); }
+  // Volume. The sound level is the square of the slider's place (even steps to the ear). iPhone ignores a page's own volume,
+  // so there it is a gain at the very end of the sound engine; elsewhere the player's volume is used until the engine runs.
+  function volAmp(){ const p = Number(vol.value) / 100; return p * p; }
+  function volNeedsEngine(){ return isIOS && Number(vol.value) < 100; }
+  function volApply(){
+    const g = eqAudio, a = volAmp();
+    if (g.ctx && g.out){ if (audio.volume !== 1) audio.volume = 1; g.out.gain.setTargetAtTime(a, g.ctx.currentTime, 0.015); }
+    else if (audio.volume !== a) audio.volume = a;
+  }
+  vol.addEventListener("input", () => {
+    setRange(vol, vol.value / 100); store.set("volP", Number(vol.value) / 100);
+    if (!eqAudio.ctx && volNeedsEngine() && eqGraph()) eqWire();
+    volApply();
+  });
+  volApply();
 
 
   /* ---------- PEQ tab: the same EQ as the player's, with room to work: profiles, preamp, one card per band,
@@ -3807,7 +4138,6 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   const peq = { mode: store.get("peqMode", "table") === "text" ? "text" : "table", saveT: 0, textT: 0, warnRaf: 0, warnWas: null, live: new Set(), liveRaf: 0 };
   const PEQ_TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4l1-2zM6 9h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h2v-8h-2z"/></svg>';
   const r10 = v => Math.round(v * 10) / 10;
-  const isCut = t => t === "lowpass" || t === "highpass";
   const peqClampQ = q => Math.round(Math.max(0.1, Math.min(30, q)) * 100) / 100;
   function peqRoundF(f){ f = Math.max(10, Math.min(20000, f)); return f < 1000 ? Math.round(f) : f < 10000 ? Math.round(f / 10) * 10 : Math.round(f / 100) * 100; }
   const typeName = t => (EQ_TYPES.find(x => x[0] === t) || [, t])[1];
@@ -3828,12 +4158,17 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   // live sound changes are applied once per frame, however fast a slider moves
   function peqLive(i){ peq.live.add(i); if (!peq.liveRaf) peq.liveRaf = requestAnimationFrame(() => { peq.liveRaf = 0; for (const k of peq.live) eqLive(k); peq.live.clear(); }); }
   function peqSetType(b, type){
-    if (isCut(type) !== isCut(b.type)) b.q = isCut(type) ? 0.71 : 1;
+    if (qStart(type) !== qStart(b.type)) b.q = qStart(type);
     b.type = type;
   }
   // "+X dB at the loudest point": the sum of the bands plus the preamp, worked out by the browser's own filters
   function peqWarnSoon(){ if (!peq.warnRaf) peq.warnRaf = requestAnimationFrame(peqWarn); }
-  function peqTop(){ const { total } = eqResponse(160); let hi = -99; for (const v of total) if (v > hi) hi = v; return hi; }
+  const PEQ_GRID = Array.from({ length: 400 }, (_, i) => 20 * Math.pow(1000, i / 399));
+  function peqTop(){
+    const fr = PEQ_GRID.slice();
+    for (const b of eqProf().bands) if (!b.off && b.f >= 20 && b.f <= 20000) fr.push(b.f);
+    let hi = -99; for (const v of eqTotalAt(fr)) if (v > hi) hi = v; return hi;
+  }
   function peqWarn(){
     peq.warnRaf = 0;
     const top = peqTop(), key = top > 0.5 ? top.toFixed(1) : "";
@@ -3969,26 +4304,62 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     if (c){ c.scrollIntoView({ block: "nearest", behavior: "smooth" }); if (c.animate) c.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "ease-out" }); }
   });
 
-  /* The text view. One line per band, words in any order after the type:
-       name Tăng bass | preamp -6 | peak 1k +3 q1.4 | lowshelf 105 +6 | highpass 30 | notch 3k q5 off   (# starts a note)
-     Also read: AutoEQ / Equalizer APO ("Preamp: -6.2 dB", "Filter 1: ON PK Fc 105 Hz Gain 6.0 dB Q 0.70"). */
-  const PEQ_WORD = { peaking: "peak", lowshelf: "lowshelf", highshelf: "highshelf", lowpass: "lowpass", highpass: "highpass", notch: "notch" };
-  const PEQ_ALIAS = { peak: "peaking", peaking: "peaking", pk: "peaking", peq: "peaking", bell: "peaking",
-    lowshelf: "lowshelf", ls: "lowshelf", lsc: "lowshelf", lsq: "lowshelf", highshelf: "highshelf", hs: "highshelf", hsc: "highshelf", hsq: "highshelf",
-    lowpass: "lowpass", lp: "lowpass", lpq: "lowpass", lpf: "lowpass", highpass: "highpass", hp: "highpass", hpq: "highpass", hpf: "highpass", notch: "notch", no: "notch" };
+  /* The text view. One line per band, the kind (Equaliser's names) then the numbers:
+       Name Tăng bass | Preamp -6 | Parametric 1k +3 Q1.41 | Low Shelf 105 +6 Q0.71 | High Pass 30 Q0.71 | Notch 3k Q5 bypass   (# starts a note)
+     Also read: the old words (peak, lowshelf…), AutoEQ / Equalizer APO / REW lines ("Filter 1: ON PK Fc 105 Hz Gain 6.0 dB Q 0.70"),
+     and a whole EasyEffects preset (.json), read the way Equaliser imports it. */
+  const PEQ_WORD = { peaking: "Parametric", lowpass: "Low Pass", highpass: "High Pass", lowshelf: "Low Shelf", highshelf: "High Shelf", bandpass: "Band Pass", notch: "Notch" };
+  const PEQ_ALIAS = { parametric: "peaking", peak: "peaking", peaking: "peaking", pk: "peaking", peq: "peaking", pa: "peaking", bell: "peaking",
+    lowshelf: "lowshelf", loshelf: "lowshelf", ls: "lowshelf", lsc: "lowshelf", lsq: "lowshelf", highshelf: "highshelf", hishelf: "highshelf", hs: "highshelf", hsc: "highshelf", hsq: "highshelf",
+    lowpass: "lowpass", lopass: "lowpass", lp: "lowpass", lpq: "lowpass", lpf: "lowpass", highpass: "highpass", hipass: "highpass", hp: "highpass", hpq: "highpass", hpf: "highpass",
+    bandpass: "bandpass", bp: "bandpass", bpf: "bandpass", bpq: "bandpass", notch: "notch", no: "notch", bandstop: "notch" };
   const numT = (v, d) => String(+v.toFixed(d));
   function peqToText(P){
-    const out = ["name " + (P.name || ""), "preamp " + numT(P.preamp || 0, 1)];
+    const out = ["Name " + (P.name || ""), "Preamp " + numT(P.preamp || 0, 1)];
     for (const b of P.bands){
-      const parts = [PEQ_WORD[b.type].padEnd(9), fTxt(b.f).padEnd(6)];
+      const parts = [(PEQ_WORD[b.type] || b.type).padEnd(10), fTxt(b.f).padEnd(6)];
       if (!NO_GAIN[b.type]) parts.push((((b.g || 0) > 0 ? "+" : "") + numT(b.g || 0, 1)).padEnd(6));
-      if (!NO_Q[b.type]) parts.push("q" + numT(b.q, 2));
-      if (b.off) parts.push("off");
+      parts.push("Q" + numT(b.q, 2));
+      if (b.off) parts.push("bypass");
       out.push(parts.join(" ").replace(/\s+$/, ""));
     }
     return out.join("\n") + "\n";
   }
+  // An EasyEffects preset, read like Equaliser reads it: input + output gain = preamp; per band type, frequency, gain, q, mute.
+  // Bands set to "Off" and flat bells (0 dB, they change nothing) are left out.
+  const EE_TYPE = { bell: "peaking", peaking: "peaking", "lo-pass": "lowpass", lowpass: "lowpass", "low-pass": "lowpass", lp: "lowpass",
+    "hi-pass": "highpass", highpass: "highpass", "high-pass": "highpass", hp: "highpass", "lo-shelf": "lowshelf", lowshelf: "lowshelf", "low-shelf": "lowshelf", ls: "lowshelf",
+    "hi-shelf": "highshelf", highshelf: "highshelf", "high-shelf": "highshelf", hs: "highshelf", "band-pass": "bandpass", bandpass: "bandpass", bp: "bandpass",
+    notch: "notch", "band-stop": "notch", bandstop: "notch" };
+  function peqParseEE(src){
+    const r = { name: null, preamp: 0, bands: [], errs: [] };
+    let j; try { j = JSON.parse(src); } catch(e){ r.errs.push("File JSON bị lỗi, dán lại nguyên file giúp tui"); return r; }
+    const pick = o => { if (!o || typeof o !== "object") return null; const k = Object.keys(o).filter(x => /^equalizer(#\d+)?$/.test(x)).sort()[0]; return k ? o[k] : null; };
+    const z = pick(j && j.output) || pick(j && j.input) || pick(j && j.effects) || pick(j);
+    if (!z){ r.errs.push("Không thấy phần equalizer trong file EasyEffects này"); return r; }
+    const pre = (Number(z["input-gain"]) || 0) + (Number(z["output-gain"]) || 0);
+    if (pre < -30 || pre > 30){ r.errs.push("Preamp chỉ từ -30 đến +30 dB"); return r; }
+    r.preamp = r10(pre);
+    const L = z.left && typeof z.left === "object" ? z.left : z;
+    for (let i = 0; i < 64; i++){
+      const b = L["band" + i] || L[String(i)]; if (!b || typeof b !== "object") continue;
+      const tw = String(b.type || "Bell").toLowerCase();
+      if (tw === "off") continue;
+      const type = EE_TYPE[tw];
+      if (!type){ r.errs.push("Dải " + (i + 1) + ": app chưa có loại “" + b.type + "”"); continue; }
+      const f = Number(b.frequency), g = Number(b.gain) || 0, q = Number(b.q) || 1.41;
+      if (!(f >= 10 && f <= 20000)){ r.errs.push("Dải " + (i + 1) + ": tần số chỉ từ 10 đến 20k Hz"); continue; }
+      if (g < -30 || g > 30){ r.errs.push("Dải " + (i + 1) + ": gain chỉ từ -30 đến +30 dB"); continue; }
+      if (type === "peaking" && !g) continue;
+      if (r.bands.length >= EQ_MAX){ r.errs.push("Tối đa " + EQ_MAX + " dải lọc"); break; }
+      const nb = { type, f: Math.round(f * 10) / 10, g: NO_GAIN[type] ? 0 : r10(g), q: peqClampQ(q) };
+      if (b.mute) nb.off = true;
+      r.bands.push(nb);
+    }
+    return r;
+  }
   function peqParse(text){
+    if (/^\s*\{/.test(String(text || ""))) return peqParseEE(String(text).trim());
     const r = { name: null, preamp: 0, bands: [], errs: [] };
     const bad = (n, s) => { r.errs.push("Dòng " + n + ": " + s); };
     String(text || "").split(/\r?\n/).forEach((raw, k) => {
@@ -4000,17 +4371,18 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       const pm = /^preamp\s*[:=]?\s*([+\-−]?\d*\.?\d+)\s*(db)?$/i.exec(line);
       if (pm){ const v = parseFloat(pm[1].replace("−", "-")); if (v < -30 || v > 30) bad(n, "preamp chỉ từ -30 đến +30 dB"); else r.preamp = v; return; }
       if (/^preamp\b/i.test(line)){ bad(n, "viết preamp như: preamp -6"); return; }
-      line = line.replace(/^filter\s*\d*\s*:\s*/i, "");
+      line = line.replace(/^filter\s*\d*\s*:\s*/i, "")
+        .replace(/^((?:on|off)\s+)?(low|lo|high|hi|band)[\s_-]+(pass|shelf|stop)\b/i, (m, a, x, y) => (a || "") + x + y); // "Low Shelf" -> lowshelf
       const toks = line.toLowerCase().replace(/,/g, " ").split(/\s+/).filter(Boolean);
       let off = false;
       if (toks[0] === "on") toks.shift(); else if (toks[0] === "off"){ off = true; toks.shift(); }
       const word = toks.shift() || "", type = PEQ_ALIAS[word];
-      if (!type){ bad(n, "không hiểu “" + word + "”. Viết như: peak 1k +3 q1.4"); return; }
+      if (!type){ bad(n, "không hiểu “" + word + "”. Viết như: Parametric 1k +3 Q1.41"); return; }
       if (/^\d+db$/.test(toks[0] || "") && toks[1] === "fc") toks.shift(); // "LS 6dB Fc …"
       let f = null, g = null, q = null;
       for (let j = 0; j < toks.length; j++){
         const t = toks[j];
-        if (t === "off"){ off = true; continue; }
+        if (t === "off" || t === "bypass"){ off = true; continue; }
         if (t === "on" || t === "hz" || t === "db") continue;
         let key = null, v = t;
         const km = /^(fc|freq|f|gain|g|q)[=:]?(.*)$/.exec(t);
@@ -4036,7 +4408,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       if (g !== null && (g < -30 || g > 30)){ bad(n, "gain chỉ từ -30 đến +30 dB"); return; }
       if (q !== null && (q < 0.1 || q > 30)){ bad(n, "Q chỉ từ 0.1 đến 30"); return; }
       if (r.bands.length >= EQ_MAX){ bad(n, "tối đa " + EQ_MAX + " dải lọc"); return; }
-      const b = { type, f: Math.round(f * 10) / 10, g: NO_GAIN[type] ? 0 : r10(g || 0), q: q !== null ? peqClampQ(q) : isCut(type) ? 0.71 : type === "notch" ? 5 : NO_Q[type] ? 0.71 : 1 };
+      const b = { type, f: Math.round(f * 10) / 10, g: NO_GAIN[type] ? 0 : r10(g || 0), q: q !== null ? peqClampQ(q) : qStart(type) };
       if (off) b.off = true;
       r.bands.push(b);
     });
@@ -4063,6 +4435,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       peqSaveSoon(); peqChips(); $("peqName").value = P.name || ""; peqPreFill(); peqWarnSoon(); peqResetPaint();
       if (!$("eqSheet").hidden) eqFill();
     }
+    if (/^\s*\{/.test(ta.value)) peqTextFill(); // an EasyEffects file: shown as lines once it is in
     msg.className = "peq-msg ok";
     msg.textContent = "✓ Đang dùng: " + P.bands.length + " dải lọc, preamp " + dbLabel(P.preamp || 0);
     ta.rows = Math.max(8, ta.value.split("\n").length + 1);
@@ -4187,7 +4560,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   // Shuffle plays every song once in a random order (so the queue can show what comes next)
   let order = [], orderKey = "";
   function shuffleOrder(fresh, curLast){
-    const base = playList(), key = (folder && folder.id) + "|" + tracks.length + "|" + (ctx ? ctx.key : $("q").value.trim().toLowerCase());
+    const base = playList(), key = (folder && folder.id) + "|" + tracks.length + "|" + (ctx ? ctx.key : "");
     if (fresh || key !== orderKey || order.length !== base.length){
       orderKey = key; order = base.slice();
       for (let k = order.length - 1; k > 0; k--){ const j = Math.floor(Math.random() * (k + 1)); const x = order[k]; order[k] = order[j]; order[j] = x; }
@@ -4275,7 +4648,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   // every song list: the Song tab and an artist's page
   let lpRow = null;
   const lpStop = () => { clearTimeout(lpTimer); lpTimer = null; if (lpRow){ lpRow.classList.remove("holding"); lpRow = null; } };
-  for (const lib of [$("libBox"), $("artistSongs")]){
+  for (const lib of [$("libBox"), $("artistSongs"), $("albumSongs")]){
     lib.addEventListener("pointerdown", e => {
       const row = e.target.closest(".row"); if (!row || e.button > 0) return;
       lpStop(); lpAt = [e.clientX, e.clientY]; lpRow = row;
@@ -4338,7 +4711,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     o.row.addEventListener("transitionend", o.fin);
     o.t = setTimeout(o.fin, 520);
   }
-  for (const lib of [$("libBox"), $("artistSongs")]){
+  for (const lib of [$("libBox"), $("artistSongs"), $("albumSongs")]){
     lib.addEventListener("pointerdown", e => {
       if (e.pointerType === "mouse" || !e.isPrimary) return;
       const row = e.target.closest(".row"); if (!row) return;
@@ -4529,7 +4902,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     if (L){
       L.id = t.id; L.k = -2; L.jump = true; lyrSync = L; lyrHoldUntil = 0;
       lyrPaint(L);
-      hint.textContent = "Lời chạy theo nhạc. Chạm vào một dòng để nghe từ chỗ đó."; hint.hidden = false;
+      hint.hidden = true;
       lyrTick();
     } else {
       box.textContent = plainLyrics(text);
@@ -4539,6 +4912,21 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   function lyrOpen(){ lyrSheetEl.hidden = false; lyrShow(); }
   function lyrClose(){ lyrSheetEl.hidden = true; lyrFor = null; lyrStop(); }
   $("lyrBtn").addEventListener("click", lyrOpen);
+
+  // AirPlay: only where Safari offers it. One tap opens the system list of speakers (AirPlay, Bluetooth, this phone).
+  const apBtn = $("apBtn");
+  if (apOk){
+    apBtn.hidden = false;
+    audio.addEventListener("webkitplaybacktargetavailabilitychanged", e => { apAvail = e.availability; });
+    audio.addEventListener("webkitcurrentplaybacktargetiswirelesschanged", () => {
+      const on = !!audio.webkitCurrentPlaybackTargetIsWireless;
+      apBtn.setAttribute("aria-pressed", on); logp(on ? "AirPlay: đang phát qua loa khác" : "AirPlay: về lại máy này");
+    });
+    apBtn.addEventListener("click", () => {
+      try { audio.webkitShowPlaybackTargetPicker(); }
+      catch (e){ toast("Mở Trung tâm điều khiển để chọn loa AirPlay"); logp("AirPlay không mở được: " + (e && e.message)); }
+    });
+  }
   $("lyrDone").addEventListener("click", lyrClose);
   lyrSheetEl.addEventListener("click", e => { if (e.target === lyrSheetEl) lyrClose(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !lyrSheetEl.hidden) lyrClose(); });
@@ -4598,6 +4986,8 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       "Thư viện: " + (!folder ? "chưa mở" : folder.local ? "Local (" + localTracks.length + " bài; lưu vào app " + (store.get("localSave", false) ? "bật" : "tắt") + ", đã lưu " + kept().n + " bài " + mb(kept().bytes) + (FSA ? ", nhớ " + (kept().dirs || []).length + " thư mục, chờ cho phép " + localNeed.length : "") + ")" : $("folderName").textContent),
       "Đăng nhập Google: " + (!NEED_SIGNIN ? "chưa cài" : tokOk() ? "có (còn " + Math.round((auth.exp - Date.now()) / 60000) + " phút)" : auth && auth.had ? "hết hạn" : "chưa"),
       "Trợ lý phát nhạc: " + (swOn() ? "đang chạy" : swPending ? "đang khởi động" : "không có"),
+      "EQ: " + (eq.on ? "bật" : "tắt") + ", " + (!eqAudio.ctx ? "chưa chạy" : (eqAudio.wn ? "bộ lọc theo công thức Equaliser" : "bộ lọc của trình duyệt") + " " + eqAudio.ctx.sampleRate + " Hz, " + eqAudio.ctx.state) + ", âm lượng " + vol.value + "%",
+      "AirPlay: " + (!apOk ? "trình duyệt này không có" : audio.webkitCurrentPlaybackTargetIsWireless ? "đang phát qua loa khác" : apAvail === "available" ? "có loa gần đây" : apAvail === "not-available" ? "chưa thấy loa nào" : "có"),
       "Bài: " + (t ? t.title + " (" + (t.ext || "?").toUpperCase() + ", " + (Math.round((t.size || 0) / 104857.6) / 10) + " MB)" : "chưa chọn"),
       "",
       "Các bước đã thử:"
@@ -4727,7 +5117,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     const sc = tracks.sc; tracks = tracks.concat(add); tracks.sc = sc; bgFrom = n;
     const lib = LIBS.find(x => x.id === libId);
     ctx = { key: "bg:" + n + ":" + add.length, name: (lib && lib.name) || c.name || "thư viện trước", list: add.map((_, k) => n + k), lib: libId };
-    artistsChanged();
+    artistsChanged(); albumsChanged();
     return true;
   }
   $("useDefault").hidden = !defaultFolder || (start && start.id === defaultFolder.id) || isLib(start);
@@ -4796,22 +5186,32 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   let y0 = null, dy = 0, t0 = 0;
   now.addEventListener("touchstart", e => {
     if (!now.classList.contains("open") || now.scrollTop > 0 || e.target.closest("input")) return;
-    y0 = e.touches[0].clientY; dy = 0; t0 = Date.now();
+    y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); nowDrag = false;
   }, { passive: true });
-  let nowRaf = 0;
+  let nowRaf = 0, nowDrag = false;
   now.addEventListener("touchmove", e => {
     if (y0 === null) return;
-    dy = Math.max(0, e.touches[0].clientY - y0);
-    if (dy > 4 && !nowRaf) nowRaf = requestAnimationFrame(() => { nowRaf = 0; if (y0 === null) return; now.classList.add("dragging"); now.style.transform = "translateY(" + dy + "px)"; });
-  }, { passive: true });
-  now.addEventListener("touchend", () => {
+    const d = e.touches[0].clientY - y0;
+    if (!nowDrag){
+      if (d < 0 || now.scrollTop > 0){ y0 = null; return; } // scrolling up: leave it to the player's own scroll
+      if (e.cancelable) e.preventDefault();
+      if (d < 3) return;
+      nowDrag = true;
+    }
+    if (e.cancelable) e.preventDefault();
+    dy = Math.max(0, d);
+    if (!nowRaf) nowRaf = requestAnimationFrame(() => { nowRaf = 0; if (y0 === null) return; now.classList.add("dragging"); now.style.transform = "translateY(" + dy + "px)"; });
+  }, { passive: false });
+  const nowEnd = () => {
     if (y0 === null) return;
     const fast = dy / Math.max(1, Date.now() - t0) > 0.6;
     if (nowRaf){ cancelAnimationFrame(nowRaf); nowRaf = 0; }
     now.classList.remove("dragging"); now.style.transform = "";
-    if (dy > 140 || (fast && dy > 40)) $("closeNow").click();
-    y0 = null;
-  });
+    if (nowDrag && (dy > 140 || (fast && dy > 40))) $("closeNow").click();
+    y0 = null; nowDrag = false;
+  };
+  now.addEventListener("touchend", nowEnd);
+  now.addEventListener("touchcancel", () => { dy = 0; nowEnd(); });
 
   // swipe the mini player left / right for next / previous song
   const mi = $("miniIn");
