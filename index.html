@@ -32,7 +32,8 @@ window.APP_CONFIG = {
   --bg:#f2f2f7; --card:#ffffff; --label:#000000; --label2:rgba(60,60,67,.6); --label3:rgba(60,60,67,.3);
   --sep:rgba(60,60,67,.18); --fill:rgba(118,118,128,.12); --fill2:rgba(118,118,128,.2); --press:rgba(0,0,0,.06);
   --material:rgba(249,249,249,.78); --tint:#ff5f2e; --tint-ink:#ffffff; --danger:#ff3b30; --glow:#ff5f2e;
-  --gold:#94570a; --gold-bg:rgba(255,176,59,.2); --lyr-dim:rgba(0,0,0,.24);
+  --gold:#8f5300; --gold-bg:rgba(255,184,60,.24); --gold-ring:rgba(205,135,20,.38);
+  --blue:#0a5fd1; --blue-bg:rgba(10,132,255,.13); --blue-ring:rgba(10,110,240,.3); --lyr-dim:rgba(0,0,0,.24);
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Be Vietnam Pro",system-ui,"Segoe UI",sans-serif;
   --font-display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Be Vietnam Pro",system-ui,sans-serif;
   --nav-h:44px; --mini-h:64px; --tab-h:50px;
@@ -41,14 +42,14 @@ window.APP_CONFIG = {
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#000000; --card:#1c1c1e; --label:#ffffff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.3);
   --sep:rgba(84,84,88,.6); --fill:rgba(118,118,128,.24); --fill2:rgba(118,118,128,.32); --press:rgba(255,255,255,.08);
-  --material:rgba(30,30,30,.72); --tint:#ff7043; --tint-ink:#ffffff; --danger:#ff453a; --gold:#ffc46b; --gold-bg:rgba(255,176,59,.16); --lyr-dim:rgba(255,255,255,.3); color-scheme:dark}}
+  --material:rgba(30,30,30,.72); --tint:#ff7043; --tint-ink:#ffffff; --danger:#ff453a; --gold:#ffd06e; --gold-bg:rgba(255,190,70,.2); --gold-ring:rgba(255,208,110,.4); --blue:#80bfff; --blue-bg:rgba(10,132,255,.2); --blue-ring:rgba(110,175,255,.32); --lyr-dim:rgba(255,255,255,.3); color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#000000; --card:#1c1c1e; --label:#ffffff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.3);
   --sep:rgba(84,84,88,.6); --fill:rgba(118,118,128,.24); --fill2:rgba(118,118,128,.32); --press:rgba(255,255,255,.08);
-  --material:rgba(30,30,30,.72); --tint:#ff7043; --tint-ink:#ffffff; --danger:#ff453a; --gold:#ffc46b; --gold-bg:rgba(255,176,59,.16); --lyr-dim:rgba(255,255,255,.3); color-scheme:dark}
+  --material:rgba(30,30,30,.72); --tint:#ff7043; --tint-ink:#ffffff; --danger:#ff453a; --gold:#ffd06e; --gold-bg:rgba(255,190,70,.2); --gold-ring:rgba(255,208,110,.4); --blue:#80bfff; --blue-bg:rgba(10,132,255,.2); --blue-ring:rgba(110,175,255,.32); --lyr-dim:rgba(255,255,255,.3); color-scheme:dark}
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;min-height:calc(100% + env(safe-area-inset-top,0px))}
 body{margin:0;background:var(--bg);color:var(--label);font-family:var(--font);font-size:17px;line-height:1.3;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
 button{font:inherit;color:inherit;cursor:pointer;background:none;border:none;padding:0;touch-action:manipulation;-webkit-user-select:none;user-select:none}
@@ -58,7 +59,8 @@ svg{display:block}
 .press:active{transform:scale(.94);opacity:.75}
 
 /* ---------- Navigation bar ---------- */
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:41;background:var(--material);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:41;background-color:var(--bg);transition:background-color .2s}
+body.nav-solid::before{background-color:var(--material);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)}
 .navbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:40;height:var(--nav-h);
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
   display:grid;grid-template-columns:1fr auto 1fr;align-items:center;border-bottom:.5px solid transparent;transition:background .2s,border-color .2s}
@@ -122,6 +124,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .thumb{width:48px;height:48px;border-radius:6px;display:grid;place-items:center;position:relative;overflow:hidden;box-shadow:0 0 0 .5px var(--sep)}
 .thumb b{font-family:var(--font-display);font-weight:700;font-size:18px;color:rgba(255,255,255,.95)}
 .art-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.art-img.bad{visibility:hidden}
 .art-bg{position:absolute;inset:-15%;width:130%;height:130%;object-fit:cover;filter:blur(16px) saturate(1.2) brightness(.7)}
 .thumb .art-bg{filter:blur(4px) saturate(1.2) brightness(.7)}
 .eq{position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;gap:3px;padding:13px 0}
@@ -133,10 +136,12 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .rt .t{display:block;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rt .s{display:block;color:var(--label2);font-size:15px;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row.cur .t{color:var(--tint);font-weight:600}
-.badge{font-size:11px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--label2);background:var(--fill);border-radius:5px;padding:2px 6px;font-variant-numeric:tabular-nums}
+.badge{font-size:11px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--label2);background-color:var(--fill);border-radius:5px;padding:2px 6px;font-variant-numeric:tabular-nums;
+  transition:color .35s ease,background-color .35s ease,box-shadow .35s ease}
 .tags{display:flex;align-items:center;gap:5px}
-.badge.q{text-transform:none;letter-spacing:.01em}
-.badge.hires{color:var(--gold);background:var(--gold-bg)}
+.badge.lossless,.badge.hires{background-image:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,0) 65%)}
+.badge.lossless{color:var(--blue);background-color:var(--blue-bg);box-shadow:inset 0 0 0 .5px var(--blue-ring)}
+.badge.hires{color:var(--gold);background-color:var(--gold-bg);box-shadow:inset 0 0 0 .5px var(--gold-ring)}
 .loading-meta .rt{opacity:.55}
 .empty{background:var(--card);border-radius:12px;padding:32px 20px;text-align:center;color:var(--label2);display:flex;flex-direction:column;gap:6px;align-items:center;font-size:15px}
 .empty strong{color:var(--label);font-size:17px}
@@ -152,6 +157,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .tab:active svg{transform:scale(.86)}
 .tab.on{color:var(--tint)}
 body.sheet-open .tabbar{visibility:hidden}
+.tabbar::after{content:"";position:absolute;left:0;right:0;top:100%;height:80px;background:var(--material)} /* never a gap under the bar */
 .pg{display:flex;flex-direction:column;gap:14px;min-width:0}
 .pg.in{animation:pgIn .32s cubic-bezier(.2,.8,.2,1)}
 .pg.back{animation:pgBack .32s cubic-bezier(.2,.8,.2,1)}
@@ -654,7 +660,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  const APP_VERSION = "27/11 #11";
+  const APP_VERSION = "27/11 #12";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
@@ -1466,6 +1472,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     if (!ref){ clearTimeout(renderTimer); renderTimer = setTimeout(render, 60); }
     else { for (const i of rowEls.keys()){ const t = tracks[i]; if (t && t.folderCover === ref) dirtyGroups.add(t.group); } if (!rowTimer) rowTimer = setTimeout(flushRows, 300); }
     if (cur >= 0 && tracks[cur] && (!ref || tracks[cur].folderCover === ref)) showNow(tracks[cur]);
+    if (artistsBuilt) for (const b of $("artistGrid").children) if (b._a && (!ref || b._ref === ref || b._noArt)) paintTile(b);
   }
   function siblingCover(t){ if (!t.group && !t.meta) return null; for (const o of tracks){ if (o !== t && o.group === t.group && o.meta && o.meta.cover && !o.meta.online) return o.meta.cover; } return null; }
   function coverOf(t, px){
@@ -1473,6 +1480,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     if (f) return f;
     return (t.meta && t.meta.cover) || siblingCover(t) || null;
   }
+  const badArt = new Set(); // picture links that failed to load this time
   function setArt(box, t, initialEl, px){
     paintArt(box, nameOf(t));
     let img = box.querySelector("img.art-img");
@@ -1481,13 +1489,25 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       if (!img){
         img = document.createElement("img"); img.alt = ""; img.className = "art-img"; img.decoding = "async";
         if (box.closest(".tracks, .artists")) img.loading = "lazy";
-        img.addEventListener("load", () => fitArt(box, img));
-        img.addEventListener("error", () => { const tt = img._track; if (tt && tt.folderCover && (/googleusercontent/.test(img.src) || img.src.indexOf(tt.folderCover.id) >= 0)) coverFailed(tt.folderCover); });
+        img.addEventListener("load", () => { img.classList.remove("bad"); if (img._ini) img._ini.hidden = true; fitArt(box, img); });
+        img.addEventListener("error", () => {
+          if (!img.getAttribute("src")) return;
+          img.classList.add("bad"); badArt.add(img.getAttribute("src"));
+          if (img._ini){ img._ini.hidden = false; if (!img._ini.textContent && img._track) img._ini.textContent = initialOf(nameOf(img._track)); }
+          const bg = box.querySelector("img.art-bg"); if (bg) bg.remove();
+          box.classList.remove("odd");
+          const tt = img._track; if (tt && tt.folderCover && (/googleusercontent/.test(img.src) || img.src.indexOf(tt.folderCover.id) >= 0)) coverFailed(tt.folderCover);
+          if (img._onFail) img._onFail();
+        });
         box.append(img);
       }
-      img._track = t;
+      img._track = t; img._ini = initialEl || null; img._onFail = null;
       if (img.getAttribute("src") !== cover) img.src = cover;
-      if (initialEl) initialEl.hidden = true;
+      if (initialEl){
+        const bad = img.classList.contains("bad");
+        initialEl.hidden = !bad;
+        if (bad) initialEl.textContent = initialOf(nameOf(t));
+      }
     } else {
       if (img) img.remove();
       const bg = box.querySelector("img.art-bg"); if (bg) bg.remove();
@@ -1522,7 +1542,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       const t = tracks[i]; if (!t || !groups.has(t.group)) continue;
       r.b.classList.toggle("loading-meta", !t.meta);
       r.tt.textContent = nameOf(t); r.ss.textContent = subOf(t);
-      paintTags(t, r.qb, r.bd);
+      paintTags(t, r.bd);
       setArt(r.th, t, r.ini, 144);
     }
   }
@@ -1566,30 +1586,29 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       const ss = document.createElement("span"); ss.className = "s"; ss.textContent = subOf(t);
       rt.append(tt, ss);
       const tg = document.createElement("span"); tg.className = "tags";
-      const qb = document.createElement("span"), bd = document.createElement("span");
-      tg.append(qb, bd); paintTags(t, qb, bd);
+      const bd = document.createElement("span");
+      tg.append(bd); paintTags(t, bd);
       b.append(th, rt, tg);
       b.dataset.i = ti;
       if (rowSeen && (!t.meta || rowNeedsFmt(t))) rowSeen.observe(b);
       b.addEventListener("click", onTap);
       li.append(b);
-      return { li, r: { b, th, ini, tt, ss, bd, qb } };
+      return { li, r: { b, th, ini, tt, ss, bd } };
   }
 
-  // List label: "Hi-Res" for lossless files better than CD (more than 16-bit or above 48kHz), else "Lossless";
-  // MP3, Opus, AAC get none. undefined = not known yet (song remembered before its quality was read).
+  // List badge colour: gold = Hi-Res (lossless and better than CD: more than 16-bit or above 48kHz), blue = other lossless;
+  // MP3, Opus, AAC stay grey. undefined = not known yet (grey until its quality is read).
   const LOSSY = new Set(["mp3", "opus", "ogg", "oga", "aac"]);
   function qualityOf(t){
     const f = t.meta && t.meta.fmt;
     if (f) return f.lossless ? ((f.bits > 16 || f.rate > 48000) ? "hires" : "lossless") : "";
     return LOSSY.has(t.ext) ? "" : undefined;
   }
-  function paintTags(t, qb, bd){
-    const q = qualityOf(t);
-    qb.className = "badge q" + (q === "hires" ? " hires" : "");
-    qb.textContent = q === "hires" ? "Hi-Res" : q === "lossless" ? "Lossless" : "";
-    qb.hidden = !q;
-    bd.className = "badge"; bd.textContent = t.ext;
+  function paintTags(t, bd){
+    const q = qualityOf(t), cls = "badge" + (q ? " " + q : "");
+    if (bd.className !== cls) bd.className = cls;
+    if (bd.textContent !== t.ext) bd.textContent = t.ext;
+    bd.title = q === "hires" ? "Hi-Res" : q === "lossless" ? "Lossless" : "";
   }
   function rowNeedsFmt(t){ return !!(t && t.meta && !t.meta.failed && !t.demo && !BRIDGE && qualityOf(t) === undefined && !fmtTried.has(t.id)); }
   // Just the quality: for FLAC the first 42 bytes are enough.
@@ -2089,17 +2108,34 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
         const b = document.createElement("button"); b.type = "button"; b.className = "atile"; b.dataset.k = a.key;
         const cv = document.createElement("span"); cv.className = "acover";
         const ini = document.createElement("b"); cv.append(ini);
-        const withCover = a.songs.find(i => coverOf(tracks[i], 300));
-        const t = tracks[withCover === undefined ? a.songs[0] : withCover];
-        setArt(cv, t, ini, 300);
-        if (withCover === undefined){ paintArt(cv, a.name); ini.textContent = initialOf(a.name); }
         const nm = document.createElement("span"); nm.className = "aname"; nm.textContent = a.name;
         const nn = document.createElement("span"); nn.className = "anum"; nn.textContent = a.songs.length + " bài";
-        b.append(cv, nm, nn); frag.append(b);
+        b.append(cv, nm, nn); b._a = a; paintTile(b); frag.append(b);
       }
       $("artistGrid").replaceChildren(frag);
-    }
+    } else for (const b of $("artistGrid").children) if (b._a && b._noArt) paintTile(b); // song pictures found since
     artistFilter();
+  }
+  // An artist's picture: the cover of any of their albums. If that picture fails, the next album is tried.
+  function paintTile(b){
+    const a = artistMap.get(b.dataset.k) || b._a; b._a = a;
+    const cv = b.firstChild, ini = cv.firstChild;
+    let pick = -1;
+    for (const i of a.songs){ const u = tracks[i] && coverOf(tracks[i], 300); if (u && !badArt.has(u)){ pick = i; break; } }
+    if (pick >= 0){
+      const t = tracks[pick], img0 = cv.querySelector("img.art-img");
+      if (img0 && img0.getAttribute("src") !== coverOf(t, 300)) img0.classList.add("bad"); // keep the letter until the new one shows
+      setArt(cv, t, ini, 300);
+      const img = cv.querySelector("img.art-img");
+      b._ref = t.folderCover || null; b._noArt = false;
+      if (img) img._onFail = () => { b._noArt = true; requestAnimationFrame(() => paintTile(b)); };
+    } else {
+      for (const im of cv.querySelectorAll("img")) im.remove();
+      cv.classList.remove("odd");
+      ini.hidden = false;
+      b._ref = null; b._noArt = true;
+    }
+    paintArt(cv, a.name); ini.textContent = initialOf(a.name);
   }
   function artistFilter(){
     const q = akey($("aq").value), box = $("artistGrid");
@@ -2825,7 +2861,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   const $ = id => document.getElementById(id);
   const nav = $("navbar"), navTitle = $("navTitle");
   let h1 = null;
-  const seen = "IntersectionObserver" in window ? new IntersectionObserver(([e]) => nav.classList.toggle("solid", !e.isIntersecting), { rootMargin: "-60px 0px 0px 0px" }) : null;
+  const seen = "IntersectionObserver" in window ? new IntersectionObserver(([e]) => { nav.classList.toggle("solid", !e.isIntersecting); document.body.classList.toggle("nav-solid", !e.isIntersecting); }, { rootMargin: "-60px 0px 0px 0px" }) : null;
   const typed = new MutationObserver(() => { if (h1) navTitle.textContent = h1.textContent; });
   function watchTitle(el){
     if (!el) return;
