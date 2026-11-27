@@ -380,7 +380,7 @@ body.sheet-open{overflow:hidden}
 .swipe-act{position:absolute;inset:0;overflow:hidden;background:var(--fill2);color:var(--label2);transition:background-color .18s ease,color .18s ease}
 .swipe-act .in{position:absolute;top:0;bottom:0;left:0;width:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;white-space:nowrap}
 .swipe-act.r .in{left:auto;right:0}
-.swipe-act.go{background:var(--tint);color:var(--tint-ink)}
+.swipe-act.go{color:var(--label)} /* stays grey (the user picked it, 27/11): past the line only the icon and words light up */
 .swipe-act svg{width:26px;height:26px;fill:currentColor;transform:scale(.8);transition:transform .22s cubic-bezier(.3,1.7,.5,1)}
 .swipe-act.go svg{transform:scale(1.05)}
 .swipe-act.done svg{animation:swDone .42s cubic-bezier(.3,1.6,.5,1)}
@@ -929,7 +929,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  const APP_VERSION = "27/11 #25";
+  const APP_VERSION = "27/11 #26";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
