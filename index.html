@@ -368,6 +368,7 @@ body.sheet-open{overflow:hidden}
 .tool{position:relative}
 .tool-n{position:absolute;top:0;right:4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--ink);color:#000;font-size:11px;font-weight:700;font-style:normal;line-height:18px;text-align:center}
 .row{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.row.holding{background:var(--press);transition:background-color .45s ease}
 .q-h{margin:6px 4px 0;font-size:13px;font-weight:600;color:var(--label2);text-transform:uppercase;letter-spacing:.03em}
 .q-h-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .q-clear{color:var(--tint);font-size:15px;font-weight:500;padding:4px 4px 0}
@@ -909,7 +910,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  const APP_VERSION = "27/11 #19";
+  const APP_VERSION = "27/11 #20";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
@@ -2075,8 +2076,10 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     return API + "/" + t.id + "?" + new URLSearchParams({ alt: "media", key: KEY, supportsAllDrives: "true" }).toString();
   }
   // Same song through sw.js, which relabels it (e.g. audio/flac) so Safari and iPhone accept it.
-  function streamUrl(t){
-    const qs = new URLSearchParams({ k: KEY, n: String(t.size || 0), t: mimeFor(t) });
+  // webm: Opus handed over as WebM (sw.js converts it), see wantsWebm
+  function streamUrl(t, webm){
+    const qs = new URLSearchParams({ k: KEY, n: String(t.size || 0), t: webm ? "audio/webm" : mimeFor(t) });
+    if (webm) qs.set("w", "1");
     const rk = rkPairs(t.id); if (rk) qs.set("rk", rk);
     if (NEED_SIGNIN) qs.set("au", "1"); // sw.js: download with the sign-in pass
     if (t.ext === "flac"){ qs.set("f", "1"); const at = t.meta && t.meta.fmt && t.meta.fmt.audioAt; if (at) qs.set("a", String(at)); }
@@ -2100,9 +2103,18 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   const isSilent = () => (audio.getAttribute("src") || "").startsWith("data:audio/wav");
   const badDirect = new Set(store.get("badDirect", [])); // file types this browser can't play straight from Drive
   let swBroken = false;
+  // iPhone and Safari guess the length of an Ogg Opus song from its size: the time shown is wrong and seeking lands
+  // in the wrong place (past the end, so the next song starts). The same Opus sound in a WebM box has none of that.
+  const oggBug = (() => {
+    try { if (localStorage.getItem("forceWebm") === "1") return true; } catch(e){}
+    const u = navigator.userAgent;
+    return /iP(hone|ad|od)/.test(u) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) || (/Safari\//.test(u) && !/Chrome\/|Chromium|Edg\/|OPR\/|Firefox\//.test(u));
+  })();
+  const wantsWebm = t => oggBug && !!t && !t.demo && (t.ext === "opus" || (/^(ogg|oga)$/.test(t.ext) && !!(t.meta && t.meta.fmt && t.meta.fmt.codec === "opus")));
   function planFor(t){
     if (t.demo || BRIDGE) return ["plain"];
     const p = [];
+    if (swOn() && !swBroken && wantsWebm(t)) p.push("webm");
     if (swOn() && !swBroken) p.push("proxy");
     if (!badDirect.has(t.ext)) p.push("direct");
     p.push("memory");
@@ -2198,16 +2210,18 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       setPlaying(false); setState(failText(a.t, why), true); return;
     }
     a.via = via;
-    logp("Thử phát " + ({ proxy: "qua trợ lý", direct: "thẳng từ Drive", memory: "sau khi tải hết bài", plain: "thường" })[via] + ": " + (a.t.title || ""));
+    logp("Thử phát " + ({ webm: "qua trợ lý, đổi sang WebM", proxy: "qua trợ lý", direct: "thẳng từ Drive", memory: "sau khi tải hết bài", plain: "thường" })[via] + ": " + (a.t.title || ""));
     let url;
     if (via === "memory"){
       try { url = await memUrl(a.t, a.my); }
       catch(e){ if (!e || !e.aborted){ logp("Tải hết bài: lỗi " + ((e && (e.message || e.status)) || e)); nextStep(a); } return; }
       if (a !== attempt || a.my !== playToken) return;
-    } else url = via === "proxy" ? streamUrl(a.t) : via === "direct" ? mediaUrl(a.t) : playUrl(a.t);
+    } else url = via === "webm" ? streamUrl(a.t, true) : via === "proxy" ? streamUrl(a.t) : via === "direct" ? mediaUrl(a.t) : playUrl(a.t);
     a.url = new URL(url, location.href).href;
     // a stream that never starts counts as a failure too
     if (via === "proxy" || via === "direct") a.timer = setTimeout(() => { if (audio.readyState < 1){ logp("Chờ 20 giây chưa thấy nhạc, đổi cách"); nextStep(a); } }, 20000);
+    // WebM: the whole song (a few MB) comes down first
+    if (via === "webm") a.timer = setTimeout(() => { if (audio.readyState < 1){ logp("Chờ 35 giây chưa thấy nhạc, đổi cách"); nextStep(a); } }, 35000);
     audio.src = url;
     if (seekOnPlay && seekOnPlay.id === a.t.id){
       const want = seekOnPlay;
@@ -2349,14 +2363,25 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   audio.addEventListener("loadedmetadata", () => { $("tDur").textContent = fmt(audio.duration); if (!isSilent() && tracks[cur]) showFmt(tracks[cur]); });
   let seeking = false;
   const seek = $("seek");
+  let warmed = "";
+  function peekNext(){ for (const id of upNext){ const i = idxOf(id); if (i >= 0) return i; } return nextIndex(1); }
+  function warmNext(){
+    const n = peekNext(), t = n >= 0 ? tracks[n] : null;
+    if (!t || t.id === warmed || n === cur || !wantsWebm(t) || !swOn() || swBroken) return;
+    warmed = t.id;
+    fetch(streamUrl(t, true), { headers: { Range: "bytes=0-0" } }).then(r => r.body && r.body.cancel && r.body.cancel()).catch(() => {});
+  }
   audio.addEventListener("timeupdate", () => {
+    if (!isSilent() && cur >= 0 && isFinite(audio.duration) && audio.duration - audio.currentTime < 40) warmNext();
     $("tCur").textContent = fmt(audio.currentTime);
-    const f = audio.duration ? audio.currentTime / audio.duration : 0;
+    const f = isFinite(audio.duration) && audio.duration > 0 ? audio.currentTime / audio.duration : 0;
     if (!seeking){ seek.value = Math.round(f * 1000); setRange(seek, f); }
     $("miniProg").style.width = (f * 100) + "%";
   });
-  seek.addEventListener("input", () => { seeking = true; setRange(seek, seek.value/1000); if (audio.duration) $("tCur").textContent = fmt(seek.value/1000*audio.duration); });
-  seek.addEventListener("change", () => { if (audio.duration) audio.currentTime = seek.value/1000*audio.duration; seeking = false; });
+  const durOk = () => isFinite(audio.duration) && audio.duration > 0;
+  seek.addEventListener("input", () => { seeking = true; setRange(seek, seek.value/1000); if (durOk()) $("tCur").textContent = fmt(seek.value/1000*audio.duration); });
+  seek.addEventListener("change", () => { if (durOk()) audio.currentTime = seek.value/1000*audio.duration; seeking = false; });
+  audio.addEventListener("durationchange", () => { if (!isSilent() && durOk()) $("tDur").textContent = fmt(audio.duration); });
   document.addEventListener("keydown", e => {
     if (e.target.tagName === "INPUT") return;
     if (e.code === "Space"){ e.preventDefault(); togglePlay(); }
@@ -3382,19 +3407,25 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   // the finger lifting after a hold must not also play the song or press a button in the menu
   document.addEventListener("pointerdown", () => { swallowClick = false; }, true);
   document.addEventListener("click", e => { if (swallowClick){ swallowClick = false; e.preventDefault(); e.stopPropagation(); } }, true);
-  const lib = $("libBox");
-  lib.addEventListener("pointerdown", e => {
-    const row = e.target.closest(".row"); if (!row || e.button > 0) return;
-    clearTimeout(lpTimer); lpAt = [e.clientX, e.clientY];
-    lpTimer = setTimeout(() => { lpTimer = null; swallowClick = true; actOpen(Number(row.dataset.i)); }, 500);
-  });
-  lib.addEventListener("pointermove", e => { if (lpTimer && lpAt && Math.hypot(e.clientX - lpAt[0], e.clientY - lpAt[1]) > 10){ clearTimeout(lpTimer); lpTimer = null; } });
-  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) lib.addEventListener(ev, () => { clearTimeout(lpTimer); lpTimer = null; });
-  lib.addEventListener("contextmenu", e => {
-    const row = e.target.closest(".row"); if (!row) return;
-    e.preventDefault(); clearTimeout(lpTimer); lpTimer = null;
-    if ($("actSheet").hidden) actOpen(Number(row.dataset.i));
-  });
+  // every song list: the Song tab and an artist's page
+  let lpRow = null;
+  const lpStop = () => { clearTimeout(lpTimer); lpTimer = null; if (lpRow){ lpRow.classList.remove("holding"); lpRow = null; } };
+  for (const lib of [$("libBox"), $("artistSongs")]){
+    lib.addEventListener("pointerdown", e => {
+      const row = e.target.closest(".row"); if (!row || e.button > 0) return;
+      lpStop(); lpAt = [e.clientX, e.clientY]; lpRow = row;
+      row.classList.add("holding");
+      lpTimer = setTimeout(() => { const i = Number(row.dataset.i); lpStop(); swallowClick = true; actOpen(i); }, 500);
+    });
+    lib.addEventListener("pointermove", e => { if (lpTimer && lpAt && Math.hypot(e.clientX - lpAt[0], e.clientY - lpAt[1]) > 10) lpStop(); });
+    for (const ev of ["pointerup", "pointercancel", "pointerleave"]) lib.addEventListener(ev, lpStop);
+    lib.addEventListener("scroll", lpStop, { passive: true, capture: true });
+    lib.addEventListener("contextmenu", e => {
+      const row = e.target.closest(".row"); if (!row) return;
+      e.preventDefault(); lpStop();
+      if ($("actSheet").hidden) actOpen(Number(row.dataset.i));
+    });
+  }
   document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (!$("actSheet").hidden) actClose(); else if (!$("qSheet").hidden) qClose(); });
 
 
@@ -3611,7 +3642,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     await step("Đọc thông tin bài", async () => { const j = await api("/" + t.id, { fields: "id,mimeType" }, t.id); return "được (" + j.mimeType + ")"; });
     await step("Tải thẳng từ Drive", async () => { const r = await dfetch(mediaUrl(t), { headers: Object.assign({ Range: "bytes=0-1" }, rkHeaders(t.id)) }); return r.status + " " + (r.headers.get("content-type") || ""); });
     if (swOn()) await step("Tải qua trợ lý", async () => { const r = await fetch(streamUrl(t), { headers: { Range: "bytes=0-1" } }); return r.status + " " + (r.headers.get("content-type") || "") + " " + (r.headers.get("content-range") || ""); });
-    await step("Trình duyệt đọc", async () => { const x = document.createElement("audio"); return "FLAC " + (x.canPlayType("audio/flac") || "không") + ", Opus " + (x.canPlayType('audio/ogg; codecs="opus"') || "không"); });
+    await step("Trình duyệt đọc", async () => { const x = document.createElement("audio"); return "FLAC " + (x.canPlayType("audio/flac") || "không") + ", Opus " + (x.canPlayType('audio/ogg; codecs="opus"') || "không") + ", WebM Opus " + (x.canPlayType('audio/webm; codecs="opus"') || "không") + (oggBug ? " (Opus sẽ phát dạng WebM)" : ""); });
     $("diagRun").disabled = false;
   }
   $("npDiag").addEventListener("click", () => { $("diagText").textContent = diagText(); $("diag").hidden = false; });
