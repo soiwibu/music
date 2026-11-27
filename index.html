@@ -660,7 +660,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  const APP_VERSION = "27/11 #12";
+  const APP_VERSION = "27/11 #13";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
@@ -758,7 +758,31 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
     })();
   }
   // The folder's picture (cover.jpg, folder.jpg, front.png… or else the first picture) is the cover for its songs.
-  function addFolder(job, items, out){
+  // Pictures far from square (a booklet spread) come last; "01" is usually the front of a scan set.
+  function imgRank(f){
+    const n = (f.name || "").toLowerCase(), d = f.imageMediaMetadata || {};
+    let r = /^(cover|folder|front|album|artwork)\b/.test(n) ? 0 : /cover|front|folder|album/.test(n) ? 1 : /back|cd|disc|inlay|obi|booklet/.test(n) ? 3 : /^0*1(\D|$)/.test(n) ? 1.5 : 2;
+    if (d.width && d.height && Math.abs(Math.log(d.width / d.height)) > 0.4) r += 2;
+    return r;
+  }
+  const sortImages = list => list.sort((a, b) => imgRank(a) - imgRank(b) || (a.name || "").localeCompare(b.name || "", "en", { numeric: true }));
+  function picOf(im){
+    const dim = (im && im.imageMediaMetadata) || {};
+    return im ? { id: im.id, thumb: im.thumbnailLink || "", w: dim.width || 0, h: dim.height || 0, size: Number(im.size) || 0, ext: ((im.name || "").match(/\.(\w+)$/) || [,"jpg"])[1].toLowerCase(), mime: im.mimeType || "" } : null;
+  }
+  // Songs with no picture beside them take one from a folder inside theirs (two levels at most).
+  function coversFromSubfolders(folders){
+    for (const f of folders.values()){
+      if (!f.bare || !f.bare.length) continue;
+      const pool = [];
+      const walk = (id, depth) => { const k = folders.get(id); if (!k) return; pool.push(...k.images); if (depth < 2) for (const g of k.kids) walk(g, depth + 1); };
+      for (const kid of f.kids) walk(kid, 1);
+      if (!pool.length) continue;
+      const pic = picOf(sortImages(pool)[0]);
+      for (const t of f.bare) t.folderCover = pic;
+    }
+  }
+  function addFolder(job, items, out, folders){
     const here = [], images = [];
     for (const f of items){
       if (f.resourceKey) resourceKeys[f.id] = f.resourceKey;
@@ -767,15 +791,14 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       if (isAudioFile(f)) here.push(toTrack(f, job.path));
       else if (/^image\//.test(f.mimeType || "") || /\.(jpe?g|png|webp|gif)$/i.test(f.name || "")) images.push(f);
     }
-    const rank = f => { const n = (f.name || "").toLowerCase(); return /^(cover|folder|front|album|artwork)\b/.test(n) ? 0 : /cover|front|folder|album/.test(n) ? 1 : /back|cd|disc|inlay/.test(n) ? 3 : 2; };
-    images.sort((a, b) => rank(a) - rank(b) || (a.name || "").localeCompare(b.name || ""));
-    const im = images[0], dim = (im && im.imageMediaMetadata) || {};
-    const pic = im ? { id: im.id, thumb: im.thumbnailLink || "", w: dim.width || 0, h: dim.height || 0, size: Number(im.size) || 0, ext: ((im.name || "").match(/\.(\w+)$/) || [,"jpg"])[1].toLowerCase(), mime: im.mimeType || "" } : null;
+    sortImages(images);
+    const pic = picOf(images[0]);
     for (const t of here){ t.folderCover = pic; out.push(t); }
+    if (folders) folders.set(job.id, { images, kids: items.filter(f => f.mimeType === FOLDER_MIME).map(f => f.id), bare: pic ? null : here });
   }
   // Read the linked folder and every folder inside it, however deep, a few folders at a time.
   async function listTree(rootId, onProgress){
-    const out = [], queue = [{ id: rootId, path: "", depth: 0 }];
+    const out = [], queue = [{ id: rootId, path: "", depth: 0 }], folders = new Map();
     let active = 0, seen = 0, rootErr = null;
     await new Promise(resolve => {
       const pump = () => {
@@ -783,7 +806,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
           const job = queue.shift(); active++;
           listOne(job.id).then(items => {
             seen++; if (onProgress) onProgress(seen, out.length);
-            addFolder(job, items, out);
+            addFolder(job, items, out, folders);
             if (job.depth < 20) for (const f of items) if (f.mimeType === FOLDER_MIME){ parentOf[f.id] = job.id; queue.push({ id: f.id, path: job.path ? job.path + " / " + f.name : f.name, depth: job.depth + 1 }); }
           }).catch(e => { if (job.depth === 0) rootErr = e; })
             .finally(() => { active--; if (rootErr || (!queue.length && !active)) resolve(); else pump(); });
@@ -792,12 +815,15 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       pump();
     });
     if (rootErr) throw rootErr;
+    coversFromSubfolders(folders);
+    out.sc = 1; libAt = Date.now();
     return out;
   }
 
   /* The song list is remembered on this device (names, folders, covers: a few hundred KB, no music),
      so the app opens instantly. It is read again from Drive when asked, or when it is more than 6 hours old. */
   const LIB_AGE = 6 * 3600 * 1000;
+  let libAt = 0, coverRelist = false; // when the song list was read from Drive
   const libCache = {
     k(id){ return "lib:" + id; },
     get(id){ return store.get(this.k(id), null); },
@@ -807,14 +833,15 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       const rk = {}; for (const t of list) for (const x of [t.id].concat(chainOf(t.id))) if (resourceKeys[x]) rk[x] = resourceKeys[x];
       const par = {}; for (const x of Object.keys(rk)) if (parentOf[x]) par[x] = parentOf[x];
       const rows = list.map(keep);
-      try { localStorage.setItem(this.k(id), JSON.stringify({ v: 2, at: Date.now(), name, rk, par, covers, rows })); } catch(e){}
+      try { localStorage.setItem(this.k(id), JSON.stringify({ v: 2, sc: list.sc ? 1 : 0, at: Date.now(), name, rk, par, covers, rows })); } catch(e){}
     }
   };
   function chainOf(id){ const out = []; let x = parentOf[id], g = 0; while (x && g++ < 24){ out.push(x); x = parentOf[x]; } return out; }
   function fromCache(c){
     Object.assign(resourceKeys, c.rk || {}); Object.assign(parentOf, c.par || {});
     const covers = c.covers || [];
-    return (c.rows || []).map(r => Object.assign(toTrack({ id: r[0], name: r[1], size: r[3] }, r[2] || ""), { ext: r[4] || "", folderCover: r[5] >= 0 ? covers[r[5]] : null }));
+    const list = (c.rows || []).map(r => Object.assign(toTrack({ id: r[0], name: r[1], size: r[3] }, r[2] || ""), { ext: r[4] || "", folderCover: r[5] >= 0 ? covers[r[5]] : null }));
+    list.sc = c.sc; return list;
   }
   function useTracks(out){
     const prevId = cur >= 0 && tracks[cur] ? tracks[cur].id : null;
@@ -846,7 +873,8 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       $("folderName").textContent = cached.name || "Google Drive";
       useTracks(fromCache(cached));
       render(); queueMeta();
-      if (Date.now() - (cached.at || 0) > LIB_AGE) refreshLink(f, false);
+      libAt = cached.at || 0;
+      if (Date.now() - libAt > LIB_AGE || !cached.sc) refreshLink(f, false);
       return true;
     }
     $("folderGo").disabled = true;
@@ -1452,6 +1480,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   const renewQ = []; let renewBusy = false;
   async function coverFailed(ref){
     if (!ref || BRIDGE || ref.fixing) return;
+    if (!coverRelist && folder && Date.now() - libAt > 20 * 60 * 1000){ coverRelist = true; refreshLink(folder, false); }
     ref.fixing = true;
     renewQ.push(ref);
     if (renewBusy) return;
@@ -2120,12 +2149,15 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   function paintTile(b){
     const a = artistMap.get(b.dataset.k) || b._a; b._a = a;
     const cv = b.firstChild, ini = cv.firstChild;
-    let pick = -1;
-    for (const i of a.songs){ const u = tracks[i] && coverOf(tracks[i], 300); if (u && !badArt.has(u)){ pick = i; break; } }
+    let pick = -1, px = 300;
+    for (const sz of [300, 144, 600]){
+      for (const i of a.songs){ const u = tracks[i] && coverOf(tracks[i], sz); if (u && !badArt.has(u)){ pick = i; px = sz; break; } }
+      if (pick >= 0) break;
+    }
     if (pick >= 0){
       const t = tracks[pick], img0 = cv.querySelector("img.art-img");
-      if (img0 && img0.getAttribute("src") !== coverOf(t, 300)) img0.classList.add("bad"); // keep the letter until the new one shows
-      setArt(cv, t, ini, 300);
+      if (img0 && img0.getAttribute("src") !== coverOf(t, px)) img0.classList.add("bad"); // keep the letter until the new one shows
+      setArt(cv, t, ini, px);
       const img = cv.querySelector("img.art-img");
       b._ref = t.folderCover || null; b._noArt = false;
       if (img) img._onFail = () => { b._noArt = true; requestAnimationFrame(() => paintTile(b)); };
@@ -2134,6 +2166,8 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
       cv.classList.remove("odd");
       ini.hidden = false;
       b._ref = null; b._noArt = true;
+      const u = a.songs.find(i => tracks[i] && !tracks[i].meta); // its own picture (or one found online) comes with the song info
+      if (u !== undefined) wantMeta(u, true);
     }
     paintArt(cv, a.name); ini.textContent = initialOf(a.name);
   }
@@ -2148,10 +2182,13 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   }
   $("aq").addEventListener("input", artistFilter);
   $("artistGrid").addEventListener("click", e => { const b = e.target.closest(".atile"); if (b) openArtist(b.dataset.k); });
+  let artistPageWas = "";
+  const artistPageSig = a => a.songs.map(i => { const t = tracks[i]; return t ? i + (t.meta ? ":" + nameOf(t) + "\u0001" + subOf(t) + "\u0001" + qualityOf(t) : "") : ""; }).join("\u0002");
   function artistPage(){
     if (artistsDirty) buildArtists();
     const a = artistMap.get(artistOpen);
     if (!a){ artistOpen = null; $("artistSongs").replaceChildren(); return; }
+    artistPageWas = artistPageSig(a);
     $("artistName").textContent = a.name;
     $("artistCount").textContent = a.songs.length + " bài";
     const ul = document.createElement("ul"); ul.className = "tracks";
@@ -2194,8 +2231,15 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
   function artistsChanged(){
     artistsDirty = true;
     if (tab !== "artist") return;
-    clearTimeout(artistTimer);
-    artistTimer = setTimeout(() => { if (tab !== "artist") return; if (artistOpen) artistPage(); else artistGrid(); }, 1500);
+    if (artistTimer) return;
+    artistTimer = setTimeout(() => {
+      artistTimer = null;
+      if (tab !== "artist") return;
+      if (!artistOpen){ artistGrid(); return; }
+      if (artistsDirty) buildArtists();
+      const a = artistMap.get(artistOpen);
+      if (!a || artistPageSig(a) !== artistPageWas) artistPage();
+    }, 1500);
   }
   // Read the folder on Drive again, for music added since
   $("refreshLib").addEventListener("click", async () => {
