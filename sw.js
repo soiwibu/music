@@ -7,12 +7,14 @@
    some files carry a broken picture that makes Chrome refuse the whole song.
    When the app asks people to sign in with Google, songs are downloaded with that sign-in (the page hands over the pass;
    after the worker restarts it asks the page again). Without a pass it uses the API key, as before.
-   Opus songs on iPhone (?w=1): the worker downloads the whole song (a few MB), puts the same Opus sound into a WebM box
-   and keeps the last 3 in memory (nothing is stored on the phone). iPhone shows the wrong length for Ogg Opus and seeks wrong. */
+   Opus songs on iPhone (?w=caf or ?w=1 for WebM): the worker downloads the whole song (a few MB), puts the same Opus sound
+   into Apple's CAF box (or WebM) and keeps the last 3 songs in memory (nothing is stored on the phone).
+   iPhone shows the wrong length for Ogg Opus and seeks wrong, and its Ogg/WebM player can't be reached by the EQ. */
 const API = "https://www.googleapis.com/drive/v3/files/";
 const maps = new Map(); // FLAC file id -> { pics: offsets of picture block headers, end: where the music starts }
 const PIECE = 16 * 1024 * 1024;
-const webms = new Map(); // Opus song id -> Promise of its WebM bytes (last 3 kept)
+const oggs = new Map(); // Opus song id -> Promise of the whole Ogg file (last 3 kept)
+const boxed = new Map(); // "caf:" / "webm:" + id -> the converted bytes (last 3 kept)
 
 // The Google sign-in pass, from the page
 let tok = "", tokExp = 0, askedAt = 0;
@@ -70,7 +72,8 @@ async function stream(id, p, req){
   const key = p.get("k") || "", size = Number(p.get("n")) || 0, type = p.get("t") || "audio/mpeg", rk = p.get("rk") || "";
   const tk = p.get("au") === "1" ? await bearer() : "";
   const range = req.headers.get("range");
-  if (p.get("w") === "1") return webmStream(id, key, rk, tk, range);
+  const w = p.get("w");
+  if (w === "1" || w === "caf") return boxStream(id, key, rk, tk, range, w === "caf" ? "caf" : "webm");
   const m = range && /^bytes=(\d*)-(\d*)$/.exec(range.trim());
   let start = 0, end = size - 1, partial = false;
   if (m && size){
@@ -119,28 +122,33 @@ async function stream(id, p, req){
   return new Response(body, { status: up.status, headers: h });
 }
 
-// Opus as WebM: made once from the whole song, then any part of it can be handed out
-function webmFor(id, key, rk, tk){
-  let pr = webms.get(id);
-  if (pr){ webms.delete(id); webms.set(id, pr); return pr; } // most recent last
-  pr = (async () => {
+// Opus as CAF or WebM: made once from the whole song, then any part of it can be handed out
+const lru = (m, k, v) => { m.delete(k); m.set(k, v); while (m.size > 3) m.delete(m.keys().next().value); return v; };
+function oggFor(id, key, rk, tk){
+  const had = oggs.get(id);
+  if (had) return lru(oggs, id, had);
+  const pr = (async () => {
     const r = await drive(id, key, rk ? { "X-Goog-Drive-Resource-Keys": rk } : {}, tk);
     if (!r.ok) throw { status: r.status, text: await r.text().catch(() => "") };
-    return oggToWebm(new Uint8Array(await r.arrayBuffer()));
+    return new Uint8Array(await r.arrayBuffer());
   })();
-  webms.set(id, pr);
-  pr.catch(() => { if (webms.get(id) === pr) webms.delete(id); });
-  while (webms.size > 3) webms.delete(webms.keys().next().value);
-  return pr;
+  pr.catch(() => { if (oggs.get(id) === pr) oggs.delete(id); });
+  return lru(oggs, id, pr);
 }
-async function webmStream(id, key, rk, tk, range){
+async function boxFor(id, key, rk, tk, kind){
+  const k = kind + ":" + id, had = boxed.get(k);
+  if (had) return lru(boxed, k, had);
+  const d = await oggFor(id, key, rk, tk);
+  return lru(boxed, k, kind === "caf" ? oggToCaf(d) : oggToWebm(d));
+}
+async function boxStream(id, key, rk, tk, range, kind){
   let w;
-  try { w = await webmFor(id, key, rk, tk); }
+  try { w = await boxFor(id, key, rk, tk, kind); }
   catch (e){
     if (e && e.status) return new Response(e.text || "", { status: e.status, headers: { "Content-Type": "application/json" } });
     return new Response(String((e && e.message) || "convert"), { status: e instanceof TypeError ? 503 : 415, headers: { "Content-Type": "text/plain" } });
   }
-  const size = w.length, h = new Headers({ "Content-Type": "audio/webm", "Accept-Ranges": "bytes", "Cache-Control": "no-store" });
+  const size = w.length, h = new Headers({ "Content-Type": kind === "caf" ? "audio/x-caf" : "audio/webm", "Accept-Ranges": "bytes", "Cache-Control": "no-store" });
   const m = range && /^bytes=(\d*)-(\d*)$/.exec(range.trim());
   if (!m){ h.set("Content-Length", String(size)); return new Response(w, { status: 200, headers: h }); }
   let start, end = size - 1;
@@ -156,7 +164,7 @@ async function webmStream(id, key, rk, tk, range){
 /* Ogg Opus -> WebM, same sound (the Opus packets are copied as they are, only the box around them changes).
    iPhone guesses the length of an Ogg Opus song from its size, so the time shown is wrong and seeking lands
    in the wrong place (past the end it jumps to the next song). In WebM the length and the times are written down. */
-function oggToWebm(d){
+function readOgg(d){
   const pk = [];
   let p = 0, part = [], partLen = 0, serial = null, lastGp = -1;
   const join = (a, n) => { if (a.length === 1) return a[0]; const o = new Uint8Array(n); let k = 0; for (const x of a){ o.set(x, k); k += x.length; } return o; };
@@ -187,7 +195,10 @@ function oggToWebm(d){
     const c = b[0] >> 3, k = b[0] & 3, n = k === 0 ? 1 : k === 3 ? (b.length > 1 ? b[1] & 63 : 0) : 2;
     return n * (c < 12 ? [480, 960, 1920, 2880][c & 3] : c < 16 ? [480, 960][c & 1] : [120, 240, 480, 960][c & 3]);
   };
-
+  return { head, ch, pre, pk, lastGp, frames };
+}
+function oggToWebm(d){
+  const { head, ch, pre, pk, lastGp, frames } = readOgg(d);
   // EBML pieces
   const idB = n => n > 0xFFFFFF ? [n >>> 24, n >> 16 & 255, n >> 8 & 255, n & 255] : n > 0xFFFF ? [n >> 16, n >> 8 & 255, n & 255] : n > 0xFF ? [n >> 8, n & 255] : [n];
   const sizeB = (n, w) => {
@@ -239,6 +250,38 @@ function oggToWebm(d){
   const out = [ebml, Uint8Array.from(idB(0x18538067).concat(sizeB(segBody, 8))), seekHead(infoAt, tracksAt, cuesAt), info, tracks, cues(pos)];
   clusters.forEach((c, i) => { out.push(clHead[i]); for (const y of c.parts) out.push(y); });
   return cat(out);
+}
+/* Ogg Opus -> CAF (Apple's own box). iPhone plays CAF with its main player, the one the EQ can listen to;
+   WebM and Ogg go through another player that the EQ cannot reach. The packet table gives the exact length and seeking. */
+function oggToCaf(d){
+  const { head, ch, pre, pk, lastGp, frames } = readOgg(d);
+  if (ch < 1 || ch > 2 || head[18] !== 0) throw new Error("channels");
+  const list = [], fr = [];
+  let total = 0, bytes = 0, same = true;
+  for (let i = 2; i < pk.length; i++){ const b = pk[i]; if (!b.length) continue; const n = frames(b); if (!n) continue; list.push(b); fr.push(n); total += n; bytes += b.length; if (n !== fr[0]) same = false; }
+  if (!list.length || total <= pre) throw new Error("no audio");
+  const valid = lastGp > pre ? Math.min(lastGp - pre, total - pre) : total - pre, remainder = total - pre - valid;
+  const vlq = (v, o) => { const t = [v & 127]; v = Math.floor(v / 128); while (v > 0){ t.unshift((v & 127) | 128); v = Math.floor(v / 128); } for (const x of t) o.push(x); };
+  const table = [];
+  for (let i = 0; i < list.length; i++){ vlq(list[i].length, table); if (!same) vlq(fr[i], table); }
+  const chunk = (type, len) => { const b = new Uint8Array(12), v = new DataView(b.buffer); for (let i = 0; i < 4; i++) b[i] = type.charCodeAt(i); v.setUint32(4, Math.floor(len / 4294967296)); v.setUint32(8, len >>> 0); return b; };
+  const desc = new Uint8Array(32), dv = new DataView(desc.buffer);
+  dv.setFloat64(0, 48000); dv.setUint32(8, 0x6F707573); dv.setUint32(12, 0); dv.setUint32(16, 0); dv.setUint32(20, same ? fr[0] : 0); dv.setUint32(24, ch); dv.setUint32(28, 0);
+  const chan = new Uint8Array(12); new DataView(chan.buffer).setUint32(0, ch === 2 ? (101 << 16) | 2 : (100 << 16) | 1);
+  const pakt = new Uint8Array(24 + table.length), pv = new DataView(pakt.buffer);
+  pv.setUint32(0, Math.floor(list.length / 4294967296)); pv.setUint32(4, list.length >>> 0);
+  pv.setUint32(8, Math.floor(valid / 4294967296)); pv.setUint32(12, valid >>> 0);
+  pv.setInt32(16, pre); pv.setInt32(20, remainder);
+  pakt.set(table, 24);
+  const out = new Uint8Array(8 + 12 + 32 + 12 + 12 + 12 + pakt.length + 12 + 4 + bytes);
+  let k = 0; const put = x => { out.set(x, k); k += x.length; };
+  put(Uint8Array.from([0x63, 0x61, 0x66, 0x66, 0, 1, 0, 0])); // "caff", version 1
+  put(chunk("desc", 32)); put(desc);
+  put(chunk("chan", 12)); put(chan);
+  put(chunk("pakt", pakt.length)); put(pakt);
+  put(chunk("data", 4 + bytes)); put(new Uint8Array(4)); // edit count 0
+  for (const b of list) put(b);
+  return out;
 }
 // ===== OGG2WEBM END =====
 

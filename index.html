@@ -277,6 +277,7 @@ body.sheet-open{overflow:hidden}
 #eqCurve{width:100%;height:160px;display:block;border-radius:12px;background:var(--card)}
 .eq-warn{margin:0;font-size:13px;line-height:1.35;color:#b86e00;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .eq-warn:empty{display:none}
+.eq-deaf{margin:0;font-size:13px;line-height:1.4;color:#b86e00}
 .eq-warn button{color:var(--tint);font-weight:600;font-size:13px;text-decoration:underline}
 .ctl{display:grid;grid-template-columns:62px 1fr 72px;align-items:center;gap:10px;font-size:14px;color:var(--label2)}
 .ctl output{font-variant-numeric:tabular-nums;color:var(--label);text-align:right;font-size:14px}
@@ -554,6 +555,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
           <button class="mini-btn" id="peqAuto" type="button">Tự chỉnh</button>
         </div>
         <p class="eq-warn" id="peqWarn"></p>
+        <p class="eq-deaf" id="peqDeaf" hidden>EQ chưa xử lý được bài đang phát: máy đang phát bài này theo cách EQ không với tới, nên kéo band sẽ không nghe khác.</p>
         <div class="seg" role="tablist" aria-label="Cách sửa">
           <button type="button" role="tab" id="peqModeTable" aria-selected="true">Bảng</button>
           <button type="button" role="tab" id="peqModeText" aria-selected="false">Chữ</button>
@@ -702,6 +704,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       <label class="eq-name">Tên profile <input id="eqName" type="text" maxlength="40" autocomplete="off"></label>
       <canvas id="eqCurve" aria-label="Đường cong EQ"></canvas>
       <p class="eq-warn" id="eqWarn"></p>
+      <p class="eq-deaf" id="eqDeaf" hidden>EQ chưa xử lý được bài đang phát: máy đang phát bài này theo cách EQ không với tới, nên kéo band sẽ không nghe khác.</p>
       <div class="ctl"><span>Preamp</span><input type="range" id="eqPre" min="-24" max="6" step="0.5" aria-label="Preamp"><output id="eqPreVal"></output></div>
       <div id="eqBands" class="eq-bands"></div>
       <button class="pop-btn" id="eqAdd" type="button">+ Thêm dải lọc</button>
@@ -910,7 +913,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); el.style.background = `linear-gradient(140deg, ${p.a}, ${p.b})`; return p; }
 
-  const APP_VERSION = "27/11 #20";
+  const APP_VERSION = "27/11 #21";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   function logp(msg){ const d = new Date(), z = n => String(n).padStart(2, "0"); plog.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift(); }
@@ -2076,10 +2079,10 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     return API + "/" + t.id + "?" + new URLSearchParams({ alt: "media", key: KEY, supportsAllDrives: "true" }).toString();
   }
   // Same song through sw.js, which relabels it (e.g. audio/flac) so Safari and iPhone accept it.
-  // webm: Opus handed over as WebM (sw.js converts it), see wantsWebm
-  function streamUrl(t, webm){
-    const qs = new URLSearchParams({ k: KEY, n: String(t.size || 0), t: webm ? "audio/webm" : mimeFor(t) });
-    if (webm) qs.set("w", "1");
+  // box "caf" / "webm": Opus handed over in another box (sw.js converts it), see wantsWebm
+  function streamUrl(t, box){
+    const qs = new URLSearchParams({ k: KEY, n: String(t.size || 0), t: box === "caf" ? "audio/x-caf" : box === "webm" ? "audio/webm" : mimeFor(t) });
+    if (box) qs.set("w", box === "caf" ? "caf" : "1");
     const rk = rkPairs(t.id); if (rk) qs.set("rk", rk);
     if (NEED_SIGNIN) qs.set("au", "1"); // sw.js: download with the sign-in pass
     if (t.ext === "flac"){ qs.set("f", "1"); const at = t.meta && t.meta.fmt && t.meta.fmt.audioAt; if (at) qs.set("a", String(at)); }
@@ -2104,17 +2107,19 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   const badDirect = new Set(store.get("badDirect", [])); // file types this browser can't play straight from Drive
   let swBroken = false;
   // iPhone and Safari guess the length of an Ogg Opus song from its size: the time shown is wrong and seeking lands
-  // in the wrong place (past the end, so the next song starts). The same Opus sound in a WebM box has none of that.
+  // in the wrong place (past the end, so the next song starts). They also play Ogg and WebM with a player the EQ
+  // can't reach. The same Opus sound in Apple's CAF box has none of that; WebM is the second choice (right time, no EQ).
   const oggBug = (() => {
     try { if (localStorage.getItem("forceWebm") === "1") return true; } catch(e){}
     const u = navigator.userAgent;
     return /iP(hone|ad|od)/.test(u) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) || (/Safari\//.test(u) && !/Chrome\/|Chromium|Edg\/|OPR\/|Firefox\//.test(u));
   })();
+  let noCaf = !!store.get("noCaf", false); // this browser refused Opus in CAF once
   const wantsWebm = t => oggBug && !!t && !t.demo && (t.ext === "opus" || (/^(ogg|oga)$/.test(t.ext) && !!(t.meta && t.meta.fmt && t.meta.fmt.codec === "opus")));
   function planFor(t){
     if (t.demo || BRIDGE) return ["plain"];
     const p = [];
-    if (swOn() && !swBroken && wantsWebm(t)) p.push("webm");
+    if (swOn() && !swBroken && wantsWebm(t)){ if (!noCaf) p.push("caf"); p.push("webm"); }
     if (swOn() && !swBroken) p.push("proxy");
     if (!badDirect.has(t.ext)) p.push("direct");
     p.push("memory");
@@ -2210,18 +2215,18 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       setPlaying(false); setState(failText(a.t, why), true); return;
     }
     a.via = via;
-    logp("Thử phát " + ({ webm: "qua trợ lý, đổi sang WebM", proxy: "qua trợ lý", direct: "thẳng từ Drive", memory: "sau khi tải hết bài", plain: "thường" })[via] + ": " + (a.t.title || ""));
+    logp("Thử phát " + ({ caf: "qua trợ lý, đổi sang CAF", webm: "qua trợ lý, đổi sang WebM", proxy: "qua trợ lý", direct: "thẳng từ Drive", memory: "sau khi tải hết bài", plain: "thường" })[via] + ": " + (a.t.title || ""));
     let url;
     if (via === "memory"){
       try { url = await memUrl(a.t, a.my); }
       catch(e){ if (!e || !e.aborted){ logp("Tải hết bài: lỗi " + ((e && (e.message || e.status)) || e)); nextStep(a); } return; }
       if (a !== attempt || a.my !== playToken) return;
-    } else url = via === "webm" ? streamUrl(a.t, true) : via === "proxy" ? streamUrl(a.t) : via === "direct" ? mediaUrl(a.t) : playUrl(a.t);
+    } else url = via === "caf" || via === "webm" ? streamUrl(a.t, via) : via === "proxy" ? streamUrl(a.t) : via === "direct" ? mediaUrl(a.t) : playUrl(a.t);
     a.url = new URL(url, location.href).href;
     // a stream that never starts counts as a failure too
     if (via === "proxy" || via === "direct") a.timer = setTimeout(() => { if (audio.readyState < 1){ logp("Chờ 20 giây chưa thấy nhạc, đổi cách"); nextStep(a); } }, 20000);
     // WebM: the whole song (a few MB) comes down first
-    if (via === "webm") a.timer = setTimeout(() => { if (audio.readyState < 1){ logp("Chờ 35 giây chưa thấy nhạc, đổi cách"); nextStep(a); } }, 35000);
+    if (via === "caf" || via === "webm") a.timer = setTimeout(() => { if (audio.readyState < 1){ logp("Chờ 35 giây chưa thấy nhạc, đổi cách"); nextStep(a); } }, 35000);
     audio.src = url;
     if (seekOnPlay && seekOnPlay.id === a.t.id){
       const want = seekOnPlay;
@@ -2278,6 +2283,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     if (!$("lyrSheet").hidden) lyrShow();
     if (!t.meta) queueMeta(i); else upgradeFmt(t);
     attempt = { t, i, my, plan: planFor(t), step: 0 };
+    eqHearNew();
     logp("Bấm phát. Trợ lý: " + (swOn() ? "đang chạy" : "không có") + ". Cách sẽ thử: " + attempt.plan.join(" > "));
     runStep(attempt);
   }
@@ -2342,6 +2348,11 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     const a = attempt;
     if (a && a.my === playToken){
       clearTimeout(a.timer);
+      // the player refused CAF but took WebM: if the CAF itself was fine (not a one-off odd file), skip CAF from now on
+      if (a.via === "webm" && a.cafBad && !noCaf){
+        const t = a.t;
+        fetch(streamUrl(t, "caf"), { headers: { Range: "bytes=0-0" } }).then(r => { if (r.status === 206 && !noCaf){ noCaf = true; store.set("noCaf", true); logp("Máy này không phát được CAF, từ giờ Opus phát dạng WebM"); } if (r.body && r.body.cancel) r.body.cancel(); }).catch(() => {});
+      }
       if (a.via === "memory"){
         if (a.plan.includes("proxy")) swBroken = true;
         if (a.directFailed && !badDirect.has(a.t.ext)){ badDirect.add(a.t.ext); store.set("badDirect", Array.from(badDirect)); }
@@ -2357,7 +2368,7 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
   audio.addEventListener("error", () => {
     if (cur < 0 || isSilent()) return;
     const a = attempt, src = audio.currentSrc || audio.src;
-    if (a && a.my === playToken && a.url && src === a.url){ const er = audio.error; logp("Trình phát báo lỗi: mã " + (er ? er.code : "?") + (er && er.message ? " " + er.message : "")); setPlaying(false); nextStep(a); return; }
+    if (a && a.my === playToken && a.url && src === a.url){ const er = audio.error; if (a.via === "caf" && er && (er.code === 3 || er.code === 4)) a.cafBad = true; logp("Trình phát báo lỗi: mã " + (er ? er.code : "?") + (er && er.message ? " " + er.message : "")); setPlaying(false); nextStep(a); return; }
     if (!a){ setPlaying(false); setState("Không phát được bài này.", true); }
   });
   audio.addEventListener("loadedmetadata", () => { $("tDur").textContent = fmt(audio.duration); if (!isSilent() && tracks[cur]) showFmt(tracks[cur]); });
@@ -2369,10 +2380,11 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     const n = peekNext(), t = n >= 0 ? tracks[n] : null;
     if (!t || t.id === warmed || n === cur || !wantsWebm(t) || !swOn() || swBroken) return;
     warmed = t.id;
-    fetch(streamUrl(t, true), { headers: { Range: "bytes=0-0" } }).then(r => r.body && r.body.cancel && r.body.cancel()).catch(() => {});
+    fetch(streamUrl(t, noCaf ? "webm" : "caf"), { headers: { Range: "bytes=0-0" } }).then(r => r.body && r.body.cancel && r.body.cancel()).catch(() => {});
   }
   audio.addEventListener("timeupdate", () => {
     if (!isSilent() && cur >= 0 && isFinite(audio.duration) && audio.duration - audio.currentTime < 40) warmNext();
+    if (eq.on) eqListen();
     $("tCur").textContent = fmt(audio.currentTime);
     const f = isFinite(audio.duration) && audio.duration > 0 ? audio.currentTime / audio.duration : 0;
     if (!seeking){ seek.value = Math.round(f * 1000); setRange(seek, f); }
@@ -2783,9 +2795,10 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       const src0 = audio.currentSrc || "", wasRemote = /^https?:/.test(src0) && new URL(src0).origin !== location.origin;
       audio.crossOrigin = "anonymous"; // songs straight from Drive must allow being processed
       const ctx = new AC({ latencyHint: "playback" });
-      const src = ctx.createMediaElementSource(audio), pre = ctx.createGain();
+      const src = ctx.createMediaElementSource(audio), pre = ctx.createGain(), ear = ctx.createAnalyser();
       src.connect(pre);
-      Object.assign(eqAudio, { ctx, src, pre });
+      ear.fftSize = 512; src.connect(ear); // only listens: tells whether the song's sound really reaches the EQ
+      Object.assign(eqAudio, { ctx, src, pre, ear, buf: new Float32Array(512), quiet: 0, heard: false, checkAt: 0 });
       const wake = () => { if (ctx.state !== "running") ctx.resume().catch(() => {}); };
       audio.addEventListener("play", wake);
       document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
@@ -2796,12 +2809,24 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
       return true;
     } catch(e){ logp("EQ: không bật được (" + e.message + ")"); return false; }
   }
+  // Some players on iPhone play past the EQ (it then hears silence and the bands change nothing). Notice it and say so.
+  function eqDeafShow(on){ $("peqDeaf").hidden = !on; $("eqDeaf").hidden = !on; }
+  function eqListen(){
+    const g = eqAudio;
+    if (!g.ear || !eq.on || audio.paused || isSilent() || audio.currentTime < 3) return;
+    const now = Date.now(); if (now - g.checkAt < 2000) return; g.checkAt = now;
+    g.ear.getFloatTimeDomainData(g.buf);
+    let peak = 0; for (let i = 0; i < g.buf.length; i++){ const v = Math.abs(g.buf[i]); if (v > peak) peak = v; }
+    if (peak > 0){ if (g.quiet >= 3) eqDeafShow(false); g.quiet = 0; g.heard = true; return; }
+    if (++g.quiet === 3){ const a = attempt, t = tracks[cur]; logp("EQ: không nhận được tiếng (" + (t ? t.ext : "?") + ", " + (a && a.via) + ", " + g.ctx.state + ")"); eqDeafShow(true); }
+  }
+  function eqHearNew(){ const g = eqAudio; if (!g.ear) return; if (g.quiet >= 3) eqDeafShow(false); g.quiet = 0; g.heard = false; g.checkAt = Date.now() + 1000; }
   function eqWire(){
     const g = eqAudio; if (!g.ctx) return;
     try { g.pre.disconnect(); } catch(e){}
     g.map.forEach(n => { if (n) try { n.disconnect(); } catch(e){} });
     g.map = [];
-    if (!eq.on){ g.pre.gain.value = 1; g.pre.connect(g.ctx.destination); return; }
+    if (!eq.on){ g.pre.gain.value = 1; g.pre.connect(g.ctx.destination); eqDeafShow(false); g.quiet = 0; return; }
     const P = eqProf();
     g.pre.gain.value = Math.pow(10, (P.preamp || 0) / 20);
     let last = g.pre;
@@ -3642,7 +3667,8 @@ notch 3k q5        # khoét hẳn 3 kHz</pre>
     await step("Đọc thông tin bài", async () => { const j = await api("/" + t.id, { fields: "id,mimeType" }, t.id); return "được (" + j.mimeType + ")"; });
     await step("Tải thẳng từ Drive", async () => { const r = await dfetch(mediaUrl(t), { headers: Object.assign({ Range: "bytes=0-1" }, rkHeaders(t.id)) }); return r.status + " " + (r.headers.get("content-type") || ""); });
     if (swOn()) await step("Tải qua trợ lý", async () => { const r = await fetch(streamUrl(t), { headers: { Range: "bytes=0-1" } }); return r.status + " " + (r.headers.get("content-type") || "") + " " + (r.headers.get("content-range") || ""); });
-    await step("Trình duyệt đọc", async () => { const x = document.createElement("audio"); return "FLAC " + (x.canPlayType("audio/flac") || "không") + ", Opus " + (x.canPlayType('audio/ogg; codecs="opus"') || "không") + ", WebM Opus " + (x.canPlayType('audio/webm; codecs="opus"') || "không") + (oggBug ? " (Opus sẽ phát dạng WebM)" : ""); });
+    await step("EQ", async () => { const g = eqAudio; if (!eq.on) return "đang tắt"; if (!g.ctx) return "bật nhưng chưa chạy (bấm phát một bài)"; return g.ctx.state + ", " + (g.quiet >= 3 ? "KHÔNG nhận được tiếng bài này" : g.heard ? "nhận được tiếng" : "chưa đo") + " (" + ((attempt && attempt.via) || "?") + ")"; });
+    await step("Trình duyệt đọc", async () => { const x = document.createElement("audio"); return "FLAC " + (x.canPlayType("audio/flac") || "không") + ", Opus " + (x.canPlayType('audio/ogg; codecs="opus"') || "không") + ", WebM Opus " + (x.canPlayType('audio/webm; codecs="opus"') || "không") + ", CAF " + (x.canPlayType("audio/x-caf") || "không") + (oggBug ? " (Opus sẽ phát dạng " + (noCaf ? "WebM" : "CAF") + ")" : ""); });
     $("diagRun").disabled = false;
   }
   $("npDiag").addEventListener("click", () => { $("diagText").textContent = diagText(); $("diag").hidden = false; });
