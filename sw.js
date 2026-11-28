@@ -52,7 +52,7 @@ async function drive(id, key, headers, tk){
 
 // Android "Nghe offline": songs (and album pictures) the page downloaded into the app's own storage.
 // Kept in the cache "mhd-off" at ./off/<file id> and ./offcover/<picture id>-s|-l. Only Android pages ever make it.
-const OFF = "mhd-off";
+const OFF = "mhd-off"; // NEVER delete or rename this cache in an update: it holds the songs the person downloaded
 const offBase = () => self.registration.scope;
 let offKnown = null; // Promise<boolean>: is there an offline cache at all (false on iPhone, so nothing is looked up)
 const offThere = () => offKnown || (offKnown = caches.has(OFF).catch(() => false));

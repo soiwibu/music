@@ -1119,7 +1119,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "28/11 #35";
+  const APP_VERSION = "28/11 #36";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -3751,7 +3751,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   const offCfgSave = () => { store.set("offCfg", offCfg); };
   function offTellWorker(on){ try { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (c) c.postMessage({ type: "off", on }); } catch(e){} }
-  function offPersist(){ try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(ok => logp("Offline: giữ chỗ lâu dài " + (ok ? "được" : "chưa được"))).catch(() => {}); } catch(e){} }
+  let offKept = null; // true: Chrome promised not to clear the app's storage when the phone runs low
+  function offPersist(){
+    try {
+      if (!navigator.storage || !navigator.storage.persist) return;
+      const ask = () => navigator.storage.persist().then(ok => { offKept = ok; logp("Offline: giữ chỗ lâu dài " + (ok ? "được" : "chưa được")); offPaintSoon(); });
+      (navigator.storage.persisted ? navigator.storage.persisted().then(ok => { if (ok){ offKept = true; offPaintSoon(); } else return ask(); }) : ask()).catch(() => {});
+    } catch(e){}
+  }
   async function offBlob(id){ const c = await caches.open(OFF); const r = await c.match(offKey(id)); return r ? r.blob() : null; }
   async function offUrl(t){
     if (memUrls.has(t.id)) return memUrls.get(t.id);
@@ -3961,6 +3968,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (offNow){ const p = offNow.total ? Math.floor(offNow.got / offNow.total * 100) : 0; info += " Đang tải: " + offShowName(offNow.t) + " (" + p + "%)."; }
     else if (left) info += " " + (stop || "Sắp tải bài kế…");
     else if (total && (offCfg.all.length || Object.keys(offCfg.picks).length)) info += " Đã tải xong.";
+    if (total && offKept === true) info += " Cập nhật app không làm mất bài đã tải.";
     $("offInfo").textContent = info;
     const prog = lib && list.length && offCfg.all.includes(lib);
     $("offProg").hidden = !prog; if (prog) $("offBar").style.setProperty("--p", String(list.length ? have / list.length : 0));
@@ -4075,6 +4083,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         if (changed){ offSave(); render(); }
         offTellWorker(true);
         logp("Offline: " + offIds.size + " bài trên máy");
+        if (offIds.size) offPersist(); // ask again each opening: Chrome then never clears the songs by itself
       } catch(e){ logp("Offline: đọc kho lỗi (" + e.message + ")"); }
       offKick(5000);
     })();
