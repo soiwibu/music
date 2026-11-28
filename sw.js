@@ -21,6 +21,7 @@ let tok = "", tokExp = 0, askedAt = 0;
 self.addEventListener("message", e => {
   const d = e.data || {};
   if (d.type === "token"){ tok = d.tok || ""; tokExp = Number(d.exp) || 0; }
+  if (d.type === "caps" && e.ports && e.ports[0]) e.ports[0].postMessage({ cover: 1, warm: 1 }); // what this worker can do
 });
 async function bearer(){
   if (tok && tokExp > Date.now() + 30000) return tok;
@@ -61,22 +62,104 @@ async function offFile(path){
   try { const c = await caches.open(OFF); return (await c.match(offBase() + path)) || null; } catch (e){ return null; }
 }
 
-self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("install", e => {
+  self.skipWaiting();
+  // keep a copy of the app right away, so the next opening is already instant
+  e.waitUntil(caches.open(SHELL).then(c => c.match(shellKey()).then(hit => hit || fetch(shellKey(), { cache: "no-cache", credentials: "same-origin" })
+    .then(r => { if (r.ok && !r.redirected) return c.put(shellKey(), r); }))).catch(() => {}));
+});
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
+
+/* ---------- The app itself, kept on this device (a few hundred KB) ---------- */
+const SHELL = "shell-v1";
+const shellKey = () => self.registration.scope; // ".../music/"
+function isShell(u){
+  const s = new URL(self.registration.scope);
+  return u.origin === s.origin && (u.pathname === s.pathname || u.pathname === s.pathname + "index.html");
+}
+async function shellOpen(e){
+  let c = null, hit = null;
+  try { c = await caches.open(SHELL); hit = await c.match(shellKey()); } catch (err){}
+  let saving = null;
+  const was = hit && hit.clone(); // (cloned now: the page reads hit itself)
+  const net = fetch(shellKey(), { cache: "no-cache", credentials: "same-origin" }).then(r => {
+    if (r.ok && !r.redirected && c) saving = keepShell(c, r.clone(), was);
+    return r;
+  });
+  e.waitUntil(net.then(() => saving).catch(() => {}));
+  if (hit) return hit;
+  try { return await net; } catch (err){ return fetch(e.request); }
+}
+async function keepShell(c, r, hit){
+  const fresh = await r.clone().text();
+  const old = hit ? await hit.text().catch(() => "") : "";
+  if (fresh === old) return;
+  await c.put(shellKey(), r);
+  if (hit) tellNew();
+}
+// the page that just opened (and any other open window) hears about the new version; told a few times,
+// since a page that is still starting may not be listening yet (it ignores repeats)
+function tellNew(){
+  const say = async () => { for (const w of await self.clients.matchAll({ type: "window" })) w.postMessage({ type: "shell-new" }); };
+  say(); setTimeout(say, 1500); setTimeout(say, 5000);
+}
+// Google's font: kept too (also lets the app open with no network)
+async function font(req){
+  try {
+    const c = await caches.open(SHELL), hit = await c.match(req.url);
+    if (hit) return hit;
+    const r = await fetch(req.url, { mode: "cors", credentials: "omit" });
+    if (r.ok) c.put(req.url, r.clone()).catch(() => {});
+    return r;
+  } catch (err){ return fetch(req); }
+}
+
+/* ---------- Album pictures (Drive's small copies, a few KB each), kept on this device by file ----------
+   The page asks for ./cover/<picture id>?s=<px>&z=<file size>&u=<Drive's link>. Drive's links change every few hours,
+   the picture does not: kept by id + size + px, it shows at once on the next opening and never needs a new link. */
+const COVERS = "covers-v1";
+let coverPuts = 0;
+async function cover(id, p){
+  const key = self.registration.scope + "cover/" + id + "-" + (p.get("z") || "0") + "-" + (p.get("s") || "0");
+  const u = p.get("u") || "";
+  let c = null;
+  try { c = await caches.open(COVERS); const hit = await c.match(key); if (hit) return hit; } catch (err){}
+  if (!/^https:\/\/[a-z0-9.-]+\.googleusercontent\.com\//.test(u)) return new Response(null, { status: 404 });
+  let r;
+  try { r = await fetch(u, { mode: "cors", credentials: "omit" }); }
+  catch (err){
+    try { return await fetch(u, { mode: "no-cors", credentials: "omit" }); } // shown, just not kept
+    catch (err2){ return new Response(null, { status: 503 }); }
+  }
+  if (r.ok && c && /^image\//.test(r.headers.get("content-type") || "")){
+    const body = await r.blob();
+    const keep = new Response(body, { headers: { "Content-Type": body.type || "image/jpeg", "Cache-Control": "no-store" } });
+    try { await c.put(key, keep.clone()); if (++coverPuts % 50 === 0) trimCovers(c); } catch (err){}
+    return keep;
+  }
+  return r;
+}
+async function trimCovers(c){ // only pictures in use stay: at most 3000 (well under 50 MB)
+  try { const ks = await c.keys(); if (ks.length > 3000) for (const k of ks.slice(0, ks.length - 2500)) await c.delete(k); } catch (err){}
+}
 
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
+  if (e.request.method === "GET" && (u.hostname === "fonts.googleapis.com" || u.hostname === "fonts.gstatic.com")){ e.respondWith(font(e.request)); return; }
   if (u.origin !== self.location.origin || e.request.method !== "GET") return;
-  // Opening the app always checks GitHub for the newest version
-  // (otherwise the phone keeps showing an old copy for up to 10 minutes after an update).
+  // Opening the app: the copy kept on this device shows at once (no waiting on GitHub, also with no network);
+  // the newest version is fetched meanwhile, and when it is new the page is told (it reloads if no music plays).
   if (e.request.mode === "navigate"){
-    e.respondWith(fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" })
+    if (isShell(u)) e.respondWith(shellOpen(e));
+    else e.respondWith(fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" })
       .then(r => (r.ok && !r.redirected) ? r : fetch(e.request))
       .catch(() => fetch(e.request)));
     return;
   }
   const oc = u.pathname.match(/\/offcover\/([A-Za-z0-9_-]{10,}-[sl])$/);
   if (oc){ e.respondWith(offFile("offcover/" + oc[1]).then(r => r || new Response("", { status: 404 }))); return; }
+  const cv = u.pathname.match(/\/cover\/([A-Za-z0-9_-]{10,})$/);
+  if (cv){ e.respondWith(cover(cv[1], u.searchParams)); return; }
   const m = u.pathname.match(/\/stream\/([A-Za-z0-9_-]{10,})$/);
   if (!m) return;
   e.respondWith(stream(m[1], u.searchParams, e.request));
@@ -86,12 +169,14 @@ async function stream(id, p, req){
   const key = p.get("k") || "", size = Number(p.get("n")) || 0, type = p.get("t") || "audio/mpeg", rk = p.get("rk") || "";
   if (!p.get("w")){ // downloaded on this phone: play the copy, no network needed
     const off = await offFile("off/" + id);
+    if (off && req.headers.get("x-mhd-warm") === "1") return new Response(null, { status: 204 }); // already here, nothing to warm
     if (off) try { return await offStream(id, await off.blob(), type, req.headers.get("range"), p.get("f") === "1"); } catch (e){}
   }
   const tk = p.get("au") === "1" ? await bearer() : "";
   const range = req.headers.get("range");
   const w = p.get("w");
   if (w === "1" || w === "caf") return boxStream(id, key, rk, tk, range, w === "caf" ? "caf" : "webm");
+  if (req.headers.get("x-mhd-warm") === "1"){ warmUp(id, key, rk, tk, size); return new Response(null, { status: 204 }); }
   const m = range && /^bytes=(\d*)-(\d*)$/.exec(range.trim());
   let start = 0, end = size - 1, partial = false;
   if (m && size){
@@ -102,6 +187,19 @@ async function stream(id, p, req){
     // Answer at most 16 MB at a time; the player asks again for the rest when it needs it.
     // Short answers keep the phone light and let a stuck download recover.
     if (end - start + 1 > PIECE) end = start + PIECE - 1;
+  }
+  const wp = partial && start === 0 ? warms.get(id) : null;
+  const head = wp ? await wp : null;
+  if (head && head.length){
+    const h = new Headers({ "Content-Type": type, "Accept-Ranges": "bytes", "Cache-Control": "no-store",
+      "Content-Range": "bytes 0-" + end + "/" + size, "Content-Length": String(end + 1) });
+    let body = withHead(head.length > end ? head.subarray(0, end + 1) : head, head.length > end ? null : () => {
+      const more = { Range: "bytes=" + head.length + "-" + end };
+      if (rk) more["X-Goog-Drive-Resource-Keys"] = rk;
+      return drive(id, key, more, tk);
+    });
+    if (p.get("f") === "1") try { body = body.pipeThrough(liveFlac(id)); } catch (e){}
+    return new Response(body, { status: 206, headers: h });
   }
   const headers = {};
   if (partial) headers.Range = "bytes=" + start + "-" + end;
@@ -176,6 +274,40 @@ async function walkBlob(id, blob){
   }
   maps.set(id, map);
   return map;
+}
+/* The next song's first 1.5 MB, fetched about 40 s before the current one ends (the page asks), kept in memory
+   (last 2 only, nothing stored): the next song then starts at once instead of waiting for Drive to answer.
+   The rest of it is asked from Drive the moment the player wants the song, while the start already plays. */
+const WARM = 1536 * 1024;
+const warms = new Map(); // song id -> Promise of its first bytes (or null)
+function warmUp(id, key, rk, tk, size){
+  if (warms.has(id) || !(size > 0)) return;
+  const h = { Range: "bytes=0-" + (Math.min(WARM, size) - 1) };
+  if (rk) h["X-Goog-Drive-Resource-Keys"] = rk;
+  const pr = drive(id, key, h, tk).then(r => r.status === 206 ? r.arrayBuffer().then(b => new Uint8Array(b)) : null).catch(() => null);
+  pr.then(b => { if (!b && warms.get(id) === pr) warms.delete(id); });
+  warms.set(id, pr);
+  while (warms.size > 2) warms.delete(warms.keys().next().value);
+}
+// the kept start, then the rest from Drive (asked for right away, read when the start has been handed over)
+function withHead(head, rest){
+  const up = rest ? rest() : null;
+  let reader = null, sent = false;
+  return new ReadableStream({
+    async pull(ctl){
+      if (!sent){ sent = true; ctl.enqueue(head.slice()); if (!up) ctl.close(); return; } // (a copy: the kept start stays whole)
+      try {
+        if (!reader){
+          const r = await up;
+          if (r.status !== 206 || !r.body) throw new Error("drive " + r.status);
+          reader = r.body.getReader();
+        }
+        const { done, value } = await reader.read();
+        if (done) ctl.close(); else ctl.enqueue(value);
+      } catch (e){ ctl.error(e); }
+    },
+    cancel(){ if (reader) reader.cancel().catch(() => {}); else if (up) up.then(r => r.body && r.body.cancel()).catch(() => {}); }
+  });
 }
 
 // Opus as CAF or WebM: made once from the whole song, then any part of it can be handed out
