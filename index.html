@@ -994,7 +994,17 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
 
   // Android "Nghe offline" (the code is further down, after Local). Other devices: OFF_OK is false and none of it runs.
   const OFF_OK = !BRIDGE && !!KEY && typeof caches !== "undefined" && "serviceWorker" in navigator && window.isSecureContext !== false
-    && (/Android/i.test(navigator.userAgent) || (() => { try { return localStorage.getItem("forceOffline") === "1"; } catch(e){ return false; } })());
+    && (isAndroid() || (() => { try { return localStorage.getItem("forceOffline") === "1"; } catch(e){ return false; } })());
+  // Android phones say "Android"; Android tablets in Chrome ask for computer pages by default and say "X11; Linux x86_64"
+  // like a Linux computer. Those are caught by Linux + a touch screen as the main pointer (not a Chromebook, not iPhone/iPad).
+  function isAndroid(){
+    const u = navigator.userAgent || "";
+    if (/Android/i.test(u)) return true;
+    try { const d = navigator.userAgentData; if (d && /android/i.test(d.platform || "")) return true; } catch(e){}
+    if (!/Linux/.test(u) || /CrOS|iP(hone|ad|od)|Macintosh/.test(u)) return false;
+    let coarse = false; try { coarse = matchMedia("(pointer: coarse)").matches; } catch(e){}
+    return (navigator.maxTouchPoints || 0) > 0 && coarse;
+  }
   const OFF = "mhd-off";
   const offIds = new Map(OFF_OK ? Object.entries(store.get("offIds", {}) || {}) : []); // downloaded song id -> [bytes, library id]
   const offCov = new Set(OFF_OK ? store.get("offCov", []) || [] : []); // album pictures kept with them
@@ -1109,7 +1119,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "28/11 #34";
+  const APP_VERSION = "28/11 #35";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
