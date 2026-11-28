@@ -1151,7 +1151,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "28/11 #38";
+  const APP_VERSION = "28/11 #39";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2848,6 +2848,29 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   document.addEventListener("visibilitychange", () => { if (document.hidden && cur >= 0 && !isSilent()) saveLast(); });
   window.addEventListener("pagehide", () => { if (cur >= 0 && !isSilent()) saveLast(); });
 
+  // Where the user is (tab, an artist's or album's page, how far down, player open), so a refresh or opening the app
+  // again lands on the same spot. Saved at most every 0.7 s while scrolling, and when the app goes away.
+  // Nothing is saved until the start has put the last spot back (the start's own Song tab must not overwrite it).
+  let viewTimer = 0, viewReady = false;
+  try { if ("scrollRestoration" in history) history.scrollRestoration = "manual"; } catch(e){}
+  function saveView(){
+    clearTimeout(viewTimer); viewTimer = 0;
+    if (!viewReady || BRIDGE) return;
+    const v = { tab, y: Math.max(0, Math.round(pageY())), lib: (folder && folder.id) || "" };
+    if (artistOpen) v.artist = artistOpen;
+    if (albumOpen) v.album = albumOpen;
+    // the other tabs' spots too (an artist's or album's page starts at the top each time it opens)
+    const ys = {}; for (const k in pageScroll) if (k !== "pgArtistOne" && k !== "pgAlbumOne" && pageScroll[k] > 0) ys[k] = Math.round(pageScroll[k]);
+    if (!artistOpen && !albumOpen) delete ys[curPage()];
+    v.ys = ys;
+    if ($("now").classList.contains("open") && !deskMQ.matches) v.sheet = 1;
+    store.set("view", v);
+  }
+  const viewSoon = () => { if (viewReady && !viewTimer) viewTimer = setTimeout(saveView, 700); };
+  window.addEventListener("scroll", viewSoon, { passive: true });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) saveView(); });
+  window.addEventListener("pagehide", saveView);
+
   function setPlaying(on){
     $$(".js-play-path").forEach(p => p.setAttribute("d", on ? "M6 4.5h4v15H6zm8 0h4v15h-4z" : "M7 4.5v15l12.5-7.5z"));
     $$(".js-play").forEach(b => b.setAttribute("aria-label", on ? "Tạm dừng" : "Phát"));
@@ -2922,6 +2945,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!on && !deskMQ.matches && document.body.classList.contains("np-full")) npFull(false);
     $("now").classList.toggle("open", on); document.body.classList.toggle("sheet-open", on);
     pageLock(on && !deskMQ.matches);
+    viewSoon();
   }
   $("openNow").addEventListener("click", () => { if (deskMin()){ npMin(false); return; } sheet(true); });
   // laptop/desktop: fold the side player into the small bar at the bottom right, and back
@@ -3069,11 +3093,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   let songView = store.get("songView", "song") === "album" ? "album" : "song";
   let albumOpen = null, albumsDirty = true, albumList = [], albumMap = new Map(), albumTimer = null, albumSig = "", albumPageWas = "", albumPageToken = 0;
   const curPage = () => (tab === "artist" && artistOpen) ? "pgArtistOne" : (tab === "song" && albumOpen) ? "pgAlbumOne" : TAB_PAGE[tab];
+  let shownPage = "pgSong"; // the page on screen (an artist's or album's page is already marked open/closed when this runs)
   function showTab(next, opts){
     opts = opts || {};
-    pageScroll[curPage()] = pageY();
+    pageScroll[shownPage] = pageY();
     tab = next;
-    const id = curPage(), pg = $(id);
+    const id = curPage(), pg = $(id); shownPage = id;
     for (const el of document.querySelectorAll(".pg")) if (el.hidden !== (el.id !== id)) el.hidden = el.id !== id;
     for (const b of $("tabbar").children){ const on = b.dataset.tab === tab; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
     const backOn = id === "pgArtistOne" || id === "pgAlbumOne";
@@ -3094,6 +3119,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (opts.anim){ void getComputedStyle(pg).animationName; pg.classList.add(opts.anim); }
     pageTo(opts.top ? 0 : (pageScroll[id] || 0));
     window.dispatchEvent(new CustomEvent("pagechange", { detail: pg.querySelector("h1") }));
+    viewSoon();
   }
   $("tabbar").addEventListener("click", e => {
     const b = e.target.closest(".tab"); if (!b) return;
@@ -5749,7 +5775,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   // song lists saved for folders no longer used (e.g. an old default) only take room on the phone
   try { for (const k of Object.keys(localStorage)) if (k.startsWith("lib:")){ const id = k.slice(4); if (!LIBS.some(x => x.id === id) && !(start && start.id === id)) localStorage.removeItem(k); } } catch(e){}
   if (!start){ showEmpty("Chưa có nhạc", "Mở tab Link ở dưới cùng, dán link thư mục Google Drive để bắt đầu."); linkPanel(true); return; }
-  if (bootLocal){ const k = kept(); localLoading = !!(k.n || (FSA && k.dirs && k.dirs.length)); openLocal(); localRestore(); return; }
+  if (bootLocal){ const k = kept(); localLoading = !!(k.n || (FSA && k.dirs && k.dirs.length)); openLocal(); localRestore(); restoreView(LOCAL_ID, null); return; }
   openLink(start, false).then(ok => {
     if (!ok){ linkPanel(true); return; }
     landOnLast(start.id, resume);
@@ -5777,10 +5803,39 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       // an Opus song gets made ready in the helper, so Play starts right away
       if (wantsWebm(tracks[li]) && !tracks[li].local && swOn() && !swBroken){ const t = tracks[li]; setTimeout(() => { if (cur >= 0 && tracks[cur] === t && !audio.src){ warmed = t.id; fetch(streamUrl(t, noCaf ? "webm" : "caf"), { headers: { Range: "bytes=0-0" } }).then(r => r.body && r.body.cancel && r.body.cancel()).catch(() => {}); } }, 1500); }
     }
-    if (resume && resume.tab && resume.tab !== "song" && resume.tab !== "link" && resume.tab !== "discover" && TAB_PAGE[resume.tab]){
-      showTab(resume.tab);
-      if (resume.tab === "artist" && resume.artist){ if (artistsDirty) buildArtists(); if (artistMap.has(resume.artist)) openArtist(resume.artist); }
+    restoreView(startId, resume);
+  }
+  // Back on the tab, page and scroll spot the user left (refresh, the app reopened, back from Google's sign-in page)
+  function restoreView(startId, resume){
+    if (viewReady) return;
+    let v = store.get("view", null);
+    if (!v && resume && resume.tab) v = { tab: resume.tab, artist: resume.artist, lib: startId };
+    viewReady = true;
+    if (!v || !TAB_PAGE[v.tab] || v.tab === "discover") return;
+    const same = v.lib === startId;
+    let sub = false;
+    if (same && v.tab === "artist" && v.artist){ if (artistsDirty) buildArtists(); sub = artistMap.has(v.artist); if (sub) artistOpen = v.artist; }
+    if (same && v.tab === "song" && v.album){ if (albumsDirty) buildAlbums(); sub = albumMap.has(v.album); if (sub) albumOpen = v.album; }
+    if (sub){ try { history.pushState(artistOpen ? { artist: artistOpen } : { album: albumOpen }, ""); } catch(e){} } // the phone's back returns to the grid
+    if (v.tab !== tab || sub) showTab(v.tab, { top: true });
+    // after the tab switch (it notes the spot of the page it leaves, the start's own 0)
+    if (same && v.ys && typeof v.ys === "object") for (const k in v.ys) if (/^pg(Discover|Song|Artist|Peq|Link)$/.test(k)) pageScroll[k] = Math.max(0, Number(v.ys[k]) || 0);
+    const want = same ? Math.max(0, Number(v.y) || 0) : 0, page = curPage(), t0 = Date.now();
+    // long lists are still being added in slices: keep going down until the page is tall enough (stop if the user moves it)
+    if (want > 0){
+      let moved = false;
+      const stop = () => { moved = true; };
+      const evs = ["touchstart", "wheel", "pointerdown", "keydown"];
+      evs.forEach(ev => window.addEventListener(ev, stop, { passive: true, capture: true }));
+      const done = () => evs.forEach(ev => window.removeEventListener(ev, stop, { capture: true }));
+      const go = () => {
+        if (moved || curPage() !== page){ done(); return; }
+        pageTo(want);
+        if (Math.abs(pageY() - want) > 2 && Date.now() - t0 < 8000) setTimeout(go, 150); else done();
+      };
+      go();
     }
+    if (v.sheet && cur >= 0 && !deskMQ.matches) sheet(true);
   }
 })();
 </script>
