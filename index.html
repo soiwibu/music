@@ -466,6 +466,34 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
 @keyframes lyrBreath{0%,100%{opacity:1}50%{opacity:.35}}
 @media (hover:hover){.ll:not(.on):hover{color:var(--label2)}}
 @media (prefers-reduced-motion:reduce){.ll{transition:none}.ll.gap.on{animation:none}}
+/* Lyrics card under the player (songs with lyrics only): as wide as the cover and square, lyrics scroll inside it.
+   It hangs below the player's first screen (only its top edge peeks out, in the bottom padding), so the cover and controls
+   keep exactly their size; scroll down to see it. */
+.now{--peek:0px}
+.now.has-lyr{--peek:14px}
+.lc-wrap{position:absolute;z-index:1;left:var(--cx,20px);width:var(--cw,calc(100% - 40px));top:calc(100% - var(--peek) - env(safe-area-inset-bottom,0px));padding-bottom:calc(env(safe-area-inset-bottom,0px) + 28px)}
+.lc-wrap[hidden]{display:none}
+.now.has-lyr .now-bg{bottom:auto;height:calc(100% - var(--peek) - env(safe-area-inset-bottom,0px) + var(--lch,0px))}
+.lc{--label:#fff;--label2:rgba(255,255,255,.72);--lyr-dim:rgba(255,255,255,.42);display:flex;flex-direction:column;aspect-ratio:1;border-radius:14px;overflow:hidden;
+  background:rgba(255,255,255,.12);background:color-mix(in srgb,var(--acc) 30%,var(--np-base));box-shadow:0 18px 44px -18px rgba(0,0,0,.6),inset 0 0 0 .5px rgba(255,255,255,.12);transition:background-color .9s ease}
+.lc-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;height:52px;padding:0 10px 0 18px;font-size:15px;font-weight:700;letter-spacing:.01em;color:#fff}
+.lc-open{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(0,0,0,.22);-webkit-tap-highlight-color:transparent;transition:transform .15s ease}
+.lc-open svg{width:20px;height:20px;fill:currentColor}
+.lc-open:active{transform:scale(.9)}
+.lc-body{position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:4px 18px 0;
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 16px,#000 calc(100% - 36px),transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 16px,#000 calc(100% - 36px),transparent 100%)}
+.lc-body::-webkit-scrollbar{display:none}
+.lc-lines{display:flex;flex-direction:column;gap:14px;padding:8px 0 62%}
+.lc .ll{font-size:22px;line-height:1.28;letter-spacing:-.015em}
+.lc .ll.gap{font-size:17px}
+.lc-plain{margin:0;padding:8px 0 40px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:20px;line-height:1.45;font-weight:700;letter-spacing:-.01em;color:#fff}
+.lc-plain:empty{display:none}
+@media (min-width:900px){
+  .now.has-lyr{overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain}
+  .now.has-lyr::-webkit-scrollbar{display:none}
+  .lc .ll{font-size:20px}
+  body.np-full .lc .ll{font-size:clamp(22px,1.9vw,28px)}
+}
 .diag-link{align-self:center;color:var(--ink2);font-size:13px;text-decoration:underline;padding:4px 10px;margin-top:-14px}
 .note{color:var(--danger);font-size:13px;line-height:1.35;margin:6px 0 0}
 .diag{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px}
@@ -868,6 +896,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       <p class="status" id="npState" aria-live="polite"></p>
       <button class="diag-link" id="npDiag" type="button" hidden>Chi tiết</button>
       </div>
+      <div class="lc-wrap" id="lcWrap" hidden>
+        <section class="lc" aria-label="Lời bài hát">
+          <header class="lc-head"><span>Lời bài hát</span><button class="lc-open" id="lcOpen" type="button" aria-label="Mở lời bài hát toàn trang"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v2H6v4H4V4zm10 0h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4z"/></svg></button></header>
+          <div class="lc-body" id="lcBody"><div class="lc-lines" id="lcLines" hidden></div><p class="lc-plain" id="lcPlain"></p></div>
+        </section>
+      </div>
     </aside>
   </div>
 </div>
@@ -1151,7 +1185,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "28/11 #37";
+  const APP_VERSION = "28/11 #40";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -1952,11 +1986,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           await sleep(150);
           continue;
         }
-        let m = { title: "", artist: "", album: "", year: "", cover: null };
+        let m = { title: "", artist: "", album: "", year: "", cover: null }, lyrRead = "";
         metaNow.add(i);
         try {
           const wantPic = !t.folderCover;
           const tags = await readTags(t, wantPic);
+          lyrRead = tags.lyrics || "";
           m = { title: tags.title || "", artist: tags.artist || tags.albumArtist || "", album: tags.album || "", year: tags.year || "", cover: (wantPic && tags.picture) ? await coverThumb(tags.picture) : null, fmt: tags.fmt || { codec: t.ext, none: 1 }, lyr: tags.lyrics ? 1 : 2 };
           if (!m.cover && !t.folderCover){
             const o = await lookupOnline(t, m);
@@ -1976,7 +2011,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         if (tracks[i] === t){
           t.meta = m;
           if (!m.failed) metaCache.set(t, m);
-          if (i === cur) showNow(t);
+          if (i === cur){ if (lyrRead && plainLyrics(lyrRead)) lyrKeep(t.id, lyrRead); showNow(t); }
           rowChanged(i);
         }
         await sleep(t.local ? (job.front ? 20 : 80) : job.front ? 150 : 1000);
@@ -2439,7 +2474,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     box.style.setProperty("--acc", tone.acc); box.style.setProperty("--acc-ink", tone.ink); box.style.setProperty("--np-base", tone.base);
   }
 
+  let lyrCardHook = null; // set by the lyrics card further down
   function showNow(t){
+    if (lyrCardHook) lyrCardHook(t);
     setArt($("art"), t, $("artInitial"), 1200);
     applyTone(t);
     $("npTitle").textContent = nameOf(t);
@@ -4188,6 +4225,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const frame = (id, body) => { const h = new Uint8Array(10 + body.length); h.set(enc.encode(id), 0); const n = body.length; h[4] = n >>> 24; h[5] = (n >> 16) & 255; h[6] = (n >> 8) & 255; h[7] = n & 255; h.set(body, 10); frames.push(h); };
     const text = s => { const t = enc.encode(s); const b = new Uint8Array(t.length + 1); b[0] = 3; b.set(t, 1); return b; };
     frame("TIT2", text(info.title)); frame("TPE1", text(info.artist)); frame("TALB", text(info.album)); frame("TYER", text(info.year));
+    if (info.lyrics){ const t = enc.encode(info.lyrics), b = new Uint8Array(5 + t.length); b[0] = 3; b.set(enc.encode("vie"), 1); b[4] = 0; b.set(t, 5); frame("USLT", b); } // sample lyrics (demo only)
     const mime = enc.encode("image/jpeg"), pic = new Uint8Array(1 + mime.length + 1 + 1 + 1 + jpeg.length);
     let q = 0; pic[q++] = 0; pic.set(mime, q); q += mime.length; pic[q++] = 0; pic[q++] = 3; pic[q++] = 0; pic.set(jpeg, q);
     frame("APIC", pic);
@@ -4197,10 +4235,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     return tag;
   }
   const DEMO = [
-    { file: "01_buoi_sang", title: "Buổi Sáng Trên Phố", artist: "Ban Nhạc Mẫu", album: "Thành Phố Thức Giấc", year: "2024", hue: 28, shape: 0, bpm: 112, notes: [[60,1],[64,1],[67,1],[72,2],[67,1],[64,1],[65,1],[69,1],[72,1],[77,2],[72,1],[69,1],[67,1],[71,1],[74,1],[79,2],[74,1],[71,1],[72,4]] },
-    { file: "02_mua_nhe", title: "Mưa Nhẹ", artist: "Mây Chiều Demo", album: "Chiều Xám", year: "2023", hue: 205, shape: 1, bpm: 76, notes: [[69,2],[67,1],[64,1],[62,2],[64,2],[57,2],[60,1],[62,1],[64,4],[69,2],[71,1],[72,1],[71,2],[67,2],[69,6]] },
+    { file: "01_buoi_sang", title: "Buổi Sáng Trên Phố", artist: "Ban Nhạc Mẫu", album: "Thành Phố Thức Giấc", year: "2024", hue: 28, shape: 0, bpm: 112, rep: 2, lyrics: "[00:00.50]Nắng lên trên mái phố\n[00:02.50]Gió thổi qua hàng cây\n[00:04.50]Ly cà phê còn ấm\n[00:06.50]Ngày mới bắt đầu đây\n[00:08.50]Xe qua ngã tư nhỏ\n[00:10.50]Tiếng ai gọi bên đường\n[00:12.50]Bước chân mình nhẹ bẫng\n[00:14.50]Như chưa từng vấn vương\n[00:16.50]Thành phố vừa thức giấc\n[00:18.50]Trong nắng sớm dịu dàng\n[00:20.50]Mình đi thêm chút nữa\n[00:22.50]Để nghe phố ngân vang\n[00:24.50]Buổi sáng trên phố nhỏ\n[00:26.50]Cứ thế mà bình an", notes: [[60,1],[64,1],[67,1],[72,2],[67,1],[64,1],[65,1],[69,1],[72,1],[77,2],[72,1],[69,1],[67,1],[71,1],[74,1],[79,2],[74,1],[71,1],[72,4]] },
+    { file: "02_mua_nhe", title: "Mưa Nhẹ", artist: "Mây Chiều Demo", album: "Chiều Xám", year: "2023", hue: 205, shape: 1, bpm: 76, lyrics: "Mưa rơi nhẹ ngoài hiên\nChiều xám trôi thật yên\nTách trà nghiêng bên cửa\nNghe giọt nước gọi tên\n\nPhố vắng như ngủ quên\nĐèn vàng chưa kịp lên\nMình ngồi đây lặng lẽ\nĐợi cơn mưa qua thềm\n\nMưa ơi cứ rơi đi\nLòng chẳng vội điều gì\nChiều nay mình ở lại\nNghe mưa kể thầm thì", notes: [[69,2],[67,1],[64,1],[62,2],[64,2],[57,2],[60,1],[62,1],[64,4],[69,2],[71,1],[72,1],[71,2],[67,2],[69,6]] },
     { file: "03_di_dao", title: "Đi Dạo Ven Hồ", artist: "Ban Nhạc Mẫu", album: "Thành Phố Thức Giấc", year: "2024", hue: 140, shape: 2, bpm: 132, notes: [[67,1],[67,1],[69,2],[67,2],[72,2],[71,4],[67,1],[67,1],[69,2],[67,2],[74,2],[72,4],[67,1],[67,1],[79,2],[76,2],[72,2],[71,2],[69,4]] },
-    { file: "04_toi_thu_sau", title: "Tối Thứ Sáu", artist: "Đêm Synth", album: "Sau 10 Giờ", year: "2025", hue: 265, shape: 3, bpm: 96, notes: [[62,1],[65,1],[69,1],[72,1],[70,2],[69,2],[67,1],[65,1],[64,1],[62,1],[64,2],[57,2],[62,6]] }
+    { file: "04_toi_thu_sau", title: "Tối Thứ Sáu", artist: "Đêm Synth", album: "Sau 10 Giờ", year: "2025", hue: 265, shape: 3, bpm: 96, rep: 2, lyrics: "[00:00.40]<00:00.40>Đèn <00:00.88>phố <00:01.36>đã <00:01.84>lên <00:02.32>rồi<00:03.00>\n[00:03.70]<00:03.70>Mình <00:04.18>đi <00:04.66>qua <00:05.14>đêm <00:05.62>vui<00:06.30>\n[00:07.00]<00:07.00>Nhạc <00:07.48>vang <00:07.96>trong <00:08.44>góc <00:08.92>nhỏ<00:09.60>\n[00:10.30]<00:10.30>Bạn <00:10.78>bè <00:11.26>cười <00:11.74>không <00:12.22>thôi<00:12.90>\n[00:13.60]<00:13.60>Tối <00:14.08>thứ <00:14.56>sáu <00:15.04>êm <00:15.52>đềm<00:16.20>\n[00:16.90]<00:16.90>Gió <00:17.38>mát <00:17.86>thổi <00:18.34>bên <00:18.82>thềm<00:19.50>\n[00:20.20]<00:20.20>Ngày <00:20.68>mai <00:21.16>là <00:21.64>cuối <00:22.12>tuần<00:22.80>\n[00:23.50]<00:23.50>Cứ <00:23.98>hát <00:24.46>thêm <00:24.94>một <00:25.42>đêm<00:26.10>", notes: [[62,1],[65,1],[69,1],[72,1],[70,2],[69,2],[67,1],[65,1],[64,1],[62,1],[64,2],[57,2],[62,6]] }
   ];
   function startDemo(){
     $("folderName").textContent = "Bản xài thử";
@@ -4236,7 +4274,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       if (!blobUrls.has(t.id)) return null;
       return blobUrls.get(t.id);
     }
-    if (t.demo){ if (!t.url) t.url = makeWav(t.demo.notes, t.demo.bpm); return t.url; } return mediaUrl(t); }
+    if (t.demo){ if (!t.url) t.url = makeWav(t.demo.rep ? [].concat(...Array(t.demo.rep).fill(t.demo.notes)) : t.demo.notes, t.demo.bpm); return t.url; } return mediaUrl(t); }
 
 
   /* ---------- EQ (parametric): filters between the player and the speakers ----------
@@ -5266,6 +5304,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
      Read when asked (a few KB), kept for the last 30 songs. Lyrics with LRC times ([01:02.50]) follow the music:
      the line being sung lights up and the sheet keeps it in view; word times (<01:02.50>) light word by word. */
   const lyrCache = new Map(); // song id -> the lyrics as stored ("" = none)
+  function lyrKeep(id, text){ lyrCache.delete(id); lyrCache.set(id, text); if (lyrCache.size > 30) lyrCache.delete(lyrCache.keys().next().value); }
   const lyrSheetEl = $("lyrSheet"), lyrBodyEl = $("lyrBody"), lyrLinesEl = $("lyrLines");
   const lyrCalm = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
   let lyrFor = null, lyrSync = null, lyrRaf = 0, lyrHoldUntil = 0;
@@ -5325,7 +5364,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (sung < 3 || sung < untimed) return null;
     return { lines: kept };
   }
-  function lyrPaint(L){
+  function lyrPaint(L, box){
     const frag = document.createDocumentFragment();
     L.els = L.lines.map((ln, k) => {
       const p = document.createElement("p");
@@ -5337,7 +5376,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       frag.append(p);
       return p;
     });
-    lyrLinesEl.textContent = ""; lyrLinesEl.append(frag); lyrLinesEl.hidden = false;
+    box = box || lyrLinesEl;
+    box.textContent = ""; box.append(frag); box.hidden = false;
   }
   function lyrLineAt(lines, now){ // the last line that has started, or -1
     let lo = 0, hi = lines.length - 1, k = -1;
@@ -5409,7 +5449,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     let text = lyrCache.get(t.id);
     // FLAC/Opus songs whose tags were read already know whether they have lyrics (2 = none)
     if (text === undefined && t.meta && t.meta.lyr === 2 && /^(flac|ogg|oga|opus)$/.test(t.ext)) text = "";
-    if (text === undefined && (t.demo || BRIDGE)) text = "";
+    if (text === undefined && BRIDGE) text = "";
     if (text === undefined){
       if (Date.now() < metaWaitUntil){ say(BLOCK_TEXT); return; }
       say("Đang đọc lời…");
@@ -5419,10 +5459,10 @@ registerProcessor("peq-biquads", PeqBiquads);`;
         return;
       }
       if (!plainLyrics(text)) text = "";
-      lyrCache.set(t.id, text);
-      if (lyrCache.size > 30) lyrCache.delete(lyrCache.keys().next().value);
+      lyrKeep(t.id, text);
       if (t.meta && t.meta.lyr !== (text ? 1 : 2)){ t.meta.lyr = text ? 1 : 2; metaCache.set(t, t.meta); }
       if (lyrFor !== t.id) return; // the song changed meanwhile
+      if (lyrCardHook) lyrCardHook(t);
     }
     if (!text){ say("Bài này chưa có lời trong file nhạc."); return; }
     clear(); none.hidden = true;
@@ -5438,6 +5478,111 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     }
   }
   function lyrOpen(){ lyrSheetEl.hidden = false; lyrShow(); }
+
+  /* The lyrics card under the player. Shown only for songs whose file has lyrics; hidden otherwise.
+     Whether a song has lyrics is known from its tags (read anyway for the song list), so songs without lyrics cost nothing.
+     Timed lyrics follow the music like the sheet, but the card only runs while it is on screen. */
+  const npBox = $("now"), lcWrap = $("lcWrap"), lcBody = $("lcBody"), lcLines = $("lcLines"), lcPlain = $("lcPlain"), lcCover = $("cover");
+  let lcFor = null, lcState = 0, lcSync = null, lcRaf = 0, lcHoldUntil = 0, lcSeen = false, lcLoading = null, lcMeasRaf = 0;
+  function lcMeasure(){
+    lcMeasRaf = 0;
+    if (lcWrap.hidden) return;
+    let w = lcCover.offsetWidth; if (!w) return;
+    let x = lcCover.offsetLeft, p = lcCover.offsetParent;
+    while (p && p !== npBox){ x += p.offsetLeft; p = p.offsetParent; }
+    const oneCol = getComputedStyle(npBox).display !== "grid"; // phone (upright) and the side player: one column
+    if (oneCol && !document.body.classList.contains("np-full")){ // the cover may shrink to fit a short window; the card keeps the full width
+      const cs = getComputedStyle(npBox), l = parseFloat(cs.paddingLeft) || 0; w = npBox.clientWidth - l - (parseFloat(cs.paddingRight) || 0); x = l;
+    }
+    npBox.style.setProperty("--cw", w + "px"); npBox.style.setProperty("--cx", x + "px");
+    npBox.style.setProperty("--lch", lcWrap.offsetHeight + "px");
+  }
+  const lcMeasureSoon = () => { if (!lcMeasRaf && !lcWrap.hidden) lcMeasRaf = requestAnimationFrame(lcMeasure); };
+  if (window.ResizeObserver){ const ro = new ResizeObserver(lcMeasureSoon); ro.observe(lcCover); ro.observe(npBox); }
+  window.addEventListener("resize", lcMeasureSoon);
+  function lcShow(on){
+    if (lcWrap.hidden === !on) return;
+    lcWrap.hidden = !on; npBox.classList.toggle("has-lyr", on);
+    if (on) lcMeasure();
+  }
+  function lcStop(){ if (lcRaf){ cancelAnimationFrame(lcRaf); lcRaf = 0; } lcSync = null; }
+  function lcRender(t, text){
+    lcStop(); lcLines.textContent = ""; lcLines.hidden = true; lcPlain.textContent = "";
+    const L = parseSynced(text);
+    if (L){ L.id = t.id; L.k = -2; L.jump = true; lcSync = L; lcHoldUntil = 0; lyrPaint(L, lcLines); }
+    else lcPlain.textContent = plainLyrics(text);
+    lcShow(true); lcBody.scrollTop = 0;
+    if (L) lcTick();
+  }
+  function lcUpdate(t){
+    if (!t || BRIDGE){ lcFor = null; lcState = 0; lcStop(); lcShow(false); return; }
+    if (lcFor !== t.id){ lcFor = t.id; lcState = 0; lcStop(); lcShow(false); }
+    if (lcState) return; // already decided for this song
+    let text = lyrCache.get(t.id);
+    if (text === undefined){
+      if (!t.meta) return; // its tags are being read; this runs again when they are in
+      if (t.meta.lyr === 2 || t.meta.failed){ lcState = 2; return; }
+      if (lcLoading === t.id || Date.now() < metaWaitUntil) return;
+      lcLoading = t.id;
+      readTags(t, false).then(tags => {
+        let v = tags.lyrics || ""; if (!plainLyrics(v)) v = "";
+        lyrKeep(t.id, v);
+        if (t.meta && t.meta.lyr !== (v ? 1 : 2)){ t.meta.lyr = v ? 1 : 2; metaCache.set(t, t.meta); }
+      }, () => { if (lcFor === t.id) lcState = 2; }).then(() => { if (lcLoading === t.id) lcLoading = null; if (lcFor === t.id && !lcState) lcUpdate(t); });
+      return;
+    }
+    if (!text){ lcState = 2; return; }
+    lcState = 1; lcRender(t, text);
+  }
+  lyrCardHook = lcUpdate;
+  function lcFollow(L){
+    if (Date.now() < lcHoldUntil){ L.followed = false; return; }
+    L.followed = true;
+    const el = L.k >= 0 ? L.els[L.k] : null;
+    const top = el ? el.offsetTop - lcBody.clientHeight * 0.3 : 0;
+    lcBody.scrollTo({ top: Math.max(0, Math.round(top)), behavior: (L.jump || lyrCalm.matches) ? "auto" : "smooth" });
+    L.jump = false;
+  }
+  function lcSetLine(L, k){
+    const old = L.k >= 0 ? L.lines[L.k] : null;
+    if (old){ L.els[L.k].classList.remove("on"); if (old.wEls) for (const w of old.wEls){ w.className = "w"; w._st = 0; } }
+    L.k = k;
+    if (k >= 0) L.els[k].classList.add("on");
+    lcFollow(L);
+  }
+  function lcTick(){
+    lcRaf = 0;
+    const L = lcSync, t = tracks[cur];
+    if (!L || !lcSeen || !t || t.id !== L.id || isSilent()) return;
+    const now = audio.currentTime + 0.15;
+    const k = lyrLineAt(L.lines, now);
+    if (k !== L.k) lcSetLine(L, k);
+    else if (!L.followed && Date.now() >= lcHoldUntil) lcFollow(L);
+    if (k >= 0 && L.lines[k].wEls) lyrWords(L.lines[k], L.lines[k + 1], now);
+    if (!audio.paused && !document.hidden) lcRaf = requestAnimationFrame(lcTick);
+  }
+  function lcKick(){ if (!lcRaf && lcSync && lcSeen) lcRaf = requestAnimationFrame(lcTick); }
+  for (const ev of ["play", "playing", "pause", "seeked", "timeupdate"]) audio.addEventListener(ev, lcKick);
+  document.addEventListener("visibilitychange", lcKick);
+  // only while the card can be seen (player open and scrolled to it)
+  if (window.IntersectionObserver){
+    new IntersectionObserver(es => { const on = es[es.length - 1].isIntersecting; if (on && !lcSeen && lcSync){ lcSync.jump = true; lcSync.followed = false; } lcSeen = on; if (on) lcKick(); }).observe(lcWrap);
+  } else lcSeen = true;
+  const lcHold = () => { if (lcSync){ lcHoldUntil = Date.now() + 4000; lcSync.followed = false; } };
+  lcBody.addEventListener("wheel", lcHold, { passive: true });
+  lcBody.addEventListener("touchmove", lcHold, { passive: true });
+  lcLines.addEventListener("click", e => {
+    const p = e.target.closest(".ll"), L = lcSync, t = tracks[cur];
+    if (!p || !L || !t || t.id !== L.id || isSilent() || !isFinite(audio.duration)) return;
+    const ln = L.lines[Number(p.dataset.k)];
+    if (!ln) return;
+    lcHoldUntil = 0; L.followed = false;
+    audio.currentTime = Math.max(0, ln.t - 0.2);
+    if (audio.paused) togglePlay();
+    lcKick();
+  });
+  $("lcOpen").addEventListener("click", lyrOpen);
+  if (cur >= 0 && tracks[cur]) lcUpdate(tracks[cur]);
   function lyrClose(){ lyrSheetEl.hidden = true; lyrFor = null; lyrStop(); }
   $("lyrBtn").addEventListener("click", lyrOpen);
 
