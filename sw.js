@@ -49,6 +49,18 @@ async function drive(id, key, headers, tk){
   return fetch(url + "&key=" + encodeURIComponent(key), { headers, cache: "no-store" });
 }
 
+// Android "Nghe offline": songs (and album pictures) the page downloaded into the app's own storage.
+// Kept in the cache "mhd-off" at ./off/<file id> and ./offcover/<picture id>-s|-l. Only Android pages ever make it.
+const OFF = "mhd-off";
+const offBase = () => self.registration.scope;
+let offKnown = null; // Promise<boolean>: is there an offline cache at all (false on iPhone, so nothing is looked up)
+const offThere = () => offKnown || (offKnown = caches.has(OFF).catch(() => false));
+self.addEventListener("message", e => { const d = e.data || {}; if (d.type === "off") offKnown = Promise.resolve(!!d.on); });
+async function offFile(path){
+  if (!(await offThere())) return null;
+  try { const c = await caches.open(OFF); return (await c.match(offBase() + path)) || null; } catch (e){ return null; }
+}
+
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 
@@ -63,6 +75,8 @@ self.addEventListener("fetch", e => {
       .catch(() => fetch(e.request)));
     return;
   }
+  const oc = u.pathname.match(/\/offcover\/([A-Za-z0-9_-]{10,}-[sl])$/);
+  if (oc){ e.respondWith(offFile("offcover/" + oc[1]).then(r => r || new Response("", { status: 404 }))); return; }
   const m = u.pathname.match(/\/stream\/([A-Za-z0-9_-]{10,})$/);
   if (!m) return;
   e.respondWith(stream(m[1], u.searchParams, e.request));
@@ -70,6 +84,10 @@ self.addEventListener("fetch", e => {
 
 async function stream(id, p, req){
   const key = p.get("k") || "", size = Number(p.get("n")) || 0, type = p.get("t") || "audio/mpeg", rk = p.get("rk") || "";
+  if (!p.get("w")){ // downloaded on this phone: play the copy, no network needed
+    const off = await offFile("off/" + id);
+    if (off) try { return await offStream(id, await off.blob(), type, req.headers.get("range"), p.get("f") === "1"); } catch (e){}
+  }
   const tk = p.get("au") === "1" ? await bearer() : "";
   const range = req.headers.get("range");
   const w = p.get("w");
@@ -120,6 +138,44 @@ async function stream(id, p, req){
   const len = up.headers.get("content-length");
   if (len) h.set("Content-Length", len);
   return new Response(body, { status: up.status, headers: h });
+}
+
+// A downloaded song, any part of it (the copy is the file exactly as on Drive; pictures are patched on the way out, as above)
+async function offStream(id, blob, type, range, flac){
+  const size = blob.size, h = new Headers({ "Content-Type": type, "Accept-Ranges": "bytes", "Cache-Control": "no-store" });
+  const m = range && /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+  let start = 0, end = size - 1;
+  if (m){
+    if (m[1] === "" && m[2] !== "") start = Math.max(0, size - Number(m[2]));
+    else { start = Number(m[1] || 0); if (m[2] !== "") end = Math.min(Number(m[2]), size - 1); }
+    if (start >= size || start > end) return new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + size } });
+  }
+  let body = blob.slice(start, end + 1).stream();
+  if (flac){
+    const map = maps.get(id) || await walkBlob(id, blob).catch(() => null);
+    if (map && map.pics.length && start < map.end) body = body.pipeThrough(knownFlac(map.pics, start));
+  }
+  h.set("Content-Length", String(end - start + 1));
+  if (!m) return new Response(body, { status: 200, headers: h });
+  h.set("Content-Range", "bytes " + start + "-" + end + "/" + size);
+  return new Response(body, { status: 206, headers: h });
+}
+async function walkBlob(id, blob){
+  const get = async (a, b) => new Uint8Array(await blob.slice(a, b + 1).arrayBuffer());
+  const head = await get(0, 65535), map = { pics: [], end: 0 };
+  if (isFlac(head)){
+    let p = 4;
+    for (let g = 0; g < 64 && p + 4 <= blob.size; g++){
+      const hd = p + 4 <= head.length ? head.subarray(p, p + 4) : await get(p, p + 3);
+      if (hd.length < 4) break;
+      if ((hd[0] & 0x7f) === 6) map.pics.push(p);
+      p += 4 + ((hd[1] << 16) | (hd[2] << 8) | hd[3]);
+      if (hd[0] & 0x80) break;
+    }
+    map.end = p;
+  }
+  maps.set(id, map);
+  return map;
 }
 
 // Opus as CAF or WebM: made once from the whole song, then any part of it can be handed out

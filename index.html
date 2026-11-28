@@ -545,6 +545,15 @@ img{-webkit-user-drag:none;user-drag:none;-webkit-touch-callout:none;-webkit-use
 .empty .local-btns .pill{height:46px;padding:0 22px;font-size:16px}
 .empty .local-btns .pill:first-child{background:var(--tint);color:var(--tint-ink)}
 .pop-btn.warn{color:var(--danger)}
+/* Android "Nghe offline" */
+.off-card .switch b{color:var(--label);font-weight:600}
+.off-card .hint{margin:0 4px}
+.off-prog{height:4px;border-radius:2px;background:var(--fill2);overflow:hidden;margin:0 4px}
+.off-prog i{display:block;height:100%;background:#34c759;transform-origin:0 50%;transform:scaleX(var(--p,0));transition:transform .3s}
+.tags .dl{display:none;width:16px;height:16px;fill:var(--tint);flex:none}
+.row.got .tags .dl{display:block}
+body.offline .row:not(.got){opacity:.38}
+.actions .wide{grid-column:1/-1;font-size:16px}
 .np-side{display:flex;flex-direction:column;gap:20px;min-width:0}
 @media (max-width:899px){
   .now{gap:clamp(12px,2.4dvh,20px);padding-left:max(28px,env(safe-area-inset-left,0px),calc(50vw - 280px));padding-right:max(28px,env(safe-area-inset-right,0px),calc(50vw - 280px))}
@@ -667,6 +676,7 @@ img{-webkit-user-drag:none;user-drag:none;-webkit-touch-callout:none;-webkit-use
         <div class="actions">
           <button class="pill press" id="alPlay" type="button"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg>Phát</button>
           <button class="pill press" id="alShuffle" type="button"><svg viewBox="0 0 24 24"><path d="M10.6 9.2 5.4 4 4 5.4l5.2 5.2 1.4-1.4ZM14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4h-5.5Zm.3 9.4-1.4 1.4 3.1 3.1-2 2H20v-5.5l-2 2-3.2-3Z"/></svg>Trộn bài</button>
+          <button class="pill press wide" id="alOff" type="button" hidden></button>
         </div>
         <div id="albumSongs"></div>
       </section>
@@ -769,6 +779,20 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           <button class="pop-btn press" id="useDefault" type="button" hidden>Dùng thư mục mặc định</button>
         </div>
         <p class="hint" id="setupMsg" aria-live="polite"></p>
+      </section>
+      <section class="linkcard off-card" id="offCard" aria-label="Nghe offline" hidden>
+        <h2>Nghe offline</h2>
+        <label class="switch"><input type="checkbox" id="offAll"><span></span><b id="offAllLbl">Tải toàn bộ thư viện</b></label>
+        <p class="hint" id="offAllInfo"></p>
+        <label class="switch"><input type="checkbox" id="offPlayed"><span></span><b>Tự lưu bài đã nghe hết</b></label>
+        <label class="switch"><input type="checkbox" id="offWifi"><span></span><b>Chỉ tải khi có Wi-Fi</b></label>
+        <div class="off-prog" id="offProg" hidden><i id="offBar"></i></div>
+        <p class="hint" id="offInfo" aria-live="polite"></p>
+        <div class="pop-btns">
+          <button class="pop-btn press" id="offPause" type="button" hidden>Tạm dừng tải</button>
+          <button class="pop-btn press warn" id="offDel" type="button" hidden>Xoá hết bài đã tải</button>
+        </div>
+        <p class="hint">Bài tải về nằm trong bộ nhớ riêng của app (không hiện trong app Files), chỉ app này phát được. Muốn tải riêng: bấm giữ một bài, hoặc mở một album. Bài xoá trên Drive thì app cũng xoá bản tải. Để app mở trên màn hình thì tải nhanh nhất.</p>
       </section>
         <p class="hint app-ver"><span id="appVer"></span> · <button class="link-btn" id="diagOpen" type="button">Chi tiết kỹ thuật</button></p>
       </section>
@@ -885,6 +909,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     <div class="act-song"><span class="thumb" id="actThumb"><b id="actIni"></b></span><span class="rt"><span class="t" id="actTitle"></span><span class="s" id="actSub"></span></span></div>
     <button class="act-btn" id="actNext" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v2H4zm0 4h11v2H4zm0 4h7v2H4zm13-4v4h-4v2h4v4h2v-4h4v-2h-4v-4z"/></svg>Phát tiếp theo</button>
     <button class="act-btn" id="actLast" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/></svg>Thêm vào cuối hàng chờ</button>
+    <button class="act-btn" id="actOff" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg><span id="actOffText">Tải về máy</span></button>
     <button class="act-btn cancel" id="actCancel" type="button">Huỷ</button>
   </div>
 </div>
@@ -967,6 +992,19 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   };
   shuffle = store.get("shuffle", false); repeat = store.get("repeat", false);
 
+  // Android "Nghe offline" (the code is further down, after Local). Other devices: OFF_OK is false and none of it runs.
+  const OFF_OK = !BRIDGE && !!KEY && typeof caches !== "undefined" && "serviceWorker" in navigator && window.isSecureContext !== false
+    && (/Android/i.test(navigator.userAgent) || (() => { try { return localStorage.getItem("forceOffline") === "1"; } catch(e){ return false; } })());
+  const OFF = "mhd-off";
+  const offIds = new Map(OFF_OK ? Object.entries(store.get("offIds", {}) || {}) : []); // downloaded song id -> [bytes, library id]
+  const offCov = new Set(OFF_OK ? store.get("offCov", []) || [] : []); // album pictures kept with them
+  const offCfg = Object.assign({ all: [], played: false, wifi: true, paused: false, picks: {} }, OFF_OK ? store.get("offCfg", {}) || {} : {}); // picks: song id -> library id
+  let offBusy = false, offNow = null, offWaitUntil = 0, offWhy = "", offFull = false, offBlocks = 0;
+  const offFailed = new Set();
+  const offHas = t => OFF_OK && !!t && offIds.has(t.id) && (!t.size || offIds.get(t.id)[0] === t.size);
+  const offlineNow = () => OFF_OK && navigator.onLine === false;
+  const offPlayable = t => !!t && (!!t.local || !!t.demo || offHas(t));
+
   /* ---------- Google sign-in: songs are downloaded as the signed-in person, not as an anonymous visitor
      (Google blocks anonymous downloads from one network far sooner). Signing in goes to Google's own page and comes back,
      which also works in the iPhone home-screen app (pop-up windows don't there). Google's pass lasts one hour; a new one
@@ -987,7 +1025,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (a) store.set("gauth", a); else store.del("gauth");
     tellWorker(); accountPaint();
     clearTimeout(expTimer);
-    if (tokOk()){ expTimer = setTimeout(() => { tellWorker(); accountPaint(); }, Math.min(2147483647, auth.exp - 60000 - Date.now() + 500)); if (!had) kickMeta(); }
+    if (tokOk()){ expTimer = setTimeout(() => { tellWorker(); accountPaint(); }, Math.min(2147483647, auth.exp - 60000 - Date.now() + 500)); if (!had){ kickMeta(); if (OFF_OK) offKick(1500); } }
   }
   // Every song download goes through here: with the pass when there is one (and then without the API key).
   async function dfetch(url, opt){
@@ -1217,7 +1255,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // Read the linked folder and every folder inside it, however deep, a few folders at a time.
   async function listTree(rootId, onProgress){
     const out = [], queue = [{ id: rootId, path: "", depth: 0 }], folders = new Map();
-    let active = 0, seen = 0, rootErr = null;
+    let active = 0, seen = 0, rootErr = null, partial = false;
     await new Promise(resolve => {
       const pump = () => {
         while (active < (BRIDGE ? 2 : 6) && queue.length){
@@ -1226,7 +1264,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
             seen++; if (onProgress) onProgress(seen, out.length);
             addFolder(job, items, out, folders);
             if (job.depth < 20) for (const f of items) if (f.mimeType === FOLDER_MIME){ parentOf[f.id] = job.id; queue.push({ id: f.id, path: job.path ? job.path + " / " + f.name : f.name, depth: job.depth + 1 }); }
-          }).catch(e => { if (job.depth === 0) rootErr = e; })
+          }).catch(e => { if (job.depth === 0) rootErr = e; else partial = true; })
             .finally(() => { active--; if (rootErr || (!queue.length && !active)) resolve(); else pump(); });
         }
       };
@@ -1234,7 +1272,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     });
     if (rootErr) throw rootErr;
     coversFromSubfolders(folders);
-    out.sc = 1; libAt = Date.now();
+    out.sc = 1; libAt = Date.now(); if (partial) out.partial = 1;
     return out;
   }
 
@@ -1320,6 +1358,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       $("folderName").textContent = got.name;
       useTracks(got.list);
       if (!BRIDGE) libCache.set(f.id, got.name, libList());
+      if (OFF_OK) offSync(f.id, got.list);
       if (!libN()){ showEmpty("Thư mục này chưa có bài nào", "Bỏ file nhạc vào thư mục trên Drive rồi mở lại."); return true; }
       render();
       queueMeta();
@@ -1340,6 +1379,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       $("folderName").textContent = got.name;
       useTracks(got.list);
       libCache.set(f.id, got.name, libList());
+      if (OFF_OK) offSync(f.id, got.list);
       if (!libN()) showEmpty("Thư mục này chưa có bài nào", "Bỏ file nhạc vào thư mục trên Drive rồi mở lại."); else { render(); queueMeta(); }
       if (loud) setCount("Đã cập nhật: " + libN() + " bài" + (libN() > before ? " (thêm " + (libN() - before) + ")" : ""));
       return true;
@@ -1361,7 +1401,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       if (!mine) mine = byteCache.has(t.id) ? await getBytes(t) : await BRIDGE.download(t.id);
       return mine.slice(a, Math.min(b + 1, mine.length)); }; }
     const url = mediaUrl(t);
-    return async (a, b) => {
+    if (offHas(t)){ let bp = null; return async (a, b) => {
+      try { if (!bp) bp = offBlob(t.id); const bl = await bp; if (bl) return new Uint8Array(await bl.slice(a, b + 1).arrayBuffer()); } catch(e){}
+      return fromDrive(a, b); }; }
+    return fromDrive;
+    async function fromDrive(a, b){
       const r = await dfetch(url, { headers: Object.assign({ Range: "bytes=" + a + "-" + b }, rkHeaders(t.id)) });
       if (!r.ok && r.status !== 206){
         let reason = ""; try { const j = await r.json(); reason = (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || ""; } catch(e){}
@@ -1369,7 +1413,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       }
       const buf = new Uint8Array(await r.arrayBuffer());
       return r.status === 200 ? buf.slice(a, b + 1) : buf;
-    };
+    }
   }
   const be32 = (d, o) => ((d[o] << 24) >>> 0) + (d[o+1] << 16) + (d[o+2] << 8) + d[o+3];
   const syncsafe = (d, o) => (d[o] << 21) | (d[o+1] << 14) | (d[o+2] << 7) | d[o+3];
@@ -1958,6 +2002,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       }).catch(() => folderCoverUrls.set(ref.id, "")));
       return null;
     }
+    if (OFF_OK && offCov.has(ref.id) && swOn()) return REDIRECT + "offcover/" + ref.id + ((px || 600) < 400 ? "-s" : "-l");
     if (ref.dead) return null;
     if (ref.thumb && !ref.thumbBad) return ref.thumb.replace(/=[sw]\d+[^=/]*$/, "") + "=s" + (px || 600) + "-rj";
     // No small copy from Drive: only the big player may download the picture itself, and only a light one
@@ -2089,6 +2134,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       if (r.tt.textContent !== nm) r.tt.textContent = nm;
       if (r.ss.textContent !== sb) r.ss.textContent = sb;
       paintTags(t, r.bd);
+      if (OFF_OK) r.b.classList.toggle("got", offHas(t));
       setArt(r.th, t, r.ini, 144);
     }
   }
@@ -2156,6 +2202,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       const tg = document.createElement("span"); tg.className = "tags";
       const bd = document.createElement("span");
       tg.append(bd); paintTags(t, bd);
+      if (OFF_OK){ tg.prepend(offIconEl()); if (offHas(t)) b.classList.add("got"); }
       b.append(th, rt, tg);
       b.dataset.i = ti;
       if (rowSeen && (!t.meta || rowNeedsFmt(t))) rowSeen.observe(b);
@@ -2352,11 +2399,20 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!playList().length) return -1;
     const list = shuffle ? shuffleOrder() : playList();
     let k = list.indexOf(cur);
-    if (k < 0) return list[0];
-    k += dir;
-    if (k >= list.length) return repeat ? list[0] : -1;
-    if (k < 0) return list[list.length - 1];
-    return list[k];
+    if (!offlineNow()){
+      if (k < 0) return list[0];
+      k += dir;
+      if (k >= list.length) return repeat ? list[0] : -1;
+      if (k < 0) return list[list.length - 1];
+      return list[k];
+    }
+    // no internet (Android): only songs downloaded to the phone
+    for (let g = 0; g < list.length; g++){
+      if (k < 0 && g === 0) k = 0;
+      else { k += dir; if (k >= list.length){ if (!repeat) return -1; k = 0; } if (k < 0) k = list.length - 1; }
+      if (offPlayable(tracks[list[k]])) return list[k];
+    }
+    return -1;
   }
 
   let playToken = 0, attempt = null, seekOnPlay = null; // seekOnPlay: { id, pos } to continue a song after signing in again
@@ -2378,6 +2434,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (t.demo || BRIDGE) return ["plain"];
     if (t.local) return wantsWebm(t) ? (noCaf ? ["lwebm", "local"] : ["lcaf", "lwebm", "local"]) : ["local"];
     const p = [];
+    if (offHas(t)) return swOn() && !swBroken ? ["proxy", "offline", "direct", "memory"] : ["offline", "direct", "memory"];
     if (swOn() && !swBroken && wantsWebm(t)){ if (!noCaf) p.push("caf"); p.push("webm"); }
     if (swOn() && !swBroken) p.push("proxy");
     if (!badDirect.has(t.ext)) p.push("direct");
@@ -2592,7 +2649,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   async function nextStep(a){
     if (!a || a !== attempt || a.my !== playToken || a.busy) return;
     a.busy = true; clearTimeout(a.timer);
-    if ((a.via === "proxy" || a.via === "direct") && !a.probed){
+    if ((a.via === "proxy" || a.via === "direct") && !a.probed && !(a.via === "proxy" && offHas(a.t))){
       // ask Drive directly: if Drive itself refuses the file, other ways won't help
       a.probed = await probe(a.t);
       if (a !== attempt || a.my !== playToken) return;
@@ -2614,7 +2671,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       setPlaying(false); setState(failText(a.t, why), true); return;
     }
     a.via = via;
-    logp("Thử phát " + ({ caf: "qua trợ lý, đổi sang CAF", webm: "qua trợ lý, đổi sang WebM", proxy: "qua trợ lý", direct: "thẳng từ Drive", memory: "sau khi tải hết bài", plain: "thường", local: "từ file trong máy", lcaf: "từ file trong máy, đổi sang CAF", lwebm: "từ file trong máy, đổi sang WebM" })[via] + ": " + (a.t.title || ""));
+    logp("Thử phát " + ({ caf: "qua trợ lý, đổi sang CAF", webm: "qua trợ lý, đổi sang WebM", proxy: "qua trợ lý", direct: "thẳng từ Drive", offline: "từ bản đã tải về máy", memory: "sau khi tải hết bài", plain: "thường", local: "từ file trong máy", lcaf: "từ file trong máy, đổi sang CAF", lwebm: "từ file trong máy, đổi sang WebM" })[via] + ": " + (a.t.title || ""));
     let url;
     if (via === "memory"){
       try { url = await memUrl(a.t, a.my); }
@@ -2624,6 +2681,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       unlockAudio(); // keep the tap's permission to play while the file is made ready
       try { url = await localBox(a.t, via === "lcaf" ? "caf" : "webm"); }
       catch(e){ logp("Đổi file: lỗi " + ((e && e.message) || e)); if (a === attempt && a.my === playToken) nextStep(a); return; }
+      if (a !== attempt || a.my !== playToken) return;
+    } else if (via === "offline"){
+      try { url = await offUrl(a.t); }
+      catch(e){ logp("Bản đã tải: lỗi " + ((e && e.message) || e)); if (a === attempt && a.my === playToken) nextStep(a); return; }
       if (a !== attempt || a.my !== playToken) return;
     } else if (via === "local") url = localUrl(a.t);
     else url = via === "caf" || via === "webm" ? streamUrl(a.t, via) : via === "proxy" ? streamUrl(a.t) : via === "direct" ? mediaUrl(a.t) : playUrl(a.t);
@@ -2663,6 +2724,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   async function playIndex(i, back){
     if (i < 0 || !tracks[i]) return;
+    if (offlineNow() && !offPlayable(tracks[i])){ toast("Đang offline: bài này chưa tải về máy"); return; }
     eqOnTap();
     if (!back && cur >= 0 && cur !== i && tracks[cur]){ played.push(tracks[cur].id); if (played.length > 200) played.shift(); }
     cur = i; const t = tracks[i]; const my = ++playToken;
@@ -2835,7 +2897,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   });
   for (const ev of ["playing", "pause", "emptied"]) audio.addEventListener(ev, () => clearTimeout(seekStall));
   audio.addEventListener("pause", () => { if (!isSilent()) setPlaying(false); });
-  audio.addEventListener("ended", () => { if (isSilent()) return; const n = takeNext(); if (n >= 0) playIndex(n); else { setPlaying(false); setState("Hết danh sách"); } });
+  audio.addEventListener("ended", () => { if (isSilent()) return; if (OFF_OK) offPlayed(cur); const n = takeNext(); if (n >= 0) playIndex(n); else { setPlaying(false); setState("Hết danh sách"); } });
   audio.addEventListener("error", () => {
     if (cur < 0 || isSilent()) return;
     const a = attempt, src = audio.currentSrc || audio.src;
@@ -2891,6 +2953,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     $("folderForm").hidden = loc; $("setupHint").hidden = loc; $("localBox").hidden = !loc;
     if (loc){ const k = kept(); $("localBtns").replaceChildren(localButtons(false)); $("localClear").hidden = !localTracks.length && !k.n && !(k.dirs && k.dirs.length); $("localHint").textContent = LOCAL_HINT; localSavePaint(); }
     if (NEED_SIGNIN) accountPaint();
+    if (OFF_OK) offPaint(true);
     $("linkNow").textContent = libN() ? "Đang mở: " + $("folderName").textContent + " (" + libN() + " bài)" : folder ? "Đang mở: " + $("folderName").textContent + " (chưa có bài nào)" : "";
     libPaint();
     if (isLib(folder) || loc) $("useDefault").hidden = true;
@@ -3204,6 +3267,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     $("albumBy").textContent = a.by;
     $("albumCount").textContent = (a.year ? a.year + " · " : "") + a.songs.length + " bài";
     paintAlbumCover($("albumCover"), a, 600);
+    if (OFF_OK) offAlbumPaint();
     const ul = document.createElement("ul"), my = ++albumPageToken; ul.className = "tracks";
     const playing = !audio.paused;
     let k = 0;
@@ -3626,6 +3690,353 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (isLocalLib()) openLocal();
     linkShow(); toast("Đã bỏ danh sách Local");
   });
+
+  /* ---------- Android: "Nghe offline" (tab Link) ----------
+     Songs from Drive are downloaded into the app's own storage on the phone (Cache Storage "mhd-off"; sw.js plays them
+     from there, so a downloaded song needs no internet). Only Android sees any of this: iPhone and computers never
+     download or keep a song. One song at a time, signed in, by Wi-Fi only if asked, so Google does not block the network.
+     What gets downloaded: the whole library ("Tải toàn bộ"), songs or albums picked by hand, songs heard to the end
+     (if "Tự lưu bài đã nghe hết" is on). Each fresh read of the library on Drive also tidies up: a song deleted on Drive
+     is deleted from the phone; a song replaced by another file gets the new file. */
+  const OFF_ICON = '<svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 5h2v6.17l2.59-2.58L17 12l-5 5-5-5 1.41-1.41L11 13.17V7z"/></svg>';
+  let offIconTpl = null;
+  const offIconEl = () => { if (!offIconTpl){ const d = document.createElement("div"); d.innerHTML = OFF_ICON; offIconTpl = d.firstChild; } return offIconTpl.cloneNode(true); };
+  const offKey = id => REDIRECT + "off/" + id, offCoverKey = (id, s) => REDIRECT + "offcover/" + id + "-" + s;
+  let offSaveT = 0, offPaintT = 0, offEst = null, offEstAt = 0, offCacheMemo = new Map();
+  function offSave(){
+    clearTimeout(offSaveT);
+    offSaveT = setTimeout(() => { store.set("offIds", Object.fromEntries(offIds)); store.set("offCov", Array.from(offCov)); store.set("offCfg", offCfg); }, 200);
+  }
+  const offCfgSave = () => { store.set("offCfg", offCfg); };
+  function offTellWorker(on){ try { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (c) c.postMessage({ type: "off", on }); } catch(e){} }
+  function offPersist(){ try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(ok => logp("Offline: giữ chỗ lâu dài " + (ok ? "được" : "chưa được"))).catch(() => {}); } catch(e){} }
+  async function offBlob(id){ const c = await caches.open(OFF); const r = await c.match(offKey(id)); return r ? r.blob() : null; }
+  async function offUrl(t){
+    if (memUrls.has(t.id)) return memUrls.get(t.id);
+    const b = await offBlob(t.id); if (!b) throw new Error("không thấy bản đã tải");
+    const u = URL.createObjectURL(b.type === mimeFor(t) ? b : b.slice(0, b.size, mimeFor(t)));
+    memUrls.set(t.id, u);
+    while (memUrls.size > 2){ const [k, old] = memUrls.entries().next().value; memUrls.delete(k); URL.revokeObjectURL(old); }
+    return u;
+  }
+  const offLibOf = i => (bgFrom >= 0 && i >= bgFrom && ctx && ctx.lib) ? ctx.lib : (folder && !folder.local ? folder.id : "");
+  const offDrive = t => !!t && !t.local && !t.demo && !!t.id;
+  // a library's song list as saved on the phone (for libraries not on screen)
+  function offCached(lib){
+    if (folder && !folder.local && folder.id === lib) return libList();
+    const c = libCache.get(lib); if (!c || !c.rows) return [];
+    const had = offCacheMemo.get(lib); if (had && had.at === c.at) return had.list;
+    const list = fromCache(c); offCacheMemo.set(lib, { at: c.at, list }); return list;
+  }
+  const offShowName = t => nameOf(t.meta || t.local ? t : Object.assign({}, t, { meta: metaCache.get(t) }));
+  // everything wanted on the phone, picked songs first, each library in its own order
+  function offTargets(){
+    const out = [], seen = new Set(), libs = new Set(offCfg.all);
+    for (const id in offCfg.picks) libs.add(offCfg.picks[id]);
+    const lists = new Map(); for (const lib of libs) lists.set(lib, offCached(lib));
+    for (const [lib, list] of lists) for (const t of list) if (offCfg.picks[t.id] && !seen.has(t.id)){ seen.add(t.id); out.push([t, lib]); }
+    for (const lib of offCfg.all) for (const t of (lists.get(lib) || [])) if (!seen.has(t.id)){ seen.add(t.id); out.push([t, lib]); }
+    return out;
+  }
+  const offWantsRow = (t, lib) => offCfg.all.includes(lib) || !!offCfg.picks[t.id];
+  function offNext(){ for (const x of offTargets()) if (!offHas(x[0]) && !offFailed.has(x[0].id)) return x; return null; }
+  // why downloading has to wait now ("" = it can go)
+  function offStop(){
+    if (offCfg.paused) return "Đã tạm dừng tải.";
+    if (navigator.onLine === false) return "Đang không có mạng: bài đã tải vẫn nghe được.";
+    const cn = navigator.connection;
+    if (offCfg.wifi && cn && cn.type === "cellular") return "Đang dùng 4G/5G: chờ có Wi-Fi mới tải tiếp (tắt “Chỉ tải khi có Wi-Fi” nếu muốn tải luôn).";
+    if (offFull) return "Máy hết chỗ: app ngừng tải. Xoá bớt bài đã tải hoặc dọn máy rồi bật lại.";
+    if (NEED_SIGNIN && !tokOk()) return "Cần đăng nhập Google (ở trên) để tải tiếp.";
+    if (Date.now() < offWaitUntil) return offWhy || "Chờ một chút rồi tải tiếp…";
+    return "";
+  }
+  function offKick(ms){
+    if (!OFF_OK) return;
+    clearTimeout(offKick.t);
+    offKick.t = setTimeout(() => { if (!offBusy) offPump(); }, ms || 0);
+  }
+  // the Google pass lasts an hour: when downloads wait for a new one, fetch it quietly once nobody is using the app
+  // (nothing playing, no touch for 2 minutes); the app comes back on the same song and spot
+  let offRenewAt = Number(sessionStorage.getItem("offRenewAt")) || 0;
+  function offRenewLater(){
+    clearTimeout(offRenewLater.t);
+    if (!NEED_SIGNIN || tokOk() || !auth || !auth.had || signGate) return;
+    if (!offTargets().some(x => !offHas(x[0]) && !offFailed.has(x[0].id))) return;
+    offRenewLater.t = setTimeout(() => {
+      if (tokOk() || offCfg.paused || navigator.onLine === false) return;
+      const idle = Date.now() - lastInputAt > 120000, quiet = audio.paused || isSilent();
+      if (!document.hidden && idle && quiet && Date.now() - offRenewAt > 15 * 60000 && !localTracks.length){
+        offRenewAt = Date.now(); try { sessionStorage.setItem("offRenewAt", String(offRenewAt)); } catch(e){}
+        logp("Offline: lấy lại phiên Google để tải tiếp"); signIn(true); return;
+      }
+      offRenewLater();
+    }, 30000);
+  }
+  async function offPump(){
+    if (offBusy) return;
+    offBusy = true;
+    try {
+      for (;;){
+        if (offStop()) break;
+        const job = offNext(); if (!job) break;
+        const [t, lib] = job;
+        try { await offGet(t, lib); offBlocks = 0; offWhy = ""; }
+        catch(e){
+          offNow = null;
+          if (e && e.aborted) { if (offStop()) break; continue; }
+          const quota = /quota/i.test((e && (e.name + " " + e.message)) || "");
+          logp("Offline: tải “" + offShowName(t) + "” lỗi " + ((e && (e.status || e.name || e.message)) || e));
+          if (quota){ offFull = true; toast("Máy hết chỗ: ngừng tải bài offline"); break; }
+          if (e && (e.status === 404 || e.status === 400 || e.short)){ offFailed.add(t.id); continue; }
+          if (navigator.onLine === false) break;
+          if (isNetErr(e) || (e && e.status === 403)){
+            const w = await whyDownloadFailed(t);
+            if (w.blocked){ offBlocks++; const min = Math.min(60, 10 * Math.pow(2, offBlocks - 1)); offWaitUntil = Date.now() + min * 60000; offWhy = "Google đang tạm chặn tải từ mạng này: app chờ " + min + " phút rồi tải tiếp."; }
+            else { offWaitUntil = Date.now() + 60000; offWhy = "Không kết nối được Google: thử lại sau 1 phút."; }
+            offKick(offWaitUntil - Date.now() + 500);
+            break;
+          }
+          offFailed.add(t.id);
+        }
+        offPaintSoon();
+        await sleep(1200); // a breath between songs: Google dislikes downloads back to back
+      }
+    } finally { offBusy = false; offNow = null; offPaintSoon(); if (NEED_SIGNIN && !tokOk()) offRenewLater(); }
+  }
+  // one song: Drive -> the phone, counted on the way; kept only if every byte arrived
+  async function offGet(t, lib){
+    const ctl = new AbortController();
+    offNow = { t, got: 0, total: t.size || 0, ctl };
+    offPaintSoon();
+    let r;
+    try { r = await dfetch(mediaUrl(t), { headers: rkHeaders(t.id), signal: ctl.signal, cache: "no-store" }); }
+    catch(e){ if (ctl.signal.aborted) throw { aborted: true }; throw e; }
+    if (!r.ok){ let reason = ""; try { const j = await r.json(); reason = (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || ""; } catch(e){} throw { status: r.status, reason }; }
+    const total = t.size || Number(r.headers.get("content-length")) || 0;
+    offNow.total = total;
+    let got = 0;
+    const count = new TransformStream({ transform(c, k){ got += c.length; offNow.got = got; offPaintSoon(); k.enqueue(c); } });
+    const c = await caches.open(OFF);
+    offTellWorker(true);
+    try { await c.put(offKey(t.id), new Response(r.body.pipeThrough(count), { headers: { "Content-Type": mimeFor(t) } })); }
+    catch(e){ c.delete(offKey(t.id)).catch(() => {}); if (ctl.signal.aborted) throw { aborted: true }; throw e; }
+    if (ctl.signal.aborted || (total && got !== total)){ await c.delete(offKey(t.id)).catch(() => {}); if (ctl.signal.aborted) throw { aborted: true }; throw { short: true, name: "thiếu " + got + "/" + total }; }
+    offIds.set(t.id, [got, lib]); offSave();
+    offNow = null;
+    offMarkId(t.id);
+    if (t.folderCover && !t.folderCover.local && !offCov.has(t.folderCover.id) && !offFailed.has("c:" + t.folderCover.id)){
+      try { await offCoverGet(t.folderCover); } catch(e){ offFailed.add("c:" + t.folderCover.id); logp("Offline: lưu ảnh bìa lỗi " + ((e && (e.status || e.message)) || e)); }
+    }
+  }
+  // the album picture, in two sizes (lists, player), so covers show without internet too
+  async function offCoverGet(ref){
+    const r = await dfetch(API + "/" + ref.id + "?" + new URLSearchParams({ alt: "media", key: KEY, supportsAllDrives: "true" }).toString(), { headers: rkHeaders(ref.id) });
+    if (!r.ok) throw { status: r.status };
+    const data = new Uint8Array(await r.arrayBuffer()), mime = ref.mime || (ref.ext === "png" ? "image/png" : "image/jpeg");
+    while (userBusy()) await sleep(200);
+    const s = await coverThumb({ data, mime }, 300); if (!s) throw new Error("ảnh không đọc được");
+    const l = await coverThumb({ data, mime }, 1200); if (!l) throw new Error("ảnh không đọc được");
+    const c = await caches.open(OFF);
+    await c.put(offCoverKey(ref.id, "s"), new Response(await (await fetch(s)).blob(), { headers: { "Content-Type": "image/jpeg" } }));
+    await c.put(offCoverKey(ref.id, "l"), new Response(await (await fetch(l)).blob(), { headers: { "Content-Type": "image/jpeg" } }));
+    offCov.add(ref.id); offSave();
+    repaintCovers(ref);
+  }
+  // rows of this song: the small "downloaded" mark
+  function offMarkId(id){
+    const i = idxOf(id); if (i < 0) return;
+    const on = offHas(tracks[i]);
+    for (const b of document.querySelectorAll('.row[data-i="' + i + '"]')) b.classList.toggle("got", on);
+  }
+  async function offDrop(ids, why){
+    if (!ids.length) return;
+    if (offNow && ids.includes(offNow.t.id)) offNow.ctl.abort();
+    try { const c = await caches.open(OFF); for (const id of ids) await c.delete(offKey(id)).catch(() => {}); } catch(e){}
+    for (const id of ids){ offIds.delete(id); offMarkId(id); }
+    logp("Offline: xoá " + ids.length + " bài (" + why + ")");
+    await offSweepCovers();
+    offSave(); offPaintSoon();
+  }
+  // pictures no downloaded song uses any more
+  async function offSweepCovers(){
+    if (!offCov.size) return;
+    const used = new Set(), libs = new Set();
+    for (const [, v] of offIds) libs.add(v[1]);
+    if (libs.has("")) return; // a song whose library is unknown: keep every picture
+    for (const lib of libs) for (const t of offCached(lib)) if (t.folderCover && offIds.has(t.id)) used.add(t.folderCover.id);
+    const gone = Array.from(offCov).filter(id => !used.has(id));
+    if (!gone.length) return;
+    try { const c = await caches.open(OFF); for (const id of gone){ await c.delete(offCoverKey(id, "s")).catch(() => {}); await c.delete(offCoverKey(id, "l")).catch(() => {}); } } catch(e){}
+    for (const id of gone) offCov.delete(id);
+    repaintCovers(null);
+  }
+  // after the library was read again from Drive: follow what changed there
+  function offSync(lib, list){
+    if (!list || list.partial){ if (list && list.partial) logp("Offline: có thư mục đọc không được, lần này không xoá bài nào"); offKick(3000); return; }
+    const here = new Map(list.map(t => [t.id, t]));
+    const mine = Array.from(offIds).filter(([, v]) => v[1] === lib);
+    if (!list.length && mine.length){ logp("Offline: Drive trả về thư viện rỗng, không xoá gì"); return; }
+    const gone = mine.filter(([id, v]) => { const t = here.get(id); return !t || (t.size && v[0] !== t.size); }).map(([id]) => id);
+    let picks = 0;
+    for (const id in offCfg.picks) if (offCfg.picks[id] === lib && !here.has(id)){ delete offCfg.picks[id]; picks++; }
+    if (picks) offCfgSave();
+    offCacheMemo.delete(lib);
+    if (gone.length) offDrop(gone, "không còn trên Drive hoặc đã thay file").then(() => offKick(3000));
+    else offKick(3000);
+  }
+  function offPlayed(i){
+    const t = tracks[i];
+    if (!offCfg.played || !offDrive(t) || offHas(t) || offCfg.picks[t.id]) return;
+    const lib = offLibOf(i); if (!lib) return;
+    offCfg.picks[t.id] = lib; offCfgSave(); offKick(2000);
+  }
+
+  // ---- what the person sees ----
+  function offPaintSoon(){ if (!offPaintT) offPaintT = setTimeout(() => { offPaintT = 0; offPaint(); }, 700); }
+  function offPaint(full){
+    if (!OFF_OK) return;
+    if (!$("pgLink").hidden) offCardPaint(full);
+    if (albumOpen && !$("pgAlbumOne").hidden) offAlbumPaint();
+    if (!$("actSheet").hidden) offActPaint();
+  }
+  const offBytes = () => { let n = 0; for (const [, v] of offIds) n += v[0] || 0; return n; };
+  function offCardPaint(full){
+    $("offCard").hidden = false;
+    const lib = folder && !folder.local ? folder.id : "", list = lib ? libList() : [];
+    $("offAll").disabled = !lib;
+    $("offAll").checked = !!lib && offCfg.all.includes(lib);
+    $("offAllLbl").textContent = "Tải toàn bộ " + (lib ? $("folderName").textContent || "thư viện" : "thư viện");
+    $("offPlayed").checked = !!offCfg.played; $("offWifi").checked = !!offCfg.wifi;
+    let have = 0, haveB = 0, allB = 0;
+    for (const t of list){ allB += t.size || 0; if (offHas(t)){ have++; haveB += t.size || 0; } }
+    const est = offEst, free = est && est.quota ? Math.max(0, est.quota - est.usage) : null;
+    let a = !lib ? "Mở một thư viện trên Google Drive (FLAC hoặc OPUS) để tải về." : list.length + " bài, " + mb(allB) + ". Đã tải " + have + "/" + list.length + " bài (" + mb(haveB) + ").";
+    if (lib && free !== null){ a += " Máy còn cho app dùng khoảng " + mb(free) + "."; if (allB - haveB > free && have < list.length) a += " Không đủ chỗ cho cả thư viện: app tải tới khi hết chỗ thì dừng."; }
+    $("offAllInfo").textContent = a;
+    const stop = offStop(), total = offIds.size, left = offTargets().some(x => !offHas(x[0]) && !offFailed.has(x[0].id));
+    let info = total ? "Trên máy: " + total + " bài (" + mb(offBytes()) + ")." : "Chưa có bài nào trên máy.";
+    if (offNow){ const p = offNow.total ? Math.floor(offNow.got / offNow.total * 100) : 0; info += " Đang tải: " + offShowName(offNow.t) + " (" + p + "%)."; }
+    else if (left) info += " " + (stop || "Sắp tải bài kế…");
+    else if (total && (offCfg.all.length || Object.keys(offCfg.picks).length)) info += " Đã tải xong.";
+    $("offInfo").textContent = info;
+    const prog = lib && list.length && offCfg.all.includes(lib);
+    $("offProg").hidden = !prog; if (prog) $("offBar").style.setProperty("--p", String(list.length ? have / list.length : 0));
+    const anyLeft = offCfg.paused || !!offNow || left;
+    $("offPause").hidden = !anyLeft; $("offPause").textContent = offCfg.paused ? "Tải tiếp" : "Tạm dừng tải";
+    const del = $("offDel"); del.hidden = !total;
+    if (!del.dataset.sure) del.textContent = "Xoá hết bài đã tải (" + mb(offBytes()) + ")";
+    if (full || Date.now() - offEstAt > 15000){
+      offEstAt = Date.now();
+      try { if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { const was = offEst; offEst = e; if (!was || Math.abs((was.usage || 0) - (e.usage || 0)) > 1048576 || was.quota !== e.quota) offPaintSoon(); }).catch(() => {}); } catch(e){}
+    }
+  }
+  function offAlbumPaint(){
+    const b = $("alOff"), a = albumMap.get(albumOpen), lib = folder && !folder.local ? folder.id : "";
+    if (!a || !lib || offCfg.all.includes(lib)){ b.hidden = true; return; }
+    const songs = a.songs.map(i => tracks[i]).filter(offDrive);
+    if (!songs.length){ b.hidden = true; return; }
+    const have = songs.filter(offHas).length, want = songs.filter(t => offCfg.picks[t.id]).length;
+    let bytes = 0; for (const t of songs) bytes += t.size || 0;
+    b.hidden = false;
+    b.dataset.state = have === songs.length ? "done" : want > have ? "busy" : "none";
+    if (b.dataset.sure) return;
+    b.innerHTML = have === songs.length ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg>';
+    b.append(have === songs.length ? "Đã tải về máy · bấm để xoá" : want > have ? "Đang tải " + have + "/" + songs.length + " bài · bấm để huỷ" : "Tải album về máy (" + songs.length + " bài, " + mb(bytes) + ")");
+  }
+  function offActPaint(){
+    const t = tracks[actI], b = $("actOff"), lib = offLibOf(actI);
+    if (!offDrive(t) || !lib){ b.hidden = true; return; }
+    b.hidden = false;
+    const all = offCfg.all.includes(lib);
+    b.disabled = all && !offHas(t);
+    $("actOffText").textContent = offHas(t) ? (all ? "Đã tải về máy" : "Xoá bản tải trên máy") : all ? "Đang chờ tải (Tải toàn bộ đang bật)" : offCfg.picks[t.id] ? "Đang chờ tải · bấm để huỷ" : "Tải về máy";
+    if (all && offHas(t)) b.disabled = true;
+  }
+  if (OFF_OK){
+    $("offCard").hidden = false;
+    $("offAll").addEventListener("change", () => {
+      const lib = folder && !folder.local ? folder.id : ""; if (!lib) return;
+      offCfg.all = offCfg.all.filter(x => x !== lib);
+      if ($("offAll").checked){ offCfg.all.push(lib); offCfg.paused = false; offFull = false; offPersist(); toast("Bắt đầu tải cả thư viện, từng bài một"); offKick(300); }
+      else { if (offNow && !offCfg.picks[offNow.t.id]) offNow.ctl.abort(); toast("Ngừng tải thêm. Bài đã tải vẫn giữ."); }
+      offCfgSave(); offPaint(true);
+    });
+    $("offPlayed").addEventListener("change", () => { offCfg.played = $("offPlayed").checked; if (offCfg.played) offPersist(); offCfgSave(); });
+    $("offWifi").addEventListener("change", () => { offCfg.wifi = $("offWifi").checked; offCfgSave(); offKick(300); offPaint(); });
+    $("offPause").addEventListener("click", () => {
+      offCfg.paused = !offCfg.paused; offCfgSave();
+      if (offCfg.paused){ if (offNow) offNow.ctl.abort(); }
+      else { offFull = false; offWaitUntil = 0; offFailed.clear(); offKick(100); }
+      offPaint();
+    });
+    $("offDel").addEventListener("click", async () => {
+      const b = $("offDel");
+      if (!b.dataset.sure){ b.dataset.sure = "1"; b.textContent = "Chắc chưa? Bấm lần nữa để xoá hết"; clearTimeout(b.t); b.t = setTimeout(() => { delete b.dataset.sure; offPaint(); }, 3000); return; }
+      clearTimeout(b.t); delete b.dataset.sure;
+      if (offNow) offNow.ctl.abort();
+      const lib = folder && !folder.local ? folder.id : "", wasAll = offCfg.all.length;
+      offCfg.all = []; offCfg.picks = {}; offCfgSave(); // otherwise it would all come straight back
+      try { await caches.delete(OFF); } catch(e){ toast("Không xoá được (" + e.message + ")"); return; }
+      offTellWorker(false);
+      offIds.clear(); offCov.clear(); offFailed.clear(); offFull = false; offSave();
+      for (const r of document.querySelectorAll(".row.got")) r.classList.remove("got");
+      repaintCovers(null);
+      logp("Offline: xoá hết");
+      toast(wasAll ? "Đã xoá hết bài đã tải và tắt “Tải toàn bộ”" : "Đã xoá hết bài đã tải");
+      offPaint(true);
+    });
+    $("alOff").addEventListener("click", () => {
+      const b = $("alOff"), a = albumMap.get(albumOpen), lib = folder && !folder.local ? folder.id : ""; if (!a || !lib) return;
+      const songs = a.songs.map(i => tracks[i]).filter(offDrive), st = b.dataset.state;
+      if (st === "done"){
+        if (!b.dataset.sure){ b.dataset.sure = "1"; b.textContent = "Chắc chưa? Bấm lần nữa để xoá bản tải"; clearTimeout(b.t); b.t = setTimeout(() => { delete b.dataset.sure; offAlbumPaint(); }, 3000); return; }
+        clearTimeout(b.t); delete b.dataset.sure;
+        for (const t of songs) delete offCfg.picks[t.id];
+        offCfgSave(); offDrop(songs.map(t => t.id), "xoá album").then(offAlbumPaint);
+        toast("Đã xoá bản tải của album");
+      } else if (st === "busy"){
+        for (const t of songs) if (!offHas(t)) delete offCfg.picks[t.id];
+        if (offNow && songs.includes(offNow.t)) offNow.ctl.abort();
+        offCfgSave(); toast("Đã huỷ tải album");
+      } else {
+        for (const t of songs) offCfg.picks[t.id] = lib;
+        offCfg.paused = false; offFull = false; offCfgSave(); offPersist(); offKick(100);
+        toast(offStop() || "Đang tải album về máy, từng bài một");
+      }
+      offAlbumPaint();
+    });
+    $("actOff").addEventListener("click", () => {
+      const i = actI, t = tracks[i], lib = offLibOf(i); actClose();
+      if (!offDrive(t) || !lib) return;
+      if (offHas(t)){ delete offCfg.picks[t.id]; offCfgSave(); offDrop([t.id], "xoá một bài"); toast("Đã xoá bản tải: " + nameOf(t)); return; }
+      if (offCfg.picks[t.id]){ delete offCfg.picks[t.id]; offCfgSave(); if (offNow && offNow.t.id === t.id) offNow.ctl.abort(); toast("Đã huỷ tải: " + nameOf(t)); return; }
+      offCfg.picks[t.id] = lib; offCfg.paused = false; offFull = false; offCfgSave(); offPersist(); offKick(100);
+      toast(offStop() || "Đang tải về máy: " + nameOf(t));
+    });
+    const netPaint = () => { document.body.classList.toggle("offline", navigator.onLine === false); offPaint(); };
+    window.addEventListener("online", () => { netPaint(); offWaitUntil = 0; offKick(2000); });
+    window.addEventListener("offline", netPaint);
+    try { if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener("change", () => { offKick(2000); offPaint(); }); } catch(e){}
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) offKick(1500); });
+    netPaint();
+    // the phone's storage is the truth: forget songs whose copy is gone, take in copies that were saved but not noted
+    (async () => {
+      try {
+        if (!(await caches.has(OFF))){ if (offIds.size || offCov.size){ offIds.clear(); offCov.clear(); offSave(); } return; }
+        const c = await caches.open(OFF), keys = await c.keys(), songs = new Set(), pics = new Set();
+        for (const r of keys){ const u = r.url; if (u.startsWith(REDIRECT + "off/")) songs.add(u.slice((REDIRECT + "off/").length)); else if (u.startsWith(REDIRECT + "offcover/")) pics.add(u.slice((REDIRECT + "offcover/").length).replace(/-[sl]$/, "")); }
+        let changed = false;
+        for (const id of Array.from(offIds.keys())) if (!songs.has(id)){ offIds.delete(id); changed = true; }
+        for (const id of songs) if (!offIds.has(id)){ const r = await c.match(offKey(id)); const b = r && await r.blob(); if (b){ offIds.set(id, [b.size, ""]); changed = true; } }
+        for (const id of Array.from(offCov)) if (!pics.has(id)){ offCov.delete(id); changed = true; }
+        if (changed){ offSave(); render(); }
+        offTellWorker(true);
+        logp("Offline: " + offIds.size + " bài trên máy");
+      } catch(e){ logp("Offline: đọc kho lỗi (" + e.message + ")"); }
+      offKick(5000);
+    })();
+  }
 
   /* ---------- Demo mode (no API key yet) ---------- */
   function makeWav(notes, bpm){
@@ -4553,6 +4964,11 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function takeNext(){
     if (!upNext.length) return nextIndex(1);
     let i = -1;
+    if (offlineNow()){ // keep queued songs that are not on the phone for later
+      const k = upNext.findIndex(id => { const j = idxOf(id); return j >= 0 && offPlayable(tracks[j]); });
+      if (k < 0) return nextIndex(1);
+      i = idxOf(upNext[k]); upNext.splice(k, 1); queueSave(); return i;
+    }
     while (upNext.length && i < 0) i = idxOf(upNext.shift());
     queueSave();
     return i >= 0 ? i : nextIndex(1);
@@ -4635,6 +5051,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     actI = i;
     setArt($("actThumb"), t, $("actIni"), 144);
     $("actTitle").textContent = nameOf(t); $("actSub").textContent = subOf(t);
+    if (OFF_OK) offActPaint();
     $("actSheet").hidden = false;
   }
   function actClose(){ $("actSheet").hidden = true; actI = -1; }
