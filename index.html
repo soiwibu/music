@@ -1210,7 +1210,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "28/11 #40";
+  const APP_VERSION = "28/11 #41";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -5733,7 +5733,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   document.addEventListener("visibilitychange", lcKick);
   // only while the card can be seen (player open and scrolled to it)
   if (window.IntersectionObserver){
-    new IntersectionObserver(es => { const on = es[es.length - 1].isIntersecting; if (on && !lcSeen && lcSync){ lcSync.jump = true; lcSync.followed = false; } lcSeen = on; if (on) lcKick(); }).observe(lcWrap);
+    new IntersectionObserver(es => { const on = es[es.length - 1].isIntersecting; if (on && !lcSeen){ lcMeasureSoon(); if (lcSync){ lcSync.jump = true; lcSync.followed = false; } } lcSeen = on; if (on) lcKick(); }).observe(lcWrap);
   } else lcSeen = true;
   const lcHold = () => { if (lcSync){ lcHoldUntil = Date.now() + 4000; lcSync.followed = false; } };
   lcBody.addEventListener("wheel", lcHold, { passive: true });
