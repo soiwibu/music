@@ -586,9 +586,40 @@ body.offline .row:not(.got){opacity:.38}
   body.np-min .mini .js-prev{display:grid}
   body.np-min .mini-bar{height:3px}
 }
+/* full screen player (button at the top right): the player covers the whole window, cover on the left, controls on the right */
+.np-full-btn{display:none;place-items:center;position:absolute;z-index:3;width:34px;height:34px;border-radius:50%;color:#fff;background:rgba(0,0,0,.34);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);opacity:.72;transition:opacity .2s ease,transform .15s ease;-webkit-tap-highlight-color:transparent}
+.np-full-btn:not([hidden]){display:grid}
+.np-full-btn svg{width:22px;height:22px;fill:currentColor}
+.np-full-btn .fs-out,body.np-full .np-full-btn .fs-in{display:none}
+body.np-full .np-full-btn .fs-out{display:block}
+.now:hover .np-full-btn,.np-full-btn:focus-visible,body.np-full .np-full-btn{opacity:1}
+.np-full-btn:active{transform:scale(.9)}
+@media (max-width:899px){.np-full-btn{top:calc(env(safe-area-inset-top,0px) + 4px);right:max(16px,env(safe-area-inset-right,0px))}}
+@media (min-width:900px){
+  .np-full-btn{top:12px;right:52px}
+  body.np-full{overflow:hidden}
+  body.np-full .now{--fc:min(44vw,calc(100dvh - 2 * var(--fpy)));--fpy:clamp(28px,7dvh,80px);
+    position:fixed;inset:0;z-index:60;max-height:none;border-radius:0;overflow:auto;overscroll-behavior:contain;
+    display:grid;grid-template-columns:var(--fc) minmax(0,520px);align-items:center;align-content:center;justify-content:center;column-gap:clamp(40px,6vw,104px);
+    padding:max(var(--fpy),env(safe-area-inset-top,0px)) max(clamp(32px,6vw,96px),env(safe-area-inset-right,0px)) max(var(--fpy),env(safe-area-inset-bottom,0px)) max(clamp(32px,6vw,96px),env(safe-area-inset-left,0px));
+    animation:npFull .36s cubic-bezier(.32,.72,0,1)}
+  body.np-full .now>.cover-box{grid-column:1;grid-row:1;width:var(--fc);height:var(--fc);min-height:0;flex:none}
+  body.np-full .now>.np-side{grid-column:2;grid-row:1;gap:clamp(16px,3dvh,28px)}
+  body.np-full .cover{border-radius:18px;box-shadow:0 40px 90px -20px rgba(0,0,0,.7),0 0 0 .5px rgba(255,255,255,.08)}
+  body.np-full .now-title{font-size:clamp(24px,2.3vw,34px);letter-spacing:-.015em}
+  body.np-full .now-sub{font-size:clamp(17px,1.5vw,22px)}
+  body.np-full .np-min-btn{display:none}
+  body.np-full .np-full-btn{top:max(18px,env(safe-area-inset-top,0px));right:max(18px,env(safe-area-inset-right,0px));width:38px;height:38px}
+}
+@media (min-width:900px) and (max-aspect-ratio:1/1){ /* tall window: cover on top, controls under it */
+  body.np-full .now{--fc:min(calc(100vw - 2 * clamp(32px,6vw,96px)),52dvh,560px);grid-template-columns:var(--fc);row-gap:clamp(20px,4dvh,40px)}
+  body.np-full .now>.np-side{grid-column:1;grid-row:2}
+}
+@keyframes npFull{from{opacity:0;transform:scale(.97)}}
 @keyframes npPop{from{opacity:0;transform:translateY(28px) scale(.97)}}
 @keyframes miniIn{from{opacity:0;transform:translateY(14px)}}
-@media (prefers-reduced-motion:reduce){.now.pop,body.np-min .mini{animation:none}}
+@media (prefers-reduced-motion:reduce){.now.pop,body.np-min .mini,body.np-full .now{animation:none}}
 @media (max-width:899px) and (min-width:680px) and (min-aspect-ratio:23/20){
   .now{display:grid;grid-template-columns:min(46%,calc(100dvh - 80px)) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:clamp(24px,5vw,56px);row-gap:8px;
     padding-left:max(32px,env(safe-area-inset-left,0px));padding-right:max(32px,env(safe-area-inset-right,0px))}
@@ -802,6 +833,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       <div class="now-bg" aria-hidden="true"></div><div class="now-bg" aria-hidden="true"></div>
       <button class="grabber" id="closeNow" type="button" aria-label="Thu nhỏ trình phát"><span></span></button>
       <button class="np-min-btn" id="npMinBtn" type="button" aria-label="Thu nhỏ trình phát" title="Thu nhỏ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg></button>
+      <button class="np-full-btn" id="npFullBtn" type="button" aria-label="Phóng to toàn màn hình" title="Phóng to" aria-pressed="false" hidden><svg class="fs-in" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v2H6v4H4V4zm10 0h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4z"/></svg><svg class="fs-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h2v6H4V8h4V4zm6 0h2v4h4v2h-6V4zM4 14h6v6H8v-4H4v-2zm10 0h6v2h-4v4h-2v-6z"/></svg></button>
       <div class="cover-box"><div class="cover paused" id="cover"><div class="art" id="art"><div class="rings"></div><span class="initial" id="artInitial">♪</span></div></div></div>
       <div class="np-side">
       <div class="meta-block">
@@ -2887,6 +2919,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   $("artistSongs").addEventListener("click", e => { const b = e.target.closest(".row"), a = b && artistMap.get(artistOpen); if (a) playArtist(a, Number(b.dataset.i)); });
   const deskMQ = window.matchMedia ? matchMedia("(min-width:900px)") : { matches: false };
   function sheet(on){
+    if (!on && !deskMQ.matches && document.body.classList.contains("np-full")) npFull(false);
     $("now").classList.toggle("open", on); document.body.classList.toggle("sheet-open", on);
     pageLock(on && !deskMQ.matches);
   }
@@ -2902,6 +2935,30 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   if (store.get("npMin", false)) document.body.classList.add("np-min");
   $("npMinBtn").addEventListener("click", () => npMin(true));
+  /* Full screen player. Wide windows: the player covers the whole window (and the whole screen where the browser allows it).
+     Phone layout: the player already fills the window, so the button only shows where the browser can hide its own bars
+     (Android, a narrow computer window); iPhone has no full screen for pages, the button stays hidden there. */
+  const de = document.documentElement;
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+  const fsCan = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !!(de.requestFullscreen || de.webkitRequestFullscreen);
+  const npFullBtn = $("npFullBtn");
+  function npFullShow(){ npFullBtn.hidden = !(deskMQ.matches || fsCan); }
+  function npFull(on){
+    if (on === document.body.classList.contains("np-full")) return;
+    document.body.classList.toggle("np-full", on);
+    npFullBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    npFullBtn.setAttribute("aria-label", on ? "Thu nhỏ lại" : "Phóng to toàn màn hình"); npFullBtn.title = on ? "Thu nhỏ" : "Phóng to";
+    try {
+      if (on && fsCan && !fsEl()){ const r = (de.requestFullscreen || de.webkitRequestFullscreen).call(de); if (r && r.catch) r.catch(() => {}); }
+      else if (!on && fsEl()){ const r = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (r && r.catch) r.catch(() => {}); }
+    } catch(e){}
+  }
+  npFullShow();
+  if (deskMQ.addEventListener) deskMQ.addEventListener("change", () => { npFullShow(); if (!deskMQ.matches && !fsEl()) npFull(false); });
+  npFullBtn.addEventListener("click", () => npFull(!document.body.classList.contains("np-full")));
+  // the browser's own way out (Esc, the system's exit gesture) also shrinks the player back
+  const fsChange = () => { if (!fsEl() && document.body.classList.contains("np-full")) npFull(false); };
+  document.addEventListener("fullscreenchange", fsChange); document.addEventListener("webkitfullscreenchange", fsChange);
   $("now").addEventListener("animationend", e => { if (e.target === $("now")) $("now").classList.toggle("pop", false); });
   $$(".js-prev").forEach(b => b.addEventListener("click", goPrev));
   $("closeNow").addEventListener("click", () => sheet(false));
@@ -2981,7 +3038,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   document.addEventListener("keydown", e => {
     if (e.target.tagName === "INPUT") return;
     if (e.code === "Space"){ e.preventDefault(); togglePlay(); }
-    if (e.key === "Escape") sheet(false);
+    if (e.key === "Escape"){
+      if (document.querySelector(".sheet2:not([hidden])")) return; // that sheet closes first
+      if (deskMQ.matches && document.body.classList.contains("np-full")) npFull(false); else sheet(false);
+    }
   });
 
   /* ---------- Music folder (Link tab) ---------- */
