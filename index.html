@@ -1210,7 +1210,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "28/11 #41";
+  const APP_VERSION = "28/11 #42";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -3984,7 +3984,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (navigator.onLine === false) return "Đang không có mạng: bài đã tải vẫn nghe được.";
     const cn = navigator.connection;
     if (offCfg.wifi && cn && cn.type === "cellular") return "Đang dùng 4G/5G: chờ có Wi-Fi mới tải tiếp (tắt “Chỉ tải khi có Wi-Fi” nếu muốn tải luôn).";
-    if (offFull) return "Máy hết chỗ: app ngừng tải. Xoá bớt bài đã tải hoặc dọn máy rồi bật lại.";
+    if (offFull) return "Máy hết chỗ: app ngừng tải. Dọn máy cho trống thêm rồi bấm “Tải tiếp”.";
     if (NEED_SIGNIN && !tokOk()) return "Cần đăng nhập Google (ở trên) để tải tiếp.";
     if (Date.now() < offWaitUntil) return offWhy || "Chờ một chút rồi tải tiếp…";
     return "";
@@ -4164,7 +4164,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const prog = lib && list.length && offCfg.all.includes(lib);
     $("offProg").hidden = !prog; if (prog) $("offBar").style.setProperty("--p", String(list.length ? have / list.length : 0));
     const anyLeft = offCfg.paused || !!offNow || left;
-    $("offPause").hidden = !anyLeft; $("offPause").textContent = offCfg.paused ? "Tải tiếp" : "Tạm dừng tải";
+    $("offPause").hidden = !anyLeft; $("offPause").textContent = offCfg.paused || offFull ? "Tải tiếp" : "Tạm dừng tải";
     const del = $("offDel"); del.hidden = !total;
     if (!del.dataset.sure) del.textContent = "Xoá hết bài đã tải (" + mb(offBytes()) + ")";
     if (full || Date.now() - offEstAt > 15000){
@@ -4206,7 +4206,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     $("offPlayed").addEventListener("change", () => { offCfg.played = $("offPlayed").checked; if (offCfg.played) offPersist(); offCfgSave(); });
     $("offWifi").addEventListener("change", () => { offCfg.wifi = $("offWifi").checked; offCfgSave(); offKick(300); offPaint(); });
     $("offPause").addEventListener("click", () => {
-      offCfg.paused = !offCfg.paused; offCfgSave();
+      offCfg.paused = offFull ? false : !offCfg.paused; offCfgSave(); // ("Tải tiếp" after the phone was full: try again)
       if (offCfg.paused){ if (offNow) offNow.ctl.abort(); }
       else { offFull = false; offWaitUntil = 0; offFailed.clear(); offKick(100); }
       offPaint();
