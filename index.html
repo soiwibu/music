@@ -665,6 +665,16 @@ body.np-full .np-full-btn .fs-out{display:block}
   body.np-full .np-min-btn{display:none}
   body.np-full .np-full-btn{top:max(18px,env(safe-area-inset-top,0px));right:max(18px,env(safe-area-inset-right,0px));width:38px;height:38px}
 }
+@media (min-width:900px) and (min-aspect-ratio:1001/1000){ /* wide full screen with lyrics: left column only the cover; the lyrics card
+     sits in the right column under the controls and fills it down to the cover's bottom edge (no scrolling) */
+  body.np-full .now.has-lyr{--peek:0px;grid-template-rows:auto minmax(150px,1fr);row-gap:clamp(16px,3dvh,28px);align-content:stretch;
+    padding-top:max(var(--fpy),env(safe-area-inset-top,0px),calc((100dvh - var(--fc)) / 2));padding-bottom:max(var(--fpy),env(safe-area-inset-bottom,0px),calc((100dvh - var(--fc)) / 2))}
+  body.np-full .now.has-lyr>.cover-box{grid-row:1/3;align-self:start;position:sticky;top:0} /* the cover stays put; a short window scrolls only the right side */
+  body.np-full .now.has-lyr>.np-side{grid-row:1;align-self:start}
+  body.np-full .now.has-lyr .now-bg{bottom:0;height:auto}
+  body.np-full .now.has-lyr>.lc-wrap:not([hidden]){position:relative;grid-column:2;grid-row:2;left:auto;top:auto;width:auto;height:100%;min-height:0;padding:0;overflow:hidden}
+  body.np-full .now.has-lyr .lc{aspect-ratio:auto;height:100%}
+}
 @media (min-width:900px) and (max-aspect-ratio:1/1){ /* tall window: cover on top, controls under it */
   body.np-full .now{--fc:min(calc(100vw - 2 * clamp(32px,6vw,96px)),52dvh,560px);grid-template-columns:var(--fc);row-gap:clamp(20px,4dvh,40px)}
   body.np-full .now>.np-side{grid-column:1;grid-row:2}
@@ -1210,7 +1220,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "28/11 #45";
+  const APP_VERSION = "28/11 #46";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
