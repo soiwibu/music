@@ -2885,6 +2885,29 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   document.addEventListener("visibilitychange", () => { if (document.hidden && cur >= 0 && !isSilent()) saveLast(); });
   window.addEventListener("pagehide", () => { if (cur >= 0 && !isSilent()) saveLast(); });
 
+  // Where the user is (tab, an artist's or album's page, how far down, player open), so a refresh or opening the app
+  // again lands on the same spot. Saved at most every 0.7 s while scrolling, and when the app goes away.
+  // Nothing is saved until the start has put the last spot back (the start's own Song tab must not overwrite it).
+  let viewTimer = 0, viewReady = false;
+  try { if ("scrollRestoration" in history) history.scrollRestoration = "manual"; } catch(e){}
+  function saveView(){
+    clearTimeout(viewTimer); viewTimer = 0;
+    if (!viewReady || BRIDGE) return;
+    const v = { tab, y: Math.max(0, Math.round(pageY())), lib: (folder && folder.id) || "" };
+    if (artistOpen) v.artist = artistOpen;
+    if (albumOpen) v.album = albumOpen;
+    // the other tabs' spots too (an artist's or album's page starts at the top each time it opens)
+    const ys = {}; for (const k in pageScroll) if (k !== "pgArtistOne" && k !== "pgAlbumOne" && pageScroll[k] > 0) ys[k] = Math.round(pageScroll[k]);
+    if (!artistOpen && !albumOpen) delete ys[curPage()];
+    v.ys = ys;
+    if ($("now").classList.contains("open") && !deskMQ.matches) v.sheet = 1;
+    store.set("view", v);
+  }
+  const viewSoon = () => { if (viewReady && !viewTimer) viewTimer = setTimeout(saveView, 700); };
+  window.addEventListener("scroll", viewSoon, { passive: true });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) saveView(); });
+  window.addEventListener("pagehide", saveView);
+
   function setPlaying(on){
     $$(".js-play-path").forEach(p => p.setAttribute("d", on ? "M6 4.5h4v15H6zm8 0h4v15h-4z" : "M7 4.5v15l12.5-7.5z"));
     $$(".js-play").forEach(b => b.setAttribute("aria-label", on ? "Tạm dừng" : "Phát"));
@@ -2959,6 +2982,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!on && !deskMQ.matches && document.body.classList.contains("np-full")) npFull(false);
     $("now").classList.toggle("open", on); document.body.classList.toggle("sheet-open", on);
     pageLock(on && !deskMQ.matches);
+    viewSoon();
   }
   $("openNow").addEventListener("click", () => { if (deskMin()){ npMin(false); return; } sheet(true); });
   // laptop/desktop: fold the side player into the small bar at the bottom right, and back
@@ -3106,11 +3130,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   let songView = store.get("songView", "song") === "album" ? "album" : "song";
   let albumOpen = null, albumsDirty = true, albumList = [], albumMap = new Map(), albumTimer = null, albumSig = "", albumPageWas = "", albumPageToken = 0;
   const curPage = () => (tab === "artist" && artistOpen) ? "pgArtistOne" : (tab === "song" && albumOpen) ? "pgAlbumOne" : TAB_PAGE[tab];
+  let shownPage = "pgSong"; // the page on screen (an artist's or album's page is already marked open/closed when this runs)
   function showTab(next, opts){
     opts = opts || {};
-    pageScroll[curPage()] = pageY();
+    pageScroll[shownPage] = pageY();
     tab = next;
-    const id = curPage(), pg = $(id);
+    const id = curPage(), pg = $(id); shownPage = id;
     for (const el of document.querySelectorAll(".pg")) if (el.hidden !== (el.id !== id)) el.hidden = el.id !== id;
     for (const b of $("tabbar").children){ const on = b.dataset.tab === tab; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
     const backOn = id === "pgArtistOne" || id === "pgAlbumOne";
@@ -3131,6 +3156,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (opts.anim){ void getComputedStyle(pg).animationName; pg.classList.add(opts.anim); }
     pageTo(opts.top ? 0 : (pageScroll[id] || 0));
     window.dispatchEvent(new CustomEvent("pagechange", { detail: pg.querySelector("h1") }));
+    viewSoon();
   }
   $("tabbar").addEventListener("click", e => {
     const b = e.target.closest(".tab"); if (!b) return;
@@ -3885,10 +3911,22 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     return out;
   }
   const offWantsRow = (t, lib) => offCfg.all.includes(lib) || !!offCfg.picks[t.id];
+  // a downloaded song whose album picture is not kept yet (songs downloaded in the background come without it)
+  async function offCoverFill(){
+    for (const [t] of offTargets()){
+      const ref = t.folderCover;
+      if (!offHas(t) || !ref || ref.local || offCov.has(ref.id) || offFailed.has("c:" + ref.id)) continue;
+      try { await offCoverGet(ref); } catch(e){ offFailed.add("c:" + ref.id); }
+      await sleep(800);
+      return true;
+    }
+    return false;
+  }
   function offNext(){ for (const x of offTargets()) if (!offHas(x[0]) && !offFailed.has(x[0].id)) return x; return null; }
   // why downloading has to wait now ("" = it can go)
   function offStop(){
     if (offCfg.paused) return "Đã tạm dừng tải.";
+    if (offBgOn) return "Đang tải trong nền (xem thông báo của Chrome)…";
     if (navigator.onLine === false) return "Đang không có mạng: bài đã tải vẫn nghe được.";
     const cn = navigator.connection;
     if (offCfg.wifi && cn && cn.type === "cellular") return "Đang dùng 4G/5G: chờ có Wi-Fi mới tải tiếp (tắt “Chỉ tải khi có Wi-Fi” nếu muốn tải luôn).";
@@ -3925,7 +3963,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     try {
       for (;;){
         if (offStop()) break;
-        const job = offNext(); if (!job) break;
+        const job = offNext();
+        if (!job){ if (!(await offCoverFill())) break; continue; }
         const [t, lib] = job;
         try { await offGet(t, lib); offBlocks = 0; offWhy = ""; }
         catch(e){
@@ -3953,7 +3992,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // one song: Drive -> the phone, counted on the way; kept only if every byte arrived
   async function offGet(t, lib){
     const ctl = new AbortController();
-    offNow = { t, got: 0, total: t.size || 0, ctl };
+    offNow = { t, got: 0, total: t.size || 0, ctl, t0: performance.now() };
     offPaintSoon();
     let r;
     try { r = await dfetch(mediaUrl(t), { headers: rkHeaders(t.id), signal: ctl.signal, cache: "no-store" }); }
@@ -3969,6 +4008,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     catch(e){ c.delete(offKey(t.id)).catch(() => {}); if (ctl.signal.aborted) throw { aborted: true }; throw e; }
     if (ctl.signal.aborted || (total && got !== total)){ await c.delete(offKey(t.id)).catch(() => {}); if (ctl.signal.aborted) throw { aborted: true }; throw { short: true, name: "thiếu " + got + "/" + total }; }
     offIds.set(t.id, [got, lib]); offSave();
+    if (got > 1048576){ const sec = (performance.now() - offNow.t0) / 1000; if (sec > 0.5){ offRate = offRate ? offRate * 0.6 + got / sec * 0.4 : got / sec; store.set("offRate", Math.round(offRate)); } }
     offNow = null;
     offMarkId(t.id);
     if (t.folderCover && !t.folderCover.local && !offCov.has(t.folderCover.id) && !offFailed.has("c:" + t.folderCover.id)){
@@ -4165,25 +4205,98 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     window.addEventListener("online", () => { netPaint(); offWaitUntil = 0; offKick(2000); });
     window.addEventListener("offline", netPaint);
     try { if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener("change", () => { offKick(2000); offPaint(); }); } catch(e){}
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) offKick(1500); });
+    document.addEventListener("visibilitychange", () => { if (document.hidden){ clearTimeout(offBgStart.t); offBgStart.t = setTimeout(() => { if (document.hidden) offBgStart(); }, 4000); } else { clearTimeout(offBgStart.t); offBgCheck(); } }); // (4 s: not for a reload or a quick look elsewhere)
+    try { navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.type === "offbg") offBgCheck(); }); } catch(e){}
     netPaint();
-    // the phone's storage is the truth: forget songs whose copy is gone, take in copies that were saved but not noted
-    (async () => {
-      try {
-        if (!(await caches.has(OFF))){ if (offIds.size || offCov.size){ offIds.clear(); offCov.clear(); offSave(); } return; }
-        const c = await caches.open(OFF), keys = await c.keys(), songs = new Set(), pics = new Set();
-        for (const r of keys){ const u = r.url; if (u.startsWith(REDIRECT + "off/")) songs.add(u.slice((REDIRECT + "off/").length)); else if (u.startsWith(REDIRECT + "offcover/")) pics.add(u.slice((REDIRECT + "offcover/").length).replace(/-[sl]$/, "")); }
-        let changed = false;
-        for (const id of Array.from(offIds.keys())) if (!songs.has(id)){ offIds.delete(id); changed = true; }
-        for (const id of songs) if (!offIds.has(id)){ const r = await c.match(offKey(id)); const b = r && await r.blob(); if (b){ offIds.set(id, [b.size, ""]); changed = true; } }
-        for (const id of Array.from(offCov)) if (!pics.has(id)){ offCov.delete(id); changed = true; }
-        if (changed){ offSave(); render(); }
-        offTellWorker(true);
-        logp("Offline: " + offIds.size + " bài trên máy");
-        if (offIds.size) offPersist(); // ask again each opening: Chrome then never clears the songs by itself
-      } catch(e){ logp("Offline: đọc kho lỗi (" + e.message + ")"); }
-      offKick(5000);
-    })();
+    offReconcile(true).then(() => offBgCheck());
+  }
+  // the phone's storage is the truth: forget songs whose copy is gone, take in copies that were saved but not noted
+  // (e.g. downloaded in the background while the app was closed)
+  async function offReconcile(boot){
+    try {
+      if (!(await caches.has(OFF))){ if (offIds.size || offCov.size){ offIds.clear(); offCov.clear(); offSave(); } return; }
+      const c = await caches.open(OFF), keys = await c.keys(), songs = new Set(), pics = new Set();
+      for (const r of keys){ const u = r.url; if (u.startsWith(REDIRECT + "off/")) songs.add(u.slice((REDIRECT + "off/").length)); else if (u.startsWith(REDIRECT + "offcover/")) pics.add(u.slice((REDIRECT + "offcover/").length).replace(/-[sl]$/, "")); }
+      const added = [];
+      let changed = false;
+      for (const id of Array.from(offIds.keys())) if (!songs.has(id)){ offIds.delete(id); changed = true; }
+      for (const id of songs) if (!offIds.has(id)){ const r = await c.match(offKey(id)); const b = r && await r.blob(); if (b){ offIds.set(id, [b.size, r.headers.get("X-Lib") || ""]); added.push(id); changed = true; } }
+      for (const id of Array.from(offCov)) if (!pics.has(id)){ offCov.delete(id); changed = true; }
+      if (changed){ offSave(); if (boot) render(); else for (const id of added) offMarkId(id); }
+      offTellWorker(true);
+      logp("Offline: " + offIds.size + " bài trên máy" + (added.length && !boot ? " (" + added.length + " bài tải trong nền)" : ""));
+      if (boot && offIds.size) offPersist(); // ask again each opening: Chrome then never clears the songs by itself
+    } catch(e){ logp("Offline: đọc kho lỗi (" + e.message + ")"); }
+    finally { offPaintSoon(); }
+  }
+
+  /* Background: when the app goes out of sight with songs still to download (and no music keeping it awake),
+     sw.js carries on with Chrome's Background Fetch, a few songs per batch, with a notification. Not every phone
+     allows it: after a first failed try the app stops asking for a day. Opening the app shows what came in. */
+  let offBgOn = false;
+  const offBgBad = () => Date.now() - (Number(store.get("offBgBad", 0)) || 0) < 86400000; // (tried again after a day)
+  async function offBgReg(){ try { const r = await navigator.serviceWorker.ready; return r && r.backgroundFetch ? r : null; } catch(e){ return null; } }
+  let offRate = Number(store.get("offRate", 0)) || 0; // bytes per second of recent downloads here (to size a batch)
+  async function offBgStart(){
+    if (!OFF_OK || offBgOn || offBgBad() || offCfg.paused || offFull || navigator.onLine === false) return;
+    if (!(audio.paused || isSilent())) return; // music playing keeps the app awake: it goes on by itself
+    const cn = navigator.connection; if (offCfg.wifi && cn && cn.type === "cellular") return;
+    if (NEED_SIGNIN && !(tokOk() && auth.exp > Date.now() + 10 * 60000)) return;
+    if (Date.now() < offWaitUntil) return;
+    // as many songs as fit in the time the Google pass still has (a song started after it runs out would fail)
+    const secs = NEED_SIGNIN ? (auth.exp - Date.now()) / 1000 - 300 : 3000, budget = Math.min(3 * 1073741824, Math.max(30 * 1048576, (offRate || 1048576) * 0.6 * secs));
+    const items = []; let total = 0;
+    for (const [t, lib] of offTargets()){
+      if (offHas(t) || offFailed.has(t.id) || !(t.size > 0)) continue;
+      if (items.length && total + t.size > budget) break;
+      items.push({ id: t.id, size: t.size, lib, type: mimeFor(t), rk: rkPairs(t.id) || "" }); total += t.size;
+      if (items.length >= 200) break;
+    }
+    if (!items.length) return;
+    const reg = await offBgReg(); if (!reg) return;
+    try { if ((await reg.backgroundFetch.getIds()).some(x => x.startsWith("off-"))){ offBgOn = true; return; } } catch(e){ return; }
+    offBgOn = true;
+    if (offNow) offNow.ctl.abort(); // that song is in the batch
+    const id = "off-" + Date.now();
+    try {
+      const c = await caches.open(OFF);
+      await c.put(REDIRECT + "offplan", new Response(JSON.stringify({ id, at: Date.now(), items: items.map(({ rk, ...x }) => x) }), { headers: { "Content-Type": "application/json" } }));
+      offTellWorker(true);
+      const reqs = items.map(x => new Request(API + "/" + x.id + "?alt=media&supportsAllDrives=true" + (NEED_SIGNIN ? "" : "&key=" + encodeURIComponent(KEY)),
+        { headers: Object.assign(NEED_SIGNIN ? { Authorization: "Bearer " + auth.tok } : {}, x.rk ? { "X-Goog-Drive-Resource-Keys": x.rk } : {}) }));
+      await reg.backgroundFetch.fetch(id, reqs, { title: "Đang tải " + items.length + " bài nhạc offline", icons: [{ src: REDIRECT + "icon-192.png", sizes: "192x192", type: "image/png" }], downloadTotal: total });
+      logp("Offline: tải nền " + items.length + " bài (" + mb(total) + ")");
+      offPaintSoon();
+    } catch(e){
+      offBgOn = false;
+      logp("Offline: không tải nền được (" + (e.name || "") + " " + (e.message || "") + ")");
+      if (e && (e.name === "NotAllowedError" || e.name === "TypeError")) store.set("offBgBad", Date.now());
+      try { await (await caches.open(OFF)).delete(REDIRECT + "offplan"); } catch(e2){}
+      if (!document.hidden) offKick(500);
+    }
+  }
+  // back in the app: is a background batch still running? Take in what arrived; when it is over, the app goes on itself
+  async function offBgCheck(){
+    if (!OFF_OK) return;
+    const reg = await offBgReg();
+    let ids = [];
+    try { if (reg) ids = await reg.backgroundFetch.getIds(); } catch(e){}
+    offBgOn = ids.some(x => x.startsWith("off-"));
+    // the app is open again: stop the background batch (what arrived is kept) and go on here, one song at a time
+    if (offBgOn && !document.hidden){
+      for (const id of ids) if (id.startsWith("off-")) try { const b = await reg.backgroundFetch.get(id); if (b) await b.abort(); } catch(e){}
+      offBgOn = false; // (a batch that would not stop must not hold up the downloads here)
+    }
+    if (!offBgOn) try {
+      const c = await caches.open(OFF), r = await c.match(REDIRECT + "offplan");
+      if (r){
+        const plan = await r.json().catch(() => ({}));
+        if (plan.done){ logp("Offline: tải nền xong " + (plan.kept || 0) + "/" + ((plan.items || []).length) + " bài" + (plan.why ? " (" + plan.why + ")" : "")); if (!plan.kept && plan.why === "fetch-error"){ store.set("offBgBad", Date.now()); logp("Offline: máy này không tải nền được, tạm thôi thử"); } }
+        await c.delete(REDIRECT + "offplan");
+      }
+    } catch(e){}
+    await offReconcile(false);
+    if (!offBgOn) offKick(1500); else setTimeout(offBgCheck, 15000);
   }
 
   /* ---------- Demo mode (no API key yet) ---------- */
@@ -5807,7 +5920,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   // song lists saved for folders no longer used (e.g. an old default) only take room on the phone
   try { for (const k of Object.keys(localStorage)) if (k.startsWith("lib:")){ const id = k.slice(4); if (!LIBS.some(x => x.id === id) && !(start && start.id === id)) localStorage.removeItem(k); } } catch(e){}
   if (!start){ showEmpty("Chưa có nhạc", "Mở tab Link ở dưới cùng, dán link thư mục Google Drive để bắt đầu."); linkPanel(true); return; }
-  if (bootLocal){ const k = kept(); localLoading = !!(k.n || (FSA && k.dirs && k.dirs.length)); openLocal(); localRestore(); return; }
+  if (bootLocal){ const k = kept(); localLoading = !!(k.n || (FSA && k.dirs && k.dirs.length)); openLocal(); localRestore(); restoreView(LOCAL_ID, null); return; }
   openLink(start, false).then(ok => {
     if (!ok){ linkPanel(true); return; }
     landOnLast(start.id, resume);
@@ -5835,10 +5948,39 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       // an Opus song gets made ready in the helper, so Play starts right away
       if (wantsWebm(tracks[li]) && !tracks[li].local && swOn() && !swBroken){ const t = tracks[li]; setTimeout(() => { if (cur >= 0 && tracks[cur] === t && !audio.src){ warmed = t.id; fetch(streamUrl(t, noCaf ? "webm" : "caf"), { headers: { Range: "bytes=0-0" } }).then(r => r.body && r.body.cancel && r.body.cancel()).catch(() => {}); } }, 1500); }
     }
-    if (resume && resume.tab && resume.tab !== "song" && resume.tab !== "link" && resume.tab !== "discover" && TAB_PAGE[resume.tab]){
-      showTab(resume.tab);
-      if (resume.tab === "artist" && resume.artist){ if (artistsDirty) buildArtists(); if (artistMap.has(resume.artist)) openArtist(resume.artist); }
+    restoreView(startId, resume);
+  }
+  // Back on the tab, page and scroll spot the user left (refresh, the app reopened, back from Google's sign-in page)
+  function restoreView(startId, resume){
+    if (viewReady) return;
+    let v = store.get("view", null);
+    if (!v && resume && resume.tab) v = { tab: resume.tab, artist: resume.artist, lib: startId };
+    viewReady = true;
+    if (!v || !TAB_PAGE[v.tab] || v.tab === "discover") return;
+    const same = v.lib === startId;
+    let sub = false;
+    if (same && v.tab === "artist" && v.artist){ if (artistsDirty) buildArtists(); sub = artistMap.has(v.artist); if (sub) artistOpen = v.artist; }
+    if (same && v.tab === "song" && v.album){ if (albumsDirty) buildAlbums(); sub = albumMap.has(v.album); if (sub) albumOpen = v.album; }
+    if (sub){ try { history.pushState(artistOpen ? { artist: artistOpen } : { album: albumOpen }, ""); } catch(e){} } // the phone's back returns to the grid
+    if (v.tab !== tab || sub) showTab(v.tab, { top: true });
+    // after the tab switch (it notes the spot of the page it leaves, the start's own 0)
+    if (same && v.ys && typeof v.ys === "object") for (const k in v.ys) if (/^pg(Discover|Song|Artist|Peq|Link)$/.test(k)) pageScroll[k] = Math.max(0, Number(v.ys[k]) || 0);
+    const want = same ? Math.max(0, Number(v.y) || 0) : 0, page = curPage(), t0 = Date.now();
+    // long lists are still being added in slices: keep going down until the page is tall enough (stop if the user moves it)
+    if (want > 0){
+      let moved = false;
+      const stop = () => { moved = true; };
+      const evs = ["touchstart", "wheel", "pointerdown", "keydown"];
+      evs.forEach(ev => window.addEventListener(ev, stop, { passive: true, capture: true }));
+      const done = () => evs.forEach(ev => window.removeEventListener(ev, stop, { capture: true }));
+      const go = () => {
+        if (moved || curPage() !== page){ done(); return; }
+        pageTo(want);
+        if (Math.abs(pageY() - want) > 2 && Date.now() - t0 < 8000) setTimeout(go, 150); else done();
+      };
+      go();
     }
+    if (v.sheet && cur >= 0 && !deskMQ.matches) sheet(true);
   }
 })();
 </script>
