@@ -33,6 +33,30 @@ window.APP_CONFIG = {
 };
 /* ======================================================================= */
 </script>
+<script>
+/* Google's pass lasts an hour. When it has run out, the app goes to Google for a new one (quietly) before anything else:
+   deciding it here, before the rest of the page is read, saves the phone that work twice (it is read again on the way back).
+   Same rules as the main script (signIn): signed in before, nothing just came back, online, not the Local library. */
+(function(){
+  try {
+    var C = window.APP_CONFIG || {}, id = String(C.CLIENT_ID || "").trim();
+    if (!id || !String(C.API_KEY || "").trim() || window.DRIVE_BRIDGE || navigator.onLine === false) return;
+    if (/[#&](access_token|error)=/.test(location.hash || "")) return;
+    var a = JSON.parse(localStorage.getItem("gauth") || "null");
+    if (!a || !a.had || (a.tok && a.exp > Date.now() + 60000)) return;
+    var f = JSON.parse(localStorage.getItem("folder") || "null");
+    if (f && f.id === "local") return;
+    var r = new Uint8Array(16); crypto.getRandomValues(r);
+    var st = Array.prototype.map.call(r, function(b){ return ("0" + b.toString(16)).slice(-2); }).join("");
+    localStorage.setItem("gstate", JSON.stringify({ s: st, quiet: true, resume: { id: "", pos: 0, tab: "song", artist: "" } }));
+    var q = new URLSearchParams({ client_id: id, redirect_uri: location.origin + location.pathname.replace(/[^/]*$/, ""), response_type: "token",
+      scope: "https://www.googleapis.com/auth/drive.readonly", include_granted_scopes: "true", state: st, prompt: "none" });
+    if (a.email) q.set("login_hint", a.email);
+    window.__earlySignIn = true;
+    location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + q.toString());
+  } catch(e){}
+})();
+</script>
 <style>
 /* Layout: iOS app shell — translucent nav bar with large title, inset-grouped list, floating mini player, full-screen player sheet (phone) / sidebar (desktop) */
 :root{
@@ -247,6 +271,7 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
     padding:calc(env(safe-area-inset-top,0px) + 8px) max(28px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(28px,env(safe-area-inset-left,0px));
     transform:translateY(105%);transition:transform .42s cubic-bezier(.32,.72,0,1);visibility:hidden;will-change:transform}
   .now.open{transform:none;visibility:visible}
+  .now.parked{content-visibility:hidden} /* closed and slid away: nothing inside is drawn (it kept being redrawn while music played) */
   .now.dragging{transition:none}
 }
 .grabber{display:none;align-self:center;width:100%;height:24px;place-items:center}
@@ -1375,9 +1400,16 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const list = (c.rows || []).map(r => Object.assign(toTrack({ id: r[0], name: r[1], size: r[3] }, r[2] || ""), { ext: r[4] || "", folderCover: r[5] >= 0 ? covers[r[5]] : null }));
     list.sc = c.sc; return list;
   }
+  // Library order: folder, then file name, Vietnamese alphabet. One collator made once (localeCompare made a new one
+  // for every comparison: ~10x slower for 600 songs, at every opening).
+  const viOrder = new Intl.Collator("vi");
+  function libSort(list){
+    const key = new Map(); for (const t of list) key.set(t, t.group + "\u0000" + t.file);
+    return list.sort((a, b) => viOrder.compare(key.get(a), key.get(b)));
+  }
   function useTracks(out){
     const prev = cur >= 0 ? tracks[cur] : null;
-    out.sort((a, b) => (a.group + "\u0000" + a.file).localeCompare(b.group + "\u0000" + b.file, "vi"));
+    libSort(out);
     out.forEach(t => { t.meta = (t.local && t.meta) || metaCache.get(t); });
     groupInfo = null; sibMemo = null;
     // A song of another library is playing (or paused mid-way): that library stays loaded out of sight, so its next
@@ -2978,8 +3010,25 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   $("libBox").addEventListener("click", e => { const b = e.target.closest(".row"); if (!b) return; ctx = null; playIndex(Number(b.dataset.i)); });
   $("artistSongs").addEventListener("click", e => { const b = e.target.closest(".row"), a = b && artistMap.get(artistOpen); if (a) playArtist(a, Number(b.dataset.i)); });
   const deskMQ = window.matchMedia ? matchMedia("(min-width:900px)") : { matches: false };
+  // The closed full player rests ("parked"): the browser skips drawing everything in it until it opens again.
+  const nowEl = $("now");
+  function park(){ if (!nowEl.classList.contains("open") && !deskMQ.matches) nowEl.classList.add("parked"); }
+  nowEl.addEventListener("transitionend", e => { if (e.target === nowEl && e.propertyName === "transform") park(); });
+  if (deskMQ.addEventListener) deskMQ.addEventListener("change", () => { if (deskMQ.matches) nowEl.classList.remove("parked"); else park(); });
+  park();
+  function wakeNow(){
+    if (!nowEl.classList.contains("parked")) return;
+    nowEl.classList.remove("parked");
+    // what changed while it rested (e.g. the cover growing as the song started) is shown done, not played out now
+    try { for (const a of nowEl.getAnimations({ subtree: true })) if (a.effect && a.effect.target !== nowEl && isFinite(a.effect.getComputedTiming().endTime)) a.finish(); } catch(e){}
+  }
+  // the finger lands on the small player a moment before the tap counts: wake the big one then, so opening is not slower
+  $("openNow").addEventListener("pointerdown", () => { if (!deskMQ.matches){ wakeNow(); clearTimeout(wakeNow.t); wakeNow.t = setTimeout(park, 1500); } }, { passive: true });
   function sheet(on){
     if (!on && !deskMQ.matches && document.body.classList.contains("np-full")) npFull(false);
+    if (on){ clearTimeout(wakeNow.t); wakeNow(); }
+    if (!on) setTimeout(park, 600); // in case the slide away ends without a transitionend (e.g. the app was hidden)
+    if (on && cur >= 0 && !isSilent() && audio.src) bigTime(isFinite(audio.duration) && audio.duration > 0 ? audio.currentTime / audio.duration : 0); // up to date before it slides in
     $("now").classList.toggle("open", on); document.body.classList.toggle("sheet-open", on);
     pageLock(on && !deskMQ.matches);
     viewSoon();
@@ -3087,11 +3136,16 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!isSilent() && cur >= 0 && isFinite(audio.duration) && audio.duration - audio.currentTime < 40) warmNext();
     if (eq.on) eqListen();
     eqWatch();
-    const tc = $("tCur"), ts = fmt(audio.currentTime); if (tc.textContent !== ts) tc.textContent = ts;
     const f = isFinite(audio.duration) && audio.duration > 0 ? audio.currentTime / audio.duration : 0;
-    if (!seeking){ const v = Math.round(f * 1000); if (+seek.value !== v || !seek.style.getPropertyValue("--p")){ seek.value = v; setRange(seek, f); } }
+    // the big player's time and bar only while it can be seen (a closed one sat off screen being redrawn 4 times a second)
+    if (bigShown()) bigTime(f);
     miniProg(f);
   });
+  function bigTime(f){
+    const tc = $("tCur"), ts = fmt(audio.currentTime); if (tc.textContent !== ts) tc.textContent = ts;
+    if (!seeking){ const v = Math.round(f * 1000); if (+seek.value !== v || !seek.style.getPropertyValue("--p")){ seek.value = v; setRange(seek, f); } }
+  }
+  const bigShown = () => $("now").classList.contains("open") || deskMQ.matches;
   const durOk = () => isFinite(audio.duration) && audio.duration > 0;
   seek.addEventListener("input", () => { seeking = true; setRange(seek, seek.value/1000); if (durOk()) $("tCur").textContent = fmt(seek.value/1000*audio.duration); });
   seek.addEventListener("change", () => { if (durOk()) audio.currentTime = seek.value/1000*audio.duration; seeking = false; });
@@ -5897,7 +5951,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (!tokOk() && !bootLocal){
       const had = !!(auth && auth.had);
       // signed in before: get a new pass quietly (never twice in a row, so a refusal can't loop)
-      if (had && !back && navigator.onLine !== false){ showEmpty("Đang đăng nhập Google…", "Chờ chút xíu nha."); signIn(true); return; }
+      if (had && !back && navigator.onLine !== false){ showEmpty("Đang đăng nhập Google…", "Chờ chút xíu nha."); if (!window.__earlySignIn) signIn(true); return; }
       if (!had || back){ showSignIn(back ? signInErr(back.err) : ""); return; }
     }
     accountPaint();
@@ -5907,7 +5961,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function restoreBg(libId){
     const c = libId && libCache.get(libId); if (!c || !c.rows || bgFrom >= 0) return false;
     const list = fromCache(c), n = tracks.length, here = new Set(tracks.map(t => t.id));
-    list.sort((a, b) => (a.group + "\u0000" + a.file).localeCompare(b.group + "\u0000" + b.file, "vi"));
+    libSort(list);
     const add = list.filter(t => !here.has(t.id)); if (!add.length) return false;
     add.forEach(t => { t.meta = metaCache.get(t); });
     const sc = tracks.sc; tracks = tracks.concat(add); tracks.sc = sc; bgFrom = n;
