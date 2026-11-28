@@ -1210,7 +1210,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "28/11 #42";
+  const APP_VERSION = "28/11 #43";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -4152,7 +4152,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     for (const t of list){ allB += t.size || 0; if (offHas(t)){ have++; haveB += t.size || 0; } }
     const est = offEst, free = est && est.quota ? Math.max(0, est.quota - est.usage) : null;
     let a = !lib ? "Mở một thư viện trên Google Drive (FLAC hoặc OPUS) để tải về." : list.length + " bài, " + mb(allB) + ". Đã tải " + have + "/" + list.length + " bài (" + mb(haveB) + ").";
-    if (lib && free !== null){ a += " Máy còn cho app dùng khoảng " + mb(free) + "."; if (allB - haveB > free && have < list.length) a += " Không đủ chỗ cho cả thư viện: app tải tới khi hết chỗ thì dừng."; }
+    // Chrome never tells a page more than 10 GB free (it hides the real disk size for privacy), but it does let the app
+    // store more: so 10 GB means "10 GB or more", and only a smaller number is a real warning.
+    if (lib && free !== null){
+      if (free < 10 * 1073741824 - 64 * 1048576){ a += " Máy còn trống khoảng " + mb(free) + "."; if (allB - haveB > free && have < list.length) a += " Không đủ chỗ cho cả thư viện: app tải tới khi máy hết chỗ thì dừng."; }
+      else a += " Máy còn trống hơn 10 GB (Chrome không báo con số lớn hơn), app cứ tải tới khi máy hết chỗ thật.";
+    }
     $("offAllInfo").textContent = a;
     const stop = offStop(), total = offIds.size, left = offTargets().some(x => !offHas(x[0]) && !offFailed.has(x[0].id));
     let info = total ? "Trên máy: " + total + " bài (" + mb(offBytes()) + ")." : "Chưa có bài nào trên máy.";
