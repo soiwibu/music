@@ -1100,7 +1100,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const offIds = new Map(OFF_OK ? Object.entries(store.get("offIds", {}) || {}) : []); // downloaded song id -> [bytes, library id]
   const offCov = new Set(OFF_OK ? store.get("offCov", []) || [] : []); // album pictures kept with them
   const offCfg = Object.assign({ all: [], played: false, wifi: true, paused: false, picks: {} }, OFF_OK ? store.get("offCfg", {}) || {} : {}); // picks: song id -> library id
-  let offBusy = false, offNow = null, offWaitUntil = 0, offWhy = "", offFull = false, offBlocks = 0;
+  let offBusy = false, offNow = null, offWaitUntil = 0, offWhy = "", offFull = false, offBlocks = 0, offHiccups = 0, offGotLast = 0;
   const offFailed = new Set();
   const offHas = t => OFF_OK && !!t && offIds.has(t.id) && (!t.size || offIds.get(t.id)[0] === t.size);
   const offlineNow = () => OFF_OK && navigator.onLine === false;
@@ -1210,7 +1210,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "28/11 #44";
+  const APP_VERSION = "28/11 #45";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -3979,14 +3979,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function offNext(){ for (const x of offTargets()) if (!offHas(x[0]) && !offFailed.has(x[0].id)) return x; return null; }
   // why downloading has to wait now ("" = it can go)
   function offStop(){
-    if (offCfg.paused) return "Đã tạm dừng tải.";
-    if (offBgOn) return "Đang tải trong nền (xem thông báo của Chrome)…";
-    if (navigator.onLine === false) return "Đang không có mạng: bài đã tải vẫn nghe được.";
+    if (offCfg.paused) return "Đã tạm dừng.";
+    if (offBgOn) return "Đang tải trong nền…";
+    if (navigator.onLine === false) return "Đang offline.";
     const cn = navigator.connection;
-    if (offCfg.wifi && cn && cn.type === "cellular") return "Đang dùng 4G/5G: chờ có Wi-Fi mới tải tiếp (tắt “Chỉ tải khi có Wi-Fi” nếu muốn tải luôn).";
-    if (offFull) return "Máy hết chỗ: app ngừng tải. Dọn máy cho trống thêm rồi bấm “Tải tiếp”.";
-    if (NEED_SIGNIN && !tokOk()) return "Cần đăng nhập Google (ở trên) để tải tiếp.";
-    if (Date.now() < offWaitUntil) return offWhy || "Chờ một chút rồi tải tiếp…";
+    if (offCfg.wifi && cn && cn.type === "cellular") return "Chờ Wi-Fi.";
+    if (offFull) return "Máy hết chỗ.";
+    if (NEED_SIGNIN && !tokOk()) return "Cần đăng nhập Google để tải tiếp.";
+    if (Date.now() < offWaitUntil) return offWhy || "Chờ một chút…";
     return "";
   }
   function offKick(ms){
@@ -4020,33 +4020,45 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         const job = offNext();
         if (!job){ if (!(await offCoverFill())) break; continue; }
         const [t, lib] = job;
-        try { await offGet(t, lib); offBlocks = 0; offWhy = ""; }
+        try { await offGet(t, lib); offBlocks = 0; offHiccups = 0; offWhy = ""; }
         catch(e){
           offNow = null;
           if (e && e.aborted) { if (offStop()) break; continue; }
           const quota = /quota/i.test((e && (e.name + " " + e.message)) || "");
           logp("Offline: tải “" + offShowName(t) + "” lỗi " + ((e && (e.status || e.name || e.message)) || e));
           if (quota){ offFull = true; toast("Máy hết chỗ: ngừng tải bài offline"); break; }
-          if (e && (e.status === 404 || e.status === 400 || e.short)){ offFailed.add(t.id); continue; }
+          if (e && (e.status === 404 || e.status === 400)){ offFailed.add(t.id); continue; }
+          // Drive refuses this one file (too many downloads of it, flagged, no access): skip it, the rest go on
+          if (e && (e.status === 403 || e.status === 429) && /downloadQuota|cannotDownload|abusive|appNotAuthorized|insufficient|forbidden/i.test(e.reason || "")){ offFailed.add(t.id); continue; }
           if (navigator.onLine === false) break;
+          const at = m => new Date(Date.now() + m * 60000).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+          // cut off midway (Wi-Fi blip, the tablet dozing): not Google's doing; try again shortly
+          if (e && (e.short || (offGotLast > 0 && !e.status))){
+            offHiccups++;
+            if (offHiccups <= 3){ offWaitUntil = Date.now() + 20000 * offHiccups; offWhy = "Mạng chập chờn, thử lại ngay…"; offKick(offWaitUntil - Date.now() + 300); break; }
+          }
           if (isNetErr(e) || (e && e.status === 403)){
             const w = await whyDownloadFailed(t);
-            if (w.blocked){ offBlocks++; const min = Math.min(60, 10 * Math.pow(2, offBlocks - 1)); offWaitUntil = Date.now() + min * 60000; offWhy = "Google đang tạm chặn tải từ mạng này: app chờ " + min + " phút rồi tải tiếp."; }
-            else { offWaitUntil = Date.now() + 60000; offWhy = "Không kết nối được Google: thử lại sau 1 phút."; }
+            if (w.blocked){
+              offBlocks++;
+              const min = offBlocks === 1 ? 3 : Math.min(60, 10 * Math.pow(2, offBlocks - 2)); // a first refusal may be a blip: look again soon
+              offWaitUntil = Date.now() + min * 60000; offWhy = (offBlocks === 1 ? "Google chưa cho tải, thử lại lúc " : "Google tạm chặn tải, tải tiếp lúc ") + at(min) + ".";
+            }
+            else { offWaitUntil = Date.now() + 60000; offWhy = "Mất kết nối, thử lại lúc " + at(1) + "."; }
             offKick(offWaitUntil - Date.now() + 500);
             break;
           }
           offFailed.add(t.id);
         }
         offPaintSoon();
-        await sleep(1200); // a breath between songs: Google dislikes downloads back to back
+        await sleep(3000); // a breath between songs: Google dislikes downloads back to back
       }
     } finally { offBusy = false; offNow = null; offPaintSoon(); if (NEED_SIGNIN && !tokOk()) offRenewLater(); }
   }
   // one song: Drive -> the phone, counted on the way; kept only if every byte arrived
   async function offGet(t, lib){
     const ctl = new AbortController();
-    offNow = { t, got: 0, total: t.size || 0, ctl, t0: performance.now() };
+    offNow = { t, got: 0, total: t.size || 0, ctl, t0: performance.now() }; offGotLast = 0;
     offPaintSoon();
     let r;
     try { r = await dfetch(mediaUrl(t), { headers: rkHeaders(t.id), signal: ctl.signal, cache: "no-store" }); }
@@ -4055,7 +4067,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const total = t.size || Number(r.headers.get("content-length")) || 0;
     offNow.total = total;
     let got = 0;
-    const count = new TransformStream({ transform(c, k){ got += c.length; offNow.got = got; offPaintSoon(); k.enqueue(c); } });
+    const count = new TransformStream({ transform(c, k){ got += c.length; offNow.got = got; offGotLast = got; offPaintSoon(); k.enqueue(c); } });
     const c = await caches.open(OFF);
     offTellWorker(true);
     try { await c.put(offKey(t.id), new Response(r.body.pipeThrough(count), { headers: { "Content-Type": mimeFor(t) } })); }
@@ -4158,11 +4170,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       a += " Máy sắp hết chỗ: chỉ còn trống khoảng " + mb(free) + ".";
     $("offAllInfo").textContent = a;
     const stop = offStop(), total = offIds.size, left = offTargets().some(x => !offHas(x[0]) && !offFailed.has(x[0].id));
-    let info = total ? "Trên máy: " + total + " bài (" + mb(offBytes()) + ")." : "Chưa có bài nào trên máy.";
-    if (offNow){ const p = offNow.total ? Math.floor(offNow.got / offNow.total * 100) : 0; info += " Đang tải: " + offShowName(offNow.t) + " (" + p + "%)."; }
-    else if (left) info += " " + (stop || "Sắp tải bài kế…");
-    else if (total && (offCfg.all.length || Object.keys(offCfg.picks).length)) info += " Đã tải xong.";
-    if (total && offKept === true) info += " Cập nhật app không làm mất bài đã tải.";
+    let info = "";
+    if (offNow){ const p = offNow.total ? Math.floor(offNow.got / offNow.total * 100) : 0; info = "Đang tải: " + offShowName(offNow.t) + " · " + p + "%"; }
+    else if (left) info = stop || "Đang tải…";
+    else if (total && (offCfg.all.length || Object.keys(offCfg.picks).length)) info = "Đã tải xong.";
     $("offInfo").textContent = info;
     const prog = lib && list.length && offCfg.all.includes(lib);
     $("offProg").hidden = !prog; if (prog) $("offBar").style.setProperty("--p", String(list.length ? have / list.length : 0));
