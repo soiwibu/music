@@ -1119,7 +1119,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "28/11 #36";
+  const APP_VERSION = "28/11 #37";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -3788,10 +3788,22 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     return out;
   }
   const offWantsRow = (t, lib) => offCfg.all.includes(lib) || !!offCfg.picks[t.id];
+  // a downloaded song whose album picture is not kept yet (songs downloaded in the background come without it)
+  async function offCoverFill(){
+    for (const [t] of offTargets()){
+      const ref = t.folderCover;
+      if (!offHas(t) || !ref || ref.local || offCov.has(ref.id) || offFailed.has("c:" + ref.id)) continue;
+      try { await offCoverGet(ref); } catch(e){ offFailed.add("c:" + ref.id); }
+      await sleep(800);
+      return true;
+    }
+    return false;
+  }
   function offNext(){ for (const x of offTargets()) if (!offHas(x[0]) && !offFailed.has(x[0].id)) return x; return null; }
   // why downloading has to wait now ("" = it can go)
   function offStop(){
     if (offCfg.paused) return "Đã tạm dừng tải.";
+    if (offBgOn) return "Đang tải trong nền (xem thông báo của Chrome)…";
     if (navigator.onLine === false) return "Đang không có mạng: bài đã tải vẫn nghe được.";
     const cn = navigator.connection;
     if (offCfg.wifi && cn && cn.type === "cellular") return "Đang dùng 4G/5G: chờ có Wi-Fi mới tải tiếp (tắt “Chỉ tải khi có Wi-Fi” nếu muốn tải luôn).";
@@ -3828,7 +3840,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     try {
       for (;;){
         if (offStop()) break;
-        const job = offNext(); if (!job) break;
+        const job = offNext();
+        if (!job){ if (!(await offCoverFill())) break; continue; }
         const [t, lib] = job;
         try { await offGet(t, lib); offBlocks = 0; offWhy = ""; }
         catch(e){
@@ -3856,7 +3869,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // one song: Drive -> the phone, counted on the way; kept only if every byte arrived
   async function offGet(t, lib){
     const ctl = new AbortController();
-    offNow = { t, got: 0, total: t.size || 0, ctl };
+    offNow = { t, got: 0, total: t.size || 0, ctl, t0: performance.now() };
     offPaintSoon();
     let r;
     try { r = await dfetch(mediaUrl(t), { headers: rkHeaders(t.id), signal: ctl.signal, cache: "no-store" }); }
@@ -3872,6 +3885,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     catch(e){ c.delete(offKey(t.id)).catch(() => {}); if (ctl.signal.aborted) throw { aborted: true }; throw e; }
     if (ctl.signal.aborted || (total && got !== total)){ await c.delete(offKey(t.id)).catch(() => {}); if (ctl.signal.aborted) throw { aborted: true }; throw { short: true, name: "thiếu " + got + "/" + total }; }
     offIds.set(t.id, [got, lib]); offSave();
+    if (got > 1048576){ const sec = (performance.now() - offNow.t0) / 1000; if (sec > 0.5){ offRate = offRate ? offRate * 0.6 + got / sec * 0.4 : got / sec; store.set("offRate", Math.round(offRate)); } }
     offNow = null;
     offMarkId(t.id);
     if (t.folderCover && !t.folderCover.local && !offCov.has(t.folderCover.id) && !offFailed.has("c:" + t.folderCover.id)){
@@ -4068,25 +4082,98 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     window.addEventListener("online", () => { netPaint(); offWaitUntil = 0; offKick(2000); });
     window.addEventListener("offline", netPaint);
     try { if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener("change", () => { offKick(2000); offPaint(); }); } catch(e){}
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) offKick(1500); });
+    document.addEventListener("visibilitychange", () => { if (document.hidden){ clearTimeout(offBgStart.t); offBgStart.t = setTimeout(() => { if (document.hidden) offBgStart(); }, 4000); } else { clearTimeout(offBgStart.t); offBgCheck(); } }); // (4 s: not for a reload or a quick look elsewhere)
+    try { navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.type === "offbg") offBgCheck(); }); } catch(e){}
     netPaint();
-    // the phone's storage is the truth: forget songs whose copy is gone, take in copies that were saved but not noted
-    (async () => {
-      try {
-        if (!(await caches.has(OFF))){ if (offIds.size || offCov.size){ offIds.clear(); offCov.clear(); offSave(); } return; }
-        const c = await caches.open(OFF), keys = await c.keys(), songs = new Set(), pics = new Set();
-        for (const r of keys){ const u = r.url; if (u.startsWith(REDIRECT + "off/")) songs.add(u.slice((REDIRECT + "off/").length)); else if (u.startsWith(REDIRECT + "offcover/")) pics.add(u.slice((REDIRECT + "offcover/").length).replace(/-[sl]$/, "")); }
-        let changed = false;
-        for (const id of Array.from(offIds.keys())) if (!songs.has(id)){ offIds.delete(id); changed = true; }
-        for (const id of songs) if (!offIds.has(id)){ const r = await c.match(offKey(id)); const b = r && await r.blob(); if (b){ offIds.set(id, [b.size, ""]); changed = true; } }
-        for (const id of Array.from(offCov)) if (!pics.has(id)){ offCov.delete(id); changed = true; }
-        if (changed){ offSave(); render(); }
-        offTellWorker(true);
-        logp("Offline: " + offIds.size + " bài trên máy");
-        if (offIds.size) offPersist(); // ask again each opening: Chrome then never clears the songs by itself
-      } catch(e){ logp("Offline: đọc kho lỗi (" + e.message + ")"); }
-      offKick(5000);
-    })();
+    offReconcile(true).then(() => offBgCheck());
+  }
+  // the phone's storage is the truth: forget songs whose copy is gone, take in copies that were saved but not noted
+  // (e.g. downloaded in the background while the app was closed)
+  async function offReconcile(boot){
+    try {
+      if (!(await caches.has(OFF))){ if (offIds.size || offCov.size){ offIds.clear(); offCov.clear(); offSave(); } return; }
+      const c = await caches.open(OFF), keys = await c.keys(), songs = new Set(), pics = new Set();
+      for (const r of keys){ const u = r.url; if (u.startsWith(REDIRECT + "off/")) songs.add(u.slice((REDIRECT + "off/").length)); else if (u.startsWith(REDIRECT + "offcover/")) pics.add(u.slice((REDIRECT + "offcover/").length).replace(/-[sl]$/, "")); }
+      const added = [];
+      let changed = false;
+      for (const id of Array.from(offIds.keys())) if (!songs.has(id)){ offIds.delete(id); changed = true; }
+      for (const id of songs) if (!offIds.has(id)){ const r = await c.match(offKey(id)); const b = r && await r.blob(); if (b){ offIds.set(id, [b.size, r.headers.get("X-Lib") || ""]); added.push(id); changed = true; } }
+      for (const id of Array.from(offCov)) if (!pics.has(id)){ offCov.delete(id); changed = true; }
+      if (changed){ offSave(); if (boot) render(); else for (const id of added) offMarkId(id); }
+      offTellWorker(true);
+      logp("Offline: " + offIds.size + " bài trên máy" + (added.length && !boot ? " (" + added.length + " bài tải trong nền)" : ""));
+      if (boot && offIds.size) offPersist(); // ask again each opening: Chrome then never clears the songs by itself
+    } catch(e){ logp("Offline: đọc kho lỗi (" + e.message + ")"); }
+    finally { offPaintSoon(); }
+  }
+
+  /* Background: when the app goes out of sight with songs still to download (and no music keeping it awake),
+     sw.js carries on with Chrome's Background Fetch, a few songs per batch, with a notification. Not every phone
+     allows it: after a first failed try the app stops asking for a day. Opening the app shows what came in. */
+  let offBgOn = false;
+  const offBgBad = () => Date.now() - (Number(store.get("offBgBad", 0)) || 0) < 86400000; // (tried again after a day)
+  async function offBgReg(){ try { const r = await navigator.serviceWorker.ready; return r && r.backgroundFetch ? r : null; } catch(e){ return null; } }
+  let offRate = Number(store.get("offRate", 0)) || 0; // bytes per second of recent downloads here (to size a batch)
+  async function offBgStart(){
+    if (!OFF_OK || offBgOn || offBgBad() || offCfg.paused || offFull || navigator.onLine === false) return;
+    if (!(audio.paused || isSilent())) return; // music playing keeps the app awake: it goes on by itself
+    const cn = navigator.connection; if (offCfg.wifi && cn && cn.type === "cellular") return;
+    if (NEED_SIGNIN && !(tokOk() && auth.exp > Date.now() + 10 * 60000)) return;
+    if (Date.now() < offWaitUntil) return;
+    // as many songs as fit in the time the Google pass still has (a song started after it runs out would fail)
+    const secs = NEED_SIGNIN ? (auth.exp - Date.now()) / 1000 - 300 : 3000, budget = Math.min(3 * 1073741824, Math.max(30 * 1048576, (offRate || 1048576) * 0.6 * secs));
+    const items = []; let total = 0;
+    for (const [t, lib] of offTargets()){
+      if (offHas(t) || offFailed.has(t.id) || !(t.size > 0)) continue;
+      if (items.length && total + t.size > budget) break;
+      items.push({ id: t.id, size: t.size, lib, type: mimeFor(t), rk: rkPairs(t.id) || "" }); total += t.size;
+      if (items.length >= 200) break;
+    }
+    if (!items.length) return;
+    const reg = await offBgReg(); if (!reg) return;
+    try { if ((await reg.backgroundFetch.getIds()).some(x => x.startsWith("off-"))){ offBgOn = true; return; } } catch(e){ return; }
+    offBgOn = true;
+    if (offNow) offNow.ctl.abort(); // that song is in the batch
+    const id = "off-" + Date.now();
+    try {
+      const c = await caches.open(OFF);
+      await c.put(REDIRECT + "offplan", new Response(JSON.stringify({ id, at: Date.now(), items: items.map(({ rk, ...x }) => x) }), { headers: { "Content-Type": "application/json" } }));
+      offTellWorker(true);
+      const reqs = items.map(x => new Request(API + "/" + x.id + "?alt=media&supportsAllDrives=true" + (NEED_SIGNIN ? "" : "&key=" + encodeURIComponent(KEY)),
+        { headers: Object.assign(NEED_SIGNIN ? { Authorization: "Bearer " + auth.tok } : {}, x.rk ? { "X-Goog-Drive-Resource-Keys": x.rk } : {}) }));
+      await reg.backgroundFetch.fetch(id, reqs, { title: "Đang tải " + items.length + " bài nhạc offline", icons: [{ src: REDIRECT + "icon-192.png", sizes: "192x192", type: "image/png" }], downloadTotal: total });
+      logp("Offline: tải nền " + items.length + " bài (" + mb(total) + ")");
+      offPaintSoon();
+    } catch(e){
+      offBgOn = false;
+      logp("Offline: không tải nền được (" + (e.name || "") + " " + (e.message || "") + ")");
+      if (e && (e.name === "NotAllowedError" || e.name === "TypeError")) store.set("offBgBad", Date.now());
+      try { await (await caches.open(OFF)).delete(REDIRECT + "offplan"); } catch(e2){}
+      if (!document.hidden) offKick(500);
+    }
+  }
+  // back in the app: is a background batch still running? Take in what arrived; when it is over, the app goes on itself
+  async function offBgCheck(){
+    if (!OFF_OK) return;
+    const reg = await offBgReg();
+    let ids = [];
+    try { if (reg) ids = await reg.backgroundFetch.getIds(); } catch(e){}
+    offBgOn = ids.some(x => x.startsWith("off-"));
+    // the app is open again: stop the background batch (what arrived is kept) and go on here, one song at a time
+    if (offBgOn && !document.hidden){
+      for (const id of ids) if (id.startsWith("off-")) try { const b = await reg.backgroundFetch.get(id); if (b) await b.abort(); } catch(e){}
+      offBgOn = false; // (a batch that would not stop must not hold up the downloads here)
+    }
+    if (!offBgOn) try {
+      const c = await caches.open(OFF), r = await c.match(REDIRECT + "offplan");
+      if (r){
+        const plan = await r.json().catch(() => ({}));
+        if (plan.done){ logp("Offline: tải nền xong " + (plan.kept || 0) + "/" + ((plan.items || []).length) + " bài" + (plan.why ? " (" + plan.why + ")" : "")); if (!plan.kept && plan.why === "fetch-error"){ store.set("offBgBad", Date.now()); logp("Offline: máy này không tải nền được, tạm thôi thử"); } }
+        await c.delete(REDIRECT + "offplan");
+      }
+    } catch(e){}
+    await offReconcile(false);
+    if (!offBgOn) offKick(1500); else setTimeout(offBgCheck, 15000);
   }
 
   /* ---------- Demo mode (no API key yet) ---------- */

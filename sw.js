@@ -57,6 +57,40 @@ const offBase = () => self.registration.scope;
 let offKnown = null; // Promise<boolean>: is there an offline cache at all (false on iPhone, so nothing is looked up)
 const offThere = () => offKnown || (offKnown = caches.has(OFF).catch(() => false));
 self.addEventListener("message", e => { const d = e.data || {}; if (d.type === "off") offKnown = Promise.resolve(!!d.on); });
+/* Downloading while the app is closed or the screen is off (Android Chrome's "Background Fetch", with its own
+   notification). When the app goes out of sight with songs still to download, the page starts one batch (Chrome
+   downloads it on its own, signed in) and leaves a small note in "mhd-off" (./offplan: which songs, their size and
+   library). Only the page may start a batch; this worker keeps what arrived whole when the batch ends, so those songs
+   play offline like any other download. The page takes over again when it is opened. */
+async function offBgTake(bg, ok){
+  const c = await caches.open(OFF);
+  let plan = null; try { const r = await c.match(offBase() + "offplan"); plan = r ? await r.json() : null; } catch (e){}
+  if (!plan || plan.id !== bg.id) return { kept: 0 };
+  const info = new Map((plan.items || []).map(x => [x.id, x]));
+  let kept = 0;
+  for (const rec of await bg.matchAll()){
+    const m = rec.request.url.match(/\/files\/([A-Za-z0-9_-]{10,})\?/), x = m && info.get(m[1]);
+    if (!x) continue;
+    try {
+      const r = await rec.responseReady;
+      if (!r.ok) continue;
+      const b = await r.blob();
+      if (x.size && b.size !== x.size) continue;
+      await c.put(offBase() + "off/" + x.id, new Response(b, { headers: { "Content-Type": x.type || "audio/flac", "X-Lib": x.lib || "" } }));
+      kept++;
+    } catch (e){}
+  }
+  offKnown = Promise.resolve(true);
+  plan.done = 1; plan.kept = kept; plan.ok = !!ok; plan.why = bg.failureReason || "";
+  await c.put(offBase() + "offplan", new Response(JSON.stringify(plan), { headers: { "Content-Type": "application/json" } }));
+  for (const w of await self.clients.matchAll({ type: "window" })) w.postMessage({ type: "offbg", kept });
+  return { kept, total: info.size };
+}
+self.addEventListener("backgroundfetchsuccess", e => e.waitUntil(offBgTake(e.registration, true).then(r => e.updateUI({ title: "Đã tải xong " + r.kept + " bài nhạc offline" })).catch(() => {})));
+self.addEventListener("backgroundfetchfail", e => e.waitUntil(offBgTake(e.registration, false).then(r => e.updateUI({ title: "Đã tải " + r.kept + "/" + (r.total || 0) + " bài. Mở app để tải tiếp." })).catch(() => {})));
+self.addEventListener("backgroundfetchabort", e => e.waitUntil(offBgTake(e.registration, false).catch(() => {}))); // the app was opened: it takes over
+self.addEventListener("backgroundfetchclick", e => e.waitUntil(self.clients.openWindow(offBase())));
+
 async function offFile(path){
   if (!(await offThere())) return null;
   try { const c = await caches.open(OFF); return (await c.match(offBase() + path)) || null; } catch (e){ return null; }
