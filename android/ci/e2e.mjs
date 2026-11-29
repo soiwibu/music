@@ -246,10 +246,15 @@ async function main(){
   const aBtn = await waitFor(`(() => { const b = document.getElementById("aOff"); return !!b && !b.hidden && b.getBoundingClientRect().width > 0; })()`, 10000);
   check("artist page shows the download button", aBtn >= 0, await js(`(document.getElementById("aOff") || {}).textContent || ""`));
   screen("artist");
-  await js(`document.getElementById("aOff").click(), 1`); await sleep(400);
-  if (await js(`!!document.getElementById("aOff").dataset.sure`)) await js(`document.getElementById("aOff").click(), 1`);
-  const aDl = await waitFor(`document.getElementById("aOff").dataset.state === "done"`, 90000);
-  check("artist download finishes in the app", aDl >= 0, { ms: aDl, text: await js(`document.getElementById("aOff").textContent`) });
+  // the album's own small button (web #60) downloads just that album
+  const gb = `document.querySelector("#artistSongs button.goff:not([hidden])")`;
+  check("album heading has its download button", await js(`!!${gb}`), await js(`(${gb} || {}).textContent || ""`));
+  await js(`${gb}.click(), 1`);
+  const gDl = await waitFor(`${gb} && ${gb}.dataset.state === "done"`, 90000);
+  check("album download (artist page) finishes in the app", gDl >= 0, { ms: gDl, text: await js(`(${gb} || {}).textContent || ""`) });
+  // the artist's big button follows: all of this artist's songs are now on the phone
+  const aDl = await waitFor(`document.getElementById("aOff").dataset.state === "done"`, 10000);
+  check("artist download button shows everything downloaded", aDl >= 0, { text: await js(`document.getElementById("aOff").textContent`) });
   screen("artist-downloaded");
 
   // 10. sign-in: the web app's Google page is caught and answered by the app (emulator has no Google account, so an error comes back)
