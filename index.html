@@ -160,10 +160,8 @@ body{padding-top:env(safe-area-inset-top,0px)}
 .row:active{background:var(--press)}
 .thumb{width:48px;height:48px;border-radius:6px;display:grid;place-items:center;position:relative;overflow:hidden;box-shadow:0 0 0 .5px var(--sep)}
 .thumb b{font-family:var(--font-display);font-weight:700;font-size:18px;color:rgba(255,255,255,.95)}
-.art-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.art-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .art-img.bad{visibility:hidden}
-.art-bg{position:absolute;inset:-15%;width:130%;height:130%;object-fit:cover;filter:blur(16px) saturate(1.2) brightness(.7)}
-.thumb .art-bg{filter:blur(4px) saturate(1.2) brightness(.7)}
 .eq{position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;gap:3px;padding:13px 0}
 .eq i{width:3px;background:#fff;border-radius:2px;height:90%;transform-origin:50% 100%;transform:scaleY(.33);animation:eq .9s ease-in-out infinite;will-change:transform}
 .eq i:nth-child(2){animation-delay:.2s}.eq i:nth-child(3){animation-delay:.4s}
@@ -1748,7 +1746,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "29/11 #60";
+  const APP_VERSION = "29/11 #61";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2779,17 +2777,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       if (initialEl){ initialEl.hidden = false; initialEl.textContent = initialOf(nameOf(t)); }
     }
   }
-  // Pictures that are not square are shown whole, over a soft blurred copy of themselves.
-  function fitArt(box, img){
-    const w = img.naturalWidth, h = img.naturalHeight;
-    const odd = !!(w && h && Math.abs(w - h) / Math.max(w, h) > 0.03);
-    box.classList.toggle("odd", odd);
-    let bg = box.querySelector("img.art-bg");
-    if (odd){
-      if (!bg){ bg = document.createElement("img"); bg.className = "art-bg"; bg.alt = ""; bg.setAttribute("aria-hidden", "true"); img.before(bg); }
-      if (bg.getAttribute("src") !== img.getAttribute("src")) bg.src = img.getAttribute("src");
-    } else if (bg) bg.remove();
-  }
+  // Every picture fills its square frame (cropped from the middle when it is not square). Until 29/11 pictures that were not
+  // square were shown whole over a blurred copy of themselves, which left dark strips at the sides (the user: "khung bị lỗi").
+  function fitArt(box){ const bg = box.querySelector("img.art-bg"); if (bg) bg.remove(); box.classList.remove("odd"); }
 
   let rowEls = new Map(), dirtyGroups = new Set(), rowTimer = null;
   function rowChanged(i){
