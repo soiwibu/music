@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Máy Hát Drive</title>
+<title>MyFLAC</title>
 <meta name="description" content="Nghe nhạc từ thư mục Google Drive công khai">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Máy Hát">
+<meta name="apple-mobile-web-app-title" content="MyFLAC">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -716,7 +716,7 @@ body.np-full .np-full-btn .fs-out{display:block}
 </head>
 <body>
 <nav class="navbar" id="navbar">
-  <span class="nav-title" id="navTitle">Máy Hát</span>
+  <span class="nav-title" id="navTitle">MyFLAC</span>
   <button class="nav-back press" id="navBack" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 4.6 8 12l7.4 7.4-1.4 1.4L5.2 12l8.8-8.8z"/></svg><span>Artist</span></button>
 </nav>
 
@@ -1722,7 +1722,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "29/11 #53";
+  const APP_VERSION = "29/11 #56";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -5155,6 +5155,26 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const eqSave = () => store.set("peq", eq);
   const myProf = () => ({ en: "My profile ", fr: "Mon profil " })[window.MHD_LANG.get()] || "Profile của tui "; // name of a new profile, + a number
   const eqProf = () => eq.profiles[Math.max(0, Math.min(eq.cur, eq.profiles.length - 1))];
+  // Picking a profile in a dropdown (29/11, the user asked): a built-in profile always comes back exactly as it came, so taps
+  // by mistake are undone just by picking it again. Profiles made by hand keep their changes (they have no original).
+  // Returns true when something changed.
+  function eqPick(i){
+    if (!(i >= 0 && i < eq.profiles.length)) return false;
+    const P = eq.profiles[i], B = builtinOf(P), back = !!B && profKey(P) !== profKey(B);
+    if (back){ const c = builtinCopy(B); P.name = c.name; P.preamp = c.preamp; P.bands = c.bands; }
+    if (i === eq.cur && !back) return false;
+    eq.cur = i;
+    if (back) toast("Đã trả về mặc định: " + P.name);
+    return true;
+  }
+  // The profile options of a dropdown. The one that shows is a hidden copy of the current name, so every profile in the
+  // list, the current one too, counts as a new pick (a dropdown says nothing when the option already showing is picked).
+  function eqOpts(sel){
+    const frag = document.createDocumentFragment(), ph = document.createElement("option");
+    ph.value = ""; ph.disabled = true; ph.hidden = true; ph.textContent = eqProf().name || "Profile " + (eq.cur + 1); frag.append(ph);
+    eq.profiles.forEach((x, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = x.name || "Profile " + (i + 1); frag.append(o); });
+    sel.replaceChildren(frag); sel.selectedIndex = 0;
+  }
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
   const eqAudio = { ctx: null, src: null, pre: null, out: null, wn: null, map: [] };
@@ -5260,7 +5280,9 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       out.connect(ctx.destination); // out = the volume, last before the speakers
       Object.assign(eqAudio, { ctx, src, pre, out, ear, buf: new Float32Array(512), quiet: 0, heard: false, checkAt: 0 });
       volApply();
-      eqWorklet(ctx);
+      // iPhone/iPad: no AudioWorklet. With one running, iPhone stopped showing the player on the lock screen and in
+      // Control Center (the owner checked: fine with the EQ off). The browser's IIR filters take the same exact numbers.
+      if (isIOS) logp("EQ: bộ lọc IIR theo công thức Equaliser (" + ctx.sampleRate + " Hz)"); else eqWorklet(ctx);
       const wake = () => { if (ctx.state !== "running") ctx.resume().catch(() => {}); };
       ctx.addEventListener("statechange", () => {
         if (ctx.state === "running"){ if (eqAudio.stale){ eqAudio.stale = false; eqWire(); } return; }
@@ -5354,13 +5376,57 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     try { g.pre.disconnect(); } catch(e){}
     g.map.forEach(n => { if (n) try { n.disconnect(); } catch(e){} });
     g.map = [];
+    eqIirDrop(g);
     if (!eq.on){ g.pre.gain.value = 1; g.pre.connect(g.out); eqDeafShow(false); g.quiet = 0; return; }
     const P = eqProf();
     g.pre.gain.value = Math.pow(10, (P.preamp || 0) / 20);
     if (g.wn){ eqPost(); g.pre.connect(g.wn); return; }
+    if (typeof g.ctx.createIIRFilter === "function"){ eqIirChain(g, 1); return; }
     let last = g.pre;
     P.bands.forEach((b, i) => { if (b.off) return; const f = g.ctx.createBiquadFilter(); setBand(f, b); last.connect(f); last = f; g.map[i] = f; });
     last.connect(g.out);
+  }
+  // IIR filters (iPhone, or no AudioWorklet): one per band with bqCoef's exact numbers, computed in double precision.
+  // Their numbers can't change once made, so a moved slider builds a new chain next to the old one and fades over in
+  // about 20 ms (no clicks), at most every 50 ms while dragging; the old chain is let go right after.
+  function eqIirChain(g, level){
+    const P = eqProf(), fs = g.ctx.sampleRate, nodes = [], xg = g.ctx.createGain();
+    xg.gain.value = level;
+    let last = g.pre;
+    for (const b of P.bands){
+      if (b.off) continue;
+      const k = bqCoef(b, fs), f = g.ctx.createIIRFilter([k[0], k[1], k[2]], [1, k[3], k[4]]);
+      last.connect(f); last = f; nodes.push(f);
+    }
+    last.connect(xg); xg.connect(g.out);
+    const c = { nodes, xg, first: nodes[0] || xg };
+    g.iir = c;
+    return c;
+  }
+  function eqIirFree(c){ for (const n of c.nodes) try { n.disconnect(); } catch(e){} try { c.xg.disconnect(); } catch(e){} }
+  function eqIirDrop(g){
+    clearTimeout(g.iirT); g.iirT = 0; g.iirAt = 0;
+    for (const c of g.iirOld || []) eqIirFree(c);
+    g.iirOld = [];
+    if (g.iir){ eqIirFree(g.iir); g.iir = null; }
+  }
+  function eqIirSoon(g){
+    if (g.iirT) return;
+    const wait = Math.max(0, 50 - (Date.now() - (g.iirAt || 0)));
+    g.iirT = setTimeout(() => { g.iirT = 0; g.iirAt = Date.now(); if (g.iir && eq.on && g.ctx.state === "running") eqIirSwap(g); }, wait);
+  }
+  function eqIirSwap(g){
+    const old = g.iir, t = g.ctx.currentTime;
+    const c = eqIirChain(g, 0);
+    c.xg.gain.setTargetAtTime(1, t, 0.006);
+    old.xg.gain.cancelScheduledValues(t); old.xg.gain.setValueAtTime(old.xg.gain.value, t); old.xg.gain.setTargetAtTime(0, t, 0.006);
+    (g.iirOld = g.iirOld || []).push(old);
+    setTimeout(() => {
+      const k = (g.iirOld || []).indexOf(old); if (k < 0) return; // already let go by a rewire
+      g.iirOld.splice(k, 1);
+      try { g.pre.disconnect(old.first); } catch(e){}
+      eqIirFree(old);
+    }, 120);
   }
   function eqLive(i){ // a slider moved: change that filter in place (no clicks)
     const g = eqAudio; if (!g.ctx || !eq.on) return;
@@ -5368,6 +5434,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const P = eqProf(), t = g.ctx.currentTime;
     if (i < 0){ g.pre.gain.setTargetAtTime(Math.pow(10, (P.preamp || 0) / 20), t, 0.02); return; }
     if (g.wn){ eqPost(); return; }
+    if (g.iir){ eqIirSoon(g); return; }
     const n = g.map[i], b = P.bands[i]; if (!n || !b) return;
     n.frequency.setTargetAtTime(b.f, t, 0.02);
     if (!NO_GAIN[b.type]) n.gain.setTargetAtTime(b.g || 0, t, 0.02);
@@ -5434,11 +5501,9 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function eqFill(noDraw){ // draw the whole sheet from the current profile
     const P = eqProf();
     $("eqOn").checked = !!eq.on; $("eqOnText").textContent = eq.on ? "Bật" : "Tắt";
-    const sel = $("eqProfile"); sel.replaceChildren();
-    eq.profiles.forEach((x, i) => { const o = document.createElement("option"); o.value = i; o.textContent = x.name || "Profile " + (i + 1); sel.append(o); });
-    sel.value = String(eq.cur);
+    eqOpts($("eqProfile"));
     $("eqName").value = P.name || "";
-    $("eqDel").textContent = "Xoá"; $("eqDel").disabled = eq.profiles.length < 2;
+    clearTimeout($("eqDel").t); delete $("eqDel").dataset.sure; $("eqDel").textContent = "Xoá"; $("eqDel").disabled = eq.profiles.length < 2;
     $("eqPre").value = P.preamp || 0; $("eqPreVal").textContent = dbText(P.preamp || 0);
     const box = $("eqBands"); box.replaceChildren();
     P.bands.forEach((b, i) => box.append(bandRow(b, i)));
@@ -5487,8 +5552,12 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (eq.on && !eqGraph()){ eq.on = false; $("eqWarn").textContent = "Trình duyệt này không hỗ trợ EQ."; }
     eqSave(); eqWire(); eqFill();
   });
-  $("eqProfile").addEventListener("change", () => { eq.cur = Number($("eqProfile").value) || 0; eqSave(); eqWire(); eqFill(); });
-  $("eqName").addEventListener("input", () => { eqProf().name = $("eqName").value; eqSave(); const o = $("eqProfile").options[eq.cur]; if (o) o.textContent = eqProf().name || "Profile " + (eq.cur + 1); });
+  $("eqProfile").addEventListener("change", () => {
+    const v = $("eqProfile").value;
+    if (v === "" || !eqPick(Number(v))){ $("eqProfile").selectedIndex = 0; return; }
+    eqSave(); eqWire(); eqFill(); if (tab === "peq") peqFill();
+  });
+  $("eqName").addEventListener("input", () => { eqProf().name = $("eqName").value; eqSave(); const nm = eqProf().name || "Profile " + (eq.cur + 1); for (const o of [$("eqProfile").options[0], $("eqProfile").options[eq.cur + 1]]) if (o) o.textContent = nm; });
   $("eqNew").addEventListener("click", () => {
     const copy = JSON.parse(JSON.stringify(eqProf())); let n = 1; delete copy.bi;
     while (eq.profiles.some(x => x.name === myProf() + n)) n++;
@@ -5499,7 +5568,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   $("eqDel").addEventListener("click", () => {
     const b = $("eqDel");
     if (eq.profiles.length < 2) return;
-    if (b.textContent !== "Chắc chưa?"){ b.textContent = "Chắc chưa?"; clearTimeout(b.t); b.t = setTimeout(() => { b.textContent = "Xoá"; }, 3000); return; }
+    if (!b.dataset.sure){ b.dataset.sure = "1"; b.textContent = "Chắc chưa?"; clearTimeout(b.t); b.t = setTimeout(() => { delete b.dataset.sure; b.textContent = "Xoá"; }, 3000); return; } // a flag, not the words: they are translated in EN/FR
     eq.profiles.splice(eq.cur, 1); eq.cur = Math.max(0, eq.cur - 1); eqSave(); eqWire(); eqFill();
   });
   $("eqPre").addEventListener("input", () => { const P = eqProf(); P.preamp = Number($("eqPre").value); $("eqPreVal").textContent = dbText(P.preamp); eqSave(); eqDrawSoon(); eqLive(-1); });
@@ -5595,9 +5664,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     $("pgPeq").classList.toggle("eq-off", !eq.on);
   }
   function peqChips(){
-    const sel = $("peqProfSel"), frag = document.createDocumentFragment();
-    eq.profiles.forEach((x, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = x.name || "Profile " + (i + 1); frag.append(o); });
-    sel.replaceChildren(frag); sel.value = String(eq.cur);
+    eqOpts($("peqProfSel"));
     $("peqProfLbl").textContent = eqProf().name || "Profile " + (eq.cur + 1);
   }
   function peqPreFill(){ const P = eqProf(), r = $("peqPre"); r.value = P.preamp || 0; peqFillRange(r); $("peqPreV").textContent = dbLabel(P.preamp || 0); }
@@ -5852,8 +5919,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const P = eqProf();
     peqHead(); peqChips(); peqPreFill();
     $("peqName").value = P.name || "";
-    const d = $("peqDel"); clearTimeout(d.t); d.textContent = "Xoá profile"; d.disabled = eq.profiles.length < 2;
-    const r = $("peqReset"); clearTimeout(r.t); r.textContent = "Về mặc định";
+    const d = $("peqDel"); clearTimeout(d.t); delete d.dataset.sure; d.textContent = "Xoá profile"; d.disabled = eq.profiles.length < 2;
+    const r = $("peqReset"); clearTimeout(r.t); delete r.dataset.sure; r.textContent = "Về mặc định";
     peqResetPaint();
     peqMode(peq.mode);
     peq.warnWas = null; peqWarnSoon();
@@ -5871,8 +5938,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   }
   $("peqReset").addEventListener("click", () => {
     const r = $("peqReset"), P = eqProf(), B = builtinOf(P); if (!B) return;
-    if (r.textContent !== "Chắc chưa?"){ r.textContent = "Chắc chưa?"; clearTimeout(r.t); r.t = setTimeout(() => { r.textContent = "Về mặc định"; }, 3000); return; }
-    clearTimeout(r.t); r.textContent = "Về mặc định";
+    if (!r.dataset.sure){ r.dataset.sure = "1"; r.textContent = "Chắc chưa?"; clearTimeout(r.t); r.t = setTimeout(() => { delete r.dataset.sure; r.textContent = "Về mặc định"; }, 3000); return; }
+    clearTimeout(r.t); delete r.dataset.sure; r.textContent = "Về mặc định";
     const c = builtinCopy(B); P.name = c.name; P.preamp = c.preamp; P.bands = c.bands;
     eqSave(); eqWire(); peqFill(); peqSync(); toast("Đã trả về mặc định: " + P.name);
   });
@@ -5889,8 +5956,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     eqSave(); eqWire(); peqHead(); peqSync();
   });
   $("peqProfSel").addEventListener("change", () => {
-    const i = Number($("peqProfSel").value); if (!(i >= 0 && i < eq.profiles.length) || i === eq.cur) return;
-    eq.cur = i;
+    const v = $("peqProfSel").value;
+    if (v === "" || !eqPick(Number(v))){ $("peqProfSel").selectedIndex = 0; return; }
     eqSave(); eqWire(); peqFill(); peqSync();
   });
   $("peqNewProf").addEventListener("click", () => {
@@ -5909,7 +5976,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   $("peqAuto").addEventListener("click", peqAutoPre);
   $("peqName").addEventListener("input", () => {
     const P = eqProf(); P.name = $("peqName").value; peqSaveSoon();
-    const nm = P.name || "Profile " + (eq.cur + 1), o = $("peqProfSel").options[eq.cur]; if (o) o.textContent = nm; $("peqProfLbl").textContent = nm;
+    const nm = P.name || "Profile " + (eq.cur + 1), sel = $("peqProfSel"); for (const o of [sel.options[0], sel.options[eq.cur + 1]]) if (o) o.textContent = nm; $("peqProfLbl").textContent = nm;
   });
   $("peqName").addEventListener("change", () => peqSync());
   $("peqName").addEventListener("keydown", e => { if (e.key === "Enter") $("peqName").blur(); });
@@ -5921,7 +5988,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   });
   $("peqDel").addEventListener("click", () => {
     const b = $("peqDel"); if (eq.profiles.length < 2) return;
-    if (b.textContent !== "Chắc chưa?"){ b.textContent = "Chắc chưa?"; clearTimeout(b.t); b.t = setTimeout(() => { b.textContent = "Xoá profile"; }, 3000); return; }
+    if (!b.dataset.sure){ b.dataset.sure = "1"; b.textContent = "Chắc chưa?"; clearTimeout(b.t); b.t = setTimeout(() => { delete b.dataset.sure; b.textContent = "Xoá profile"; }, 3000); return; }
     const gone = eqProf().name;
     eq.profiles.splice(eq.cur, 1); eq.cur = Math.max(0, eq.cur - 1);
     eqSave(); eqWire(); peqFill(); peqSync(); toast("Đã xoá: " + (gone || "profile"));
