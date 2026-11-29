@@ -909,6 +909,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         </div>
         <p class="hint">Bài tải về nằm trong bộ nhớ riêng của app (không hiện trong app Files), chỉ app này phát được. Muốn tải riêng: bấm giữ một bài, hoặc mở một album. Bài xoá trên Drive thì app cũng xoá bản tải. Để app mở trên màn hình thì tải nhanh nhất.</p>
       </section>
+      <section class="linkcard" id="kaCard" aria-label="Màn hình khóa" hidden>
+        <h2>Màn hình khóa</h2>
+        <label class="switch"><input type="checkbox" id="kaOn"><span></span><b>Giữ trình phát khi dừng nhạc</b></label>
+        <p class="hint">Khi bấm dừng, app phát âm thanh câm tối đa 30 phút để iPhone không gỡ trình phát khỏi màn hình khóa và Control Center. Hao pin hơn một chút.</p>
+      </section>
       <section class="linkcard lang-card" id="langCard" aria-label="Language" data-notr>
         <h2>Ngôn ngữ · Language · Langue</h2>
         <div class="seg seg3" role="tablist" aria-label="Language">
@@ -1152,6 +1157,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Tải toàn bộ thư viện", "Download the whole library", "Télécharger toute la bibliothèque"],
     ["Tự lưu bài đã nghe hết", "Keep songs played to the end", "Garder les morceaux écoutés jusqu'au bout"],
     ["Chỉ tải khi có Wi-Fi", "Download on Wi-Fi only", "Télécharger en Wi-Fi uniquement"],
+    ["Màn hình khóa", "Lock screen", "Écran verrouillé"],
+    ["Giữ trình phát khi dừng nhạc", "Keep the player when paused", "Garder le lecteur en pause"],
+    ["Khi bấm dừng, app phát âm thanh câm tối đa 30 phút để iPhone không gỡ trình phát khỏi màn hình khóa và Control Center. Hao pin hơn một chút.",
+     "When you pause, the app plays silence for up to 30 minutes so the iPhone keeps the player on the lock screen and in Control Center. Uses a little more battery.",
+     "Quand vous mettez en pause, l'app joue un silence jusqu'à 30 minutes pour que l'iPhone garde le lecteur sur l'écran verrouillé et dans le Centre de contrôle. Consomme un peu plus de batterie."],
     ["iPhone không cho app biết đang dùng Wi-Fi hay 4G/5G, nên app không tự chờ Wi-Fi được. Tải toàn bộ thì nên bật lúc đang có Wi-Fi.", "iPhone doesn't tell the app whether it's on Wi-Fi or 4G/5G, so the app can't wait for Wi-Fi by itself. Turn on downloading everything while you're on Wi-Fi.", "L'iPhone ne dit pas à l'app s'il est en Wi-Fi ou en 4G/5G, donc l'app ne peut pas attendre le Wi-Fi toute seule. Activez le téléchargement complet quand vous êtes en Wi-Fi."],
     ["Tạm dừng tải", "Pause downloads", "Mettre en pause"],
     ["Tải tiếp", "Continue downloading", "Reprendre le téléchargement"],
@@ -1730,7 +1740,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "29/11 #57";
+  const APP_VERSION = "29/11 #58";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -3397,7 +3407,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   async function playIndex(i, back, how){
     if (i < 0 || !tracks[i]) return;
     if (offlineNow() && !offPlayable(tracks[i])){ toast("Đang offline: bài này chưa tải về máy"); return; }
-    eqOnTap();
+    eqOnTap(); kaStop(); kaBless();
     // the song already waiting in the second player: start it before anything else (no gap)
     const gs = gapReady(tracks[i]) && !audio.webkitCurrentPlaybackTargetIsWireless ? gapSwap(how === "end" || audio.ended) : null;
     if (!gs){ gapFree(); gapBless(); }
@@ -3520,8 +3530,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       const artwork = c ? [{ src: c, sizes: "512x512" }] : ICON_ART;
       const [sa, sb] = subOf(t).split(" - ");
       navigator.mediaSession.metadata = new MediaMetadata({ title: nameOf(t), artist: m.artist || sa || "", album: m.album || sb || "", artwork });
-      navigator.mediaSession.setActionHandler("play", () => { eqKick(); audio.play(); });
-      navigator.mediaSession.setActionHandler("pause", () => audio.pause());
+      navigator.mediaSession.setActionHandler("play", () => { kaStop(); eqKick(); audio.play(); });
+      // (while the silent clip keeps the player there, iPhone may show a pause button: any tap on it then means "play")
+      navigator.mediaSession.setActionHandler("pause", () => { if (ka.on && audio.paused){ kaStop(); eqKick(); audio.play(); return; } audio.pause(); kaStart(); });
       navigator.mediaSession.setActionHandler("nexttrack", goNext);
       navigator.mediaSession.setActionHandler("previoustrack", goPrev);
       navigator.mediaSession.setActionHandler("seekto", lockSeek);
@@ -3543,9 +3554,56 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!lsT) lsT = setTimeout(() => { lsT = 0; const p = lsWant; lsWant = null; if (p !== null) audio.currentTime = p; }, 300);
   }
   function togglePlay(){
-    eqOnTap();
+    eqOnTap(); kaBless();
     if (cur < 0 || !audio.src){ const s = cur >= 0 ? cur : takeNext(); if (s !== undefined && s >= 0) playIndex(s); return; }
-    if (audio.paused) audio.play().catch(()=>{}); else audio.pause();
+    if (audio.paused){ kaStop(); audio.play().catch(()=>{}); } else { audio.pause(); kaStart(); }
+  }
+
+  /* iPhone/iPad: iOS takes the player off the lock screen and out of Control Center a while after the music is paused.
+     When the listener pauses (in the app, on the lock screen, with headphones), a second player plays silence for up to
+     30 minutes so the player stays there. Only a pause the listener asked for: a call or another app stopping the music
+     is left alone (it would fight it). A switch in the Link tab turns it off. */
+  const KA_OK = !BRIDGE && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+  const KA_MAX = 30 * 60000;
+  const ka = { el: null, on: false, blessed: false, timer: 0, mine: false };
+  let kaWant = KA_OK && store.get("keepLock", true);
+  function kaEl(){
+    if (ka.el) return ka.el;
+    // 10 s of silence (8 kHz, 8-bit mono WAV, made here), played on a loop
+    const n = 80000, b = new ArrayBuffer(44 + n), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, "data"); v.setUint32(40, n, true);
+    new Uint8Array(b, 44).fill(128);
+    const a = document.createElement("audio");
+    a.loop = true; a.preload = "auto"; a.setAttribute("playsinline", ""); a.setAttribute("aria-hidden", "true"); a.id = "kaAudio";
+    a.src = URL.createObjectURL(new Blob([b], { type: "audio/wav" }));
+    // stopped by iOS (a call, another app's music): it is over, nothing is restarted
+    a.addEventListener("pause", () => { if (ka.mine){ ka.mine = false; return; } if (ka.on){ ka.on = false; clearTimeout(ka.timer); logp("Giữ màn hình khóa: iPhone đã dừng"); } });
+    document.body.append(a);
+    return ka.el = a;
+  }
+  // iPhone lets a player start by itself only after it once played in a tap: done (silently) on the first tap
+  function kaBless(){
+    if (!kaWant || ka.blessed || ka.on) return;
+    const a = kaEl();
+    try { const p = a.play(); if (p && p.then) p.then(() => { ka.blessed = true; if (!ka.on){ ka.mine = true; a.pause(); } }, () => {}); } catch(e){}
+  }
+  function kaStart(){
+    if (!kaWant || ka.on || cur < 0 || isSilent() || !audio.paused || audio.webkitCurrentPlaybackTargetIsWireless) return;
+    const a = kaEl();
+    ka.on = true; clearTimeout(ka.timer); ka.timer = setTimeout(() => { if (ka.on) logp("Giữ màn hình khóa: hết 30 phút"); kaStop(); }, KA_MAX);
+    try { const p = a.play(); if (p && p.then) p.then(() => { ka.blessed = true; logp("Giữ màn hình khóa: bật (âm câm)"); mediaPos(); }, e => { ka.on = false; clearTimeout(ka.timer); logp("Giữ màn hình khóa: không phát được (" + (e && e.name) + ")"); }); } catch(e){ ka.on = false; }
+  }
+  function kaStop(){
+    clearTimeout(ka.timer);
+    if (!ka.on) return;
+    ka.on = false;
+    if (ka.el && !ka.el.paused){ ka.mine = true; ka.el.pause(); }
+  }
+  audio.addEventListener("play", kaStop); // the music again (any way): the silence goes
+  if (KA_OK){
+    $("kaCard").hidden = false; $("kaOn").checked = kaWant;
+    $("kaOn").addEventListener("change", e => { kaWant = e.target.checked; store.set("keepLock", kaWant); if (!kaWant) kaStop(); logp("Giữ màn hình khóa: " + (kaWant ? "bật" : "tắt") + " (công tắc)"); });
   }
   function goNext(){ const n = takeNext(); playIndex(n >= 0 ? n : (shuffle ? shuffleOrder()[0] : playList()[0])); }
   // Back: restart the song if it has played a while, else the song played before it
@@ -6559,7 +6617,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     $("appVer").textContent = "Bản app " + APP_VERSION + " · có bản mới, dừng nhạc rồi mở lại app là cập nhật";
   }
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden){ if (verNew && (audio.paused || isSilent()) && !localTracks.length) location.reload(); return; }
+    if (document.hidden){ if (verNew && (audio.paused || isSilent()) && !localTracks.length && !ka.on) location.reload(); return; }
     if (verNew) verApply(); else if (Date.now() - verAt > 60000) verCheck();
   });
   setTimeout(verCheck, 3000);
