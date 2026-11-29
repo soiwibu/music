@@ -210,8 +210,12 @@ object WebHost {
     fun authResult(fragment: String) {
         main.post {
             val v = web ?: return@post
-            v.loadUrl(home + "#" + fragment)
-            v.postDelayed({ v.clearHistory() }, 1500)
+            val target = home + "#" + fragment
+            // Only the part after # differs from the open page, so a plain load would not reload it: put the answer in the
+            // address and reload, like coming back from Google's page.
+            if ((v.url ?: "").startsWith(home)) v.evaluateJavascript("history.replaceState(null,'',${quote(target)});location.reload()", null)
+            else v.loadUrl(target)
+            v.postDelayed({ v.clearHistory() }, 3000)
         }
     }
 
