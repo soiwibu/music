@@ -1,0 +1,12 @@
+name: Android
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"; ls $ANDROID_HOME/platforms $ANDROID_HOME/build-tools; java -version; ls /dev/kvm || true
