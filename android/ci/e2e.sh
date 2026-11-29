@@ -13,4 +13,9 @@ adb logcat -c
 node android/ci/e2e.mjs "$OUT"; R=$?
 adb shell dumpsys media_session > "$OUT/media_session.txt"
 adb shell dumpsys notification --noredact > "$OUT/notification.txt"
+# the signed app in the repo (signed elsewhere with the app's key) must install
+if [ -f android/release/MayHat.apk ]; then
+  adb uninstall $PKG
+  if adb install android/release/MayHat.apk; then echo "PASS signed release installs" | tee -a "$OUT/report.txt"; else echo "FAIL signed release installs" | tee -a "$OUT/report.txt"; R=1; fi
+fi
 exit $R
