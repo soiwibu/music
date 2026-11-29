@@ -134,10 +134,10 @@ async function main(){
   media("pause"); await sleep(2000);
   const posBefore = (await audioState()).t;
   log("memory paused in background, before letting go", meminfo());
-  log("waiting 70 s for the app to let go of its screen part…");
-  await sleep(70000);
-  const logs = adb("logcat -d -s MayHat:*");
-  check("screen part let go after a minute paused in the background", /letting go of the screen part/.test(logs), logs.split("\n").slice(-6).join(" | "));
+  log("waiting for the app to let go of its screen part (1 min, or 3 min after a song was being saved offline)…");
+  const tw = Date.now(); let logs = "";
+  while (Date.now() - tw < 300000){ logs = adb("logcat -d -s MayHat:*"); if (/letting go of the screen part/.test(logs)) break; await sleep(5000); }
+  check("screen part let go after paused in the background", /letting go of the screen part/.test(logs), `${Math.round((Date.now() - tw) / 1000)} s after pausing`);
   let pages = 0; try { pages = (await (await fetch("http://127.0.0.1:9222/json")).json()).filter(x => x.type === "page" && x.url.startsWith("http")).length; } catch(e){}
   check("no web page left", pages === 0, { pages });
   log("memory after letting go", meminfo());
@@ -162,7 +162,10 @@ async function main(){
   media("pause"); await sleep(1000);
 
   // 8. reopen speed after letting go (cold page, warm app process)
-  key(3); await sleep(70000);
+  key(3);
+  const nGo = (adb("logcat -d -s MayHat:*").match(/letting go/g) || []).length, tw2 = Date.now();
+  while (Date.now() - tw2 < 300000 && (adb("logcat -d -s MayHat:*").match(/letting go/g) || []).length <= nGo) await sleep(5000);
+  log("let go again after", Math.round((Date.now() - tw2) / 1000), "s");
   const t1 = Date.now();
   adb(`shell am start -W -n ${PKG}/.MainActivity`);
   await connect();

@@ -10,8 +10,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaSession
@@ -112,9 +110,6 @@ class PlayerService : Service() {
 
     private lateinit var session: MediaSession
     private lateinit var audio: AudioManager
-    private var focus: AudioFocusRequest? = null
-    private var hasFocus = false
-    private var resumeOnGain = false
     private var wake: PowerManager.WakeLock? = null
     private var wifi: WifiManager.WifiLock? = null
     private var noisyOn = false
@@ -209,7 +204,7 @@ class PlayerService : Service() {
             .build())
     }
 
-    /** while sound plays (or songs are being saved), keep the phone and Wi-Fi from sleeping; take the sound focus */
+    /** while sound plays (or songs are being saved), keep the phone and Wi-Fi from sleeping, and stop when headphones are pulled */
     fun keepAwake() {
         val sounding = Now.sounding
         val busyLeft = 180_000L - (SystemClock.elapsedRealtime() - Now.lastNet)
@@ -220,29 +215,12 @@ class PlayerService : Service() {
         } catch (e: Throwable) { Log.w(WebHost.TAG, "wake", e) }
         main.removeCallbacks(recheck)
         if (!sounding && on) main.postDelayed(recheck, busyLeft + 1000)
-        if (sounding) { takeFocus(); noisy(true) } else noisy(false)
+        // Sound focus (another app starts playing, a phone call): the WebView takes and handles it itself, like Chrome.
+        // Asking for it here as well took it away from the page, which then paused right after starting.
+        noisy(sounding)
     }
 
     private val recheck = Runnable { keepAwake() }
-
-    private fun takeFocus() {
-        if (hasFocus) return
-        val r = focus ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-            .setOnAudioFocusChangeListener({ ch -> onFocus(ch) }, main)
-            .build().also { focus = it }
-        hasFocus = audio.requestAudioFocus(r) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-        resumeOnGain = false
-    }
-
-    private fun onFocus(change: Int) {
-        when (change) {
-            AudioManager.AUDIOFOCUS_LOSS -> { hasFocus = false; resumeOnGain = false; focus?.let { audio.abandonAudioFocusRequest(it) }; if (Now.playing) WebHost.act("pause") }
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> { if (Now.playing) { resumeOnGain = true; WebHost.act("pause") } }
-            AudioManager.AUDIOFOCUS_GAIN -> { hasFocus = true; if (resumeOnGain) { resumeOnGain = false; WebHost.act("play") } }
-            // LOSS_TRANSIENT_CAN_DUCK: Android turns us down by itself
-        }
-    }
 
     private val noisyRx = object : BroadcastReceiver() {
         override fun onReceive(c: Context?, i: Intent?) { if (i?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY && Now.playing) WebHost.act("pause") }
@@ -263,7 +241,6 @@ class PlayerService : Service() {
         me = null
         noisy(false)
         try { wake?.release(); wifi?.release() } catch (_: Throwable) {}
-        focus?.let { audio.abandonAudioFocusRequest(it) }
         session.release()
         super.onDestroy()
     }
