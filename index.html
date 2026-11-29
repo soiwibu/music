@@ -496,9 +496,9 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
    keep exactly their size; scroll down to see it. */
 .now{--peek:0px}
 .now.has-lyr{--peek:14px}
-.lc-wrap{position:absolute;z-index:1;left:var(--cx,20px);width:var(--cw,calc(100% - 40px));top:calc(100% - var(--peek) - env(safe-area-inset-bottom,0px));padding-bottom:calc(env(safe-area-inset-bottom,0px) + 28px)}
+.lc-wrap{position:absolute;z-index:1;left:var(--cx,20px);width:var(--cw,calc(100% - 40px));top:min(calc(100% - var(--peek) - env(safe-area-inset-bottom,0px)),var(--lct,100%));padding-bottom:calc(env(safe-area-inset-bottom,0px) + 28px)}
 .lc-wrap[hidden]{display:none}
-.now.has-lyr .now-bg{bottom:auto;height:calc(100% - var(--peek) - env(safe-area-inset-bottom,0px) + var(--lch,0px))}
+.now.has-lyr .now-bg{bottom:auto;height:max(100%,calc(min(calc(100% - var(--peek) - env(safe-area-inset-bottom,0px)),var(--lct,100%)) + var(--lch,0px)))}
 .lc{--label:#fff;--label2:rgba(255,255,255,.72);--lyr-dim:rgba(255,255,255,.42);display:flex;flex-direction:column;aspect-ratio:1;border-radius:14px;overflow:hidden;
   background:rgba(255,255,255,.12);background:color-mix(in srgb,var(--acc) 30%,var(--np-base));box-shadow:0 18px 44px -18px rgba(0,0,0,.6),inset 0 0 0 .5px rgba(255,255,255,.12);transition:background-color .9s ease}
 .lc-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;height:52px;padding:0 10px 0 18px;font-size:15px;font-weight:700;letter-spacing:.01em;color:#fff}
@@ -612,7 +612,8 @@ body.offline .row:not(.got){opacity:.38}
   .now{gap:clamp(12px,2.4dvh,20px);padding-left:max(28px,env(safe-area-inset-left,0px),calc(50vw - 280px));padding-right:max(28px,env(safe-area-inset-right,0px),calc(50vw - 280px))}
   .np-side{gap:clamp(12px,2.4dvh,20px)}
   .now>*{flex:none}
-  .now>.cover-box{flex:1 1 0;min-height:min(62vw,190px);container-type:size;display:grid;place-items:center}
+  .now>.cover-box{flex:1 1 0;min-height:min(62vw,190px);container-type:size;display:grid;place-items:center;
+    max-height:calc(100vw - 2 * max(28px,50vw - 280px) + 80px)} /* at most 40px above and below the cover: on a tall screen (tablet) the rest of the room goes below the player, so it sits up top */
   .cover-box .cover{width:100%;width:min(100cqw,100cqh);max-width:none;margin:0}
   .ctrls{max-width:none}
 }
@@ -687,7 +688,7 @@ body.np-full .np-full-btn .fs-out{display:block}
   .now{display:grid;grid-template-columns:min(46%,calc(100dvh - 80px)) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:clamp(24px,5vw,56px);row-gap:8px;
     padding-left:max(32px,env(safe-area-inset-left,0px));padding-right:max(32px,env(safe-area-inset-right,0px))}
   .now>.grabber{grid-column:1/-1}
-  .now>.cover-box{grid-column:1;grid-row:2;min-height:0}
+  .now>.cover-box{grid-column:1;grid-row:2;min-height:0;max-height:none}
   .now>.np-side{grid-column:2;grid-row:2;align-self:center;justify-self:center;width:100%;max-width:460px}
 }
 @media (min-width:900px){ /* side player: fits the window height, the cover gives way first */
@@ -1220,7 +1221,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "28/11 #47";
+  const APP_VERSION = "29/11 #48";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -3066,6 +3067,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function npFull(on){
     if (on === document.body.classList.contains("np-full")) return;
     document.body.classList.toggle("np-full", on);
+    if (!on && deskMQ.matches && $("now").classList.contains("open")) sheet(false); // opened upright, shrunk sideways: let the page go again
     npFullBtn.setAttribute("aria-pressed", on ? "true" : "false");
     npFullBtn.setAttribute("aria-label", on ? "Thu nhỏ lại" : "Phóng to toàn màn hình"); npFullBtn.title = on ? "Thu nhỏ" : "Phóng to";
     try {
@@ -3074,7 +3076,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     } catch(e){}
   }
   npFullShow();
-  if (deskMQ.addEventListener) deskMQ.addEventListener("change", () => { npFullShow(); if (!deskMQ.matches && !fsEl()) npFull(false); });
+  // Turning the device while the big player is up keeps you in it: going upright opens the phone player (still full screen
+  // where the browser allows it); going sideways shows the wide full screen player.
+  if (deskMQ.addEventListener) deskMQ.addEventListener("change", () => {
+    npFullShow();
+    if (deskMQ.matches || !document.body.classList.contains("np-full")) return;
+    if (!fsEl()) npFull(false);
+    if (cur >= 0) sheet(true);
+  });
   npFullBtn.addEventListener("click", () => npFull(!document.body.classList.contains("np-full")));
   // the browser's own way out (Esc, the system's exit gesture) also shrinks the player back
   const fsChange = () => { if (!fsEl() && document.body.classList.contains("np-full")) npFull(false); };
@@ -5673,7 +5682,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   /* The lyrics card under the player. Shown only for songs whose file has lyrics; hidden otherwise.
      Whether a song has lyrics is known from its tags (read anyway for the song list), so songs without lyrics cost nothing.
      Timed lyrics follow the music like the sheet, but the card only runs while it is on screen. */
-  const npBox = $("now"), lcWrap = $("lcWrap"), lcBody = $("lcBody"), lcLines = $("lcLines"), lcPlain = $("lcPlain"), lcCover = $("cover");
+  const npBox = $("now"), lcWrap = $("lcWrap"), lcBody = $("lcBody"), lcLines = $("lcLines"), lcPlain = $("lcPlain"), lcCover = $("cover"), lcSide = npBox.querySelector(".np-side");
   let lcFor = null, lcState = 0, lcSync = null, lcRaf = 0, lcHoldUntil = 0, lcSeen = false, lcLoading = null, lcMeasRaf = 0;
   function lcMeasure(){
     lcMeasRaf = 0;
@@ -5687,9 +5696,11 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     }
     npBox.style.setProperty("--cw", w + "px"); npBox.style.setProperty("--cx", x + "px");
     npBox.style.setProperty("--lch", lcWrap.offsetHeight + "px");
+    // when the player leaves room under its buttons (tall screens), the card comes right up under them
+    npBox.style.setProperty("--lct", (lcSide.offsetTop + lcSide.offsetHeight + 24) + "px");
   }
   const lcMeasureSoon = () => { if (!lcMeasRaf && !lcWrap.hidden) lcMeasRaf = requestAnimationFrame(lcMeasure); };
-  if (window.ResizeObserver){ const ro = new ResizeObserver(lcMeasureSoon); ro.observe(lcCover); ro.observe(npBox); }
+  if (window.ResizeObserver){ const ro = new ResizeObserver(lcMeasureSoon); ro.observe(lcCover); ro.observe(npBox); ro.observe(lcSide); }
   window.addEventListener("resize", lcMeasureSoon);
   function lcShow(on){
     if (lcWrap.hidden === !on) return;
