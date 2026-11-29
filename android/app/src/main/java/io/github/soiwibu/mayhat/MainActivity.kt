@@ -19,6 +19,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.view.WindowManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -165,6 +166,13 @@ class MainActivity : Activity() {
     }
 
     private fun bars(show: Boolean) {
+        // full screen also draws next to the camera cut-out (no black strip); the page keeps its buttons clear of it
+        // itself (viewport-fit=cover + safe-area insets)
+        if (Build.VERSION.SDK_INT >= 28) {
+            val mode = if (show) WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            val lp = window.attributes
+            if (lp.layoutInDisplayCutoutMode != mode) { lp.layoutInDisplayCutoutMode = mode; window.attributes = lp }
+        }
         if (Build.VERSION.SDK_INT >= 30) {
             val c = window.insetsController ?: return
             if (show) c.show(WindowInsets.Type.systemBars())

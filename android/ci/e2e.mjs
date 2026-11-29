@@ -205,6 +205,7 @@ async function main(){
     const h1 = await js(`innerHeight`);
     check(`${tag}: full screen hides the phone's bars`, inMs >= 0, { h0, h1, dpr, fsEl: await js(`!!document.fullscreenElement`), npFull: await js(`document.body.classList.contains("np-full")`) });
     await sleep(800); screen(`${tag}-fullscreen`);
+    log(`${tag}: room kept clear at the edges in full screen (camera cut-out)`, await js(`(() => { const d = document.createElement("div"); d.style.cssText = "position:fixed;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)"; document.body.appendChild(d); const c = getComputedStyle(d), r = [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft].join(" "); d.remove(); return r + " h=" + innerHeight; })()`));
     const a1 = await audioState(); await sleep(1500); const a2 = await audioState();
     check(`${tag}: music keeps going in full screen`, !a2.paused && a2.t > a1.t, { a1, a2 });
     key(4); // BACK leaves full screen (and the player shrinks back), the app stays open
