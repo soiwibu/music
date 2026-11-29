@@ -18,7 +18,7 @@ let shot = 0;
 function screen(name){ const f = `${OUT}/${String(++shot).padStart(2, "0")}-${name}.png`; execSync(`adb exec-out screencap -p > "${f}"`); log("screenshot " + f); }
 
 // ---------- DevTools (CDP) ----------
-let ws = null, wsId = 0; const waiting = new Map();
+let ws = null, wsId = 0; const consoleLog = []; const waiting = new Map();
 function appPid(){ return adb(`shell pidof ${PKG}`).trim().split(/\s+/)[0] || ""; }
 async function connect(timeout = 30000){
   const t0 = Date.now();
@@ -34,7 +34,13 @@ async function connect(timeout = 30000){
           if (ws) try { ws.close(); } catch(e){}
           ws = new WebSocket(t.webSocketDebuggerUrl);
           await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
-          ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && waiting.has(d.id)){ waiting.get(d.id)(d); waiting.delete(d.id); } };
+          ws.onmessage = m => {
+            const d = JSON.parse(m.data);
+            if (d.id && waiting.has(d.id)){ waiting.get(d.id)(d); waiting.delete(d.id); }
+            else if (d.method === "Runtime.consoleAPICalled" && /error|warn/.test(d.params.type)) consoleLog.push(d.params.type + ": " + d.params.args.map(a => a.value !== undefined ? a.value : a.description).join(" ").slice(0, 300));
+            else if (d.method === "Runtime.exceptionThrown") consoleLog.push("exception: " + JSON.stringify(d.params.exceptionDetails).slice(0, 400));
+          };
+          ws.send(JSON.stringify({ id: ++wsId, method: "Runtime.enable" }));
           return list.filter(x => x.type === "page").length;
         }
       } catch(e){}
@@ -116,6 +122,7 @@ async function main(){
   a = await audioState(); check("play from media session plays", !a.paused, a);
   media("next"); await sleep(3000);
   a = await audioState(); check("next from media session goes to the next song", /Bài Thử Hai/.test(a.title) && !a.paused, a);
+  if (a.paused){ await sleep(4000); log("5 s later", await audioState()); log("app log", await js(`(localStorage.getItem("plog")||"").slice(-1500)`)); }
   await sleep(1000);
   check("notification follows to the next song", /Bài Thử Hai/.test(note().title), note());
   media("previous"); await sleep(3000);
@@ -198,6 +205,7 @@ async function main(){
   screen("signin-answer");
   log(adb("logcat -d -s MayHat:*").split("\n").slice(-12).join("\n"));
 
+  log("page console errors:", consoleLog.slice(-30).join("\n"));
   // 11. the app was killed by Android: service comes back with the notification
   log("crashes:", adb("logcat -d -b crash").slice(0, 3000) || "none");
 }
