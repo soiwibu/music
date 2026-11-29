@@ -20,7 +20,7 @@ import android.util.Log
  * stays the plain cover.
  */
 object Card {
-    private const val W = 800
+    private const val W = 1024
     private const val H = 320
     private var from: Bitmap? = null
     private var made: Bitmap? = null
@@ -41,11 +41,12 @@ object Card {
         // the gradient: lighter cover colour at the top left, the deeper one at the bottom right
         p.shader = LinearGradient(0f, 0f, W.toFloat(), H.toFloat(), c1, c2, Shader.TileMode.CLAMP)
         cv.drawRect(0f, 0f, W.toFloat(), H.toFloat(), p)
-        // The card is cut to its own shape from the middle of the picture (wider cards lose a little at the top and
-        // bottom, narrower ones at the sides), so the cover sits a bit in from the edges and stays clear of the title.
-        val s = H * 0.34f
-        val x = W * 0.19f
-        val y = H * 0.10f
+        // Android cuts the card's shape from the middle of the picture. Cards are about 2.5 (phones, the user's tablet)
+        // to 3.2 (wide tablet panel) times as wide as tall: the picture is 3.2 wide, so narrower cards lose a bit at the
+        // sides and nothing at the top. The cover sits where it is right of the app icon and above the title on both.
+        val s = H * 0.32f
+        val x = W * 0.205f
+        val y = H * 0.09f
         // a soft glow of the cover's colour behind it
         p.shader = RadialGradient(x + s / 2, y + s / 2, H * 0.9f, intArrayOf(withAlpha(lighter(c1), 110), withAlpha(c1, 0)), null, Shader.TileMode.CLAMP)
         cv.drawRect(0f, 0f, W.toFloat(), H.toFloat(), p)
