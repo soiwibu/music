@@ -7,6 +7,8 @@ python3 android/ci/mock_drive.py 8080 > "$OUT/mock.log" 2>&1 &
 adb install -r -g android/app/build/outputs/apk/debug/app-debug.apk
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
 adb shell dumpsys deviceidle whitelist +$PKG
+# Android's one-time "Viewing full screen" notice (the user taps Got it once) would take the first Back press
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb reverse tcp:8080 tcp:8080
 adb logcat -c
 (adb logcat -v time > "$OUT/logcat.txt" 2>&1 &)
