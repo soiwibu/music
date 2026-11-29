@@ -89,6 +89,7 @@ function meminfo(){
   return { appPssKB: Number(tot || 0), procs };
 }
 async function until(cond, ms = 12000){ const t0 = Date.now(); let a; while (Date.now() - t0 < ms){ a = await audioState(); if (cond(a)) return a; await sleep(400); } return a; }
+async function sessionUntil(re, ms = 5000){ const t0 = Date.now(); let x = session(); while (!re.test(x.state) && Date.now() - t0 < ms){ await sleep(400); x = session(); } return x; }
 const key = k => adb(`shell input keyevent ${k}`);
 const media = c => adb(`shell cmd media_session dispatch ${c}`);
 
@@ -110,7 +111,7 @@ async function main(){
   await js(`document.querySelector("#libBox .row").click(), 1`);
   let a = await until(x => !x.paused && x.t > 2, 20000);
   check("song plays in the app", !a.paused && a.t > 2, a);
-  let s = session(), n = note();
+  let s = await sessionUntil(/PLAYING/), n = note();
   check("media session says playing with the song", s.found && /PLAYING|3/.test(s.state) && /Bài Thử Một/.test(s.desc), s);
   check("notification shows the song", n.found && /Bài Thử Một/.test(n.title), n);
   log("memory while playing (app open)", meminfo());
@@ -119,7 +120,7 @@ async function main(){
   // 3. buttons from outside the app (notification / headset / quick settings go through the media session)
   media("pause");
   a = await until(x => x.paused); check("pause from media session pauses the page", a.paused, a);
-  s = session(); check("session shows paused", /PAUSED|2/.test(s.state), s);
+  s = await sessionUntil(/PAUSED/); check("session shows paused", /PAUSED|2/.test(s.state), s);
   media("play");
   a = await until(x => !x.paused); check("play from media session plays", !a.paused, a);
   media("next");
@@ -169,7 +170,7 @@ async function main(){
   a = await audioState();
   check("play after letting go: plays again without the screen", ms >= 0, { ms: Date.now() - tp, a });
   check("…on the same song at the same spot", /Bài Thử Một/.test(a.title) && a.t >= posBefore - 1 && a.t < posBefore + 15, { posBefore, a });
-  s = session(); check("session playing again", /PLAYING|3/.test(s.state), s);
+  s = await sessionUntil(/PLAYING/); check("session playing again", /PLAYING|3/.test(s.state), s);
 
   // 7. open the app while it plays headless: the same page comes on screen (no reload)
   await js(`window.__keep = 1`);
