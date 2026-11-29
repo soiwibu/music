@@ -889,7 +889,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         <label class="switch"><input type="checkbox" id="offAll"><span></span><b id="offAllLbl">Tải toàn bộ thư viện</b></label>
         <p class="hint" id="offAllInfo"></p>
         <label class="switch"><input type="checkbox" id="offPlayed"><span></span><b>Tự lưu bài đã nghe hết</b></label>
-        <label class="switch"><input type="checkbox" id="offWifi"><span></span><b>Chỉ tải khi có Wi-Fi</b></label>
+        <label class="switch" id="offWifiRow"><input type="checkbox" id="offWifi"><span></span><b>Chỉ tải khi có Wi-Fi</b></label>
+        <p class="hint" id="offNoWifi" hidden>iPhone không cho app biết đang dùng Wi-Fi hay 4G/5G, nên app không tự chờ Wi-Fi được. Tải toàn bộ thì nên bật lúc đang có Wi-Fi.</p>
         <div class="off-prog" id="offProg" hidden><i id="offBar"></i></div>
         <p class="hint" id="offInfo" aria-live="polite"></p>
         <div class="pop-btns">
@@ -1068,7 +1069,32 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const AUDIO_EXT = /\.(mp3|m4a|aac|wav|flac|ogg|oga|opus|aiff?|caf|alac|mp4)$/i;
   const $ = id => document.getElementById(id);
   const $$ = sel => Array.from(document.querySelectorAll(sel));
-  const audio = $("audio");
+  // Two players: the song that plays and, near its end, the next song loading in the other one, so the change has no gap.
+  // Everything else talks to "audio", which always stands for the player that is on now; sounds and events of the
+  // other one (getting the next song ready, or the old song finishing) are not seen by the rest of the app.
+  const plays = [$("audio")];
+  plays[1] = plays[0].cloneNode(false); plays[1].removeAttribute("id"); plays[0].after(plays[1]);
+  let playOn = 0;
+  const audioWrap = new WeakMap();
+  const audio = new Proxy({}, {
+    get(o, k){
+      const el = plays[playOn];
+      if (k === "addEventListener") return (type, fn, opt) => {
+        const once = !!(opt && typeof opt === "object" && opt.once);
+        const w = function(e){ if (e.currentTarget !== plays[playOn]) return; if (once) for (const p of plays) p.removeEventListener(type, w); return fn.call(this, e); };
+        for (const p of plays) p.addEventListener(type, w);
+        audioWrap.set(fn, w);
+      };
+      if (k === "removeEventListener") return (type, fn) => { const w = audioWrap.get(fn); if (w) for (const p of plays) p.removeEventListener(type, w); };
+      const v = el[k];
+      if (typeof v !== "function") return v;
+      const c = el._bound || (el._bound = Object.create(null));
+      return c[k] || (c[k] = v.bind(el));
+    },
+    set(o, k, v){ plays[playOn][k] = v; return true; }
+  });
+  // the next song waiting in the other player: song, how it plays, its address, and how early to start it (learnt)
+  const gap = { t: null, via: "", url: "", seq: 0, timer: 0, rel: 0, blessed: false, t0: 0, lead: 0.03 };
   const apOk = !!(window.WebKitPlaybackTargetAvailabilityEvent && audio.webkitShowPlaybackTargetPicker); // AirPlay (Safari)
   let apAvail = "";
   let tracks = [], view = [], cur = -1, shuffle = false, repeat = false;
@@ -1103,9 +1129,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   };
   shuffle = store.get("shuffle", false); repeat = store.get("repeat", false);
 
-  // Android "Nghe offline" (the code is further down, after Local). Other devices: OFF_OK is false and none of it runs.
+  // "Nghe offline" (the code is further down, after Local): Android, iPhone/iPad and Mac (29/11 the user opened it on Apple
+  // devices too). Windows/Linux computers: OFF_OK is false and none of it runs.
   const OFF_OK = !BRIDGE && !!KEY && typeof caches !== "undefined" && "serviceWorker" in navigator && window.isSecureContext !== false
-    && (isAndroid() || (() => { try { return localStorage.getItem("forceOffline") === "1"; } catch(e){ return false; } })());
+    && (isAndroid() || isApple() || (() => { try { return localStorage.getItem("forceOffline") === "1"; } catch(e){ return false; } })());
+  // iPhone, iPad (iPads ask for computer pages: "Macintosh" + a touch screen) and Mac, in any browser
+  function isApple(){ return /iP(hone|ad|od)|Macintosh|Mac OS X/.test(navigator.userAgent || ""); }
   // Android phones say "Android"; Android tablets in Chrome ask for computer pages by default and say "X11; Linux x86_64"
   // like a Linux computer. Those are caught by Linux + a touch screen as the main pointer (not a Chromebook, not iPhone/iPad).
   function isAndroid(){
@@ -2883,10 +2912,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       if (th && !th.querySelector(".eq")){ const eq = document.createElement("span"); eq.className = "eq" + (playing ? "" : " still"); eq.innerHTML = "<i></i><i></i><i></i>"; th.append(eq); }
     }
   }
-  async function playIndex(i, back){
+  async function playIndex(i, back, how){
     if (i < 0 || !tracks[i]) return;
     if (offlineNow() && !offPlayable(tracks[i])){ toast("Đang offline: bài này chưa tải về máy"); return; }
     eqOnTap();
+    // the song already waiting in the second player: start it before anything else (no gap)
+    const gs = gapReady(tracks[i]) && !audio.webkitCurrentPlaybackTargetIsWireless ? gapSwap(how === "end" || audio.ended) : null;
+    if (!gs){ gapFree(); gapBless(); }
     if (!back && cur >= 0 && cur !== i && tracks[cur]){ played.push(tracks[cur].id); if (played.length > 200) played.shift(); }
     cur = i; const t = tracks[i]; const my = ++playToken;
     if (seekOnPlay && seekOnPlay.id !== t.id) seekOnPlay = null;
@@ -2913,6 +2945,27 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!t.meta) queueMeta(i); else upgradeFmt(t);
     attempt = { t, i, my, plan: planFor(t), step: 0 };
     eqHearNew();
+    if (gs){
+      const a = attempt; a.via = gs.via; a.url = gs.url; a.gap = true; a.step = Math.max(0, a.plan.indexOf(gs.via));
+      // what the rest of the app waits for when a song loads (its length, its format) already happened in the other player
+      const el = plays[playOn];
+      try { if (el.readyState >= 1){ el.dispatchEvent(new Event("durationchange")); el.dispatchEvent(new Event("loadedmetadata")); } } catch(e){}
+      const fallback = why => {
+        if (a !== attempt || a.my !== playToken || a.started) return;
+        logp("Chuyển liền mạch không được (" + why + "), nạp bài như thường");
+        a.gap = false; runStep(a);
+      };
+      if (gs.pr && gs.pr.catch) gs.pr.catch(e => {
+        if (!e || e.name === "AbortError") return;
+        if (e.name === "NotAllowedError"){ // this player may not start alone: back to the usual one, try again tomorrow
+          store.set("gapBad", Date.now()); playOn = 1 - playOn;
+          const o = gapOther(); try { o.pause(); o.removeAttribute("src"); o.load(); } catch(e2){}
+        }
+        fallback(e.name);
+      });
+      a.timer = setTimeout(() => { if (audio.paused && !a.started) return; fallback("chờ 6 giây"); }, 6000);
+      return;
+    }
     logp("Bấm phát. Trợ lý: " + (swOn() ? "đang chạy" : "không có") + ". Cách sẽ thử: " + attempt.plan.join(" > "));
     runStep(attempt);
   }
@@ -3132,7 +3185,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   });
   for (const ev of ["playing", "pause", "emptied"]) audio.addEventListener(ev, () => clearTimeout(seekStall));
   audio.addEventListener("pause", () => { if (!isSilent()) setPlaying(false); });
-  audio.addEventListener("ended", () => { if (isSilent()) return; if (OFF_OK) offPlayed(cur); const n = takeNext(); if (n >= 0) playIndex(n); else { setPlaying(false); setState("Hết danh sách"); } });
+  audio.addEventListener("ended", () => { if (isSilent()) return; if (OFF_OK) offPlayed(cur); const n = takeNext(); if (n >= 0) playIndex(n, false, "end"); else { setPlaying(false); setState("Hết danh sách"); } });
   audio.addEventListener("error", () => {
     if (cur < 0 || isSilent()) return;
     const a = attempt, src = audio.currentSrc || audio.src;
@@ -3158,10 +3211,101 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     // other songs: sw.js keeps the first 1.5 MB in memory, so the song starts at once when its turn comes
     if (planFor(t)[0] === "proxy") fetch(streamUrl(t), { headers: { Range: "bytes=0-0", "X-Mhd-Warm": "1" } }).then(r => r.body && r.body.cancel && r.body.cancel()).catch(() => {});
   }
+  // ===== GAPLESS START =====
+  // Songs follow each other with no gap: ~25 s before the end the next song loads in the second player, and it starts right
+  // as this one runs out (a moment early, as long as starting takes on this device). If anything is off, the next song simply
+  // loads the usual way. Pressing Next uses the waiting song too.
+  const GAP_VIA = new Set(["proxy", "caf", "webm", "local", "lcaf", "lwebm", "offline"]);
+  const gapOther = () => plays[1 - playOn];
+  const gapBad = () => { const b = Number(store.get("gapBad", 0)) || 0; return Date.now() - b < 86400000; };
+  try { const l = Number(store.get("gapLead", 0.03)); if (isFinite(l)) gap.lead = Math.max(0.005, Math.min(0.25, l)); } catch(e){}
+  function gapFree(){
+    clearTimeout(gap.timer); gap.timer = 0; gap.seq++;
+    if (!gap.t) return;
+    gap.t = null; gap.via = ""; gap.url = "";
+    const o = gapOther(); try { o.pause(); o.removeAttribute("src"); o.load(); } catch(e){}
+  }
+  // end times that can be trusted to the split second (MP3/AAC lengths are often a guess: those wait for the real end)
+  const gapExact = a => !!a && (/^(caf|webm|lcaf|lwebm)$/.test(a.via) || /^(flac|wav|aif|aiff|caf|m4a|mp4|alac)$/.test(a.t.ext) || (/^(opus|ogg|oga)$/.test(a.t.ext) && !oggBug));
+  async function gapArm(){
+    if (BRIDGE || gapBad() || cur < 0 || isSilent()) return;
+    if (audio.webkitCurrentPlaybackTargetIsWireless) return; // AirPlay belongs to one player
+    const n = peekNext(), t = n >= 0 ? tracks[n] : null;
+    if (!t || n === cur || t.demo || (offlineNow() && !offPlayable(t))){ if (gap.t) gapFree(); return; }
+    const via = planFor(t)[0];
+    if (gap.t === t && gap.via === via) return;
+    gapFree();
+    if (!GAP_VIA.has(via) || (via !== "local" && via !== "lcaf" && via !== "lwebm" && via !== "offline" && (!swOn() || swBroken))) return;
+    const my = gap.seq; gap.t = t; gap.via = via;
+    let url;
+    try {
+      if (via === "local") url = localUrl(t);
+      else if (via === "lcaf" || via === "lwebm") url = await localBox(t, via === "lcaf" ? "caf" : "webm");
+      else if (via === "offline") url = await offUrl(t);
+      else url = via === "proxy" ? streamUrl(t) : streamUrl(t, via);
+    } catch(e){ return; } // stays marked for this song (no new try every tick); the song then loads the usual way
+    if (my !== gap.seq) return;
+    const o = gapOther();
+    gap.url = new URL(url, location.href).href;
+    o.preload = "auto"; o.src = url; o.load();
+    logp("Bài sau chờ sẵn (" + via + "): " + (t.title || ""));
+  }
+  function gapReady(t){
+    const o = gapOther();
+    return gap.t === t && !!gap.url && !o.error && (o.currentSrc === gap.url || o.src === gap.url) && o.readyState >= 1;
+  }
+  // Start the waiting song now. "end": this one is running out by itself, so let its last moment play.
+  function gapSwap(end){
+    const old = plays[playOn], el = gapOther(), via = gap.via, url = gap.url;
+    clearTimeout(gap.timer); gap.timer = 0; gap.seq++; gap.t = null; gap.via = ""; gap.url = "";
+    playOn = 1 - playOn;
+    if (!end) try { old.pause(); } catch(e){}
+    el.preload = "metadata";
+    if (el.currentTime > 0) try { el.currentTime = 0; } catch(e){}
+    gap.t0 = performance.now(); gap.ended = !!end;
+    const pr = el.play();
+    // the old song: once it has played out, let go of it
+    clearTimeout(gap.rel);
+    gap.rel = setTimeout(() => { if (plays[playOn] !== old && !gap.t){ try { old.pause(); old.removeAttribute("src"); old.load(); } catch(e){} } }, end ? 1500 : 50);
+    return { via, url, pr };
+  }
+  function gapEnd(){ // starting the next song a moment before this one ends
+    gap.timer = 0;
+    const a = attempt;
+    if (!a || a.my !== playToken || audio.paused || !durOk() || !gapExact(a)) return;
+    const rem = (audio.duration - audio.currentTime) / (audio.playbackRate || 1);
+    const n = peekNext();
+    if (n < 0 || !gapReady(tracks[n])) return;
+    const wait = (rem - gap.lead) * 1000;
+    if (wait > 40){ gap.timer = setTimeout(gapEnd, Math.min(wait - 25, 400)); return; }
+    if (wait > 4){ gap.timer = setTimeout(gapEnd, wait); return; }
+    if (OFF_OK) offPlayed(cur);
+    const k = takeNext(); if (k >= 0) playIndex(k, false, "end");
+  }
+  function gapTick(){
+    if (isSilent() || cur < 0 || !durOk()) return;
+    const rem = audio.duration - audio.currentTime;
+    if (rem < 25) gapArm();
+    if (rem < 1.5 && !gap.timer && !audio.paused) gap.timer = setTimeout(gapEnd, 0);
+  }
+  // iPhone and Safari let a player make sound only after a tap on it: the second player plays a silent clip on the first tap
+  function gapBless(){
+    if (gap.blessed || !oggBug || BRIDGE) return;
+    const o = gapOther(); if (o.getAttribute("src")) return;
+    try { o.src = SILENT; const p = o.play(); if (p && p.then) p.then(() => { gap.blessed = true; }, () => {}); } catch(e){}
+  }
+  plays.forEach(p => p.addEventListener("playing", () => {
+    if (p !== plays[playOn] || !gap.t0) return;
+    const ms = performance.now() - gap.t0; gap.t0 = 0;
+    if (gap.ended){ gap.lead = Math.max(0.005, Math.min(0.25, gap.lead * 0.7 + ms / 1000 * 0.3)); store.set("gapLead", Math.round(gap.lead * 1000) / 1000); }
+    logp("Chuyển bài liền mạch (" + Math.round(ms) + " ms)");
+  }));
+  // ===== GAPLESS END =====
   // the small player's bar (a transform: no layout) and the time, written only when they change
   function miniProg(f){ const el = $("miniProg"), v = Math.round(Math.max(0, Math.min(1, f || 0)) * 1000) / 1000; if (el._f !== v){ el._f = v; el.style.transform = "scaleX(" + v + ")"; } }
   audio.addEventListener("timeupdate", () => {
     if (!isSilent() && cur >= 0 && isFinite(audio.duration) && audio.duration - audio.currentTime < 40) warmNext();
+    gapTick();
     if (eq.on) eqListen();
     eqWatch();
     const f = isFinite(audio.duration) && audio.duration > 0 ? audio.currentTime / audio.duration : 0;
@@ -3938,10 +4082,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     linkShow(); toast("Đã bỏ danh sách Local");
   });
 
-  /* ---------- Android: "Nghe offline" (tab Link) ----------
-     Songs from Drive are downloaded into the app's own storage on the phone (Cache Storage "mhd-off"; sw.js plays them
-     from there, so a downloaded song needs no internet). Only Android sees any of this: iPhone and computers never
-     download or keep a song. One song at a time, signed in, by Wi-Fi only if asked, so Google does not block the network.
+  /* ---------- "Nghe offline" (tab Link): Android, iPhone/iPad, Mac ----------
+     Songs from Drive are downloaded into the app's own storage on the device (Cache Storage "mhd-off"; sw.js plays them
+     from there, so a downloaded song needs no internet). Windows/Linux computers never download or keep a song. One song at a time, signed in, by Wi-Fi only if asked, so Google does not block the network.
      What gets downloaded: the whole library ("Tải toàn bộ"), songs or albums picked by hand, songs heard to the end
      (if "Tự lưu bài đã nghe hết" is on). Each fresh read of the library on Drive also tidies up: a song deleted on Drive
      is deleted from the phone; a song replaced by another file gets the new file. */
@@ -4188,6 +4331,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     $("offAll").checked = !!lib && offCfg.all.includes(lib);
     $("offAllLbl").textContent = "Tải toàn bộ " + (lib ? $("folderName").textContent || "thư viện" : "thư viện");
     $("offPlayed").checked = !!offCfg.played; $("offWifi").checked = !!offCfg.wifi;
+    // Safari (iPhone, iPad, Mac) can't tell Wi-Fi from 4G/5G: no Wi-Fi switch there; iPhone/iPad get a word about it instead
+    const cnOk = !!(navigator.connection && "type" in navigator.connection);
+    $("offWifiRow").hidden = !cnOk; $("offNoWifi").hidden = cnOk || !/iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     let have = 0, haveB = 0, allB = 0;
     for (const t of list){ allB += t.size || 0; if (offHas(t)){ have++; haveB += t.size || 0; } }
     const est = offEst, free = est && est.quota ? Math.max(0, est.quota - est.usage) : null;
@@ -4642,11 +4788,13 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     try {
       try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch(e){}
       const src0 = audio.currentSrc || "", wasRemote = /^https?:/.test(src0) && new URL(src0).origin !== location.origin;
-      audio.crossOrigin = "anonymous"; // songs straight from Drive must allow being processed
+      for (const p of plays) p.crossOrigin = "anonymous"; // songs straight from Drive must allow being processed
       const ctx = new AC({ latencyHint: "playback" });
-      const src = ctx.createMediaElementSource(audio), pre = ctx.createGain(), ear = ctx.createAnalyser(), out = ctx.createGain();
-      src.connect(pre); out.connect(ctx.destination); // out = the volume, last before the speakers
-      ear.fftSize = 512; src.connect(ear); // only listens: tells whether the song's sound really reaches the EQ
+      const pre = ctx.createGain(), ear = ctx.createAnalyser(), out = ctx.createGain();
+      ear.fftSize = 512;
+      // both players (the one on now, and the one getting the next song ready) feed the same EQ
+      const src = plays.map(p => { const n = ctx.createMediaElementSource(p); n.connect(pre); n.connect(ear); return n; }); // ear only listens: tells whether the song's sound really reaches the EQ
+      out.connect(ctx.destination); // out = the volume, last before the speakers
       Object.assign(eqAudio, { ctx, src, pre, out, ear, buf: new Float32Array(512), quiet: 0, heard: false, checkAt: 0 });
       volApply();
       eqWorklet(ctx);
@@ -4905,8 +5053,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function volNeedsEngine(){ return isIOS && Number(vol.value) < 100; }
   function volApply(){
     const g = eqAudio, a = volAmp();
-    if (g.ctx && g.out){ if (audio.volume !== 1) audio.volume = 1; g.out.gain.setTargetAtTime(a, g.ctx.currentTime, 0.015); }
-    else if (audio.volume !== a) audio.volume = a;
+    if (g.ctx && g.out){ for (const p of plays) if (p.volume !== 1) p.volume = 1; g.out.gain.setTargetAtTime(a, g.ctx.currentTime, 0.015); }
+    else for (const p of plays) if (p.volume !== a) p.volume = a;
   }
   vol.addEventListener("input", () => {
     setRange(vol, vol.value / 100); store.set("volP", Number(vol.value) / 100);
