@@ -381,6 +381,7 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
 .peq-pre output{text-align:right;color:var(--label);font-size:14px;font-variant-numeric:tabular-nums}
 .peq-pre .mini-btn,.peq-tools .mini-btn,.peq-actions .mini-btn{background:var(--fill)}
 .seg{display:grid;grid-template-columns:1fr 1fr;padding:2px;border-radius:9px;background:var(--fill)}
+.seg.seg3{grid-template-columns:1fr 1fr 1fr}
 .seg button{height:32px;border-radius:7px;font-size:14px;font-weight:600;color:var(--label);transition:background-color .2s,box-shadow .2s}
 .seg button[aria-selected="true"]{background:var(--seg-on);box-shadow:0 2px 6px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
 .peq-table{display:flex;flex-direction:column;gap:10px}
@@ -844,13 +845,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
 
       <section class="pg" id="pgLink" hidden>
         <header class="large"><h1>Link</h1></header>
-      <section class="linkcard lang-card" id="langCard" aria-label="Language" data-notr>
-        <h2>Ngôn ngữ · Language</h2>
-        <div class="seg" role="tablist" aria-label="Language">
-          <button type="button" role="tab" id="langVi" aria-selected="true">Tiếng Việt</button>
-          <button type="button" role="tab" id="langEn" aria-selected="false">English</button>
-        </div>
-      </section>
       <section class="linkcard acct" id="acct" aria-label="Tài khoản Google" hidden>
         <h2>Tài khoản Google</h2>
         <div class="acct-row" id="acctIn" hidden>
@@ -905,6 +899,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           <button class="pop-btn press warn" id="offDel" type="button" hidden>Xoá hết bài đã tải</button>
         </div>
         <p class="hint">Bài tải về nằm trong bộ nhớ riêng của app (không hiện trong app Files), chỉ app này phát được. Muốn tải riêng: bấm giữ một bài, hoặc mở một album. Bài xoá trên Drive thì app cũng xoá bản tải. Để app mở trên màn hình thì tải nhanh nhất.</p>
+      </section>
+      <section class="linkcard lang-card" id="langCard" aria-label="Language" data-notr>
+        <h2>Ngôn ngữ · Language · Langue</h2>
+        <div class="seg seg3" role="tablist" aria-label="Language">
+          <button type="button" role="tab" id="langVi" aria-selected="true">Tiếng Việt</button>
+          <button type="button" role="tab" id="langEn" aria-selected="false">English</button>
+          <button type="button" role="tab" id="langFr" aria-selected="false">Français</button>
+        </div>
       </section>
         <p class="hint app-ver"><span id="appVer"></span> · <button class="link-btn" id="diagOpen" type="button">Chi tiết kỹ thuật</button></p>
       </section>
@@ -1069,233 +1071,363 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
 
 <script>
 /* ===== LANGUAGE START =====
-   Vietnamese or English (29/11, the user asked; the switch is in the Link tab). The app itself is written in Vietnamese;
-   in English this layer swaps the words on screen as they appear (a dictionary of the app's own sentences, plus patterns
+   Vietnamese, English or French (29/11, the user asked; the switch is at the bottom of the Link tab). The app itself is
+   written in Vietnamese; in English or French this layer swaps the words on screen as they appear (a dictionary of the app's own sentences, plus patterns
    for sentences with numbers or names in them). Nothing reloads and nothing else changes: music, lists, scroll, PEQ, all
    stay as they are. In Vietnamese it is switched off completely (no cost). Song data (titles, artists, albums, lyrics,
    profile names) is never touched. The technical details window stays in Vietnamese (it is for the app's maker). */
 (function(){
   const pl = (n, w) => n + " " + w + (Number(n) === 1 ? "" : "s");
+  const plf = (n, w, ws) => n + " " + (Number(n) <= 1 ? w : ws || w + "s"); // French: 0 and 1 are singular
+  // [Vietnamese, English, French]
   const D = [
-    // ---- on the page from the start
-    ["Thư viện", "Library"], ["Phát", "Play"], ["Trộn bài", "Shuffle"], ["Tạm dừng", "Pause"],
-    ["Mở bằng Safari, bấm Chia sẻ → “Thêm vào MH chính” để có icon như app.", "Open in Safari, tap Share → “Add to Home Screen” to get an app icon."],
-    ["Bật", "On"], ["Tắt", "Off"], ["+ Mới", "+ New"], ["Mới", "New"], ["Tự chỉnh", "Auto"], ["Xong", "Done"], ["Xoá", "Delete"], ["Huỷ", "Cancel"], ["Đóng", "Close"], ["Mở", "Open"],
-    ["EQ chưa xử lý được bài đang phát: máy đang phát bài này theo cách EQ không với tới, nên kéo band sẽ không nghe khác.", "The EQ can't process the song that's playing: this device plays it in a way the EQ can't reach, so moving the bands won't change the sound."],
-    ["Bảng", "Table"], ["Chữ", "Text"], ["Profile này chưa có dải lọc nào.", "This profile has no bands yet."], ["+ Thêm dải lọc", "+ Add band"],
-    ["Chép", "Copy"], ["Cách viết", "How to write it"], ["Mỗi dòng một dải lọc:", "One band per line:"], ["loại, tần số, gain, Q", "type, frequency, gain, Q"],
-    [". Sửa tới đâu nghe tới đó.", ". You hear each change as you type."],
-    ["Name Tăng bass           # tên profile", "Name Bass boost          # profile name"],
-    ["Preamp -6                # hạ tổng cho khỏi rè", "Preamp -6                # lower the overall level so it doesn't distort"],
-    ["Parametric 1k +3 Q1.41   # tăng 3 dB quanh 1 kHz", "Parametric 1k +3 Q1.41   # +3 dB around 1 kHz"],
-    ["Low Shelf  105 +6 Q0.71  # tăng cả vùng bass", "Low Shelf  105 +6 Q0.71  # boost the whole bass range"],
-    ["High Shelf 8k -2 Q0.71   # giảm vùng cao", "High Shelf 8k -2 Q0.71   # lower the highs"],
-    ["High Pass  30 Q0.71      # cắt rung dưới 30 Hz", "High Pass  30 Q0.71      # cut rumble below 30 Hz"],
-    ["Low Pass   16k Q0.71     # cắt phía trên 16 kHz", "Low Pass   16k Q0.71     # cut above 16 kHz"],
-    ["Band Pass  1k Q1.41      # chỉ giữ quanh 1 kHz", "Band Pass  1k Q1.41      # keep only around 1 kHz"],
-    ["Notch      3k Q5         # khoét hẳn 3 kHz", "Notch      3k Q5         # remove 3 kHz completely"],
-    ["Loại giống app Equaliser:", "Types as in the Equaliser app:"], ["(viết tắt", "(the short forms"],
-    ["cũng được). Công thức tính giống hệt Equaliser.", "work too). The maths is exactly the same as Equaliser."],
-    ["là 1000 Hz. Thêm", "is 1000 Hz. Add"], ["cuối dòng để tạm tắt dải đó,", "at the end of a line to switch that band off,"],
-    ["để ghi chú. Dán nguyên file AutoEQ, Equalizer APO, REW (", "for notes. You can also paste a whole AutoEQ, Equalizer APO or REW file ("],
-    [") hay file EasyEffects (.json) cũng được.", ") or an EasyEffects file (.json)."],
-    ["Tên", "Name"], ["Nhân bản", "Duplicate"], ["Về mặc định", "Reset to default"], ["Xoá profile", "Delete profile"],
-    ["Profile có sẵn: sửa thoải mái, lúc nào muốn thì bấm “Về mặc định”.", "Built-in profile: change it freely, and tap “Reset to default” whenever you like."],
-    ["Trên iPhone: nếu bật EQ rồi khoá màn hình mà nhạc tắt tiếng, tắt EQ và mở lại app để nghe nền như cũ.", "On iPhone: if the music goes silent after turning on the EQ and locking the screen, turn the EQ off and reopen the app to listen in the background as before."],
-    ["Tài khoản Google", "Google account"], ["Đăng xuất", "Sign out"], ["Đăng nhập bằng Google", "Sign in with Google"], ["Đăng nhập lại", "Sign in again"],
-    ["Thư mục nhạc", "Music folder"], ["Link thư mục hoặc 1 bài, share ở chế độ “Anyone with the link”.", "A link to a folder or one song, shared as “Anyone with the link”."],
-    ["Lưu vào app", "Save in app"], ["Xoá bài đã lưu", "Delete saved songs"], ["Bỏ danh sách Local", "Remove the Local list"], ["Cập nhật bài mới", "Check for new songs"],
-    ["Dùng thư mục mặc định", "Use the default folder"], ["Nghe offline", "Listen offline"], ["Tải toàn bộ thư viện", "Download the whole library"], ["Tự lưu bài đã nghe hết", "Keep songs played to the end"],
-    ["Chỉ tải khi có Wi-Fi", "Download on Wi-Fi only"],
-    ["iPhone không cho app biết đang dùng Wi-Fi hay 4G/5G, nên app không tự chờ Wi-Fi được. Tải toàn bộ thì nên bật lúc đang có Wi-Fi.", "iPhone doesn't tell the app whether it's on Wi-Fi or 4G/5G, so the app can't wait for Wi-Fi by itself. Turn on downloading everything while you're on Wi-Fi."],
-    ["Tạm dừng tải", "Pause downloads"], ["Tải tiếp", "Continue downloading"], ["Xoá hết bài đã tải", "Delete all downloads"],
-    ["Bài tải về nằm trong bộ nhớ riêng của app (không hiện trong app Files), chỉ app này phát được. Muốn tải riêng: bấm giữ một bài, hoặc mở một album. Bài xoá trên Drive thì app cũng xoá bản tải. Để app mở trên màn hình thì tải nhanh nhất.", "Downloaded songs live in the app's own storage (not shown in the Files app) and only this app can play them. To download just some: press and hold a song, or open an album. A song deleted on Drive is deleted here too. Downloads are fastest with the app open on screen."],
-    ["Chi tiết kỹ thuật", "Technical details"], ["Chưa chọn bài nào", "No song selected"], ["Chưa chọn bài nào.", "No song selected."], ["Chọn một bài trong danh sách", "Pick a song from the list"],
-    ["Hàng chờ", "Queue"], ["Lời", "Lyrics"], ["Chi tiết", "Details"], ["Lời bài hát", "Lyrics"], ["Tên profile", "Profile name"],
-    ["Mỗi dải lọc:", "Each band:"], ["tăng/giảm quanh một tần số,", "raises/lowers around one frequency,"], ["tăng/giảm cả vùng trầm/cao,", "raises/lowers the whole low/high range,"],
-    ["cắt bớt vùng cao/trầm,", "cuts the highs/lows,"], ["khoét hẳn một tần số. Q càng lớn thì vùng chỉnh càng hẹp. Tăng dB thì nên hạ Preamp để khỏi rè.", "removes one frequency completely. The bigger the Q, the narrower the range. When adding dB, lower the Preamp so it doesn't distort."],
-    ["Đang phát", "Now playing"], ["Phát tiếp", "Play next"], ["Xoá hết", "Clear"],
-    ["Chưa chọn bài nào. Nhấn giữ một bài trong danh sách (máy tính: bấm chuột phải) rồi chọn “Phát tiếp theo” hoặc “Thêm vào hàng chờ”.", "Nothing added yet. Press and hold a song in the list (computer: right-click) and choose “Play next” or “Add to queue”."],
-    ["Tiếp theo trong danh sách", "Up next in the list"], ["Tiếp theo (trộn bài)", "Up next (shuffled)"], ["Phát tiếp theo", "Play next"], ["Thêm vào cuối hàng chờ", "Add to the end of the queue"], ["Thêm vào hàng chờ", "Add to queue"],
-    ["Tải về máy", "Download"], ["Đã tải về máy", "Downloaded"], ["Chi tiết lỗi", "Error details"],
-    ["Chụp màn hình này gửi cho người làm app. Bấm “Kiểm tra lại” để thử kết nối ngay.", "Take a screenshot of this and send it to the app's maker. Tap “Check again” to test the connection now."],
-    ["Kiểm tra lại", "Check again"], ["Hiển thị theo", "Show by"], ["Tìm nghệ sĩ", "Find an artist"], ["Bật EQ", "Turn on EQ"], ["Chọn profile PEQ", "Choose a PEQ profile"], ["Cách sửa", "Edit as"],
-    ["EQ viết bằng chữ", "EQ written as text"], ["Thư mục nhạc trên Google Drive", "Music folder on Google Drive"], ["Chọn thư viện nhạc", "Choose a music library"], ["Dán link Google Drive", "Paste a Google Drive link"],
-    ["Thu nhỏ trình phát", "Shrink the player"], ["Thu nhỏ", "Shrink"], ["Thu nhỏ lại", "Exit full screen"], ["Phóng to toàn màn hình", "Full screen"], ["Phóng to", "Full screen"],
-    ["Loại file và chất lượng", "File type and quality"], ["Tua bài hát", "Seek"], ["Bài trước", "Previous"], ["Bài kế", "Next"], ["Lặp lại cả danh sách", "Repeat the whole list"],
-    ["Âm lượng", "Volume"], ["Công cụ", "Tools"], ["PEQ: chỉnh âm", "PEQ: sound tuning"], ["AirPlay: chọn loa", "AirPlay: choose a speaker"], ["Mở lời bài hát toàn trang", "Open the lyrics full page"],
-    ["Mở trình phát", "Open the player"], ["Các trang", "Pages"], ["Bật PEQ", "Turn on PEQ"], ["Chọn profile", "Choose a profile"], ["Đường cong EQ", "EQ curve"],
-    ["Chọn file nhạc trong máy", "Choose music files on this device"], ["Chọn thư mục nhạc trong máy", "Choose a music folder on this device"], ["Tần số", "Frequency"],
-    // ---- sign-in and Drive errors
-    ["Google chưa cho app xem file Drive. Đăng nhập lại và nhớ tick ô cho phép xem file trên Google Drive.", "Google hasn't let the app see Drive files. Sign in again and remember to tick the box that allows seeing files on Google Drive."],
-    ["Chưa đăng nhập được: có thể đã bấm Huỷ, hoặc tài khoản này chưa có trong danh sách Test users của app.", "Couldn't sign in: Cancel may have been pressed, or this account isn't on the app's Test users list."],
-    ["Phiên đăng nhập đã hết, bấm đăng nhập lại nha.", "Your sign-in has expired, please sign in again."], ["Đăng nhập bị gián đoạn, thử lại nha.", "Sign-in was interrupted, please try again."],
-    ["Link này là 1 file nhưng không phải file nhạc.", "This link is a file, but not a music file."],
-    ["Phiên đăng nhập Google đã hết. Mở lại app hoặc đăng nhập lại ở tab Link.", "Your Google sign-in has expired. Reopen the app or sign in again in the Link tab."],
-    ["API key không đúng. Kiểm tra lại API key trong file index.html.", "The API key is wrong. Check the API key in index.html."],
-    ["API key chưa bật Google Drive API. Vào Google Cloud bật Drive API cho project.", "The API key doesn't have the Google Drive API turned on. Turn on the Drive API for the project in Google Cloud."],
-    ["API key đang chặn trang này. Thêm địa chỉ trang vào phần giới hạn website của API key.", "The API key is blocking this page. Add this page's address to the API key's website restrictions."],
-    ["Google đang giới hạn lượt dùng. Đợi một lát rồi thử lại.", "Google is limiting usage. Wait a moment and try again."],
-    ["Không mở được link này. Kiểm tra link và chắc là nó đang share “Anyone with the link”.", "Couldn't open this link. Check the link and make sure it's shared as “Anyone with the link”."],
-    ["Không kết nối được Google. Kiểm tra mạng rồi thử lại.", "Couldn't reach Google. Check your connection and try again."],
-    ["thư viện trước", "previous library"], ["1 bài từ Drive", "1 song from Drive"], ["Cần đăng nhập Google ở trên trước.", "Sign in with Google above first."],
-    ["Thư mục này chưa có bài nào", "This folder has no songs yet"], ["Bỏ file nhạc vào thư mục trên Drive rồi mở lại.", "Put music files in the folder on Drive, then open it again."],
-    ["Đang đọc Google Drive…", "Reading Google Drive…"], ["Đang lấy danh sách bài.", "Getting the song list."], ["Không đọc được link này", "Couldn't read this link"],
-    ["Google đang tạm chặn tải nhạc từ mạng này vì thấy tải nhiều quá nhanh. Đợi một lúc (thường vài chục phút) rồi thử lại nha.", "Google is temporarily blocking music downloads from this network because it saw too many downloads too fast. Wait a while (usually a few tens of minutes) and try again."],
-    ["Đang đọc thông tin…", "Reading song info…"], ["Không có bài nào khớp", "No matching songs"], ["Thử gõ chữ khác xem.", "Try other words."], ["Thư mục chính", "Main folder"],
-    // ---- playing
-    ["Google tạm khoá tải bài này vì có quá nhiều lượt nghe. Thử lại sau vài tiếng nha.", "Google has temporarily locked this song's downloads because it was played too often. Try again in a few hours."],
-    ["Không thấy bài này trên Drive nữa (có thể đã xoá hoặc chuyển chỗ). Mở lại link để cập nhật danh sách.", "This song isn't on Drive anymore (it may have been deleted or moved). Open the link again to update the list."],
-    ["Đang thử cách phát khác…", "Trying another way to play…"], ["Không phát được bài này.", "Couldn't play this song."], ["Bấm nút Phát để nghe.", "Press Play to listen."],
-    ["Đang offline: bài này chưa tải về máy", "Offline: this song isn't downloaded"], ["Hết danh sách", "End of the list"],
-    ["Không rõ nghệ sĩ", "Unknown artist"], ["Chưa có nhạc", "No music yet"], ["Mở tab Link, dán link thư mục Google Drive để bắt đầu.", "Open the Link tab and paste a Google Drive folder link to start."],
-    ["Không có nghệ sĩ nào khớp", "No matching artists"], ["Khác", "Other"], ["Không rõ album", "Unknown album"], ["Nhiều nghệ sĩ", "Various artists"],
-    ["Đang đọc lại thư mục trên Drive…", "Reading the folder on Drive again…"],
-    ["Thư viện này trên Google Drive, cần đăng nhập Google ở trên trước.", "This library is on Google Drive: sign in with Google above first."],
-    ["Không mở được thư viện này. Kiểm tra thư mục đó có share “Anyone with the link” chưa.", "Couldn't open this library. Check that the folder is shared as “Anyone with the link”."],
-    ["Bản xài thử chưa có API key nên chưa mở được link Drive thật. Đang dùng nhạc mẫu.", "The trial version has no API key, so it can't open real Drive links. Using sample music."],
-    ["Đây không phải link Google Drive. Link đúng có dạng drive.google.com/drive/folders/… hoặc drive.google.com/file/d/…", "This isn't a Google Drive link. A correct link looks like drive.google.com/drive/folders/… or drive.google.com/file/d/…"],
-    // ---- Local
-    ["Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. Bấm “Chọn file nhạc” → “Chọn tệp”, vào thư mục nhạc, bấm “Chọn” rồi chọn nhiều bài (chọn kèm ảnh bìa cũng được).", "Music on this device: no Google Drive, no sign-in. Tap “Choose music files” → “Choose Files”, go to your music folder, tap “Select” and pick several songs (cover pictures too if you like)."],
-    ["Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. “Chọn cả thư mục” thì app nhớ thư mục đó (không chép nhạc), lần sau mở app chỉ cần bấm “Cho phép”. App đọc luôn các thư mục con và ảnh bìa.", "Music on this device: no Google Drive, no sign-in. With “Choose a whole folder” the app remembers that folder (nothing is copied), and next time you only tap “Allow”. The app also reads subfolders and cover pictures."],
-    ["Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. Chọn từng file, hoặc chọn cả thư mục nhạc (app đọc luôn các thư mục con và ảnh bìa).", "Music on this device: no Google Drive, no sign-in. Pick single files, or a whole music folder (the app also reads subfolders and cover pictures)."],
-    ["Bật lên thì file chọn lẻ được chép vào app, mở lại app khỏi chọn lại (thư mục thì app đã nhớ sẵn, không cần chép).", "When on, single files you pick are copied into the app, so you don't pick them again after reopening (folders are already remembered, nothing to copy)."],
-    ["Đang tắt: app không chép nhạc vào máy, nên mở lại app thì phải chọn lại.", "Off: the app doesn't copy music to this device, so after reopening you pick again."],
-    ["Bật lên thì bài ông chọn được chép vào app, tốn chỗ đúng bằng dung lượng mấy bài đó.", "When on, the songs you pick are copied into the app, taking exactly as much room as those songs."],
-    ["Chọn file nhạc", "Choose music files"], ["Chọn thư mục khác", "Choose another folder"], ["Chọn cả thư mục", "Choose a whole folder"],
-    ["Đang mở nhạc trong máy…", "Opening music on this device…"], ["Chờ chút xíu nha.", "Just a moment."], ["Mở lại nhạc trong máy", "Reopen music on this device"],
-    ["Trình duyệt cần ông cho phép đọc lại thư mục nhạc. Bấm nút dưới rồi chọn “Cho phép” là xong, app nghe tiếp đúng bài đang dở.", "The browser needs your permission to read the music folder again. Tap the button below and choose “Allow”, and the app goes on with the song you were on."],
-    ["Trình duyệt cần ông cho phép đọc lại thư mục nhạc. Bấm nút dưới rồi chọn “Cho phép” là xong.", "The browser needs your permission to read the music folder again. Tap the button below and choose “Allow”, that's all."],
-    ["Chọn lại nhạc trong máy", "Pick your music again"], ["Chưa có nhạc trong máy", "No music on this device yet"],
-    ["App không giữ file sau khi đóng, nên mở lại app thì chọn lại nha.", "The app doesn't keep files after closing, so pick them again after reopening."],
-    ["Muốn khỏi chọn lại thì bật “Lưu vào app” ở tab Link.", "To skip that, turn on “Save in app” in the Link tab."],
-    ["Chọn lại bài đang nghe dở thì app nghe tiếp đúng chỗ.", "Pick the song you were on again and it goes on from the same spot."],
-    ["Chọn file nhạc trong máy để nghe (FLAC, Opus, MP3, M4A…), không cần Google Drive hay đăng nhập.", "Pick music files on this device to listen (FLAC, Opus, MP3, M4A…), no Google Drive or sign-in needed."],
-    ["Không thấy file nhạc nào trong mấy file vừa chọn", "No music files among the files you picked"], ["Không mở được thư mục này", "Couldn't open this folder"],
-    ["Chưa được cho phép đọc thư mục", "Not allowed to read the folder yet"],
-    ["Đang tắt: bài mới chọn không được lưu nữa, bài đã lưu vẫn còn cho tới khi ông bấm Xoá.", "Off: newly picked songs aren't saved anymore; saved songs stay until you tap Delete."],
-    ["Đang bật: bài ông chọn sẽ được chép vào app, mở lại app khỏi chọn lại.", "On: songs you pick are copied into the app, no need to pick them again after reopening."],
-    ["Chắc chưa? Bấm lần nữa để xoá", "Sure? Tap again to delete"], ["Đã xoá bài đã lưu", "Saved songs deleted"],
-    ["Chắc chưa? Bỏ luôn thư mục đã nhớ và bài đã lưu", "Sure? This also forgets the remembered folders and saved songs"], ["Đã bỏ danh sách Local", "Local list removed"],
-    // ---- offline
-    ["Đã tạm dừng.", "Paused."], ["Đang tải trong nền…", "Downloading in the background…"], ["Đang offline.", "Offline."], ["Chờ Wi-Fi.", "Waiting for Wi-Fi."], ["Máy hết chỗ.", "The device is full."],
-    ["Cần đăng nhập Google để tải tiếp.", "Sign in with Google to keep downloading."], ["Chờ một chút…", "Wait a moment…"], ["Máy hết chỗ: ngừng tải bài offline", "The device is full: offline downloads stopped"],
-    ["Mạng chập chờn, thử lại ngay…", "The connection is flaky, trying again…"], ["thư viện", "library"],
-    ["Mở một thư viện trên Google Drive (FLAC hoặc OPUS) để tải về.", "Open a library on Google Drive (FLAC or OPUS) to download it."],
-    ["Đang tải…", "Downloading…"], ["Đã tải xong.", "All downloaded."], ["Đã tải về máy · bấm để xoá", "Downloaded · tap to delete"],
-    ["Xoá bản tải trên máy", "Delete the download"], ["Đang chờ tải (Tải toàn bộ đang bật)", "Waiting to download (download all is on)"], ["Đang chờ tải · bấm để huỷ", "Waiting to download · tap to cancel"],
-    ["Bắt đầu tải cả thư viện, từng bài một", "Downloading the whole library, one song at a time"], ["Ngừng tải thêm. Bài đã tải vẫn giữ.", "No more downloads. Downloaded songs are kept."],
-    ["Chắc chưa? Bấm lần nữa để xoá hết", "Sure? Tap again to delete everything"], ["Đã xoá hết bài đã tải và tắt “Tải toàn bộ”", "All downloads deleted and “Download all” turned off"],
-    ["Đã xoá hết bài đã tải", "All downloads deleted"], ["Chắc chưa? Bấm lần nữa để xoá bản tải", "Sure? Tap again to delete the download"], ["Đã xoá bản tải của album", "The album's download was deleted"],
-    ["Đã huỷ tải album", "Album download cancelled"], ["Đang tải album về máy, từng bài một", "Downloading the album, one song at a time"],
-    ["Bản xài thử", "Trial version"], ["Bản xài thử: đang dùng 4 bài mẫu. Khi có API key, dán link Drive vào đây là app tự lấy bài và thông tin bài.", "Trial version: using 4 sample songs. With an API key, paste a Drive link here and the app gets the songs and their details."],
-    ["iPhone đã ngắt âm thanh của app. Vuốt tắt app rồi mở lại giúp tui nha.", "iPhone cut off the app's sound. Please swipe the app closed and open it again."], ["iPhone ngắt âm thanh, đang mở lại app…", "iPhone cut off the sound, reopening the app…"],
-    // ---- PEQ
-    ["Tự hạ Preamp", "Lower Preamp"], ["Trình duyệt này không hỗ trợ EQ.", "This browser doesn't support EQ."], ["Chắc chưa?", "Sure?"], ["Số chưa đúng, giữ giá trị cũ", "Not a valid number, keeping the old value"],
-    ["File JSON bị lỗi, dán lại nguyên file giúp tui", "The JSON file is broken, please paste the whole file again"], ["Không thấy phần equalizer trong file EasyEffects này", "No equalizer part in this EasyEffects file"],
-    ["Preamp chỉ từ -30 đến +30 dB", "Preamp only goes from -30 to +30 dB"], ["preamp chỉ từ -30 đến +30 dB", "preamp only goes from -30 to +30 dB"], ["viết preamp như: preamp -6", "write preamp like: preamp -6"],
-    ["tần số chỉ từ 10 đến 20k Hz", "frequency only goes from 10 to 20k Hz"], ["gain chỉ từ -30 đến +30 dB", "gain only goes from -30 to +30 dB"], ["Q chỉ từ 0.1 đến 30", "Q only goes from 0.1 to 30"],
-    ["Đã chép EQ", "EQ copied"], ["Bấm giữ để chép", "Press and hold to copy"], ["Đã thêm lại profile có sẵn", "Built-in profiles are back"],
-    ["Profile mới, bấm “+ Thêm dải lọc” hoặc viết bằng chữ", "New profile: tap “+ Add band” or write it as text"],
-    // ---- queue, lyrics, sign-in card, other
-    ["Đoạn nhạc không lời", "Instrumental part"], ["Đang đọc lời…", "Reading the lyrics…"],
-    ["Chưa tải được lời: mạng yếu hoặc Google đang tạm chặn. Thử lại sau nha.", "Couldn't load the lyrics: weak connection, or Google is blocking for now. Try again later."],
-    ["Không đọc được lời của bài này.", "Couldn't read this song's lyrics."], ["Bài này chưa có lời trong file nhạc.", "This song's file has no lyrics."],
-    ["Lời trong file không có mốc thời gian nên không chạy theo nhạc được.", "The lyrics in the file have no time stamps, so they can't follow the music."],
-    ["Mở Trung tâm điều khiển để chọn loa AirPlay", "Open Control Center to choose an AirPlay speaker"],
-    ["Đăng nhập Google để nghe nhạc", "Sign in with Google to listen"],
-    ["App tải nhạc trên Drive bằng tài khoản Google, nên ít bị Google chặn hơn tải ẩn danh.", "The app downloads music from Drive with your Google account, so Google blocks it less than anonymous downloads."],
-    ["Chỉ cần khi nghe thư viện trên Google Drive. Local không cần đăng nhập.", "Only needed for libraries on Google Drive. Local needs no sign-in."],
-    ["Bắt buộc đăng nhập: app tải nhạc trên Drive bằng tài khoản Google, nên ít bị Google chặn hơn tải ẩn danh.", "Sign-in required: the app downloads music from Drive with your Google account, so Google blocks it less than anonymous downloads."],
-    ["App đang tải nhạc bằng tài khoản này.", "The app downloads music with this account."],
-    ["Phiên đăng nhập đã hết. App tự đăng nhập lại lần mở tới, hoặc bấm nút dưới đây.", "Your sign-in has expired. The app signs in again the next time it opens, or tap the button below."],
-    ["Bản xài thử trong Claude: nhạc lấy qua kết nối Google Drive của ông. Dán link thư mục nhạc rồi bấm Mở.", "Trial version in Claude: music comes through your Google Drive connection. Paste a music folder link and tap Open."],
-    ["Đang đăng nhập Google…", "Signing in to Google…"], ["Mở tab Link ở dưới cùng, dán link thư mục Google Drive để bắt đầu.", "Open the Link tab at the bottom and paste a Google Drive folder link to start."],
-    ["Đã mở lại app. Bấm Phát để nghe tiếp.", "The app was reopened. Press Play to go on."]
+    ["Thư viện", "Library", "Bibliothèque"],
+    ["Phát", "Play", "Lecture"],
+    ["Trộn bài", "Shuffle", "Aléatoire"],
+    ["Tạm dừng", "Pause", "Pause"],
+    ["Mở bằng Safari, bấm Chia sẻ → “Thêm vào MH chính” để có icon như app.", "Open in Safari, tap Share → “Add to Home Screen” to get an app icon.", "Ouvrez dans Safari, touchez Partager → « Sur l'écran d'accueil » pour avoir une icône comme une app."],
+    ["Bật", "On", "Activé"],
+    ["Tắt", "Off", "Désactivé"],
+    ["+ Mới", "+ New", "+ Nouveau"],
+    ["Mới", "New", "Nouveau"],
+    ["Tự chỉnh", "Auto", "Auto"],
+    ["Xong", "Done", "OK"],
+    ["Xoá", "Delete", "Supprimer"],
+    ["Huỷ", "Cancel", "Annuler"],
+    ["Đóng", "Close", "Fermer"],
+    ["Mở", "Open", "Ouvrir"],
+    ["EQ chưa xử lý được bài đang phát: máy đang phát bài này theo cách EQ không với tới, nên kéo band sẽ không nghe khác.", "The EQ can't process the song that's playing: this device plays it in a way the EQ can't reach, so moving the bands won't change the sound.", "L'EQ ne peut pas traiter le morceau en cours : l'appareil le lit d'une façon que l'EQ ne peut pas atteindre, donc bouger les bandes ne changera pas le son."],
+    ["Bảng", "Table", "Tableau"],
+    ["Chữ", "Text", "Texte"],
+    ["Profile này chưa có dải lọc nào.", "This profile has no bands yet.", "Ce profil n'a encore aucune bande."],
+    ["+ Thêm dải lọc", "+ Add band", "+ Ajouter une bande"],
+    ["Chép", "Copy", "Copier"],
+    ["Cách viết", "How to write it", "Comment l'écrire"],
+    ["Mỗi dòng một dải lọc:", "One band per line:", "Une bande par ligne :"],
+    ["loại, tần số, gain, Q", "type, frequency, gain, Q", "type, fréquence, gain, Q"],
+    [". Sửa tới đâu nghe tới đó.", ". You hear each change as you type.", ". Chaque modification s'entend pendant que vous tapez."],
+    ["Name Tăng bass           # tên profile", "Name Bass boost          # profile name", "Name Basses+             # nom du profil"],
+    ["Preamp -6                # hạ tổng cho khỏi rè", "Preamp -6                # lower the overall level so it doesn't distort", "Preamp -6                # baisser le niveau global pour éviter la saturation"],
+    ["Parametric 1k +3 Q1.41   # tăng 3 dB quanh 1 kHz", "Parametric 1k +3 Q1.41   # +3 dB around 1 kHz", "Parametric 1k +3 Q1.41   # +3 dB autour de 1 kHz"],
+    ["Low Shelf  105 +6 Q0.71  # tăng cả vùng bass", "Low Shelf  105 +6 Q0.71  # boost the whole bass range", "Low Shelf  105 +6 Q0.71  # renforcer toute la zone des basses"],
+    ["High Shelf 8k -2 Q0.71   # giảm vùng cao", "High Shelf 8k -2 Q0.71   # lower the highs", "High Shelf 8k -2 Q0.71   # baisser les aigus"],
+    ["High Pass  30 Q0.71      # cắt rung dưới 30 Hz", "High Pass  30 Q0.71      # cut rumble below 30 Hz", "High Pass  30 Q0.71      # couper les vibrations sous 30 Hz"],
+    ["Low Pass   16k Q0.71     # cắt phía trên 16 kHz", "Low Pass   16k Q0.71     # cut above 16 kHz", "Low Pass   16k Q0.71     # couper au-dessus de 16 kHz"],
+    ["Band Pass  1k Q1.41      # chỉ giữ quanh 1 kHz", "Band Pass  1k Q1.41      # keep only around 1 kHz", "Band Pass  1k Q1.41      # ne garder qu'autour de 1 kHz"],
+    ["Notch      3k Q5         # khoét hẳn 3 kHz", "Notch      3k Q5         # remove 3 kHz completely", "Notch      3k Q5         # supprimer complètement 3 kHz"],
+    ["Loại giống app Equaliser:", "Types as in the Equaliser app:", "Types comme dans l'app Equaliser :"],
+    ["(viết tắt", "(the short forms", "(les abréviations"],
+    ["cũng được). Công thức tính giống hệt Equaliser.", "work too). The maths is exactly the same as Equaliser.", "marchent aussi). Les calculs sont exactement ceux d'Equaliser."],
+    ["là 1000 Hz. Thêm", "is 1000 Hz. Add", "vaut 1000 Hz. Ajoutez"],
+    ["cuối dòng để tạm tắt dải đó,", "at the end of a line to switch that band off,", "en fin de ligne pour désactiver cette bande,"],
+    ["để ghi chú. Dán nguyên file AutoEQ, Equalizer APO, REW (", "for notes. You can also paste a whole AutoEQ, Equalizer APO or REW file (", "pour une note. Vous pouvez aussi coller un fichier AutoEQ, Equalizer APO ou REW entier ("],
+    [") hay file EasyEffects (.json) cũng được.", ") or an EasyEffects file (.json).", ") ou un fichier EasyEffects (.json)."],
+    ["Tên", "Name", "Nom"],
+    ["Nhân bản", "Duplicate", "Dupliquer"],
+    ["Về mặc định", "Reset to default", "Rétablir par défaut"],
+    ["Xoá profile", "Delete profile", "Supprimer le profil"],
+    ["Profile có sẵn: sửa thoải mái, lúc nào muốn thì bấm “Về mặc định”.", "Built-in profile: change it freely, and tap “Reset to default” whenever you like.", "Profil intégré : modifiez-le librement, et touchez « Rétablir par défaut » quand vous voulez."],
+    ["Trên iPhone: nếu bật EQ rồi khoá màn hình mà nhạc tắt tiếng, tắt EQ và mở lại app để nghe nền như cũ.", "On iPhone: if the music goes silent after turning on the EQ and locking the screen, turn the EQ off and reopen the app to listen in the background as before.", "Sur iPhone : si la musique devient muette après avoir activé l'EQ et verrouillé l'écran, désactivez l'EQ et rouvrez l'app pour écouter en arrière-plan comme avant."],
+    ["Tài khoản Google", "Google account", "Compte Google"],
+    ["Đăng xuất", "Sign out", "Se déconnecter"],
+    ["Đăng nhập bằng Google", "Sign in with Google", "Se connecter avec Google"],
+    ["Đăng nhập lại", "Sign in again", "Se reconnecter"],
+    ["Thư mục nhạc", "Music folder", "Dossier de musique"],
+    ["Link thư mục hoặc 1 bài, share ở chế độ “Anyone with the link”.", "A link to a folder or one song, shared as “Anyone with the link”.", "Un lien vers un dossier ou un morceau, partagé en « Anyone with the link »."],
+    ["Lưu vào app", "Save in app", "Enregistrer dans l'app"],
+    ["Xoá bài đã lưu", "Delete saved songs", "Supprimer les morceaux enregistrés"],
+    ["Bỏ danh sách Local", "Remove the Local list", "Retirer la liste Local"],
+    ["Cập nhật bài mới", "Check for new songs", "Chercher de nouveaux morceaux"],
+    ["Dùng thư mục mặc định", "Use the default folder", "Utiliser le dossier par défaut"],
+    ["Nghe offline", "Listen offline", "Écoute hors ligne"],
+    ["Tải toàn bộ thư viện", "Download the whole library", "Télécharger toute la bibliothèque"],
+    ["Tự lưu bài đã nghe hết", "Keep songs played to the end", "Garder les morceaux écoutés jusqu'au bout"],
+    ["Chỉ tải khi có Wi-Fi", "Download on Wi-Fi only", "Télécharger en Wi-Fi uniquement"],
+    ["iPhone không cho app biết đang dùng Wi-Fi hay 4G/5G, nên app không tự chờ Wi-Fi được. Tải toàn bộ thì nên bật lúc đang có Wi-Fi.", "iPhone doesn't tell the app whether it's on Wi-Fi or 4G/5G, so the app can't wait for Wi-Fi by itself. Turn on downloading everything while you're on Wi-Fi.", "L'iPhone ne dit pas à l'app s'il est en Wi-Fi ou en 4G/5G, donc l'app ne peut pas attendre le Wi-Fi toute seule. Activez le téléchargement complet quand vous êtes en Wi-Fi."],
+    ["Tạm dừng tải", "Pause downloads", "Mettre en pause"],
+    ["Tải tiếp", "Continue downloading", "Reprendre le téléchargement"],
+    ["Xoá hết bài đã tải", "Delete all downloads", "Supprimer tous les téléchargements"],
+    ["Bài tải về nằm trong bộ nhớ riêng của app (không hiện trong app Files), chỉ app này phát được. Muốn tải riêng: bấm giữ một bài, hoặc mở một album. Bài xoá trên Drive thì app cũng xoá bản tải. Để app mở trên màn hình thì tải nhanh nhất.", "Downloaded songs live in the app's own storage (not shown in the Files app) and only this app can play them. To download just some: press and hold a song, or open an album. A song deleted on Drive is deleted here too. Downloads are fastest with the app open on screen.", "Les morceaux téléchargés sont dans le stockage propre de l'app (pas dans l'app Fichiers) et seule cette app peut les lire. Pour n'en télécharger que certains : maintenez un morceau appuyé, ou ouvrez un album. Un morceau supprimé sur Drive est supprimé ici aussi. Le téléchargement est plus rapide avec l'app ouverte à l'écran."],
+    ["Chi tiết kỹ thuật", "Technical details", "Détails techniques"],
+    ["Chưa chọn bài nào", "No song selected", "Aucun morceau choisi"],
+    ["Chưa chọn bài nào.", "No song selected.", "Aucun morceau choisi."],
+    ["Chọn một bài trong danh sách", "Pick a song from the list", "Choisissez un morceau dans la liste"],
+    ["Hàng chờ", "Queue", "File d'attente"],
+    ["Lời", "Lyrics", "Paroles"],
+    ["Chi tiết", "Details", "Détails"],
+    ["Lời bài hát", "Lyrics", "Paroles"],
+    ["Tên profile", "Profile name", "Nom du profil"],
+    ["Mỗi dải lọc:", "Each band:", "Chaque bande :"],
+    ["tăng/giảm quanh một tần số,", "raises/lowers around one frequency,", "monte/baisse autour d'une fréquence,"],
+    ["tăng/giảm cả vùng trầm/cao,", "raises/lowers the whole low/high range,", "monte/baisse toute la zone grave/aiguë,"],
+    ["cắt bớt vùng cao/trầm,", "cuts the highs/lows,", "coupe les aigus/graves,"],
+    ["khoét hẳn một tần số. Q càng lớn thì vùng chỉnh càng hẹp. Tăng dB thì nên hạ Preamp để khỏi rè.", "removes one frequency completely. The bigger the Q, the narrower the range. When adding dB, lower the Preamp so it doesn't distort.", "supprime complètement une fréquence. Plus Q est grand, plus la zone est étroite. Si vous ajoutez des dB, baissez le Preamp pour éviter la saturation."],
+    ["Đang phát", "Now playing", "En cours de lecture"],
+    ["Phát tiếp", "Play next", "À suivre"],
+    ["Xoá hết", "Clear", "Tout effacer"],
+    ["Chưa chọn bài nào. Nhấn giữ một bài trong danh sách (máy tính: bấm chuột phải) rồi chọn “Phát tiếp theo” hoặc “Thêm vào hàng chờ”.", "Nothing added yet. Press and hold a song in the list (computer: right-click) and choose “Play next” or “Add to queue”.", "Rien d'ajouté pour l'instant. Maintenez un morceau appuyé dans la liste (ordinateur : clic droit) et choisissez « Lire ensuite » ou « Ajouter à la file »."],
+    ["Tiếp theo trong danh sách", "Up next in the list", "Ensuite dans la liste"],
+    ["Tiếp theo (trộn bài)", "Up next (shuffled)", "Ensuite (aléatoire)"],
+    ["Phát tiếp theo", "Play next", "Lire ensuite"],
+    ["Thêm vào cuối hàng chờ", "Add to the end of the queue", "Ajouter à la fin de la file"],
+    ["Thêm vào hàng chờ", "Add to queue", "Ajouter à la file"],
+    ["Tải về máy", "Download", "Télécharger"],
+    ["Đã tải về máy", "Downloaded", "Téléchargé"],
+    ["Chi tiết lỗi", "Error details", "Détails de l'erreur"],
+    ["Chụp màn hình này gửi cho người làm app. Bấm “Kiểm tra lại” để thử kết nối ngay.", "Take a screenshot of this and send it to the app's maker. Tap “Check again” to test the connection now.", "Faites une capture de cet écran et envoyez-la au créateur de l'app. Touchez « Vérifier à nouveau » pour tester la connexion tout de suite."],
+    ["Kiểm tra lại", "Check again", "Vérifier à nouveau"],
+    ["Hiển thị theo", "Show by", "Afficher par"],
+    ["Tìm nghệ sĩ", "Find an artist", "Chercher un artiste"],
+    ["Bật EQ", "Turn on EQ", "Activer l'EQ"],
+    ["Chọn profile PEQ", "Choose a PEQ profile", "Choisir un profil PEQ"],
+    ["Cách sửa", "Edit as", "Modifier en"],
+    ["EQ viết bằng chữ", "EQ written as text", "EQ écrit en texte"],
+    ["Thư mục nhạc trên Google Drive", "Music folder on Google Drive", "Dossier de musique sur Google Drive"],
+    ["Chọn thư viện nhạc", "Choose a music library", "Choisir une bibliothèque"],
+    ["Dán link Google Drive", "Paste a Google Drive link", "Collez un lien Google Drive"],
+    ["Thu nhỏ trình phát", "Shrink the player", "Réduire le lecteur"],
+    ["Thu nhỏ", "Shrink", "Réduire"],
+    ["Thu nhỏ lại", "Exit full screen", "Quitter le plein écran"],
+    ["Phóng to toàn màn hình", "Full screen", "Plein écran"],
+    ["Phóng to", "Full screen", "Plein écran"],
+    ["Loại file và chất lượng", "File type and quality", "Type de fichier et qualité"],
+    ["Tua bài hát", "Seek", "Avancer dans le morceau"],
+    ["Bài trước", "Previous", "Précédent"],
+    ["Bài kế", "Next", "Suivant"],
+    ["Lặp lại cả danh sách", "Repeat the whole list", "Répéter toute la liste"],
+    ["Âm lượng", "Volume", "Volume"],
+    ["Công cụ", "Tools", "Outils"],
+    ["PEQ: chỉnh âm", "PEQ: sound tuning", "PEQ : réglage du son"],
+    ["AirPlay: chọn loa", "AirPlay: choose a speaker", "AirPlay : choisir une enceinte"],
+    ["Mở lời bài hát toàn trang", "Open the lyrics full page", "Ouvrir les paroles en pleine page"],
+    ["Mở trình phát", "Open the player", "Ouvrir le lecteur"],
+    ["Các trang", "Pages", "Pages"],
+    ["Bật PEQ", "Turn on PEQ", "Activer le PEQ"],
+    ["Chọn profile", "Choose a profile", "Choisir un profil"],
+    ["Đường cong EQ", "EQ curve", "Courbe d'EQ"],
+    ["Chọn file nhạc trong máy", "Choose music files on this device", "Choisir des fichiers de musique sur l'appareil"],
+    ["Chọn thư mục nhạc trong máy", "Choose a music folder on this device", "Choisir un dossier de musique sur l'appareil"],
+    ["Tần số", "Frequency", "Fréquence"],
+    ["Google chưa cho app xem file Drive. Đăng nhập lại và nhớ tick ô cho phép xem file trên Google Drive.", "Google hasn't let the app see Drive files. Sign in again and remember to tick the box that allows seeing files on Google Drive.", "Google n'a pas autorisé l'app à voir les fichiers Drive. Reconnectez-vous et pensez à cocher la case qui autorise l'accès aux fichiers Google Drive."],
+    ["Chưa đăng nhập được: có thể đã bấm Huỷ, hoặc tài khoản này chưa có trong danh sách Test users của app.", "Couldn't sign in: Cancel may have been pressed, or this account isn't on the app's Test users list.", "Connexion impossible : vous avez peut-être touché Annuler, ou ce compte n'est pas dans la liste Test users de l'app."],
+    ["Phiên đăng nhập đã hết, bấm đăng nhập lại nha.", "Your sign-in has expired, please sign in again.", "Votre session a expiré, reconnectez-vous s'il vous plaît."],
+    ["Đăng nhập bị gián đoạn, thử lại nha.", "Sign-in was interrupted, please try again.", "La connexion a été interrompue, réessayez s'il vous plaît."],
+    ["Link này là 1 file nhưng không phải file nhạc.", "This link is a file, but not a music file.", "Ce lien est un fichier, mais pas un fichier de musique."],
+    ["Phiên đăng nhập Google đã hết. Mở lại app hoặc đăng nhập lại ở tab Link.", "Your Google sign-in has expired. Reopen the app or sign in again in the Link tab.", "Votre session Google a expiré. Rouvrez l'app ou reconnectez-vous dans l'onglet Link."],
+    ["API key không đúng. Kiểm tra lại API key trong file index.html.", "The API key is wrong. Check the API key in index.html.", "La clé API est incorrecte. Vérifiez la clé API dans index.html."],
+    ["API key chưa bật Google Drive API. Vào Google Cloud bật Drive API cho project.", "The API key doesn't have the Google Drive API turned on. Turn on the Drive API for the project in Google Cloud.", "La clé API n'a pas l'API Google Drive activée. Activez l'API Drive pour le projet dans Google Cloud."],
+    ["API key đang chặn trang này. Thêm địa chỉ trang vào phần giới hạn website của API key.", "The API key is blocking this page. Add this page's address to the API key's website restrictions.", "La clé API bloque cette page. Ajoutez l'adresse de la page aux restrictions de sites web de la clé API."],
+    ["Google đang giới hạn lượt dùng. Đợi một lát rồi thử lại.", "Google is limiting usage. Wait a moment and try again.", "Google limite l'utilisation. Attendez un instant puis réessayez."],
+    ["Không mở được link này. Kiểm tra link và chắc là nó đang share “Anyone with the link”.", "Couldn't open this link. Check the link and make sure it's shared as “Anyone with the link”.", "Impossible d'ouvrir ce lien. Vérifiez le lien et assurez-vous qu'il est partagé en « Anyone with the link »."],
+    ["Không kết nối được Google. Kiểm tra mạng rồi thử lại.", "Couldn't reach Google. Check your connection and try again.", "Impossible de joindre Google. Vérifiez votre connexion puis réessayez."],
+    ["thư viện trước", "previous library", "bibliothèque précédente"],
+    ["1 bài từ Drive", "1 song from Drive", "1 morceau depuis Drive"],
+    ["Cần đăng nhập Google ở trên trước.", "Sign in with Google above first.", "Connectez-vous d'abord avec Google ci-dessus."],
+    ["Thư mục này chưa có bài nào", "This folder has no songs yet", "Ce dossier n'a encore aucun morceau"],
+    ["Bỏ file nhạc vào thư mục trên Drive rồi mở lại.", "Put music files in the folder on Drive, then open it again.", "Mettez des fichiers de musique dans le dossier sur Drive, puis rouvrez-le."],
+    ["Đang đọc Google Drive…", "Reading Google Drive…", "Lecture de Google Drive…"],
+    ["Đang lấy danh sách bài.", "Getting the song list.", "Récupération de la liste des morceaux."],
+    ["Không đọc được link này", "Couldn't read this link", "Impossible de lire ce lien"],
+    ["Google đang tạm chặn tải nhạc từ mạng này vì thấy tải nhiều quá nhanh. Đợi một lúc (thường vài chục phút) rồi thử lại nha.", "Google is temporarily blocking music downloads from this network because it saw too many downloads too fast. Wait a while (usually a few tens of minutes) and try again.", "Google bloque temporairement le téléchargement de musique depuis ce réseau car il a vu trop de téléchargements trop vite. Attendez un moment (souvent quelques dizaines de minutes) puis réessayez."],
+    ["Đang đọc thông tin…", "Reading song info…", "Lecture des infos du morceau…"],
+    ["Không có bài nào khớp", "No matching songs", "Aucun morceau ne correspond"],
+    ["Thử gõ chữ khác xem.", "Try other words.", "Essayez d'autres mots."],
+    ["Thư mục chính", "Main folder", "Dossier principal"],
+    ["Google tạm khoá tải bài này vì có quá nhiều lượt nghe. Thử lại sau vài tiếng nha.", "Google has temporarily locked this song's downloads because it was played too often. Try again in a few hours.", "Google a temporairement bloqué le téléchargement de ce morceau car il a été écouté trop souvent. Réessayez dans quelques heures."],
+    ["Không thấy bài này trên Drive nữa (có thể đã xoá hoặc chuyển chỗ). Mở lại link để cập nhật danh sách.", "This song isn't on Drive anymore (it may have been deleted or moved). Open the link again to update the list.", "Ce morceau n'est plus sur Drive (il a peut-être été supprimé ou déplacé). Rouvrez le lien pour mettre la liste à jour."],
+    ["Đang thử cách phát khác…", "Trying another way to play…", "Essai d'une autre façon de lire…"],
+    ["Không phát được bài này.", "Couldn't play this song.", "Impossible de lire ce morceau."],
+    ["Bấm nút Phát để nghe.", "Press Play to listen.", "Touchez Lecture pour écouter."],
+    ["Đang offline: bài này chưa tải về máy", "Offline: this song isn't downloaded", "Hors ligne : ce morceau n'est pas téléchargé"],
+    ["Hết danh sách", "End of the list", "Fin de la liste"],
+    ["Không rõ nghệ sĩ", "Unknown artist", "Artiste inconnu"],
+    ["Chưa có nhạc", "No music yet", "Pas encore de musique"],
+    ["Mở tab Link, dán link thư mục Google Drive để bắt đầu.", "Open the Link tab and paste a Google Drive folder link to start.", "Ouvrez l'onglet Link et collez le lien d'un dossier Google Drive pour commencer."],
+    ["Không có nghệ sĩ nào khớp", "No matching artists", "Aucun artiste ne correspond"],
+    ["Khác", "Other", "Autres"],
+    ["Không rõ album", "Unknown album", "Album inconnu"],
+    ["Nhiều nghệ sĩ", "Various artists", "Artistes divers"],
+    ["Đang đọc lại thư mục trên Drive…", "Reading the folder on Drive again…", "Nouvelle lecture du dossier sur Drive…"],
+    ["Thư viện này trên Google Drive, cần đăng nhập Google ở trên trước.", "This library is on Google Drive: sign in with Google above first.", "Cette bibliothèque est sur Google Drive : connectez-vous d'abord avec Google ci-dessus."],
+    ["Không mở được thư viện này. Kiểm tra thư mục đó có share “Anyone with the link” chưa.", "Couldn't open this library. Check that the folder is shared as “Anyone with the link”.", "Impossible d'ouvrir cette bibliothèque. Vérifiez que le dossier est partagé en « Anyone with the link »."],
+    ["Bản xài thử chưa có API key nên chưa mở được link Drive thật. Đang dùng nhạc mẫu.", "The trial version has no API key, so it can't open real Drive links. Using sample music.", "La version d'essai n'a pas de clé API, elle ne peut donc pas ouvrir de vrais liens Drive. Musique d'exemple utilisée."],
+    ["Đây không phải link Google Drive. Link đúng có dạng drive.google.com/drive/folders/… hoặc drive.google.com/file/d/…", "This isn't a Google Drive link. A correct link looks like drive.google.com/drive/folders/… or drive.google.com/file/d/…", "Ce n'est pas un lien Google Drive. Un lien correct ressemble à drive.google.com/drive/folders/… ou drive.google.com/file/d/…"],
+    ["Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. Bấm “Chọn file nhạc” → “Chọn tệp”, vào thư mục nhạc, bấm “Chọn” rồi chọn nhiều bài (chọn kèm ảnh bìa cũng được).", "Music on this device: no Google Drive, no sign-in. Tap “Choose music files” → “Choose Files”, go to your music folder, tap “Select” and pick several songs (cover pictures too if you like).", "Musique sur l'appareil : pas de Google Drive, pas de connexion. Touchez « Choisir des fichiers », allez dans votre dossier de musique, touchez « Sélectionner » et choisissez plusieurs morceaux (et les pochettes si vous voulez)."],
+    ["Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. “Chọn cả thư mục” thì app nhớ thư mục đó (không chép nhạc), lần sau mở app chỉ cần bấm “Cho phép”. App đọc luôn các thư mục con và ảnh bìa.", "Music on this device: no Google Drive, no sign-in. With “Choose a whole folder” the app remembers that folder (nothing is copied), and next time you only tap “Allow”. The app also reads subfolders and cover pictures.", "Musique sur l'appareil : pas de Google Drive, pas de connexion. Avec « Choisir tout un dossier », l'app retient ce dossier (rien n'est copié), et la prochaine fois il suffit de toucher « Autoriser ». L'app lit aussi les sous-dossiers et les pochettes."],
+    ["Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. Chọn từng file, hoặc chọn cả thư mục nhạc (app đọc luôn các thư mục con và ảnh bìa).", "Music on this device: no Google Drive, no sign-in. Pick single files, or a whole music folder (the app also reads subfolders and cover pictures).", "Musique sur l'appareil : pas de Google Drive, pas de connexion. Choisissez des fichiers, ou tout un dossier de musique (l'app lit aussi les sous-dossiers et les pochettes)."],
+    ["Bật lên thì file chọn lẻ được chép vào app, mở lại app khỏi chọn lại (thư mục thì app đã nhớ sẵn, không cần chép).", "When on, single files you pick are copied into the app, so you don't pick them again after reopening (folders are already remembered, nothing to copy).", "Si c'est activé, les fichiers choisis un par un sont copiés dans l'app, plus besoin de les rechoisir après réouverture (les dossiers sont déjà retenus, rien à copier)."],
+    ["Đang tắt: app không chép nhạc vào máy, nên mở lại app thì phải chọn lại.", "Off: the app doesn't copy music to this device, so after reopening you pick again.", "Désactivé : l'app ne copie pas la musique sur l'appareil, donc après réouverture il faut rechoisir."],
+    ["Bật lên thì bài ông chọn được chép vào app, tốn chỗ đúng bằng dung lượng mấy bài đó.", "When on, the songs you pick are copied into the app, taking exactly as much room as those songs.", "Si c'est activé, les morceaux choisis sont copiés dans l'app et prennent exactement la place de ces morceaux."],
+    ["Chọn file nhạc", "Choose music files", "Choisir des fichiers"],
+    ["Chọn thư mục khác", "Choose another folder", "Choisir un autre dossier"],
+    ["Chọn cả thư mục", "Choose a whole folder", "Choisir tout un dossier"],
+    ["Đang mở nhạc trong máy…", "Opening music on this device…", "Ouverture de la musique de l'appareil…"],
+    ["Chờ chút xíu nha.", "Just a moment.", "Un petit instant."],
+    ["Mở lại nhạc trong máy", "Reopen music on this device", "Rouvrir la musique de l'appareil"],
+    ["Trình duyệt cần ông cho phép đọc lại thư mục nhạc. Bấm nút dưới rồi chọn “Cho phép” là xong, app nghe tiếp đúng bài đang dở.", "The browser needs your permission to read the music folder again. Tap the button below and choose “Allow”, and the app goes on with the song you were on.", "Le navigateur a besoin de votre accord pour relire le dossier de musique. Touchez le bouton ci-dessous et choisissez « Autoriser », et l'app reprend le morceau en cours."],
+    ["Trình duyệt cần ông cho phép đọc lại thư mục nhạc. Bấm nút dưới rồi chọn “Cho phép” là xong.", "The browser needs your permission to read the music folder again. Tap the button below and choose “Allow”, that's all.", "Le navigateur a besoin de votre accord pour relire le dossier de musique. Touchez le bouton ci-dessous et choisissez « Autoriser », c'est tout."],
+    ["Chọn lại nhạc trong máy", "Pick your music again", "Rechoisissez votre musique"],
+    ["Chưa có nhạc trong máy", "No music on this device yet", "Pas encore de musique sur l'appareil"],
+    ["App không giữ file sau khi đóng, nên mở lại app thì chọn lại nha.", "The app doesn't keep files after closing, so pick them again after reopening.", "L'app ne garde pas les fichiers après fermeture, donc rechoisissez-les après réouverture."],
+    ["Muốn khỏi chọn lại thì bật “Lưu vào app” ở tab Link.", "To skip that, turn on “Save in app” in the Link tab.", "Pour éviter ça, activez « Enregistrer dans l'app » dans l'onglet Link."],
+    ["Chọn lại bài đang nghe dở thì app nghe tiếp đúng chỗ.", "Pick the song you were on again and it goes on from the same spot.", "Rechoisissez le morceau en cours et il reprend au même endroit."],
+    ["Chọn file nhạc trong máy để nghe (FLAC, Opus, MP3, M4A…), không cần Google Drive hay đăng nhập.", "Pick music files on this device to listen (FLAC, Opus, MP3, M4A…), no Google Drive or sign-in needed.", "Choisissez des fichiers de musique sur l'appareil pour écouter (FLAC, Opus, MP3, M4A…), sans Google Drive ni connexion."],
+    ["Không thấy file nhạc nào trong mấy file vừa chọn", "No music files among the files you picked", "Aucun fichier de musique parmi les fichiers choisis"],
+    ["Không mở được thư mục này", "Couldn't open this folder", "Impossible d'ouvrir ce dossier"],
+    ["Chưa được cho phép đọc thư mục", "Not allowed to read the folder yet", "Pas encore autorisé à lire le dossier"],
+    ["Đang tắt: bài mới chọn không được lưu nữa, bài đã lưu vẫn còn cho tới khi ông bấm Xoá.", "Off: newly picked songs aren't saved anymore; saved songs stay until you tap Delete.", "Désactivé : les nouveaux morceaux choisis ne sont plus enregistrés ; ceux déjà enregistrés restent jusqu'à ce que vous touchiez Supprimer."],
+    ["Đang bật: bài ông chọn sẽ được chép vào app, mở lại app khỏi chọn lại.", "On: songs you pick are copied into the app, no need to pick them again after reopening.", "Activé : les morceaux choisis sont copiés dans l'app, plus besoin de les rechoisir après réouverture."],
+    ["Chắc chưa? Bấm lần nữa để xoá", "Sure? Tap again to delete", "Sûr ? Touchez encore pour supprimer"],
+    ["Đã xoá bài đã lưu", "Saved songs deleted", "Morceaux enregistrés supprimés"],
+    ["Chắc chưa? Bỏ luôn thư mục đã nhớ và bài đã lưu", "Sure? This also forgets the remembered folders and saved songs", "Sûr ? Cela oublie aussi les dossiers retenus et les morceaux enregistrés"],
+    ["Đã bỏ danh sách Local", "Local list removed", "Liste Local retirée"],
+    ["Đã tạm dừng.", "Paused.", "En pause."],
+    ["Đang tải trong nền…", "Downloading in the background…", "Téléchargement en arrière-plan…"],
+    ["Đang offline.", "Offline.", "Hors ligne."],
+    ["Chờ Wi-Fi.", "Waiting for Wi-Fi.", "En attente du Wi-Fi."],
+    ["Máy hết chỗ.", "The device is full.", "L'appareil est plein."],
+    ["Cần đăng nhập Google để tải tiếp.", "Sign in with Google to keep downloading.", "Connectez-vous avec Google pour continuer le téléchargement."],
+    ["Chờ một chút…", "Wait a moment…", "Un instant…"],
+    ["Máy hết chỗ: ngừng tải bài offline", "The device is full: offline downloads stopped", "L'appareil est plein : téléchargements hors ligne arrêtés"],
+    ["Mạng chập chờn, thử lại ngay…", "The connection is flaky, trying again…", "Connexion instable, nouvel essai…"],
+    ["thư viện", "library", "bibliothèque"],
+    ["Mở một thư viện trên Google Drive (FLAC hoặc OPUS) để tải về.", "Open a library on Google Drive (FLAC or OPUS) to download it.", "Ouvrez une bibliothèque sur Google Drive (FLAC ou OPUS) pour la télécharger."],
+    ["Đang tải…", "Downloading…", "Téléchargement…"],
+    ["Đã tải xong.", "All downloaded.", "Tout est téléchargé."],
+    ["Đã tải về máy · bấm để xoá", "Downloaded · tap to delete", "Téléchargé · touchez pour supprimer"],
+    ["Xoá bản tải trên máy", "Delete the download", "Supprimer le téléchargement"],
+    ["Đang chờ tải (Tải toàn bộ đang bật)", "Waiting to download (download all is on)", "En attente de téléchargement (tout télécharger est activé)"],
+    ["Đang chờ tải · bấm để huỷ", "Waiting to download · tap to cancel", "En attente de téléchargement · touchez pour annuler"],
+    ["Bắt đầu tải cả thư viện, từng bài một", "Downloading the whole library, one song at a time", "Téléchargement de toute la bibliothèque, un morceau à la fois"],
+    ["Ngừng tải thêm. Bài đã tải vẫn giữ.", "No more downloads. Downloaded songs are kept.", "Plus de nouveaux téléchargements. Les morceaux téléchargés sont gardés."],
+    ["Chắc chưa? Bấm lần nữa để xoá hết", "Sure? Tap again to delete everything", "Sûr ? Touchez encore pour tout supprimer"],
+    ["Đã xoá hết bài đã tải và tắt “Tải toàn bộ”", "All downloads deleted and “Download all” turned off", "Tous les téléchargements supprimés et « Tout télécharger » désactivé"],
+    ["Đã xoá hết bài đã tải", "All downloads deleted", "Tous les téléchargements supprimés"],
+    ["Chắc chưa? Bấm lần nữa để xoá bản tải", "Sure? Tap again to delete the download", "Sûr ? Touchez encore pour supprimer le téléchargement"],
+    ["Đã xoá bản tải của album", "The album's download was deleted", "Le téléchargement de l'album a été supprimé"],
+    ["Đã huỷ tải album", "Album download cancelled", "Téléchargement de l'album annulé"],
+    ["Đang tải album về máy, từng bài một", "Downloading the album, one song at a time", "Téléchargement de l'album, un morceau à la fois"],
+    ["Bản xài thử", "Trial version", "Version d'essai"],
+    ["Bản xài thử: đang dùng 4 bài mẫu. Khi có API key, dán link Drive vào đây là app tự lấy bài và thông tin bài.", "Trial version: using 4 sample songs. With an API key, paste a Drive link here and the app gets the songs and their details.", "Version d'essai : 4 morceaux d'exemple. Avec une clé API, collez ici un lien Drive et l'app récupère les morceaux et leurs infos."],
+    ["iPhone đã ngắt âm thanh của app. Vuốt tắt app rồi mở lại giúp tui nha.", "iPhone cut off the app's sound. Please swipe the app closed and open it again.", "L'iPhone a coupé le son de l'app. Fermez l'app d'un glissement puis rouvrez-la, s'il vous plaît."],
+    ["iPhone ngắt âm thanh, đang mở lại app…", "iPhone cut off the sound, reopening the app…", "L'iPhone a coupé le son, réouverture de l'app…"],
+    ["Tự hạ Preamp", "Lower Preamp", "Baisser le Preamp"],
+    ["Trình duyệt này không hỗ trợ EQ.", "This browser doesn't support EQ.", "Ce navigateur ne prend pas en charge l'EQ."],
+    ["Chắc chưa?", "Sure?", "Sûr ?"],
+    ["Số chưa đúng, giữ giá trị cũ", "Not a valid number, keeping the old value", "Nombre incorrect, l'ancienne valeur est gardée"],
+    ["File JSON bị lỗi, dán lại nguyên file giúp tui", "The JSON file is broken, please paste the whole file again", "Le fichier JSON est abîmé, recollez le fichier entier s'il vous plaît"],
+    ["Không thấy phần equalizer trong file EasyEffects này", "No equalizer part in this EasyEffects file", "Pas de partie equalizer dans ce fichier EasyEffects"],
+    ["Preamp chỉ từ -30 đến +30 dB", "Preamp only goes from -30 to +30 dB", "Le Preamp va seulement de -30 à +30 dB"],
+    ["preamp chỉ từ -30 đến +30 dB", "preamp only goes from -30 to +30 dB", "le preamp va seulement de -30 à +30 dB"],
+    ["viết preamp như: preamp -6", "write preamp like: preamp -6", "écrivez le preamp ainsi : preamp -6"],
+    ["tần số chỉ từ 10 đến 20k Hz", "frequency only goes from 10 to 20k Hz", "la fréquence va seulement de 10 à 20k Hz"],
+    ["gain chỉ từ -30 đến +30 dB", "gain only goes from -30 to +30 dB", "le gain va seulement de -30 à +30 dB"],
+    ["Q chỉ từ 0.1 đến 30", "Q only goes from 0.1 to 30", "Q va seulement de 0.1 à 30"],
+    ["Đã chép EQ", "EQ copied", "EQ copié"],
+    ["Bấm giữ để chép", "Press and hold to copy", "Maintenez appuyé pour copier"],
+    ["Đã thêm lại profile có sẵn", "Built-in profiles are back", "Les profils intégrés sont revenus"],
+    ["Profile mới, bấm “+ Thêm dải lọc” hoặc viết bằng chữ", "New profile: tap “+ Add band” or write it as text", "Nouveau profil : touchez « + Ajouter une bande » ou écrivez-le en texte"],
+    ["Đoạn nhạc không lời", "Instrumental part", "Passage instrumental"],
+    ["Đang đọc lời…", "Reading the lyrics…", "Lecture des paroles…"],
+    ["Chưa tải được lời: mạng yếu hoặc Google đang tạm chặn. Thử lại sau nha.", "Couldn't load the lyrics: weak connection, or Google is blocking for now. Try again later.", "Impossible de charger les paroles : connexion faible, ou Google bloque pour l'instant. Réessayez plus tard."],
+    ["Không đọc được lời của bài này.", "Couldn't read this song's lyrics.", "Impossible de lire les paroles de ce morceau."],
+    ["Bài này chưa có lời trong file nhạc.", "This song's file has no lyrics.", "Le fichier de ce morceau n'a pas de paroles."],
+    ["Lời trong file không có mốc thời gian nên không chạy theo nhạc được.", "The lyrics in the file have no time stamps, so they can't follow the music.", "Les paroles du fichier n'ont pas de repères de temps, elles ne peuvent donc pas suivre la musique."],
+    ["Mở Trung tâm điều khiển để chọn loa AirPlay", "Open Control Center to choose an AirPlay speaker", "Ouvrez le Centre de contrôle pour choisir une enceinte AirPlay"],
+    ["Đăng nhập Google để nghe nhạc", "Sign in with Google to listen", "Connectez-vous avec Google pour écouter"],
+    ["App tải nhạc trên Drive bằng tài khoản Google, nên ít bị Google chặn hơn tải ẩn danh.", "The app downloads music from Drive with your Google account, so Google blocks it less than anonymous downloads.", "L'app télécharge la musique de Drive avec votre compte Google, donc Google la bloque moins qu'un téléchargement anonyme."],
+    ["Chỉ cần khi nghe thư viện trên Google Drive. Local không cần đăng nhập.", "Only needed for libraries on Google Drive. Local needs no sign-in.", "Seulement pour les bibliothèques sur Google Drive. Local n'a pas besoin de connexion."],
+    ["Bắt buộc đăng nhập: app tải nhạc trên Drive bằng tài khoản Google, nên ít bị Google chặn hơn tải ẩn danh.", "Sign-in required: the app downloads music from Drive with your Google account, so Google blocks it less than anonymous downloads.", "Connexion obligatoire : l'app télécharge la musique de Drive avec votre compte Google, donc Google la bloque moins qu'un téléchargement anonyme."],
+    ["App đang tải nhạc bằng tài khoản này.", "The app downloads music with this account.", "L'app télécharge la musique avec ce compte."],
+    ["Phiên đăng nhập đã hết. App tự đăng nhập lại lần mở tới, hoặc bấm nút dưới đây.", "Your sign-in has expired. The app signs in again the next time it opens, or tap the button below.", "Votre session a expiré. L'app se reconnecte à la prochaine ouverture, ou touchez le bouton ci-dessous."],
+    ["Bản xài thử trong Claude: nhạc lấy qua kết nối Google Drive của ông. Dán link thư mục nhạc rồi bấm Mở.", "Trial version in Claude: music comes through your Google Drive connection. Paste a music folder link and tap Open.", "Version d'essai dans Claude : la musique passe par votre connexion Google Drive. Collez le lien d'un dossier de musique et touchez Ouvrir."],
+    ["Đang đăng nhập Google…", "Signing in to Google…", "Connexion à Google…"],
+    ["Mở tab Link ở dưới cùng, dán link thư mục Google Drive để bắt đầu.", "Open the Link tab at the bottom and paste a Google Drive folder link to start.", "Ouvrez l'onglet Link en bas et collez le lien d'un dossier Google Drive pour commencer."],
+    ["Đã mở lại app. Bấm Phát để nghe tiếp.", "The app was reopened. Press Play to go on.", "L'app a été rouverte. Touchez Lecture pour continuer."]
   ];
   const t0 = x => tr(x) || x;
-  // sentences with numbers or names in them: [pattern, English]
+  // sentences with numbers or names in them: [pattern, English, French]
   const P = [
-    [/^Google báo lỗi khi đăng nhập \((.*)\)\.$/, m => "Google reported an error while signing in (" + m[1] + ")."],
-    [/^Google báo lỗi \((.*)\)\.$/, m => "Google reported an error (" + m[1] + ")."],
-    [/^Đã xem (\d+) thư mục, thấy (\d+) bài\.$/, m => "Looked through " + pl(m[1], "folder") + ", found " + pl(m[2], "song") + "."],
-    [/^Đang cập nhật… (\d+) bài$/, m => "Updating… " + pl(m[1], "song")],
-    [/^Đã cập nhật: (\d+) bài(?: \(thêm (\d+)\))?$/, m => "Updated: " + pl(m[1], "song") + (m[2] ? " (" + m[2] + " new)" : "")],
-    [/^(\d+) bài$/, m => pl(m[1], "song")],
-    [/^(\d+) \/ (\d+) bài$/, m => m[1] + " / " + pl(m[2], "song")],
-    [/^(\d+ · )(\d+) bài$/, m => m[1] + pl(m[2], "song")],
-    [/^(\d+) bài · (\d+) album$/, m => pl(m[1], "song") + " · " + pl(m[2], "album")],
-    [/^(?:(\d+) \/ )?(\d+) nghệ sĩ$/, m => (m[1] ? m[1] + " / " : "") + pl(m[2], "artist")],
-    [/^Đang tải bài… (\d+)%$/, m => "Loading the song… " + m[1] + "%"],
-    [/^Máy này chưa phát được file (\S*) \(iPhone cần iOS 17 trở lên\)\.$/, m => "This device can't play " + m[1] + " files yet (iPhone needs iOS 17 or later)."],
-    [/^Trình duyệt này không đọc được file (\S*) này\.$/, m => "This browser can't read this " + m[1] + " file."],
-    [/^Máy này không phát được file (\S*) này\.$/, m => "This device can't play this " + m[1] + " file."],
-    [/^Đang mở: (.*) \((\d+) bài\)$/, m => "Open: " + m[1] + " (" + pl(m[2], "song") + ")"],
-    [/^Đang mở: (.*) \(chưa có bài nào\)$/, m => "Open: " + m[1] + " (no songs yet)"],
-    [/^Xong: (\d+) bài, thêm (\d+) bài mới\.$/, m => "Done: " + pl(m[1], "song") + ", " + m[2] + " new."],
-    [/^Xong: (\d+) bài, bớt (\d+) bài\.$/, m => "Done: " + pl(m[1], "song") + ", " + m[2] + " fewer."],
-    [/^Xong: (\d+) bài, chưa có bài mới\.$/, m => "Done: " + pl(m[1], "song") + ", nothing new."],
-    [/^Thư mục (\w+)$/, m => "Folder " + m[1]],
-    [/^Link khác: (.*)$/, m => "Other link: " + m[1]],
-    [/^Đang dùng: (.*)$/, m => "Now using: " + m[1]],
-    [/^Mở lại thư mục “(.*)”$/, m => "Reopen folder “" + m[1] + "”"],
-    [/^Đã thêm (\d+) bài(?: \((\d+) bài đã có\))?$/, m => "Added " + pl(m[1], "song") + (m[2] ? " (" + m[2] + " already there)" : "")],
-    [/^Đã chọn lại (\d+) bài$/, m => "Picked " + pl(m[1], "song") + " again"],
-    [/^Đang đọc thư mục “(.*)”…$/, m => "Reading folder “" + m[1] + "”…"],
-    [/^Đã mở lại (“.*)$/, m => "Reopened " + m[1]],
-    [/^Đang lưu (\d+)\/(\d+) bài…$/, m => "Saving " + m[1] + "/" + pl(m[2], "song") + "…"],
-    [/^Máy hết chỗ: lưu được (\d+)\/(\d+) bài\.$/, m => "The device is full: saved " + m[1] + "/" + pl(m[2], "song") + "."],
-    [/^Trình duyệt không cho lưu bài vào app(?: \(lưu được (\d+)\/(\d+) bài\))?\.$/, m => "The browser won't let the app save songs" + (m[1] ? " (saved " + m[1] + "/" + pl(m[2], "song") + ")" : "") + "."],
-    [/^Nếu đang mở bằng tab Riêng tư thì không lưu được; còn không thì ông mở “Chi tiết kỹ thuật” chụp gửi tui nha\.$/, () => "A Private tab can't save; otherwise open “Technical details” and send me a screenshot."],
-    [/^Đã lưu (\d+) bài vào app$/, m => "Saved " + pl(m[1], "song") + " in the app"],
-    [/^Đã lưu (\d+) bài trong app \((.+)\)\.$/, m => pl(m[1], "song") + " saved in the app (" + m[2] + ")."],
-    [/^Thư mục app đang nhớ: (.*)\.$/, m => "Folders the app remembers: " + m[1] + "."],
-    [/^Xoá bài đã lưu \((.+)\)$/, m => "Delete saved songs (" + m[1] + ")"],
-    [/^Không xoá được \((.*)\)$/, m => "Couldn't delete (" + m[1] + ")"],
-    [/^Google chưa cho tải, thử lại lúc (.+)\.$/, m => "Google isn't allowing downloads yet, trying again at " + m[1] + "."],
-    [/^Google tạm chặn tải, tải tiếp lúc (.+)\.$/, m => "Google is blocking downloads for now, going on at " + m[1] + "."],
-    [/^Mất kết nối, thử lại lúc (.+)\.$/, m => "Connection lost, trying again at " + m[1] + "."],
-    [/^Tải toàn bộ (.+)$/, m => "Download all of " + t0(m[1])],
-    [/^(\d+) bài, ([\d.,]+ [KMGT]?B)\.$/, m => pl(m[1], "song") + ", " + m[2] + "."],
-    [/^Đã tải (\d+)\/(\d+) bài \((.+)\)\.$/, m => "Downloaded " + m[1] + "/" + pl(m[2], "song") + " (" + m[3] + ")."],
-    [/^Máy sắp hết chỗ: chỉ còn trống khoảng (.+)\.$/, m => "The device is almost full: only about " + m[1] + " free."],
-    [/^Đang tải: (.*) · (\d+)%$/, m => "Downloading: " + m[1] + " · " + m[2] + "%"],
-    [/^Xoá hết bài đã tải \((.+)\)$/, m => "Delete all downloads (" + m[1] + ")"],
-    [/^Đang tải (\d+)\/(\d+) bài · bấm để huỷ$/, m => "Downloading " + m[1] + "/" + pl(m[2], "song") + " · tap to cancel"],
-    [/^Tải album về máy \((\d+) bài, (.+)\)$/, m => "Download the album (" + pl(m[1], "song") + ", " + m[2] + ")"],
-    [/^Đã xoá bản tải: (.*)$/, m => "Download deleted: " + m[1]],
-    [/^Đã huỷ tải: (.*)$/, m => "Download cancelled: " + m[1]],
-    [/^Đang tải về máy: (.*)$/, m => "Downloading: " + m[1]],
-    [/^Đang tải (\d+) bài nhạc offline$/, m => "Downloading " + pl(m[1], "song") + " for offline"],
-    [/^Chỗ cao nhất đang \+(.+) dB, có thể bị rè\.$/, m => "The highest point is +" + m[1] + " dB, it may distort."],
-    [/^Chỗ cao nhất đang \+(.+) dB, nhạc to có thể bị rè\.$/, m => "The highest point is +" + m[1] + " dB, loud music may distort."],
-    [/^Loại lọc dải (\d+)$/, m => "Band " + m[1] + " filter type"], [/^Bật dải (\d+)$/, m => "Band " + m[1] + " on"], [/^Xoá dải (\d+)$/, m => "Delete band " + m[1]],
-    [/^Tần số dải (\d+)$/, m => "Band " + m[1] + " frequency"], [/^Tần số \(Hz\) dải (\d+)$/, m => "Band " + m[1] + " frequency (Hz)"],
-    [/^Gain dải (\d+)$/, m => "Band " + m[1] + " gain"], [/^Q dải (\d+)$/, m => "Band " + m[1] + " Q"], [/^Kéo gain dải (\d+)$/, m => "Drag band " + m[1] + " gain"],
-    [/^[Tt]ối đa (\d+) dải lọc$/, m => "At most " + m[1] + " bands"],
-    [/^Dải (\d+): app chưa có loại “(.*)”$/, m => "Band " + m[1] + ": the app has no “" + m[2] + "” type"],
-    [/^Dải (\d+): (.*)$/, m => "Band " + m[1] + ": " + t0(m[2])],
-    [/^Dòng (\d+): (.*)$/, m => "Line " + m[1] + ": " + t0(m[2])],
-    [/^không hiểu “(.*)”\. Viết như: (.*)$/, m => "don't understand “" + m[1] + "”. Write it like: " + m[2]],
-    [/^không hiểu “(.*)”$/, m => "don't understand “" + m[1] + "”"],
-    [/^thiếu số sau “(.*)”$/, m => "missing a number after “" + m[1] + "”"],
-    [/^thừa số “(.*)”$/, m => "extra number “" + m[1] + "”"],
-    [/^thiếu tần số \(vd: (.*)\)$/, m => "missing the frequency (e.g. " + m[1] + ")"],
-    [/^(.*) không có gain$/, m => m[1] + " has no gain"],
-    [/^\(còn (\d+) lỗi nữa\)$/, m => "(" + m[1] + " more " + (m[1] === "1" ? "error" : "errors") + ")"],
-    [/^✓ Đang dùng: (\d+) dải lọc, preamp (.*)$/, m => "✓ In use: " + pl(m[1], "band") + ", preamp " + m[2]],
-    [/^Thêm lại profile có sẵn đã xoá(?: \((\d+)\))?$/, m => "Bring back deleted built-in profiles" + (m[1] ? " (" + m[1] + ")" : "")],
-    [/^Đã trả về mặc định: (.*)$/, m => "Reset to default: " + m[1]],
-    [/^Đã nhân bản: (.*)$/, m => "Duplicated: " + m[1]],
-    [/^Đã xoá: (.*)$/, m => "Deleted: " + m[1]],
-    [/^Phát tiếp theo: (.*)$/, m => "Playing next: " + m[1]],
-    [/^Đã thêm vào hàng chờ: (.*)$/, m => "Added to queue: " + m[1]],
-    [/^Bỏ (.*) khỏi hàng chờ$/, m => "Remove " + m[1] + " from the queue"],
-    [/^Tiếp theo \(trộn bài\): (.*)$/, m => "Up next (shuffled): " + t0(m[1])],
-    [/^Tiếp theo trong danh sách: (.*)$/, m => "Up next in the list: " + t0(m[1])],
-    [/^Bản app (.*?)( · có bản mới, dừng nhạc rồi mở lại app là cập nhật)?$/, m => "App version " + m[1] + (m[2] ? " · a new version is ready: stop the music and reopen the app to update" : "")]
+    [/^Google báo lỗi khi đăng nhập \((.*)\)\.$/, m => "Google reported an error while signing in (" + m[1] + ").", m => "Google a signalé une erreur pendant la connexion (" + m[1] + ")."],
+    [/^Google báo lỗi \((.*)\)\.$/, m => "Google reported an error (" + m[1] + ").", m => "Google a signalé une erreur (" + m[1] + ")."],
+    [/^Đã xem (\d+) thư mục, thấy (\d+) bài\.$/, m => "Looked through " + pl(m[1], "folder") + ", found " + pl(m[2], "song") + ".", m => plf(m[1], "dossier") + " parcouru" + (m[1] > 1 ? "s" : "") + ", " + plf(m[2], "morceau", "morceaux") + " trouvé" + (m[2] > 1 ? "s" : "") + "."],
+    [/^Đang cập nhật… (\d+) bài$/, m => "Updating… " + pl(m[1], "song"), m => "Mise à jour… " + plf(m[1], "morceau", "morceaux")],
+    [/^Đã cập nhật: (\d+) bài(?: \(thêm (\d+)\))?$/, m => "Updated: " + pl(m[1], "song") + (m[2] ? " (" + m[2] + " new)" : ""), m => "Mis à jour : " + plf(m[1], "morceau", "morceaux") + (m[2] ? " (" + m[2] + " nouveau" + (m[2] > 1 ? "x" : "") + ")" : "")],
+    [/^(\d+) bài$/, m => pl(m[1], "song"), m => plf(m[1], "morceau", "morceaux")],
+    [/^(\d+) \/ (\d+) bài$/, m => m[1] + " / " + pl(m[2], "song"), m => m[1] + " / " + plf(m[2], "morceau", "morceaux")],
+    [/^(\d+ · )(\d+) bài$/, m => m[1] + pl(m[2], "song"), m => m[1] + plf(m[2], "morceau", "morceaux")],
+    [/^(\d+) bài · (\d+) album$/, m => pl(m[1], "song") + " · " + pl(m[2], "album"), m => plf(m[1], "morceau", "morceaux") + " · " + plf(m[2], "album")],
+    [/^(?:(\d+) \/ )?(\d+) nghệ sĩ$/, m => (m[1] ? m[1] + " / " : "") + pl(m[2], "artist"), m => (m[1] ? m[1] + " / " : "") + plf(m[2], "artiste")],
+    [/^Đang tải bài… (\d+)%$/, m => "Loading the song… " + m[1] + "%", m => "Chargement du morceau… " + m[1] + " %"],
+    [/^Máy này chưa phát được file (\S*) \(iPhone cần iOS 17 trở lên\)\.$/, m => "This device can't play " + m[1] + " files yet (iPhone needs iOS 17 or later).", m => "Cet appareil ne lit pas encore les fichiers " + m[1] + " (l'iPhone doit avoir iOS 17 ou plus)."],
+    [/^Trình duyệt này không đọc được file (\S*) này\.$/, m => "This browser can't read this " + m[1] + " file.", m => "Ce navigateur ne peut pas lire ce fichier " + m[1] + "."],
+    [/^Máy này không phát được file (\S*) này\.$/, m => "This device can't play this " + m[1] + " file.", m => "Cet appareil ne peut pas lire ce fichier " + m[1] + "."],
+    [/^Đang mở: (.*) \((\d+) bài\)$/, m => "Open: " + m[1] + " (" + pl(m[2], "song") + ")", m => "Ouvert : " + m[1] + " (" + plf(m[2], "morceau", "morceaux") + ")"],
+    [/^Đang mở: (.*) \(chưa có bài nào\)$/, m => "Open: " + m[1] + " (no songs yet)", m => "Ouvert : " + m[1] + " (aucun morceau pour l'instant)"],
+    [/^Xong: (\d+) bài, thêm (\d+) bài mới\.$/, m => "Done: " + pl(m[1], "song") + ", " + m[2] + " new.", m => "Terminé : " + plf(m[1], "morceau", "morceaux") + ", " + m[2] + " nouveau" + (m[2] > 1 ? "x" : "") + "."],
+    [/^Xong: (\d+) bài, bớt (\d+) bài\.$/, m => "Done: " + pl(m[1], "song") + ", " + m[2] + " fewer.", m => "Terminé : " + plf(m[1], "morceau", "morceaux") + ", " + m[2] + " en moins."],
+    [/^Xong: (\d+) bài, chưa có bài mới\.$/, m => "Done: " + pl(m[1], "song") + ", nothing new.", m => "Terminé : " + plf(m[1], "morceau", "morceaux") + ", rien de nouveau."],
+    [/^Thư mục (\w+)$/, m => "Folder " + m[1], m => "Dossier " + m[1]],
+    [/^Link khác: (.*)$/, m => "Other link: " + m[1], m => "Autre lien : " + m[1]],
+    [/^Đang dùng: (.*)$/, m => "Now using: " + m[1], m => "Utilisé : " + m[1]],
+    [/^Mở lại thư mục “(.*)”$/, m => "Reopen folder “" + m[1] + "”", m => "Rouvrir le dossier « " + m[1] + " »"],
+    [/^Đã thêm (\d+) bài(?: \((\d+) bài đã có\))?$/, m => "Added " + pl(m[1], "song") + (m[2] ? " (" + m[2] + " already there)" : ""), m => plf(m[1], "morceau", "morceaux") + " ajouté" + (m[1] > 1 ? "s" : "") + (m[2] ? " (" + m[2] + " déjà là)" : "")],
+    [/^Đã chọn lại (\d+) bài$/, m => "Picked " + pl(m[1], "song") + " again", m => plf(m[1], "morceau", "morceaux") + " rechoisi" + (m[1] > 1 ? "s" : "")],
+    [/^Đang đọc thư mục “(.*)”…$/, m => "Reading folder “" + m[1] + "”…", m => "Lecture du dossier « " + m[1] + " »…"],
+    [/^Đã mở lại (“.*)$/, m => "Reopened " + m[1], m => "Rouvert : " + m[1]],
+    [/^Đang lưu (\d+)\/(\d+) bài…$/, m => "Saving " + m[1] + "/" + pl(m[2], "song") + "…", m => "Enregistrement " + m[1] + "/" + plf(m[2], "morceau", "morceaux") + "…"],
+    [/^Máy hết chỗ: lưu được (\d+)\/(\d+) bài\.$/, m => "The device is full: saved " + m[1] + "/" + pl(m[2], "song") + ".", m => "L'appareil est plein : " + m[1] + "/" + plf(m[2], "morceau", "morceaux") + " enregistré" + (m[2] > 1 ? "s" : "") + "."],
+    [/^Trình duyệt không cho lưu bài vào app(?: \(lưu được (\d+)\/(\d+) bài\))?\.$/, m => "The browser won't let the app save songs" + (m[1] ? " (saved " + m[1] + "/" + pl(m[2], "song") + ")" : "") + ".", m => "Le navigateur ne laisse pas l'app enregistrer les morceaux" + (m[1] ? " (" + m[1] + "/" + plf(m[2], "morceau", "morceaux") + " enregistré" + (m[2] > 1 ? "s" : "") + ")" : "") + "."],
+    [/^Nếu đang mở bằng tab Riêng tư thì không lưu được; còn không thì ông mở “Chi tiết kỹ thuật” chụp gửi tui nha\.$/, () => "A Private tab can't save; otherwise open “Technical details” and send me a screenshot.", () => "Un onglet de navigation privée ne peut pas enregistrer ; sinon ouvrez « Détails techniques » et envoyez-moi une capture d'écran."],
+    [/^Đã lưu (\d+) bài vào app$/, m => "Saved " + pl(m[1], "song") + " in the app", m => plf(m[1], "morceau", "morceaux") + " enregistré" + (m[1] > 1 ? "s" : "") + " dans l'app"],
+    [/^Đã lưu (\d+) bài trong app \((.+)\)\.$/, m => pl(m[1], "song") + " saved in the app (" + m[2] + ").", m => plf(m[1], "morceau", "morceaux") + " enregistré" + (m[1] > 1 ? "s" : "") + " dans l'app (" + m[2] + ")."],
+    [/^Thư mục app đang nhớ: (.*)\.$/, m => "Folders the app remembers: " + m[1] + ".", m => "Dossiers retenus par l'app : " + m[1] + "."],
+    [/^Xoá bài đã lưu \((.+)\)$/, m => "Delete saved songs (" + m[1] + ")", m => "Supprimer les morceaux enregistrés (" + m[1] + ")"],
+    [/^Không xoá được \((.*)\)$/, m => "Couldn't delete (" + m[1] + ")", m => "Suppression impossible (" + m[1] + ")"],
+    [/^Google chưa cho tải, thử lại lúc (.+)\.$/, m => "Google isn't allowing downloads yet, trying again at " + m[1] + ".", m => "Google n'autorise pas encore le téléchargement, nouvel essai à " + m[1] + "."],
+    [/^Google tạm chặn tải, tải tiếp lúc (.+)\.$/, m => "Google is blocking downloads for now, going on at " + m[1] + ".", m => "Google bloque le téléchargement pour l'instant, reprise à " + m[1] + "."],
+    [/^Mất kết nối, thử lại lúc (.+)\.$/, m => "Connection lost, trying again at " + m[1] + ".", m => "Connexion perdue, nouvel essai à " + m[1] + "."],
+    [/^Tải toàn bộ (.+)$/, m => "Download all of " + t0(m[1]), m => "Tout télécharger : " + t0(m[1])],
+    [/^(\d+) bài, ([\d.,]+ [KMGT]?B)\.$/, m => pl(m[1], "song") + ", " + m[2] + ".", m => plf(m[1], "morceau", "morceaux") + ", " + m[2] + "."],
+    [/^Đã tải (\d+)\/(\d+) bài \((.+)\)\.$/, m => "Downloaded " + m[1] + "/" + pl(m[2], "song") + " (" + m[3] + ").", m => m[1] + "/" + plf(m[2], "morceau", "morceaux") + " téléchargé" + (m[2] > 1 ? "s" : "") + " (" + m[3] + ")."],
+    [/^Máy sắp hết chỗ: chỉ còn trống khoảng (.+)\.$/, m => "The device is almost full: only about " + m[1] + " free.", m => "L'appareil est presque plein : il ne reste qu'environ " + m[1] + " de libre."],
+    [/^Đang tải: (.*) · (\d+)%$/, m => "Downloading: " + m[1] + " · " + m[2] + "%", m => "Téléchargement : " + m[1] + " · " + m[2] + " %"],
+    [/^Xoá hết bài đã tải \((.+)\)$/, m => "Delete all downloads (" + m[1] + ")", m => "Supprimer tous les téléchargements (" + m[1] + ")"],
+    [/^Đang tải (\d+)\/(\d+) bài · bấm để huỷ$/, m => "Downloading " + m[1] + "/" + pl(m[2], "song") + " · tap to cancel", m => "Téléchargement " + m[1] + "/" + plf(m[2], "morceau", "morceaux") + " · touchez pour annuler"],
+    [/^Tải album về máy \((\d+) bài, (.+)\)$/, m => "Download the album (" + pl(m[1], "song") + ", " + m[2] + ")", m => "Télécharger l'album (" + plf(m[1], "morceau", "morceaux") + ", " + m[2] + ")"],
+    [/^Đã xoá bản tải: (.*)$/, m => "Download deleted: " + m[1], m => "Téléchargement supprimé : " + m[1]],
+    [/^Đã huỷ tải: (.*)$/, m => "Download cancelled: " + m[1], m => "Téléchargement annulé : " + m[1]],
+    [/^Đang tải về máy: (.*)$/, m => "Downloading: " + m[1], m => "Téléchargement : " + m[1]],
+    [/^Đang tải (\d+) bài nhạc offline$/, m => "Downloading " + pl(m[1], "song") + " for offline", m => "Téléchargement de " + plf(m[1], "morceau", "morceaux") + " hors ligne"],
+    [/^Chỗ cao nhất đang \+(.+) dB, có thể bị rè\.$/, m => "The highest point is +" + m[1] + " dB, it may distort.", m => "Le point le plus haut est à +" + m[1] + " dB, ça peut saturer."],
+    [/^Chỗ cao nhất đang \+(.+) dB, nhạc to có thể bị rè\.$/, m => "The highest point is +" + m[1] + " dB, loud music may distort.", m => "Le point le plus haut est à +" + m[1] + " dB, la musique forte peut saturer."],
+    [/^Loại lọc dải (\d+)$/, m => "Band " + m[1] + " filter type", m => "Type de filtre, bande " + m[1]], [/^Bật dải (\d+)$/, m => "Band " + m[1] + " on", m => "Activer la bande " + m[1]], [/^Xoá dải (\d+)$/, m => "Delete band " + m[1], m => "Supprimer la bande " + m[1]],
+    [/^Tần số dải (\d+)$/, m => "Band " + m[1] + " frequency", m => "Fréquence, bande " + m[1]], [/^Tần số \(Hz\) dải (\d+)$/, m => "Band " + m[1] + " frequency (Hz)", m => "Fréquence (Hz), bande " + m[1]],
+    [/^Gain dải (\d+)$/, m => "Band " + m[1] + " gain", m => "Gain, bande " + m[1]], [/^Q dải (\d+)$/, m => "Band " + m[1] + " Q", m => "Q, bande " + m[1]], [/^Kéo gain dải (\d+)$/, m => "Drag band " + m[1] + " gain", m => "Glisser le gain de la bande " + m[1]],
+    [/^[Tt]ối đa (\d+) dải lọc$/, m => "At most " + m[1] + " bands", m => m[1] + " bandes au maximum"],
+    [/^Dải (\d+): app chưa có loại “(.*)”$/, m => "Band " + m[1] + ": the app has no “" + m[2] + "” type", m => "Bande " + m[1] + " : l'app n'a pas de type « " + m[2] + " »"],
+    [/^Dải (\d+): (.*)$/, m => "Band " + m[1] + ": " + t0(m[2]), m => "Bande " + m[1] + " : " + t0(m[2])],
+    [/^Dòng (\d+): (.*)$/, m => "Line " + m[1] + ": " + t0(m[2]), m => "Ligne " + m[1] + " : " + t0(m[2])],
+    [/^không hiểu “(.*)”\. Viết như: (.*)$/, m => "don't understand “" + m[1] + "”. Write it like: " + m[2], m => "« " + m[1] + " » incompris. Écrivez-le ainsi : " + m[2]],
+    [/^không hiểu “(.*)”$/, m => "don't understand “" + m[1] + "”", m => "« " + m[1] + " » incompris"],
+    [/^thiếu số sau “(.*)”$/, m => "missing a number after “" + m[1] + "”", m => "il manque un nombre après « " + m[1] + " »"],
+    [/^thừa số “(.*)”$/, m => "extra number “" + m[1] + "”", m => "nombre en trop « " + m[1] + " »"],
+    [/^thiếu tần số \(vd: (.*)\)$/, m => "missing the frequency (e.g. " + m[1] + ")", m => "il manque la fréquence (ex. : " + m[1] + ")"],
+    [/^(.*) không có gain$/, m => m[1] + " has no gain", m => m[1] + " n'a pas de gain"],
+    [/^\(còn (\d+) lỗi nữa\)$/, m => "(" + m[1] + " more " + (m[1] === "1" ? "error" : "errors") + ")", m => "(encore " + plf(m[1], "erreur") + ")"],
+    [/^✓ Đang dùng: (\d+) dải lọc, preamp (.*)$/, m => "✓ In use: " + pl(m[1], "band") + ", preamp " + m[2], m => "✓ Utilisé : " + plf(m[1], "bande") + ", preamp " + m[2]],
+    [/^Thêm lại profile có sẵn đã xoá(?: \((\d+)\))?$/, m => "Bring back deleted built-in profiles" + (m[1] ? " (" + m[1] + ")" : ""), m => "Remettre les profils intégrés supprimés" + (m[1] ? " (" + m[1] + ")" : "")],
+    [/^Đã trả về mặc định: (.*)$/, m => "Reset to default: " + m[1], m => "Rétabli par défaut : " + m[1]],
+    [/^Đã nhân bản: (.*)$/, m => "Duplicated: " + m[1], m => "Dupliqué : " + m[1]],
+    [/^Đã xoá: (.*)$/, m => "Deleted: " + m[1], m => "Supprimé : " + m[1]],
+    [/^Phát tiếp theo: (.*)$/, m => "Playing next: " + m[1], m => "Lu ensuite : " + m[1]],
+    [/^Đã thêm vào hàng chờ: (.*)$/, m => "Added to queue: " + m[1], m => "Ajouté à la file : " + m[1]],
+    [/^Bỏ (.*) khỏi hàng chờ$/, m => "Remove " + m[1] + " from the queue", m => "Retirer " + m[1] + " de la file"],
+    [/^Tiếp theo \(trộn bài\): (.*)$/, m => "Up next (shuffled): " + t0(m[1]), m => "Ensuite (aléatoire) : " + t0(m[1])],
+    [/^Tiếp theo trong danh sách: (.*)$/, m => "Up next in the list: " + t0(m[1]), m => "Ensuite dans la liste : " + t0(m[1])],
+    [/^Bản app (.*?)( · có bản mới, dừng nhạc rồi mở lại app là cập nhật)?$/, m => "App version " + m[1] + (m[2] ? " · a new version is ready: stop the music and reopen the app to update" : ""), m => "Version de l'app " + m[1] + (m[2] ? " · une nouvelle version est prête : arrêtez la musique et rouvrez l'app pour la mettre à jour" : "")]
   ];
-  const DICT = new Map(D);
+  const DICT = new Map(D.map(d => [d[0], d]));
   const VI = /[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]/i;
   // song data and other things never translated (titles, artists, albums, lyrics, profile names, the technical log)
   const SKIP = ".t,.s,.now-title,.now-sub,.aname,.alname,.alby,#artistName,#albumName,.lc-body,#lyrText,#lyrLines,#lyrSong,#lyrSub,#diagText,#peqProfSel,#peqProfLbl,#eqProfile,#peqText,[data-notr]";
@@ -1307,13 +1439,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     }
     out.push(k.slice(s)); return out;
   }
-  // English for one Vietnamese text, or null (unknown, or not Vietnamese)
+  // the current language's text for one Vietnamese text, or null (unknown, or not Vietnamese)
   function tr(s, el){
     const k = s.trim(); if (!k) return null;
-    let en = DICT.get(k);
+    const li = lang === "fr" ? 2 : 1, d = DICT.get(k);
+    let en = d && d[li];
     if (en === undefined){
       if (!VI.test(k) || (el && el.closest && el.closest(SKIP))) return null;
-      for (const [re, f] of P){ const m = re.exec(k); if (m){ en = f(m); break; } }
+      for (const q of P){ const m = q[0].exec(k); if (m){ en = q[li](m); break; } }
       if (en === undefined && k.indexOf("\n") >= 0){
         const ls = k.split("\n").map(x => !x.trim() || !VI.test(x) ? x : tr(x));
         if (ls.every(x => x !== null)) en = ls.join("\n");
@@ -1323,11 +1456,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         if (ss.length > 1){ const t = ss.map(x => tr(x)); if (t.every(x => x !== null)) en = t.join(" "); }
       }
       if (en === undefined) return null;
-      en = en.replace(/(\d),(\d) ([KMGT]B)/g, "$1.$2 $3"); // sizes: 1,2 GB -> 1.2 GB
+      if (li === 1) en = en.replace(/(\d),(\d) ([KMGT]B)/g, "$1.$2 $3"); // sizes: 1,2 GB -> 1.2 GB (French keeps the comma)
     }
     return s === k ? en : s.slice(0, s.indexOf(k)) + en + s.slice(s.indexOf(k) + k.length);
   }
-  let lang = "vi"; try { lang = localStorage.getItem("lang") === "en" ? "en" : "vi"; } catch(e){}
+  let lang = "vi"; try { const v = localStorage.getItem("lang"); if (v === "en" || v === "fr") lang = v; } catch(e){}
   const was = new WeakMap(); // text node -> [vi, en]
   const ATTRS = ["aria-label", "title", "placeholder"];
   const wasA = new WeakMap(); // element -> { attr: [vi, en] }
@@ -1368,21 +1501,23 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     for (let n = w.nextNode(); n; n = w.nextNode()){ const v = was.get(n); if (v && n.data === v[1]) n.data = v[0]; }
     for (const el of document.body.querySelectorAll("[aria-label],[title],[placeholder]")){ const m = wasA.get(el); if (!m) continue; for (const a in m) if (el.getAttribute(a) === m[a][1]) el.setAttribute(a, m[a][0]); }
   }
-  function paint(){ const v = document.getElementById("langVi"), e = document.getElementById("langEn"); if (v) v.setAttribute("aria-selected", String(lang === "vi")); if (e) e.setAttribute("aria-selected", String(lang === "en")); }
+  const BTN = { vi: "langVi", en: "langEn", fr: "langFr" };
+  function paint(){ for (const l in BTN){ const b = document.getElementById(BTN[l]); if (b) b.setAttribute("aria-selected", String(lang === l)); } }
   function set(l){
-    if (l === lang) return; lang = l;
+    if (l === lang) return;
+    const was1 = lang; lang = l;
     try { localStorage.setItem("lang", l); } catch(e){}
     document.documentElement.lang = l;
-    if (l === "en") on(); else off();
+    if (was1 !== "vi") off(); // back to the Vietnamese text first (English <-> French goes through it)
+    if (l !== "vi") on();
     paint();
   }
   document.documentElement.lang = lang;
-  if (lang === "en") on();
+  if (lang !== "vi") on();
   paint();
-  document.getElementById("langVi").addEventListener("click", () => set("vi"));
-  document.getElementById("langEn").addEventListener("click", () => set("en"));
+  for (const l in BTN) document.getElementById(BTN[l]).addEventListener("click", () => set(l));
   // for words the app makes that never reach the page (a notification's title, the name of a new profile)
-  window.MHD_LANG = { tr: s => (lang === "en" && tr(s)) || s, get: () => lang };
+  window.MHD_LANG = { tr: s => (lang !== "vi" && tr(s)) || s, get: () => lang };
 })();
 /* ===== LANGUAGE END ===== */
 </script>
@@ -1587,7 +1722,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "29/11 #52";
+  const APP_VERSION = "29/11 #53";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -5018,7 +5153,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     }
   }
   const eqSave = () => store.set("peq", eq);
-  const myProf = () => window.MHD_LANG.get() === "en" ? "My profile " : "Profile của tui "; // name of a new profile, + a number
+  const myProf = () => ({ en: "My profile ", fr: "Mon profil " })[window.MHD_LANG.get()] || "Profile của tui "; // name of a new profile, + a number
   const eqProf = () => eq.profiles[Math.max(0, Math.min(eq.cur, eq.profiles.length - 1))];
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
