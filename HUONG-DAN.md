@@ -1,4 +1,4 @@
-# Máy Hát Drive: hướng dẫn cài đặt
+# MyFLAC: hướng dẫn cài đặt
 
 App là 1 trang web (file `index.html`, `sw.js` và mấy file icon đi kèm). Nó đọc nhạc từ 1 thư mục Google Drive được share "Anyone with the link". Người nghe đăng nhập Google một lần (bước 2b) để Google không chặn tải nhạc.
 
@@ -22,7 +22,7 @@ API key là cái "thẻ ra vào" để app được đọc danh sách bài trong
 Tải nhạc ẩn danh nhiều quá thì Google tạm chặn cả mạng nhà. Khi đăng nhập, app tải nhạc bằng tài khoản Google của người nghe nên ít bị chặn hơn.
 Làm trong **cùng project** với API key ở bước 2:
 1. Ô tìm kiếm trên cùng gõ **Google Auth Platform** (hoặc ở trang Credentials bấm **Configure consent screen**) → **Get started**.
-   App name: `Máy Hát Drive`, User support email: Gmail của ông, Audience: **External**, Contact email: Gmail của ông → tick đồng ý → **Create**.
+   App name: `MyFLAC`, User support email: Gmail của ông, Audience: **External**, Contact email: Gmail của ông → tick đồng ý → **Create**.
 2. Menu trái **Audience** → **Test users** → **Add users**: thêm Gmail của ông và của ai được nghe (tối đa 100 người). Chỉ những Gmail này đăng nhập được.
 3. Menu trái **Data Access** → **Add or remove scopes** → tick `.../auth/drive.readonly` → **Update** → **Save**.
 4. Menu trái **Clients** (hoặc Credentials → **Create credentials → OAuth client ID**) → Application type **Web application**:

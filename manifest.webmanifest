@@ -1,6 +1,6 @@
 {
-  "name": "Máy Hát Drive",
-  "short_name": "Máy Hát",
+  "name": "MyFLAC",
+  "short_name": "MyFLAC",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
