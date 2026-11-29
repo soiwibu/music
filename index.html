@@ -207,6 +207,9 @@ body.sheet-open .tabbar{visibility:hidden}
 .acover{position:relative;width:100%;aspect-ratio:1;border-radius:50%;overflow:hidden;display:grid;place-items:center;margin-bottom:4px;
   box-shadow:0 6px 18px rgba(0,0,0,.14),0 0 0 .5px var(--sep);transition:transform .15s ease}
 .atile:active .acover{transform:scale(.95)}
+/* Safari/iPhone: a grid cover's soft shadow was painted again every time its tile scrolled into view (~43 instead of
+   60 frames a second on the Artist and Album grids). Its own layer paints it once. Only tiles near the screen exist. */
+html.apple .atile .acover,html.apple .altile .acover{will-change:transform}
 .acover b{font-family:var(--font-display);font-weight:700;font-size:44px;color:rgba(255,255,255,.95)}
 .aname{max-width:100%;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .anum{font-size:13px;color:var(--label2)}
@@ -233,6 +236,12 @@ body.sheet-open .tabbar{visibility:hidden}
 .album-head .count{margin:0}
 /* long lists: rows off screen skip layout and painting, so showing the Song tab stays quick */
 .tracks > li{content-visibility:auto;contain-intrinsic-size:auto 64px}
+/* the Song list puts its rows in blocks of 5 (see render): the block is skipped, its rows lay out normally */
+.tracks .chunk-in{list-style:none;margin:0;padding:0}
+.tracks > li.chunk{contain-intrinsic-size:auto 320px}
+.tracks .chunk .chunk-in > li > .row::after{display:block}
+.tracks .chunk .chunk-in > li.gend > .row::after,.tracks .chunk:last-child .chunk-in > li:last-child > .row::after{display:none}
+.tracks .chunk:not(:first-child) .group:first-child{padding-top:18px}
 
 /* ---------- Mini player ---------- */
 .mini{position:fixed;left:0;right:0;bottom:calc(var(--tab-h) + env(safe-area-inset-bottom,0px));z-index:30;
@@ -763,6 +772,7 @@ body.np-full .np-full-btn .fs-out{display:block}
         <div class="actions">
           <button class="pill press" id="aPlay" type="button"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg>Phát</button>
           <button class="pill press" id="aShuffle" type="button"><svg viewBox="0 0 24 24"><path d="M10.6 9.2 5.4 4 4 5.4l5.2 5.2 1.4-1.4ZM14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4h-5.5Zm.3 9.4-1.4 1.4 3.1 3.1-2 2H20v-5.5l-2 2-3.2-3Z"/></svg>Trộn bài</button>
+          <button class="pill press wide" id="aOff" type="button" hidden></button>
         </div>
         <div id="artistSongs"></div>
       </section>
@@ -899,6 +909,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           <button class="pop-btn press warn" id="offDel" type="button" hidden>Xoá hết bài đã tải</button>
         </div>
         <p class="hint">Bài tải về nằm trong bộ nhớ riêng của app (không hiện trong app Files), chỉ app này phát được. Muốn tải riêng: bấm giữ một bài, hoặc mở một album. Bài xoá trên Drive thì app cũng xoá bản tải. Để app mở trên màn hình thì tải nhanh nhất.</p>
+      </section>
+      <section class="linkcard" id="kaCard" aria-label="Màn hình khóa" hidden>
+        <h2>Màn hình khóa</h2>
+        <label class="switch"><input type="checkbox" id="kaOn"><span></span><b>Giữ trình phát khi dừng nhạc</b></label>
+        <p class="hint">Khi bấm dừng, app phát âm thanh câm tối đa 30 phút để iPhone không gỡ trình phát khỏi màn hình khóa và Control Center. Hao pin hơn một chút.</p>
       </section>
       <section class="linkcard lang-card" id="langCard" aria-label="Language" data-notr>
         <h2>Ngôn ngữ · Language · Langue</h2>
@@ -1143,6 +1158,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Tải toàn bộ thư viện", "Download the whole library", "Télécharger toute la bibliothèque"],
     ["Tự lưu bài đã nghe hết", "Keep songs played to the end", "Garder les morceaux écoutés jusqu'au bout"],
     ["Chỉ tải khi có Wi-Fi", "Download on Wi-Fi only", "Télécharger en Wi-Fi uniquement"],
+    ["Màn hình khóa", "Lock screen", "Écran verrouillé"],
+    ["Giữ trình phát khi dừng nhạc", "Keep the player when paused", "Garder le lecteur en pause"],
+    ["Khi bấm dừng, app phát âm thanh câm tối đa 30 phút để iPhone không gỡ trình phát khỏi màn hình khóa và Control Center. Hao pin hơn một chút.",
+     "When you pause, the app plays silence for up to 30 minutes so the iPhone keeps the player on the lock screen and in Control Center. Uses a little more battery.",
+     "Quand vous mettez en pause, l'app joue un silence jusqu'à 30 minutes pour que l'iPhone garde le lecteur sur l'écran verrouillé et dans le Centre de contrôle. Consomme un peu plus de batterie."],
     ["iPhone không cho app biết đang dùng Wi-Fi hay 4G/5G, nên app không tự chờ Wi-Fi được. Tải toàn bộ thì nên bật lúc đang có Wi-Fi.", "iPhone doesn't tell the app whether it's on Wi-Fi or 4G/5G, so the app can't wait for Wi-Fi by itself. Turn on downloading everything while you're on Wi-Fi.", "L'iPhone ne dit pas à l'app s'il est en Wi-Fi ou en 4G/5G, donc l'app ne peut pas attendre le Wi-Fi toute seule. Activez le téléchargement complet quand vous êtes en Wi-Fi."],
     ["Tạm dừng tải", "Pause downloads", "Mettre en pause"],
     ["Tải tiếp", "Continue downloading", "Reprendre le téléchargement"],
@@ -1394,6 +1414,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     [/^Đang tải: (.*) · (\d+)%$/, m => "Downloading: " + m[1] + " · " + m[2] + "%", m => "Téléchargement : " + m[1] + " · " + m[2] + " %"],
     [/^Xoá hết bài đã tải \((.+)\)$/, m => "Delete all downloads (" + m[1] + ")", m => "Supprimer tous les téléchargements (" + m[1] + ")"],
     [/^Đang tải (\d+)\/(\d+) bài · bấm để huỷ$/, m => "Downloading " + m[1] + "/" + pl(m[2], "song") + " · tap to cancel", m => "Téléchargement " + m[1] + "/" + plf(m[2], "morceau", "morceaux") + " · touchez pour annuler"],
+    [/^Tải hết bài về máy \((\d+) bài, (.+)\)$/, m => "Download all songs (" + pl(m[1], "song") + ", " + m[2] + ")", m => "Tout télécharger (" + plf(m[1], "morceau", "morceaux") + ", " + m[2] + ")"],
     [/^Tải album về máy \((\d+) bài, (.+)\)$/, m => "Download the album (" + pl(m[1], "song") + ", " + m[2] + ")", m => "Télécharger l'album (" + plf(m[1], "morceau", "morceaux") + ", " + m[2] + ")"],
     [/^Đã xoá bản tải: (.*)$/, m => "Download deleted: " + m[1], m => "Téléchargement supprimé : " + m[1]],
     [/^Đã huỷ tải: (.*)$/, m => "Download cancelled: " + m[1], m => "Téléchargement annulé : " + m[1]],
@@ -1596,6 +1617,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     && (isAndroid() || isApple() || (() => { try { return localStorage.getItem("forceOffline") === "1"; } catch(e){ return false; } })());
   // iPhone, iPad (iPads ask for computer pages: "Macintosh" + a touch screen) and Mac, in any browser
   function isApple(){ return /iP(hone|ad|od)|Macintosh|Mac OS X/.test(navigator.userAgent || ""); }
+  if (isApple()) document.documentElement.classList.add("apple"); // (see html.apple in the styles)
   // Android phones say "Android"; Android tablets in Chrome ask for computer pages by default and say "X11; Linux x86_64"
   // like a Linux computer. Those are caught by Linux + a touch screen as the main pointer (not a Chromebook, not iPhone/iPad).
   function isAndroid(){
@@ -1722,7 +1744,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "29/11 #56";
+  const APP_VERSION = "29/11 #59";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2789,7 +2811,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       setArt(r.th, t, r.ini, 144);
     }
   }
-  let renderJob = 0, peqBeat = 9;
+  let renderJob = 0, peqBeat = 9; const CHUNK = 5;
   function render(){
     groupInfo = null; sibMemo = null;
     view = viewFor();
@@ -2811,7 +2833,18 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const hasGroups = tracks.some((t, i) => i < n && t.group);
     let lastGroup = null, k = 0, lastLi = null;
     const playing = !audio.paused, list = view;
-    const add = (lim, into) => {
+    // Rows go in blocks of CHUNK: a block off screen is skipped (content-visibility on the block, not on each of 600 rows,
+    // which made Safari/iPhone redo work for every row on every frame while scrolling: ~30 instead of 60 frames a second).
+    let chunk = null, chunkUl = null, inChunk = 0, est = 0;
+    const slot = into => {
+      if (!chunkUl || inChunk >= CHUNK){
+        chunk = document.createElement("li"); chunk.className = "chunk"; chunk.setAttribute("role", "none");
+        chunkUl = document.createElement("ul"); chunkUl.className = "chunk-in"; chunkUl.setAttribute("role", "none"); chunk.append(chunkUl); into.append(chunk); inChunk = 0; est = 0;
+      }
+      return chunkUl;
+    };
+    const grow = h => { inChunk++; est += h; chunk.style.containIntrinsicSize = "auto " + est + "px"; };
+    const add = (lim, into0) => {
       const end = Math.min(list.length, k + lim);
       for (; k < end; k++){
         const ti = list[k], t = tracks[ti];
@@ -2819,11 +2852,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         if (hasGroups && t.group !== lastGroup){
           if (lastLi) lastLi.classList.add("gend");
           const g = document.createElement("li"); g.className = "group"; g.textContent = t.group ? t.group.split(" / ").pop() : "Thư mục chính";
-          into.append(g); lastGroup = t.group;
+          slot(into0).append(g); grow(30); lastGroup = t.group;
         }
         const { li, r } = makeRow(ti, playing, null);
         rowEls.set(ti, r);
-        into.append(li); lastLi = li;
+        slot(into0).append(li); grow(64); lastLi = li;
       }
     };
     add(pageY() > 0 ? 40 : 24, ul);
@@ -3378,7 +3411,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   async function playIndex(i, back, how){
     if (i < 0 || !tracks[i]) return;
     if (offlineNow() && !offPlayable(tracks[i])){ toast("Đang offline: bài này chưa tải về máy"); return; }
-    eqOnTap();
+    eqOnTap(); kaStop(); kaBless();
     // the song already waiting in the second player: start it before anything else (no gap)
     const gs = gapReady(tracks[i]) && !audio.webkitCurrentPlaybackTargetIsWireless ? gapSwap(how === "end" || audio.ended) : null;
     if (!gs){ gapFree(); gapBless(); }
@@ -3501,8 +3534,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       const artwork = c ? [{ src: c, sizes: "512x512" }] : ICON_ART;
       const [sa, sb] = subOf(t).split(" - ");
       navigator.mediaSession.metadata = new MediaMetadata({ title: nameOf(t), artist: m.artist || sa || "", album: m.album || sb || "", artwork });
-      navigator.mediaSession.setActionHandler("play", () => { eqKick(); audio.play(); });
-      navigator.mediaSession.setActionHandler("pause", () => audio.pause());
+      navigator.mediaSession.setActionHandler("play", () => { kaStop(); eqKick(); audio.play(); });
+      // (while the silent clip keeps the player there, iPhone may show a pause button: any tap on it then means "play")
+      navigator.mediaSession.setActionHandler("pause", () => { if (ka.on && audio.paused){ kaStop(); eqKick(); audio.play(); return; } audio.pause(); kaStart(); });
       navigator.mediaSession.setActionHandler("nexttrack", goNext);
       navigator.mediaSession.setActionHandler("previoustrack", goPrev);
       navigator.mediaSession.setActionHandler("seekto", lockSeek);
@@ -3524,9 +3558,56 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!lsT) lsT = setTimeout(() => { lsT = 0; const p = lsWant; lsWant = null; if (p !== null) audio.currentTime = p; }, 300);
   }
   function togglePlay(){
-    eqOnTap();
+    eqOnTap(); kaBless();
     if (cur < 0 || !audio.src){ const s = cur >= 0 ? cur : takeNext(); if (s !== undefined && s >= 0) playIndex(s); return; }
-    if (audio.paused) audio.play().catch(()=>{}); else audio.pause();
+    if (audio.paused){ kaStop(); audio.play().catch(()=>{}); } else { audio.pause(); kaStart(); }
+  }
+
+  /* iPhone/iPad: iOS takes the player off the lock screen and out of Control Center a while after the music is paused.
+     When the listener pauses (in the app, on the lock screen, with headphones), a second player plays silence for up to
+     30 minutes so the player stays there. Only a pause the listener asked for: a call or another app stopping the music
+     is left alone (it would fight it). A switch in the Link tab turns it off. */
+  const KA_OK = !BRIDGE && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+  const KA_MAX = 30 * 60000;
+  const ka = { el: null, on: false, blessed: false, timer: 0, mine: false };
+  let kaWant = KA_OK && store.get("keepLock", true);
+  function kaEl(){
+    if (ka.el) return ka.el;
+    // 10 s of silence (8 kHz, 8-bit mono WAV, made here), played on a loop
+    const n = 80000, b = new ArrayBuffer(44 + n), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, "data"); v.setUint32(40, n, true);
+    new Uint8Array(b, 44).fill(128);
+    const a = document.createElement("audio");
+    a.loop = true; a.preload = "auto"; a.setAttribute("playsinline", ""); a.setAttribute("aria-hidden", "true"); a.id = "kaAudio";
+    a.src = URL.createObjectURL(new Blob([b], { type: "audio/wav" }));
+    // stopped by iOS (a call, another app's music): it is over, nothing is restarted
+    a.addEventListener("pause", () => { if (ka.mine){ ka.mine = false; return; } if (ka.on){ ka.on = false; clearTimeout(ka.timer); logp("Giữ màn hình khóa: iPhone đã dừng"); } });
+    document.body.append(a);
+    return ka.el = a;
+  }
+  // iPhone lets a player start by itself only after it once played in a tap: done (silently) on the first tap
+  function kaBless(){
+    if (!kaWant || ka.blessed || ka.on) return;
+    const a = kaEl();
+    try { const p = a.play(); if (p && p.then) p.then(() => { ka.blessed = true; if (!ka.on){ ka.mine = true; a.pause(); } }, () => {}); } catch(e){}
+  }
+  function kaStart(){
+    if (!kaWant || ka.on || cur < 0 || isSilent() || !audio.paused || audio.webkitCurrentPlaybackTargetIsWireless) return;
+    const a = kaEl();
+    ka.on = true; clearTimeout(ka.timer); ka.timer = setTimeout(() => { if (ka.on) logp("Giữ màn hình khóa: hết 30 phút"); kaStop(); }, KA_MAX);
+    try { const p = a.play(); if (p && p.then) p.then(() => { ka.blessed = true; logp("Giữ màn hình khóa: bật (âm câm)"); mediaPos(); }, e => { ka.on = false; clearTimeout(ka.timer); logp("Giữ màn hình khóa: không phát được (" + (e && e.name) + ")"); }); } catch(e){ ka.on = false; }
+  }
+  function kaStop(){
+    clearTimeout(ka.timer);
+    if (!ka.on) return;
+    ka.on = false;
+    if (ka.el && !ka.el.paused){ ka.mine = true; ka.el.pause(); }
+  }
+  audio.addEventListener("play", kaStop); // the music again (any way): the silence goes
+  if (KA_OK){
+    $("kaCard").hidden = false; $("kaOn").checked = kaWant;
+    $("kaOn").addEventListener("change", e => { kaWant = e.target.checked; store.set("keepLock", kaWant); if (!kaWant) kaStop(); logp("Giữ màn hình khóa: " + (kaWant ? "bật" : "tắt") + " (công tắc)"); });
   }
   function goNext(){ const n = takeNext(); playIndex(n >= 0 ? n : (shuffle ? shuffleOrder()[0] : playList()[0])); }
   // Back: restart the song if it has played a while, else the song played before it
@@ -3953,6 +4034,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     artistPageWas = artistPageSig(a);
     $("artistName").textContent = a.name;
     $("artistCount").textContent = a.songs.length + " bài";
+    if (OFF_OK) offArtistPaint();
     const ul = document.createElement("ul"); ul.className = "tracks";
     const many = new Set(a.songs.map(i => albumOf(tracks[i]))).size > 1, items = [];
     let last = null;
@@ -4783,6 +4865,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!OFF_OK) return;
     if (!$("pgLink").hidden) offCardPaint(full);
     if (albumOpen && !$("pgAlbumOne").hidden) offAlbumPaint();
+    if (artistOpen && !$("pgArtistOne").hidden) offArtistPaint();
     if (!$("actSheet").hidden) offActPaint();
   }
   const offBytes = () => { let n = 0; for (const [, v] of offIds) n += v[0] || 0; return n; };
@@ -4822,10 +4905,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       try { if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { const was = offEst; offEst = e; if (!was || Math.abs((was.usage || 0) - (e.usage || 0)) > 1048576 || was.quota !== e.quota) offPaintSoon(); }).catch(() => {}); } catch(e){}
     }
   }
-  function offAlbumPaint(){
-    const b = $("alOff"), a = albumMap.get(albumOpen), lib = folder && !folder.local ? folder.id : "";
-    if (!a || !lib || offCfg.all.includes(lib)){ b.hidden = true; return; }
-    const songs = a.songs.map(i => tracks[i]).filter(offDrive);
+  // The download button of an album page or an artist page (artist: 29/11, the user asked): idx = the songs (track numbers)
+  function offSetPaint(b, idx, offer){
+    const lib = folder && !folder.local ? folder.id : "";
+    if (!idx || !lib || offCfg.all.includes(lib)){ b.hidden = true; return; }
+    const songs = idx.map(i => tracks[i]).filter(offDrive);
     if (!songs.length){ b.hidden = true; return; }
     const have = songs.filter(offHas).length, want = songs.filter(t => offCfg.picks[t.id]).length;
     let bytes = 0; for (const t of songs) bytes += t.size || 0;
@@ -4833,8 +4917,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     b.dataset.state = have === songs.length ? "done" : want > have ? "busy" : "none";
     if (b.dataset.sure) return;
     b.innerHTML = have === songs.length ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg>';
-    b.append(have === songs.length ? "Đã tải về máy · bấm để xoá" : want > have ? "Đang tải " + have + "/" + songs.length + " bài · bấm để huỷ" : "Tải album về máy (" + songs.length + " bài, " + mb(bytes) + ")");
+    b.append(have === songs.length ? "Đã tải về máy · bấm để xoá" : want > have ? "Đang tải " + have + "/" + songs.length + " bài · bấm để huỷ" : offer + " (" + songs.length + " bài, " + mb(bytes) + ")");
   }
+  function offAlbumPaint(){ const a = albumMap.get(albumOpen); offSetPaint($("alOff"), a && a.songs, "Tải album về máy"); }
+  function offArtistPaint(){ const a = artistMap.get(artistOpen); offSetPaint($("aOff"), a && a.songs, "Tải hết bài về máy"); }
   function offActPaint(){
     const t = tracks[actI], b = $("actOff"), lib = offLibOf(actI);
     if (!offDrive(t) || !lib){ b.hidden = true; return; }
@@ -4877,26 +4963,28 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       toast(wasAll ? "Đã xoá hết bài đã tải và tắt “Tải toàn bộ”" : "Đã xoá hết bài đã tải");
       offPaint(true);
     });
-    $("alOff").addEventListener("click", () => {
-      const b = $("alOff"), a = albumMap.get(albumOpen), lib = folder && !folder.local ? folder.id : ""; if (!a || !lib) return;
-      const songs = a.songs.map(i => tracks[i]).filter(offDrive), st = b.dataset.state;
+    const offSetClick = (b, idx, paint, w) => {
+      const lib = folder && !folder.local ? folder.id : ""; if (!idx || !lib) return;
+      const songs = idx.map(i => tracks[i]).filter(offDrive), st = b.dataset.state;
       if (st === "done"){
-        if (!b.dataset.sure){ b.dataset.sure = "1"; b.textContent = "Chắc chưa? Bấm lần nữa để xoá bản tải"; clearTimeout(b.t); b.t = setTimeout(() => { delete b.dataset.sure; offAlbumPaint(); }, 3000); return; }
+        if (!b.dataset.sure){ b.dataset.sure = "1"; b.textContent = "Chắc chưa? Bấm lần nữa để xoá bản tải"; clearTimeout(b.t); b.t = setTimeout(() => { delete b.dataset.sure; paint(); }, 3000); return; }
         clearTimeout(b.t); delete b.dataset.sure;
         for (const t of songs) delete offCfg.picks[t.id];
-        offCfgSave(); offDrop(songs.map(t => t.id), "xoá album").then(offAlbumPaint);
-        toast("Đã xoá bản tải của album");
+        offCfgSave(); offDrop(songs.map(t => t.id), "xoá " + w.log).then(paint);
+        toast(w.del);
       } else if (st === "busy"){
         for (const t of songs) if (!offHas(t)) delete offCfg.picks[t.id];
         if (offNow && songs.includes(offNow.t)) offNow.ctl.abort();
-        offCfgSave(); toast("Đã huỷ tải album");
+        offCfgSave(); toast(w.stop);
       } else {
         for (const t of songs) offCfg.picks[t.id] = lib;
         offCfg.paused = false; offFull = false; offCfgSave(); offPersist(); offKick(100);
-        toast(offStop() || "Đang tải album về máy, từng bài một");
+        toast(offStop() || w.go);
       }
-      offAlbumPaint();
-    });
+      paint();
+    };
+    $("alOff").addEventListener("click", () => { const a = albumMap.get(albumOpen); if (a) offSetClick($("alOff"), a.songs, offAlbumPaint, { log: "album", del: "Đã xoá bản tải của album", stop: "Đã huỷ tải album", go: "Đang tải album về máy, từng bài một" }); });
+    $("aOff").addEventListener("click", () => { const a = artistMap.get(artistOpen); if (a) offSetClick($("aOff"), a.songs, offArtistPaint, { log: "nghệ sĩ " + a.name, del: "Đã xoá bản tải: " + a.name, stop: "Đã huỷ tải: " + a.name, go: "Đang tải về máy: " + a.name }); });
     $("actOff").addEventListener("click", () => {
       const i = actI, t = tracks[i], lib = offLibOf(i); actClose();
       if (!offDrive(t) || !lib) return;
@@ -6540,7 +6628,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     $("appVer").textContent = "Bản app " + APP_VERSION + " · có bản mới, dừng nhạc rồi mở lại app là cập nhật";
   }
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden){ if (verNew && (audio.paused || isSilent()) && !localTracks.length) location.reload(); return; }
+    if (document.hidden){ if (verNew && (audio.paused || isSilent()) && !localTracks.length && !ka.on) location.reload(); return; }
     if (verNew) verApply(); else if (Date.now() - verAt > 60000) verCheck();
   });
   setTimeout(verCheck, 3000);
