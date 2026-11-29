@@ -103,15 +103,16 @@
     has: function(a){ return typeof handlers[a] === "function"; },
     ready: function(){ return !!meta && typeof handlers.play === "function"; },
     act: function(a, arg){
-      var el = document.getElementById("audio"), btn = document.querySelector(".js-play");
+      var btn = document.querySelector(".js-play");
       if (a === "play" || a === "pause"){
+        // The web app may use two players (the next song waits in the second one). "Loaded" = any has a real song.
+        var els = Array.prototype.slice.call(document.querySelectorAll("audio"));
+        var loaded = els.some(function(m){ var s = m.getAttribute("src") || ""; return s && !/^data:/.test(s); });
+        if (a === "pause"){ if (handlers.pause && loaded) handlers.pause({ action: "pause" }); else els.forEach(function(m){ try { m.pause(); } catch(e){} }); return true; }
         // no song loaded yet (just opened, back on the last song): the app's own Play button starts it at the saved spot
-        var src = el ? (el.getAttribute("src") || "") : "", none = !src || /^data:/.test(src);
-        if (a === "pause"){ if (handlers.pause && !none) handlers.pause({ action: "pause" }); else document.querySelectorAll("audio,video").forEach(function(m){ try { m.pause(); } catch(e){} }); return true; }
-        if (none){ if (btn){ btn.click(); return true; } return false; }
+        if (!loaded){ if (btn){ btn.click(); return true; } return false; }
         if (handlers.play){ try { handlers.play({ action: "play" }); } catch(e){} return true; }
-        if (el && el.paused){ el.play().catch(function(){}); return true; }
-        return true;
+        return false;
       }
       var f = handlers[a];
       if (typeof f !== "function") return false;

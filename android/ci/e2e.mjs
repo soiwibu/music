@@ -67,7 +67,8 @@ async function waitFor(expr, timeout = 20000){
   while (Date.now() - t0 < timeout){ try { if (await js(expr)) return Date.now() - t0; } catch(e){} await sleep(250); }
   return -1;
 }
-const audioState = () => js(`(() => { const a = document.getElementById("audio"); return { t: +a.currentTime.toFixed(1), paused: a.paused, title: document.getElementById("miniTitle").textContent, rs: a.readyState, err: a.error ? a.error.code + " " + a.error.message : "", src: (a.getAttribute("src") || "").slice(0, 50) }; })()`);
+// the web app has two players (gapless): look at the one playing, else the one furthest in
+const audioState = () => js(`(() => { const a = [...document.querySelectorAll("audio")].sort((x, y) => (x.paused - y.paused) || (y.currentTime - x.currentTime))[0]; return { t: +a.currentTime.toFixed(1), paused: a.paused, title: document.getElementById("miniTitle").textContent, rs: a.readyState, err: a.error ? a.error.code + " " + a.error.message : "", src: (a.getAttribute("src") || "").slice(0, 50) }; })()`);
 function session(){
   const d = adb("shell dumpsys media_session");
   const i = d.indexOf(PKG); const part = i >= 0 ? d.slice(i, i + 2500) : "";
@@ -87,6 +88,7 @@ function meminfo(){
   const procs = adb("shell ps -A -o RSS,NAME").split("\n").filter(l => /webview|sandboxed_process|mayhat/i.test(l)).map(l => l.trim());
   return { appPssKB: Number(tot || 0), procs };
 }
+async function until(cond, ms = 12000){ const t0 = Date.now(); let a; while (Date.now() - t0 < ms){ a = await audioState(); if (cond(a)) return a; await sleep(400); } return a; }
 const key = k => adb(`shell input keyevent ${k}`);
 const media = c => adb(`shell cmd media_session dispatch ${c}`);
 
@@ -101,12 +103,12 @@ async function main(){
   check("first open shows the song list", rowsMs >= 0, `${Date.now() - t0} ms from start`);
   await sleep(2500);
   screen("list");
-  check("service notification present before any song", note().found);
+  let nn = note(); for (let i = 0; i < 20 && !nn.found; i++){ await sleep(500); nn = note(); }
+  check("service notification present before any song", nn.found);
 
   // 2. play a song
   await js(`document.querySelector("#libBox .row").click(), 1`);
-  await sleep(5000);
-  let a = await audioState();
+  let a = await until(x => !x.paused && x.t > 2, 20000);
   check("song plays in the app", !a.paused && a.t > 2, a);
   let s = session(), n = note();
   check("media session says playing with the song", s.found && /PLAYING|3/.test(s.state) && /Bài Thử Một/.test(s.desc), s);
@@ -115,18 +117,18 @@ async function main(){
   adb("shell cmd statusbar expand-notifications"); await sleep(1500); screen("notification-playing"); adb("shell cmd statusbar collapse"); await sleep(800);
 
   // 3. buttons from outside the app (notification / headset / quick settings go through the media session)
-  media("pause"); await sleep(1500);
-  a = await audioState(); check("pause from media session pauses the page", a.paused, a);
+  media("pause");
+  a = await until(x => x.paused); check("pause from media session pauses the page", a.paused, a);
   s = session(); check("session shows paused", /PAUSED|2/.test(s.state), s);
-  media("play"); await sleep(2000);
-  a = await audioState(); check("play from media session plays", !a.paused, a);
-  media("next"); await sleep(3000);
-  a = await audioState(); check("next from media session goes to the next song", /Bài Thử Hai/.test(a.title) && !a.paused, a);
+  media("play");
+  a = await until(x => !x.paused); check("play from media session plays", !a.paused, a);
+  media("next");
+  a = await until(x => /Bài Thử Hai/.test(x.title) && !x.paused && x.t > 0.5); check("next from media session goes to the next song", /Bài Thử Hai/.test(a.title) && !a.paused, a);
   if (a.paused){ await sleep(4000); log("5 s later", await audioState()); log("app log", await js(`(localStorage.getItem("plog")||"").slice(-1500)`)); }
-  await sleep(1000);
   check("notification follows to the next song", /Bài Thử Hai/.test(note().title), note());
-  media("previous"); await sleep(3000);
-  a = await audioState(); check("previous goes back", /Bài Thử Một/.test(a.title), a);
+  // (the web app restarts the song instead when more than 4 s have played, so press it early)
+  media("previous");
+  a = await until(x => /Bài Thử Một/.test(x.title) && !x.paused); check("previous goes back", /Bài Thử Một/.test(a.title), a);
 
   // 4. music goes on with the app in the background and with the screen gone
   key(3); await sleep(4000); // HOME
@@ -138,7 +140,7 @@ async function main(){
 
   // 5. pause, leave, and after ~1 min the screen part is let go: only the notification stays
   await js(`window.__mhd.act("seekto", 41), 1`); await sleep(1500);
-  media("pause"); await sleep(2000);
+  media("pause"); await until(x => x.paused);
   const posBefore = (await audioState()).t;
   log("memory paused in background, before letting go", meminfo());
   log("waiting for the app to let go of its screen part (1 min, or 3 min after a song was being saved offline)…");
@@ -155,7 +157,7 @@ async function main(){
   const tp = Date.now();
   media("play");
   await connect(30000);
-  const ms = await waitFor(`!document.getElementById("audio").paused && document.getElementById("audio").currentTime > 0`, 30000);
+  const ms = await waitFor(`[...document.querySelectorAll("audio")].some(x => !x.paused && x.currentTime > 0)`, 30000);
   a = await audioState();
   check("play after letting go: plays again without the screen", ms >= 0, { ms: Date.now() - tp, a });
   check("…on the same song at the same spot", /Bài Thử Một/.test(a.title) && a.t >= posBefore - 1 && a.t < posBefore + 15, { posBefore, a });
