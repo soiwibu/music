@@ -93,6 +93,14 @@ async function sessionUntil(re, ms = 5000){ const t0 = Date.now(); let x = sessi
 const key = k => adb(`shell input keyevent ${k}`);
 const media = c => adb(`shell cmd media_session dispatch ${c}`);
 
+// Android's own player card (quick settings and lock screen): screenshots to look at the picture the app gives it
+async function cardShots(tag){
+  adb("shell cmd statusbar expand-settings"); await sleep(2500); screen(`${tag}-quick-settings`); adb("shell cmd statusbar collapse"); await sleep(1000);
+  key(223); await sleep(1500); key(224); await sleep(3000); screen(`${tag}-lock-screen`);
+  adb("shell wm dismiss-keyguard"); await sleep(1500);
+  adb(`shell am start -W -n ${PKG}/.MainActivity`); await sleep(1500);
+}
+
 async function main(){
   log("device", adb("shell getprop ro.build.version.release").trim(), "sdk", adb("shell getprop ro.build.version.sdk").trim(), "webview", (adb("shell dumpsys webviewupdate").match(/Current WebView package \(name, version\): \(([^)]*)\)/) || [])[1]);
 
@@ -117,6 +125,8 @@ async function main(){
   check("notification shows the song", n.found && /Bài Thử Một/.test(n.title), n);
   log("memory while playing (app open)", meminfo());
   adb("shell cmd statusbar expand-notifications"); await sleep(1500); screen("notification-playing"); adb("shell cmd statusbar collapse"); await sleep(800);
+  await cardShots("phone");
+  a = await audioState(); check("still playing after the lock screen", !a.paused, a);
 
   // 3. buttons from outside the app (notification / headset / quick settings go through the media session)
   media("pause");
@@ -230,6 +240,7 @@ async function main(){
   log("window now", await js(`({ w: innerWidth, h: innerHeight, wide: matchMedia("(min-width:900px)").matches })`));
   screen("tablet");
   await fullScreen("tablet");
+  await cardShots("tablet");
   // full screen kept when the app goes to the background and comes back
   await js(`document.getElementById("npFullBtn").click(), 1`); await waitFor(`!!document.fullscreenElement`, 5000);
   const hf = await js(`innerHeight`);

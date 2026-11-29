@@ -102,7 +102,7 @@ class PlayerService : Service() {
                     Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(ctx, R.drawable.ic_pause), "Tạm dừng", intent(ctx, A_PAUSE)).build()
                     else Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(ctx, R.drawable.ic_play), "Phát", intent(ctx, A_PLAY)).build())
                 .addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(ctx, R.drawable.ic_next), "Bài sau", intent(ctx, A_NEXT)).build())
-            Now.art?.let { b.setLargeIcon(it) }
+            Card.of(Now.art)?.let { b.setLargeIcon(it) }
             if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             return b.build()
         }
@@ -191,7 +191,7 @@ class PlayerService : Service() {
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, Now.artist)
                 .putString(MediaMetadata.METADATA_KEY_ALBUM, Now.album)
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, Now.durationMs)
-            Now.art?.let { m.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, it) }
+            Card.of(Now.art)?.let { m.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, it) }
             session.setMetadata(m.build())
         }
         val st = if (Now.playing) PlaybackState.STATE_PLAYING else if (Now.title.isEmpty()) PlaybackState.STATE_STOPPED else PlaybackState.STATE_PAUSED
