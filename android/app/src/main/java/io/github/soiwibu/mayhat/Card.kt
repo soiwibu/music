@@ -41,11 +41,11 @@ object Card {
         // the gradient: lighter cover colour at the top left, the deeper one at the bottom right
         p.shader = LinearGradient(0f, 0f, W.toFloat(), H.toFloat(), c1, c2, Shader.TileMode.CLAMP)
         cv.drawRect(0f, 0f, W.toFloat(), H.toFloat(), p)
-        // Android cuts the card's shape from the middle of the picture. Cards are about 2.5 (phones, the user's tablet)
-        // to 3.2 (wide tablet panel) times as wide as tall: the picture is 3.2 wide, so narrower cards lose a bit at the
-        // sides and nothing at the top. The cover sits where it is right of the app icon and above the title on both.
+        // Android cuts the card's shape from the middle of the picture. Cards are about 2.1 (phone) to 3.2 (wide tablet
+        // panel) times as wide as tall: the picture is 3.2 wide, so narrower cards lose up to a sixth at each side and
+        // nothing at the top. The cover sits right of the app icon and above the title on all of them.
         val s = H * 0.32f
-        val x = W * 0.205f
+        val x = W * 0.256f
         val y = H * 0.09f
         // a soft glow of the cover's colour behind it
         p.shader = RadialGradient(x + s / 2, y + s / 2, H * 0.9f, intArrayOf(withAlpha(lighter(c1), 110), withAlpha(c1, 0)), null, Shader.TileMode.CLAMP)
@@ -64,7 +64,13 @@ object Card {
         cv.save()
         val path = android.graphics.Path().apply { addRoundRect(box, r, r, android.graphics.Path.Direction.CW) }
         cv.clipPath(path)
-        cv.drawBitmap(art, srcR, box, p)
+        // Android lays a dark tint over the whole card: the cover goes in a little brighter so it still looks like itself
+        val cp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        cp.colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply {
+            setSaturation(1.08f)
+            postConcat(android.graphics.ColorMatrix().apply { setScale(1.14f, 1.14f, 1.14f, 1f) })
+        })
+        cv.drawBitmap(art, srcR, box, cp)
         cv.restore()
         return out
     }
