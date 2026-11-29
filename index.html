@@ -772,6 +772,7 @@ body.np-full .np-full-btn .fs-out{display:block}
         <div class="actions">
           <button class="pill press" id="aPlay" type="button"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg>Phát</button>
           <button class="pill press" id="aShuffle" type="button"><svg viewBox="0 0 24 24"><path d="M10.6 9.2 5.4 4 4 5.4l5.2 5.2 1.4-1.4ZM14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4h-5.5Zm.3 9.4-1.4 1.4 3.1 3.1-2 2H20v-5.5l-2 2-3.2-3Z"/></svg>Trộn bài</button>
+          <button class="pill press wide" id="aOff" type="button" hidden></button>
         </div>
         <div id="artistSongs"></div>
       </section>
@@ -1413,6 +1414,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     [/^Đang tải: (.*) · (\d+)%$/, m => "Downloading: " + m[1] + " · " + m[2] + "%", m => "Téléchargement : " + m[1] + " · " + m[2] + " %"],
     [/^Xoá hết bài đã tải \((.+)\)$/, m => "Delete all downloads (" + m[1] + ")", m => "Supprimer tous les téléchargements (" + m[1] + ")"],
     [/^Đang tải (\d+)\/(\d+) bài · bấm để huỷ$/, m => "Downloading " + m[1] + "/" + pl(m[2], "song") + " · tap to cancel", m => "Téléchargement " + m[1] + "/" + plf(m[2], "morceau", "morceaux") + " · touchez pour annuler"],
+    [/^Tải hết bài về máy \((\d+) bài, (.+)\)$/, m => "Download all songs (" + pl(m[1], "song") + ", " + m[2] + ")", m => "Tout télécharger (" + plf(m[1], "morceau", "morceaux") + ", " + m[2] + ")"],
     [/^Tải album về máy \((\d+) bài, (.+)\)$/, m => "Download the album (" + pl(m[1], "song") + ", " + m[2] + ")", m => "Télécharger l'album (" + plf(m[1], "morceau", "morceaux") + ", " + m[2] + ")"],
     [/^Đã xoá bản tải: (.*)$/, m => "Download deleted: " + m[1], m => "Téléchargement supprimé : " + m[1]],
     [/^Đã huỷ tải: (.*)$/, m => "Download cancelled: " + m[1], m => "Téléchargement annulé : " + m[1]],
@@ -1740,7 +1742,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "29/11 #58";
+  const APP_VERSION = "29/11 #59";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -4030,6 +4032,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     artistPageWas = artistPageSig(a);
     $("artistName").textContent = a.name;
     $("artistCount").textContent = a.songs.length + " bài";
+    if (OFF_OK) offArtistPaint();
     const ul = document.createElement("ul"); ul.className = "tracks";
     const many = new Set(a.songs.map(i => albumOf(tracks[i]))).size > 1, items = [];
     let last = null;
@@ -4860,6 +4863,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!OFF_OK) return;
     if (!$("pgLink").hidden) offCardPaint(full);
     if (albumOpen && !$("pgAlbumOne").hidden) offAlbumPaint();
+    if (artistOpen && !$("pgArtistOne").hidden) offArtistPaint();
     if (!$("actSheet").hidden) offActPaint();
   }
   const offBytes = () => { let n = 0; for (const [, v] of offIds) n += v[0] || 0; return n; };
@@ -4899,10 +4903,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       try { if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { const was = offEst; offEst = e; if (!was || Math.abs((was.usage || 0) - (e.usage || 0)) > 1048576 || was.quota !== e.quota) offPaintSoon(); }).catch(() => {}); } catch(e){}
     }
   }
-  function offAlbumPaint(){
-    const b = $("alOff"), a = albumMap.get(albumOpen), lib = folder && !folder.local ? folder.id : "";
-    if (!a || !lib || offCfg.all.includes(lib)){ b.hidden = true; return; }
-    const songs = a.songs.map(i => tracks[i]).filter(offDrive);
+  // The download button of an album page or an artist page (artist: 29/11, the user asked): idx = the songs (track numbers)
+  function offSetPaint(b, idx, offer){
+    const lib = folder && !folder.local ? folder.id : "";
+    if (!idx || !lib || offCfg.all.includes(lib)){ b.hidden = true; return; }
+    const songs = idx.map(i => tracks[i]).filter(offDrive);
     if (!songs.length){ b.hidden = true; return; }
     const have = songs.filter(offHas).length, want = songs.filter(t => offCfg.picks[t.id]).length;
     let bytes = 0; for (const t of songs) bytes += t.size || 0;
@@ -4910,8 +4915,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     b.dataset.state = have === songs.length ? "done" : want > have ? "busy" : "none";
     if (b.dataset.sure) return;
     b.innerHTML = have === songs.length ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg>';
-    b.append(have === songs.length ? "Đã tải về máy · bấm để xoá" : want > have ? "Đang tải " + have + "/" + songs.length + " bài · bấm để huỷ" : "Tải album về máy (" + songs.length + " bài, " + mb(bytes) + ")");
+    b.append(have === songs.length ? "Đã tải về máy · bấm để xoá" : want > have ? "Đang tải " + have + "/" + songs.length + " bài · bấm để huỷ" : offer + " (" + songs.length + " bài, " + mb(bytes) + ")");
   }
+  function offAlbumPaint(){ const a = albumMap.get(albumOpen); offSetPaint($("alOff"), a && a.songs, "Tải album về máy"); }
+  function offArtistPaint(){ const a = artistMap.get(artistOpen); offSetPaint($("aOff"), a && a.songs, "Tải hết bài về máy"); }
   function offActPaint(){
     const t = tracks[actI], b = $("actOff"), lib = offLibOf(actI);
     if (!offDrive(t) || !lib){ b.hidden = true; return; }
@@ -4954,26 +4961,28 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       toast(wasAll ? "Đã xoá hết bài đã tải và tắt “Tải toàn bộ”" : "Đã xoá hết bài đã tải");
       offPaint(true);
     });
-    $("alOff").addEventListener("click", () => {
-      const b = $("alOff"), a = albumMap.get(albumOpen), lib = folder && !folder.local ? folder.id : ""; if (!a || !lib) return;
-      const songs = a.songs.map(i => tracks[i]).filter(offDrive), st = b.dataset.state;
+    const offSetClick = (b, idx, paint, w) => {
+      const lib = folder && !folder.local ? folder.id : ""; if (!idx || !lib) return;
+      const songs = idx.map(i => tracks[i]).filter(offDrive), st = b.dataset.state;
       if (st === "done"){
-        if (!b.dataset.sure){ b.dataset.sure = "1"; b.textContent = "Chắc chưa? Bấm lần nữa để xoá bản tải"; clearTimeout(b.t); b.t = setTimeout(() => { delete b.dataset.sure; offAlbumPaint(); }, 3000); return; }
+        if (!b.dataset.sure){ b.dataset.sure = "1"; b.textContent = "Chắc chưa? Bấm lần nữa để xoá bản tải"; clearTimeout(b.t); b.t = setTimeout(() => { delete b.dataset.sure; paint(); }, 3000); return; }
         clearTimeout(b.t); delete b.dataset.sure;
         for (const t of songs) delete offCfg.picks[t.id];
-        offCfgSave(); offDrop(songs.map(t => t.id), "xoá album").then(offAlbumPaint);
-        toast("Đã xoá bản tải của album");
+        offCfgSave(); offDrop(songs.map(t => t.id), "xoá " + w.log).then(paint);
+        toast(w.del);
       } else if (st === "busy"){
         for (const t of songs) if (!offHas(t)) delete offCfg.picks[t.id];
         if (offNow && songs.includes(offNow.t)) offNow.ctl.abort();
-        offCfgSave(); toast("Đã huỷ tải album");
+        offCfgSave(); toast(w.stop);
       } else {
         for (const t of songs) offCfg.picks[t.id] = lib;
         offCfg.paused = false; offFull = false; offCfgSave(); offPersist(); offKick(100);
-        toast(offStop() || "Đang tải album về máy, từng bài một");
+        toast(offStop() || w.go);
       }
-      offAlbumPaint();
-    });
+      paint();
+    };
+    $("alOff").addEventListener("click", () => { const a = albumMap.get(albumOpen); if (a) offSetClick($("alOff"), a.songs, offAlbumPaint, { log: "album", del: "Đã xoá bản tải của album", stop: "Đã huỷ tải album", go: "Đang tải album về máy, từng bài một" }); });
+    $("aOff").addEventListener("click", () => { const a = artistMap.get(artistOpen); if (a) offSetClick($("aOff"), a.songs, offArtistPaint, { log: "nghệ sĩ " + a.name, del: "Đã xoá bản tải: " + a.name, stop: "Đã huỷ tải: " + a.name, go: "Đang tải về máy: " + a.name }); });
     $("actOff").addEventListener("click", () => {
       const i = actI, t = tracks[i], lib = offLibOf(i); actClose();
       if (!offDrive(t) || !lib) return;
