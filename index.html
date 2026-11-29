@@ -1720,7 +1720,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "29/11 #53";
+  const APP_VERSION = "29/11 #54";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -5258,7 +5258,9 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       out.connect(ctx.destination); // out = the volume, last before the speakers
       Object.assign(eqAudio, { ctx, src, pre, out, ear, buf: new Float32Array(512), quiet: 0, heard: false, checkAt: 0 });
       volApply();
-      eqWorklet(ctx);
+      // iPhone/iPad: no AudioWorklet. With one running, iPhone stopped showing the player on the lock screen and in
+      // Control Center (the owner checked: fine with the EQ off). The browser's IIR filters take the same exact numbers.
+      if (isIOS) logp("EQ: bộ lọc IIR theo công thức Equaliser (" + ctx.sampleRate + " Hz)"); else eqWorklet(ctx);
       const wake = () => { if (ctx.state !== "running") ctx.resume().catch(() => {}); };
       ctx.addEventListener("statechange", () => {
         if (ctx.state === "running"){ if (eqAudio.stale){ eqAudio.stale = false; eqWire(); } return; }
@@ -5352,13 +5354,57 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     try { g.pre.disconnect(); } catch(e){}
     g.map.forEach(n => { if (n) try { n.disconnect(); } catch(e){} });
     g.map = [];
+    eqIirDrop(g);
     if (!eq.on){ g.pre.gain.value = 1; g.pre.connect(g.out); eqDeafShow(false); g.quiet = 0; return; }
     const P = eqProf();
     g.pre.gain.value = Math.pow(10, (P.preamp || 0) / 20);
     if (g.wn){ eqPost(); g.pre.connect(g.wn); return; }
+    if (typeof g.ctx.createIIRFilter === "function"){ eqIirChain(g, 1); return; }
     let last = g.pre;
     P.bands.forEach((b, i) => { if (b.off) return; const f = g.ctx.createBiquadFilter(); setBand(f, b); last.connect(f); last = f; g.map[i] = f; });
     last.connect(g.out);
+  }
+  // IIR filters (iPhone, or no AudioWorklet): one per band with bqCoef's exact numbers, computed in double precision.
+  // Their numbers can't change once made, so a moved slider builds a new chain next to the old one and fades over in
+  // about 20 ms (no clicks), at most every 50 ms while dragging; the old chain is let go right after.
+  function eqIirChain(g, level){
+    const P = eqProf(), fs = g.ctx.sampleRate, nodes = [], xg = g.ctx.createGain();
+    xg.gain.value = level;
+    let last = g.pre;
+    for (const b of P.bands){
+      if (b.off) continue;
+      const k = bqCoef(b, fs), f = g.ctx.createIIRFilter([k[0], k[1], k[2]], [1, k[3], k[4]]);
+      last.connect(f); last = f; nodes.push(f);
+    }
+    last.connect(xg); xg.connect(g.out);
+    const c = { nodes, xg, first: nodes[0] || xg };
+    g.iir = c;
+    return c;
+  }
+  function eqIirFree(c){ for (const n of c.nodes) try { n.disconnect(); } catch(e){} try { c.xg.disconnect(); } catch(e){} }
+  function eqIirDrop(g){
+    clearTimeout(g.iirT); g.iirT = 0; g.iirAt = 0;
+    for (const c of g.iirOld || []) eqIirFree(c);
+    g.iirOld = [];
+    if (g.iir){ eqIirFree(g.iir); g.iir = null; }
+  }
+  function eqIirSoon(g){
+    if (g.iirT) return;
+    const wait = Math.max(0, 50 - (Date.now() - (g.iirAt || 0)));
+    g.iirT = setTimeout(() => { g.iirT = 0; g.iirAt = Date.now(); if (g.iir && eq.on && g.ctx.state === "running") eqIirSwap(g); }, wait);
+  }
+  function eqIirSwap(g){
+    const old = g.iir, t = g.ctx.currentTime;
+    const c = eqIirChain(g, 0);
+    c.xg.gain.setTargetAtTime(1, t, 0.006);
+    old.xg.gain.cancelScheduledValues(t); old.xg.gain.setValueAtTime(old.xg.gain.value, t); old.xg.gain.setTargetAtTime(0, t, 0.006);
+    (g.iirOld = g.iirOld || []).push(old);
+    setTimeout(() => {
+      const k = (g.iirOld || []).indexOf(old); if (k < 0) return; // already let go by a rewire
+      g.iirOld.splice(k, 1);
+      try { g.pre.disconnect(old.first); } catch(e){}
+      eqIirFree(old);
+    }, 120);
   }
   function eqLive(i){ // a slider moved: change that filter in place (no clicks)
     const g = eqAudio; if (!g.ctx || !eq.on) return;
@@ -5366,6 +5412,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const P = eqProf(), t = g.ctx.currentTime;
     if (i < 0){ g.pre.gain.setTargetAtTime(Math.pow(10, (P.preamp || 0) / 20), t, 0.02); return; }
     if (g.wn){ eqPost(); return; }
+    if (g.iir){ eqIirSoon(g); return; }
     const n = g.map[i], b = P.bands[i]; if (!n || !b) return;
     n.frequency.setTargetAtTime(b.f, t, 0.02);
     if (!NO_GAIN[b.type]) n.gain.setTargetAtTime(b.g || 0, t, 0.02);
