@@ -78,8 +78,16 @@
   // starts, so a download in the background is not cut. Nothing is read twice: only the time is noted.
   var of = window.fetch;
   if (of){
-    window.fetch = function(input){
-      try { var u = typeof input === "string" ? input : (input && input.url) || ""; if (/[?&]alt=media/.test(u)) N.net(); } catch(e){}
+    window.fetch = function(input, init){
+      try {
+        var u = typeof input === "string" ? input : (input && input.url) || "";
+        if (/[?&]alt=media/.test(u)){
+          // whole songs only (offline saving); reading song info asks for a small closed range ("bytes=0-262143")
+          var rg = "";
+          try { rg = (init && init.headers ? new Headers(init.headers) : (input && input.headers) || new Headers()).get("Range") || ""; } catch(e){}
+          if (!/^bytes=\d+-\d+/.test(rg)) N.net();
+        }
+      } catch(e){}
       return of.apply(this, arguments);
     };
   }

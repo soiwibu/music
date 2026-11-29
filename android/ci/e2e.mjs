@@ -61,7 +61,7 @@ async function waitFor(expr, timeout = 20000){
   while (Date.now() - t0 < timeout){ try { if (await js(expr)) return Date.now() - t0; } catch(e){} await sleep(250); }
   return -1;
 }
-const audioState = () => js(`(() => { const a = document.getElementById("audio"); return { t: +a.currentTime.toFixed(1), paused: a.paused, title: document.getElementById("miniTitle").textContent }; })()`);
+const audioState = () => js(`(() => { const a = document.getElementById("audio"); return { t: +a.currentTime.toFixed(1), paused: a.paused, title: document.getElementById("miniTitle").textContent, rs: a.readyState, err: a.error ? a.error.code + " " + a.error.message : "", src: (a.getAttribute("src") || "").slice(0, 50) }; })()`);
 function session(){
   const d = adb("shell dumpsys media_session");
   const i = d.indexOf(PKG); const part = i >= 0 ? d.slice(i, i + 2500) : "";
@@ -190,7 +190,7 @@ async function main(){
   key(4); await sleep(4000); // back out of Google's screen if one opened
   await connect();
   const back = await waitFor(`/Chưa đăng nhập được|Google báo lỗi|Đăng nhập lại|Phiên đăng nhập/.test(document.body.innerText)`, 20000);
-  const msg = await js(`(document.querySelector("#libBox .err")||{}).textContent || ""`);
+  const msg = await js(`(document.getElementById("libBox")||document.body).innerText.slice(0, 200)`);
   check("the app answers the page's sign-in (Google's page not loaded in the app)", back >= 0 && !/accounts\.google\.com/.test(await js("location.href")), { msg, href: await js("location.href") });
   screen("signin-answer");
   log(adb("logcat -d -s MayHat:*").split("\n").slice(-12).join("\n"));
