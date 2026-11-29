@@ -14,6 +14,7 @@ import android.os.PowerManager
 import android.provider.DocumentsContract
 import android.provider.Settings
 import android.util.Log
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -82,6 +83,15 @@ class MainActivity : Activity() {
     /** the screen part was let go while this screen still existed (only in the background) */
     fun webGone() {
         if (onScreen) WebHost.attach(this, root)
+    }
+
+    // Back while the player is full screen: caught before the page sees the key, so it always leaves full screen
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_BACK && fullView == null && WebHost.pageFull) {
+            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) { Log.i(WebHost.TAG, "back: leave full screen"); WebHost.exitPageFull() }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     @Deprecated("Deprecated in Java")

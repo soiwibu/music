@@ -209,6 +209,7 @@ object WebHost {
     fun setPageFull(on: Boolean) {
         if (on == pageFull) return
         pageFull = on
+        Log.i(TAG, "full screen " + (if (on) "on" else "off"))
         activity?.pageFullChanged()
     }
 
@@ -216,7 +217,7 @@ object WebHost {
     fun exitPageFull() {
         val v = web
         if (v == null) { setPageFull(false); return }
-        v.evaluateJavascript("!!(window.__mhd&&window.__mhd.exitFull&&window.__mhd.exitFull())") { r -> if (r != "true") setPageFull(false) }
+        v.evaluateJavascript("!!(window.__mhd&&window.__mhd.exitFull&&window.__mhd.exitFull())") { r -> Log.i(TAG, "page left full screen: $r"); if (r != "true") setPageFull(false) }
     }
 
     fun back(done: (Boolean) -> Unit) {

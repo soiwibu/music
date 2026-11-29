@@ -194,8 +194,9 @@ async function main(){
 
   // 9. full screen player button: the phone's own bars hide (immersive mode, no browser message) and come back
   async function fullScreen(tag){
-    await js(`(() => { const m = document.getElementById("mini"); if (m && !m.hidden && !document.getElementById("now").classList.contains("open")) m.click(); return 1; })()`);
-    await sleep(1200);
+    await js(`(() => { if (document.fullscreenElement) document.exitFullscreen(); const o = document.getElementById("openNow"); if (!document.getElementById("now").classList.contains("open") && o) o.click(); return 1; })()`);
+    await sleep(1500);
+    log(`${tag}: player open`, await js(`({ open: document.getElementById("now").classList.contains("open"), npFull: document.body.classList.contains("np-full"), w: innerWidth, h: innerHeight })`));
     const vis = await js(`(() => { const b = document.getElementById("npFullBtn"); return !!b && !b.hidden && getComputedStyle(b).display !== "none" && b.getBoundingClientRect().width > 0; })()`);
     check(`${tag}: full screen button shows`, vis);
     const h0 = await js(`innerHeight`), dpr = await js(`devicePixelRatio`);
@@ -208,7 +209,8 @@ async function main(){
     check(`${tag}: music keeps going in full screen`, !a2.paused && a2.t > a1.t, { a1, a2 });
     key(4); // BACK leaves full screen (and the player shrinks back), the app stays open
     const outMs = await waitFor(`!document.fullscreenElement && !document.body.classList.contains("np-full") && innerHeight <= ${h0}`, 5000);
-    check(`${tag}: Back leaves full screen, bars come back`, outMs >= 0, { h: await js(`innerHeight`), h0 });
+    check(`${tag}: Back leaves full screen, bars come back`, outMs >= 0, { h: await js(`innerHeight`), h0, fsEl: await js(`!!document.fullscreenElement`), npFull: await js(`document.body.classList.contains("np-full")`), log: adb("logcat -d -s MayHat:*").split("\n").slice(-6).join(" | ") });
+    await sleep(800); screen(`${tag}-after-back`);
     const top = adb("shell dumpsys activity activities").match(/topResumedActivity=[^\n]*/);
     check(`${tag}: …and the app is still open`, !!top && top[0].includes(PKG), top && top[0]);
     // the button again: in, then out with the same button
@@ -223,6 +225,7 @@ async function main(){
   await fullScreen("phone");
   // a tablet lying sideways (the user's tablet screen is 2000x1250): the wide two-column layout
   adb("shell wm size 2000x1250"); adb("shell wm density 240"); await sleep(4000);
+  await connect(); await waitFor(`innerWidth > 1000`, 15000);
   log("window now", await js(`({ w: innerWidth, h: innerHeight, wide: matchMedia("(min-width:900px)").matches })`));
   screen("tablet");
   await fullScreen("tablet");
