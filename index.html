@@ -148,6 +148,11 @@ body{padding-top:env(safe-area-inset-top,0px)}
 /* ---------- Song list: inset grouped ---------- */
 .tracks{list-style:none;margin:0;padding:0;background:var(--card);border-radius:12px;overflow:hidden}
 .group{font-size:13px;text-transform:uppercase;letter-spacing:.02em;color:var(--label2);padding:18px 16px 6px;background:var(--bg)}
+.group.has-off{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.group .goff{flex:none;display:inline-flex;align-items:center;gap:4px;margin:-6px -6px -4px 0;padding:5px 8px;border-radius:8px;font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--accent);background:none}
+.group .goff svg{width:15px;height:15px;fill:currentColor}
+.group .goff[data-state="done"]{color:var(--label2)}
+.group .goff:disabled{opacity:.6}
 .tracks .group:first-child{padding-top:8px}
 .row{width:100%;display:grid;grid-template-columns:48px 1fr auto;gap:12px;align-items:center;text-align:left;padding:8px 16px;position:relative;min-height:64px}
 .row::after{content:"";position:absolute;left:76px;right:0;bottom:0;height:.5px;background:var(--sep)}
@@ -474,7 +479,6 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
 .q-row.cur .t{color:var(--tint);font-weight:600}
 .q-x{width:40px;height:40px;margin-right:6px;border-radius:50%;color:var(--label2);font-size:22px;line-height:1;flex:none}
 .q-x:active{background:var(--press)}
-.q-empty{margin:0;padding:12px 14px;border-radius:12px;background:var(--card);color:var(--label2);font-size:14px;line-height:1.4}
 .act{padding:8px 12px 12px}
 .act-song{display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:center;padding:8px 4px 12px}
 .act-btn{display:flex;align-items:center;gap:12px;height:52px;padding:0 16px;border-radius:12px;background:var(--card);color:var(--label);font-size:17px;margin-top:8px;text-align:left}
@@ -1031,9 +1035,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     <div class="sheet2-body qs" id="qBody">
       <h3 class="q-h" id="qNowH">Đang phát</h3>
       <ul class="q-list" id="qNow"></ul>
-      <div class="q-h-row"><h3 class="q-h">Phát tiếp</h3><button class="q-clear" id="qClear" type="button">Xoá hết</button></div>
+      <div class="q-h-row" id="qMineH"><h3 class="q-h">Phát tiếp</h3><button class="q-clear" id="qClear" type="button">Xoá hết</button></div>
       <ul class="q-list" id="qMine"></ul>
-      <p class="q-empty" id="qEmpty">Chưa chọn bài nào. Nhấn giữ một bài trong danh sách (máy tính: bấm chuột phải) rồi chọn “Phát tiếp theo” hoặc “Thêm vào hàng chờ”.</p>
       <h3 class="q-h" id="qAutoH">Tiếp theo trong danh sách</h3>
       <ul class="q-list" id="qAuto"></ul>
     </div>
@@ -1324,6 +1327,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Đã xoá hết bài đã tải và tắt “Tải toàn bộ”", "All downloads deleted and “Download all” turned off", "Tous les téléchargements supprimés et « Tout télécharger » désactivé"],
     ["Đã xoá hết bài đã tải", "All downloads deleted", "Tous les téléchargements supprimés"],
     ["Chắc chưa? Bấm lần nữa để xoá bản tải", "Sure? Tap again to delete the download", "Sûr ? Touchez encore pour supprimer le téléchargement"],
+    ["Đã tải", "Downloaded", "Téléchargé"], ["Tải album", "Download", "Télécharger"], ["Xoá?", "Delete?", "Supprimer ?"],
     ["Đã xoá bản tải của album", "The album's download was deleted", "Le téléchargement de l'album a été supprimé"],
     ["Đã huỷ tải album", "Album download cancelled", "Téléchargement de l'album annulé"],
     ["Đang tải album về máy, từng bài một", "Downloading the album, one song at a time", "Téléchargement de l'album, un morceau à la fois"],
@@ -1414,6 +1418,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     [/^Đang tải: (.*) · (\d+)%$/, m => "Downloading: " + m[1] + " · " + m[2] + "%", m => "Téléchargement : " + m[1] + " · " + m[2] + " %"],
     [/^Xoá hết bài đã tải \((.+)\)$/, m => "Delete all downloads (" + m[1] + ")", m => "Supprimer tous les téléchargements (" + m[1] + ")"],
     [/^Đang tải (\d+)\/(\d+) bài · bấm để huỷ$/, m => "Downloading " + m[1] + "/" + pl(m[2], "song") + " · tap to cancel", m => "Téléchargement " + m[1] + "/" + plf(m[2], "morceau", "morceaux") + " · touchez pour annuler"],
+    [/^(\d+)\/(\d+) · Huỷ$/, m => m[1] + "/" + m[2] + " · Cancel", m => m[1] + "/" + m[2] + " · Annuler"],
+    [/^Đang tải cùng cả thư viện: (\d+)\/(\d+) bài$/, m => "Downloading with the whole library: " + m[1] + "/" + pl(m[2], "song"), m => "Téléchargement avec toute la bibliothèque : " + m[1] + "/" + plf(m[2], "morceau", "morceaux")],
     [/^Tải hết bài về máy \((\d+) bài, (.+)\)$/, m => "Download all songs (" + pl(m[1], "song") + ", " + m[2] + ")", m => "Tout télécharger (" + plf(m[1], "morceau", "morceaux") + ", " + m[2] + ")"],
     [/^Tải album về máy \((\d+) bài, (.+)\)$/, m => "Download the album (" + pl(m[1], "song") + ", " + m[2] + ")", m => "Télécharger l'album (" + plf(m[1], "morceau", "morceaux") + ", " + m[2] + ")"],
     [/^Đã xoá bản tải: (.*)$/, m => "Download deleted: " + m[1], m => "Téléchargement supprimé : " + m[1]],
@@ -1742,7 +1748,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "29/11 #59";
+  const APP_VERSION = "29/11 #60";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -4032,7 +4038,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     artistPageWas = artistPageSig(a);
     $("artistName").textContent = a.name;
     $("artistCount").textContent = a.songs.length + " bài";
-    if (OFF_OK) offArtistPaint();
     const ul = document.createElement("ul"); ul.className = "tracks";
     const many = new Set(a.songs.map(i => albumOf(tracks[i]))).size > 1, items = [];
     let last = null;
@@ -4041,13 +4046,21 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       if (many && al !== last){ items.push(al || "Khác"); last = al; } // a text = an album heading
       items.push(ti);
     }
-    const make = x => { if (typeof x === "string"){ const g = document.createElement("li"); g.className = "group"; g.textContent = x; return g; } return makeRow(x, !audio.paused, null).li; };
+    const make = x => {
+      if (typeof x !== "string") return makeRow(x, !audio.paused, null).li;
+      const g = document.createElement("li"); g.className = "group";
+      if (!OFF_OK){ g.textContent = x; return g; }
+      const t = document.createElement("span"), ob = document.createElement("button"); t.textContent = x;
+      ob.type = "button"; ob.className = "goff press"; ob.hidden = true; ob.dataset.al = x === "Khác" ? "" : x; // download just this album (29/11, the user asked)
+      g.classList.add("has-off"); g.append(t, ob); return g;
+    };
     const fast = artistFast && items.length > 32, my = ++artistPageToken;
     artistFast = false;
     for (const x of (fast ? items.slice(0, 26) : items)) ul.append(make(x));
     const ends = () => { for (const g of ul.querySelectorAll("li.group")){ const p = g.previousElementSibling; if (p) p.classList.add("gend"); } };
     ends();
     $("artistSongs").replaceChildren(ul);
+    if (OFF_OK) offArtistPaint();
     if (fast){
       let done = false;
       const finish = () => {
@@ -4059,7 +4072,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           const frag = document.createDocumentFragment(), t0 = performance.now();
           do frag.append(make(items[k++])); while (k < items.length && performance.now() - t0 < SLICE_MS);
           ul.append(frag);
-          if (k < items.length) setTimeout(step, 0); else { ends(); markCurrent(); }
+          if (k < items.length) setTimeout(step, 0); else { ends(); markCurrent(); if (OFF_OK) offArtistPaint(); }
         };
         step();
       };
@@ -4906,19 +4919,42 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // The download button of an album page or an artist page (artist: 29/11, the user asked): idx = the songs (track numbers)
   function offSetPaint(b, idx, offer){
     const lib = folder && !folder.local ? folder.id : "";
-    if (!idx || !lib || offCfg.all.includes(lib)){ b.hidden = true; return; }
+    if (!idx || !lib){ b.hidden = true; return; }
     const songs = idx.map(i => tracks[i]).filter(offDrive);
     if (!songs.length){ b.hidden = true; return; }
     const have = songs.filter(offHas).length, want = songs.filter(t => offCfg.picks[t.id]).length;
     let bytes = 0; for (const t of songs) bytes += t.size || 0;
     b.hidden = false;
+    b.disabled = offCfg.all.includes(lib);
+    if (b.disabled){ // "Tải toàn bộ" is on: everything downloads anyway, so the button only says how far it is
+      delete b.dataset.sure; b.dataset.state = "all";
+      b.innerHTML = have === songs.length ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>' : "";
+      b.append(have === songs.length ? "Đã tải về máy" : "Đang tải cùng cả thư viện: " + have + "/" + songs.length + " bài");
+      return;
+    }
     b.dataset.state = have === songs.length ? "done" : want > have ? "busy" : "none";
     if (b.dataset.sure) return;
     b.innerHTML = have === songs.length ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg>';
     b.append(have === songs.length ? "Đã tải về máy · bấm để xoá" : want > have ? "Đang tải " + have + "/" + songs.length + " bài · bấm để huỷ" : offer + " (" + songs.length + " bài, " + mb(bytes) + ")");
   }
   function offAlbumPaint(){ const a = albumMap.get(albumOpen); offSetPaint($("alOff"), a && a.songs, "Tải album về máy"); }
-  function offArtistPaint(){ const a = artistMap.get(artistOpen); offSetPaint($("aOff"), a && a.songs, "Tải hết bài về máy"); }
+  function offArtistPaint(){
+    const a = artistMap.get(artistOpen); offSetPaint($("aOff"), a && a.songs, "Tải hết bài về máy");
+    for (const ob of $("artistSongs").querySelectorAll("button.goff")) offGroupPaint(ob, a);
+  }
+  const artistAlbumSongs = (a, al) => a.songs.filter(i => tracks[i] && (albumOf(tracks[i]) || "") === al);
+  function offGroupPaint(ob, a){
+    const lib = folder && !folder.local ? folder.id : "", songs = a && lib ? artistAlbumSongs(a, ob.dataset.al).map(i => tracks[i]).filter(offDrive) : [];
+    if (!songs.length){ ob.hidden = true; return; }
+    const have = songs.filter(offHas).length, want = songs.filter(t => offCfg.picks[t.id]).length, all = offCfg.all.includes(lib);
+    ob.hidden = false;
+    ob.dataset.state = have === songs.length ? "done" : want > have || all ? "busy" : "none";
+    ob.disabled = all; // the whole library is downloading anyway
+    if (ob.dataset.sure) return;
+    const ic = ob.dataset.state === "done" ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>' : ob.dataset.state === "none" ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg>' : "";
+    ob.innerHTML = ic;
+    ob.append(ob.dataset.state === "done" ? "Đã tải" : ob.dataset.state === "busy" ? have + "/" + songs.length + (all ? "" : " · Huỷ") : "Tải album");
+  }
   function offActPaint(){
     const t = tracks[actI], b = $("actOff"), lib = offLibOf(actI);
     if (!offDrive(t) || !lib){ b.hidden = true; return; }
@@ -4965,7 +5001,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       const lib = folder && !folder.local ? folder.id : ""; if (!idx || !lib) return;
       const songs = idx.map(i => tracks[i]).filter(offDrive), st = b.dataset.state;
       if (st === "done"){
-        if (!b.dataset.sure){ b.dataset.sure = "1"; b.textContent = "Chắc chưa? Bấm lần nữa để xoá bản tải"; clearTimeout(b.t); b.t = setTimeout(() => { delete b.dataset.sure; paint(); }, 3000); return; }
+        if (!b.dataset.sure){ b.dataset.sure = "1"; b.textContent = w.sure || "Chắc chưa? Bấm lần nữa để xoá bản tải"; clearTimeout(b.t); b.t = setTimeout(() => { delete b.dataset.sure; paint(); }, 3000); return; }
         clearTimeout(b.t); delete b.dataset.sure;
         for (const t of songs) delete offCfg.picks[t.id];
         offCfgSave(); offDrop(songs.map(t => t.id), "xoá " + w.log).then(paint);
@@ -4982,6 +5018,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       paint();
     };
     $("alOff").addEventListener("click", () => { const a = albumMap.get(albumOpen); if (a) offSetClick($("alOff"), a.songs, offAlbumPaint, { log: "album", del: "Đã xoá bản tải của album", stop: "Đã huỷ tải album", go: "Đang tải album về máy, từng bài một" }); });
+    $("artistSongs").addEventListener("click", e => {
+      const ob = e.target.closest("button.goff"), a = ob && artistMap.get(artistOpen); if (!a) return;
+      const al = ob.dataset.al, nm = al || "Khác";
+      offSetClick(ob, artistAlbumSongs(a, al), offArtistPaint, { sure: "Xoá?", log: "album " + nm, del: "Đã xoá bản tải: " + nm, stop: "Đã huỷ tải: " + nm, go: "Đang tải về máy: " + nm });
+    });
     $("aOff").addEventListener("click", () => { const a = artistMap.get(artistOpen); if (a) offSetClick($("aOff"), a.songs, offArtistPaint, { log: "nghệ sĩ " + a.name, del: "Đã xoá bản tải: " + a.name, stop: "Đã huỷ tải: " + a.name, go: "Đang tải về máy: " + a.name }); });
     $("actOff").addEventListener("click", () => {
       const i = actI, t = tracks[i], lib = offLibOf(i); actClose();
@@ -6143,7 +6184,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     $("qNow").replaceChildren(...(has ? [qRow(cur, "now")] : []));
     $("qNowH").hidden = !has;
     $("qMine").replaceChildren(...upNext.map((id, pos) => qRow(idxOf(id), "mine", pos)));
-    $("qEmpty").hidden = !!upNext.length; $("qClear").hidden = !upNext.length;
+    $("qMineH").hidden = $("qMine").hidden = !upNext.length; $("qClear").hidden = !upNext.length; // nothing picked: no "Phát tiếp" part at all (29/11, the user asked)
     const c = $("qCount"); c.textContent = upNext.length > 99 ? "99+" : String(upNext.length); c.hidden = !upNext.length;
     // what plays after that (first 30)
     const list = shuffle ? shuffleOrder() : playList(), out = [];
