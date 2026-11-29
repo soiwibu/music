@@ -130,6 +130,14 @@ async function main(){
   media("previous");
   a = await until(x => /Bài Thử Một/.test(x.title) && !x.paused); check("previous goes back", /Bài Thử Một/.test(a.title), a);
 
+  // 3b. the end of a song runs straight into the next one (gapless in the web app); the notification follows
+  await js(`window.__mhd.act("seekto", 84), 1`);
+  a = await until(x => /Bài Thử Hai/.test(x.title) && !x.paused && x.t > 1, 25000);
+  check("song end goes on to the next song by itself", /Bài Thử Hai/.test(a.title) && !a.paused, a);
+  await sleep(800);
+  check("…and the notification shows it", /Bài Thử Hai/.test(note().title), note());
+  media("previous"); await until(x => /Bài Thử Một/.test(x.title) && !x.paused);
+
   // 4. music goes on with the app in the background and with the screen gone
   key(3); await sleep(4000); // HOME
   const a1 = await audioState(); await sleep(5000); const a2 = await audioState();
