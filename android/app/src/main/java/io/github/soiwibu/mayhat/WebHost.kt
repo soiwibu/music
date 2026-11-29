@@ -120,7 +120,7 @@ object WebHost {
 
     /** the app left the screen, or the music stopped while it is away */
     fun activityChanged() {
-        if (activity?.isVisible == true || web == null) return
+        if (activity?.onScreen == true || web == null) return
         releaseSoon(IDLE_MS)
     }
 
@@ -135,7 +135,7 @@ object WebHost {
             val v = web ?: return
             val busyFor = NET_MS - (SystemClock.elapsedRealtime() - Now.lastNet)
             when {
-                activity?.isVisible == true -> return
+                activity?.onScreen == true -> return
                 Now.sounding || Now.state == "playing" || pending != null -> main.postDelayed(this, IDLE_MS)
                 busyFor > 0 -> main.postDelayed(this, busyFor + 1000)
                 activity?.inFullscreen == true -> main.postDelayed(this, IDLE_MS)

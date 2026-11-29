@@ -62,7 +62,7 @@ object Auth {
             .addOnSuccessListener { r ->
                 if (r.hasResolution()) {
                     val act = WebHost.activity
-                    if (quiet || act == null || !act.isVisible) { finish(error = "interaction_required"); return@addOnSuccessListener }
+                    if (quiet || act == null || !act.onScreen) { finish(error = "interaction_required"); return@addOnSuccessListener }
                     try {
                         act.startIntentSenderForResult(r.pendingIntent!!.intentSender, RC, null, 0, 0, 0)
                     } catch (e: Throwable) { Log.w(WebHost.TAG, "sign-in screen", e); finish(error = "interaction_required") }

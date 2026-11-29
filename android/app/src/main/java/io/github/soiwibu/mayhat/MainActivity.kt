@@ -25,7 +25,7 @@ import android.widget.FrameLayout
 
 class MainActivity : Activity() {
     private lateinit var root: FrameLayout
-    var isVisible = false
+    var onScreen = false
         private set
     private var fullView: View? = null
     private var fullCb: WebChromeClient.CustomViewCallback? = null
@@ -54,12 +54,12 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
-        isVisible = true
+        onScreen = true
         WebHost.attach(this, root)
     }
 
     override fun onStop() {
-        isVisible = false
+        onScreen = false
         super.onStop()
         WebHost.activityChanged()
     }
@@ -73,7 +73,7 @@ class MainActivity : Activity() {
 
     /** the screen part was let go while this screen still existed (only in the background) */
     fun webGone() {
-        if (isVisible) WebHost.attach(this, root)
+        if (onScreen) WebHost.attach(this, root)
     }
 
     @Deprecated("Deprecated in Java")

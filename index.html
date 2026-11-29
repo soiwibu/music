@@ -1179,6 +1179,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (c === "access_denied") return "Chưa đăng nhập được: có thể đã bấm Huỷ, hoặc tài khoản này chưa có trong danh sách Test users của app.";
     if (/login_required|interaction_required|consent_required|account_selection_required/.test(c)) return "Phiên đăng nhập đã hết, bấm đăng nhập lại nha.";
     if (c === "state") return "Đăng nhập bị gián đoạn, thử lại nha.";
+    if (c === "android_client") return "App Android chưa được Google cho đăng nhập: cần tạo Client Android trong Google Auth Platform (xem HUONG-DAN.md).";
+    if (c === "network") return "Không kết nối được Google để đăng nhập. Kiểm tra mạng rồi thử lại.";
     return "Google báo lỗi khi đăng nhập (" + c + ").";
   }
   // Name, email and picture of the account (Drive tells them, no extra permission needed)
