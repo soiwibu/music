@@ -207,6 +207,9 @@ body.sheet-open .tabbar{visibility:hidden}
 .acover{position:relative;width:100%;aspect-ratio:1;border-radius:50%;overflow:hidden;display:grid;place-items:center;margin-bottom:4px;
   box-shadow:0 6px 18px rgba(0,0,0,.14),0 0 0 .5px var(--sep);transition:transform .15s ease}
 .atile:active .acover{transform:scale(.95)}
+/* Safari/iPhone: a grid cover's soft shadow was painted again every time its tile scrolled into view (~43 instead of
+   60 frames a second on the Artist and Album grids). Its own layer paints it once. Only tiles near the screen exist. */
+html.apple .atile .acover,html.apple .altile .acover{will-change:transform}
 .acover b{font-family:var(--font-display);font-weight:700;font-size:44px;color:rgba(255,255,255,.95)}
 .aname{max-width:100%;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .anum{font-size:13px;color:var(--label2)}
@@ -233,6 +236,12 @@ body.sheet-open .tabbar{visibility:hidden}
 .album-head .count{margin:0}
 /* long lists: rows off screen skip layout and painting, so showing the Song tab stays quick */
 .tracks > li{content-visibility:auto;contain-intrinsic-size:auto 64px}
+/* the Song list puts its rows in blocks of 5 (see render): the block is skipped, its rows lay out normally */
+.tracks .chunk-in{list-style:none;margin:0;padding:0}
+.tracks > li.chunk{contain-intrinsic-size:auto 320px}
+.tracks .chunk .chunk-in > li > .row::after{display:block}
+.tracks .chunk .chunk-in > li.gend > .row::after,.tracks .chunk:last-child .chunk-in > li:last-child > .row::after{display:none}
+.tracks .chunk:not(:first-child) .group:first-child{padding-top:18px}
 
 /* ---------- Mini player ---------- */
 .mini{position:fixed;left:0;right:0;bottom:calc(var(--tab-h) + env(safe-area-inset-bottom,0px));z-index:30;
@@ -1596,6 +1605,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     && (isAndroid() || isApple() || (() => { try { return localStorage.getItem("forceOffline") === "1"; } catch(e){ return false; } })());
   // iPhone, iPad (iPads ask for computer pages: "Macintosh" + a touch screen) and Mac, in any browser
   function isApple(){ return /iP(hone|ad|od)|Macintosh|Mac OS X/.test(navigator.userAgent || ""); }
+  if (isApple()) document.documentElement.classList.add("apple"); // (see html.apple in the styles)
   // Android phones say "Android"; Android tablets in Chrome ask for computer pages by default and say "X11; Linux x86_64"
   // like a Linux computer. Those are caught by Linux + a touch screen as the main pointer (not a Chromebook, not iPhone/iPad).
   function isAndroid(){
@@ -1720,7 +1730,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "29/11 #56";
+  const APP_VERSION = "29/11 #57";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2787,7 +2797,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       setArt(r.th, t, r.ini, 144);
     }
   }
-  let renderJob = 0, peqBeat = 9;
+  let renderJob = 0, peqBeat = 9; const CHUNK = 5;
   function render(){
     groupInfo = null; sibMemo = null;
     view = viewFor();
@@ -2809,7 +2819,18 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const hasGroups = tracks.some((t, i) => i < n && t.group);
     let lastGroup = null, k = 0, lastLi = null;
     const playing = !audio.paused, list = view;
-    const add = (lim, into) => {
+    // Rows go in blocks of CHUNK: a block off screen is skipped (content-visibility on the block, not on each of 600 rows,
+    // which made Safari/iPhone redo work for every row on every frame while scrolling: ~30 instead of 60 frames a second).
+    let chunk = null, chunkUl = null, inChunk = 0, est = 0;
+    const slot = into => {
+      if (!chunkUl || inChunk >= CHUNK){
+        chunk = document.createElement("li"); chunk.className = "chunk"; chunk.setAttribute("role", "none");
+        chunkUl = document.createElement("ul"); chunkUl.className = "chunk-in"; chunkUl.setAttribute("role", "none"); chunk.append(chunkUl); into.append(chunk); inChunk = 0; est = 0;
+      }
+      return chunkUl;
+    };
+    const grow = h => { inChunk++; est += h; chunk.style.containIntrinsicSize = "auto " + est + "px"; };
+    const add = (lim, into0) => {
       const end = Math.min(list.length, k + lim);
       for (; k < end; k++){
         const ti = list[k], t = tracks[ti];
@@ -2817,11 +2838,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         if (hasGroups && t.group !== lastGroup){
           if (lastLi) lastLi.classList.add("gend");
           const g = document.createElement("li"); g.className = "group"; g.textContent = t.group ? t.group.split(" / ").pop() : "Thư mục chính";
-          into.append(g); lastGroup = t.group;
+          slot(into0).append(g); grow(30); lastGroup = t.group;
         }
         const { li, r } = makeRow(ti, playing, null);
         rowEls.set(ti, r);
-        into.append(li); lastLi = li;
+        slot(into0).append(li); grow(64); lastLi = li;
       }
     };
     add(pageY() > 0 ? 40 : 24, ul);
