@@ -111,6 +111,7 @@ async function main(){
   await js(`document.querySelector("#libBox .row").click(), 1`);
   let a = await until(x => !x.paused && x.t > 2, 20000);
   check("song plays in the app", !a.paused && a.t > 2, a);
+  if (a.paused || !(a.t > 2)) log("app log (song stopped on its own?)", await js(`(localStorage.getItem("plog")||"").slice(-2500)`), "console:", consoleLog.slice(-15).join(" | "));
   let s = await sessionUntil(/PLAYING/), n = note();
   check("media session says playing with the song", s.found && /PLAYING|3/.test(s.state) && /Bài Thử Một/.test(s.desc), s);
   check("notification shows the song", n.found && /Bài Thử Một/.test(n.title), n);
@@ -247,14 +248,12 @@ async function main(){
   check("artist page shows the download button", aBtn >= 0, await js(`(document.getElementById("aOff") || {}).textContent || ""`));
   screen("artist");
   // the album's own small button (web #60) downloads just that album
-  const gb = `document.querySelector("#artistSongs button.goff:not([hidden])")`;
-  check("album heading has its download button", await js(`!!${gb}`), await js(`(${gb} || {}).textContent || ""`));
-  await js(`${gb}.click(), 1`);
-  const gDl = await waitFor(`${gb} && ${gb}.dataset.state === "done"`, 90000);
-  check("album download (artist page) finishes in the app", gDl >= 0, { ms: gDl, text: await js(`(${gb} || {}).textContent || ""`) });
-  // the artist's big button follows: all of this artist's songs are now on the phone
-  const aDl = await waitFor(`document.getElementById("aOff").dataset.state === "done"`, 10000);
-  check("artist download button shows everything downloaded", aDl >= 0, { text: await js(`document.getElementById("aOff").textContent`) });
+  // (album headings with their own small button only show for artists with more than one album; "Ca Sĩ A" has one)
+  check("one-album artist: no album headings", (await js(`document.querySelectorAll("#artistSongs li.group").length`)) === 0);
+  await js(`document.getElementById("aOff").click(), 1`); await sleep(400);
+  if (await js(`!!document.getElementById("aOff").dataset.sure`)) await js(`document.getElementById("aOff").click(), 1`);
+  const aDl = await waitFor(`document.getElementById("aOff").dataset.state === "done"`, 90000);
+  check("artist download finishes in the app", aDl >= 0, { ms: aDl, text: await js(`document.getElementById("aOff").textContent`) });
   screen("artist-downloaded");
 
   // 10. sign-in: the web app's Google page is caught and answered by the app (emulator has no Google account, so an error comes back)
