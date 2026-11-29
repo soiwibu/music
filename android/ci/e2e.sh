@@ -1,0 +1,16 @@
+#!/bin/bash
+# Runs inside the emulator job: fake Drive + app copy on port 8080, debug APK, then the checks in e2e.mjs.
+set -x
+OUT=$PWD/ci-out; mkdir -p "$OUT"
+PKG=io.github.soiwibu.mayhat
+python3 android/ci/mock_drive.py 8080 > "$OUT/mock.log" 2>&1 &
+adb install -r -g android/app/build/outputs/apk/debug/app-debug.apk
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
+adb shell dumpsys deviceidle whitelist +$PKG
+adb reverse tcp:8080 tcp:8080
+adb logcat -c
+(adb logcat -v time > "$OUT/logcat.txt" 2>&1 &)
+node android/ci/e2e.mjs "$OUT"; R=$?
+adb shell dumpsys media_session > "$OUT/media_session.txt"
+adb shell dumpsys notification --noredact > "$OUT/notification.txt"
+exit $R

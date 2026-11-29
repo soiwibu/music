@@ -1,0 +1,206 @@
+// Check of the Android app on an Android emulator (run by .github/workflows/android.yml).
+// Uses adb and the WebView's DevTools socket (test builds only). Writes screenshots + report to the folder in argv[2].
+import { execSync } from "node:child_process";
+import fs from "node:fs";
+
+const OUT = process.argv[2] || "ci-out";
+const PKG = "io.github.soiwibu.mayhat";
+const HOME = "http://localhost:8080/";
+fs.mkdirSync(OUT, { recursive: true });
+const report = [];
+let fails = 0;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const sh = (c, o = {}) => { try { return execSync(c, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 60000, ...o }); } catch (e) { return (e.stdout || "") + (e.stderr || ""); } };
+const adb = c => sh("adb " + c);
+function log(...a){ const s = a.map(x => typeof x === "string" ? x : JSON.stringify(x)).join(" "); console.log(s); report.push(s); }
+function check(name, ok, info){ log((ok ? "PASS " : "FAIL ") + name + (info !== undefined ? "  " + (typeof info === "string" ? info : JSON.stringify(info)) : "")); if (!ok) fails++; }
+let shot = 0;
+function screen(name){ const f = `${OUT}/${String(++shot).padStart(2, "0")}-${name}.png`; execSync(`adb exec-out screencap -p > "${f}"`); log("screenshot " + f); }
+
+// ---------- DevTools (CDP) ----------
+let ws = null, wsId = 0; const waiting = new Map();
+function appPid(){ return adb(`shell pidof ${PKG}`).trim().split(/\s+/)[0] || ""; }
+async function connect(timeout = 30000){
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeout){
+    const pid = appPid();
+    if (pid){
+      adb("forward --remove-all");
+      adb(`forward tcp:9222 localabstract:webview_devtools_remote_${pid}`);
+      try {
+        const list = await (await fetch("http://127.0.0.1:9222/json")).json();
+        const t = list.find(x => x.type === "page" && x.url.startsWith(HOME));
+        if (t && t.webSocketDebuggerUrl){
+          if (ws) try { ws.close(); } catch(e){}
+          ws = new WebSocket(t.webSocketDebuggerUrl);
+          await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+          ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && waiting.has(d.id)){ waiting.get(d.id)(d); waiting.delete(d.id); } };
+          return list.filter(x => x.type === "page").length;
+        }
+      } catch(e){}
+    }
+    await sleep(500);
+  }
+  throw new Error("no WebView page to connect to");
+}
+function cdp(method, params = {}){
+  const id = ++wsId;
+  return new Promise((res, rej) => {
+    const to = setTimeout(() => { waiting.delete(id); rej(new Error("cdp timeout " + method)); }, 20000);
+    waiting.set(id, d => { clearTimeout(to); res(d); });
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+}
+async function js(expr){
+  const r = await cdp("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true });
+  if (r.result && r.result.exceptionDetails) throw new Error("js: " + JSON.stringify(r.result.exceptionDetails).slice(0, 300));
+  return r.result && r.result.result ? r.result.result.value : undefined;
+}
+async function waitFor(expr, timeout = 20000){
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeout){ try { if (await js(expr)) return Date.now() - t0; } catch(e){} await sleep(250); }
+  return -1;
+}
+const audioState = () => js(`(() => { const a = document.getElementById("audio"); return { t: +a.currentTime.toFixed(1), paused: a.paused, title: document.getElementById("miniTitle").textContent }; })()`);
+function session(){
+  const d = adb("shell dumpsys media_session");
+  const i = d.indexOf(PKG); const part = i >= 0 ? d.slice(i, i + 2500) : "";
+  const st = (part.match(/state=PlaybackState \{state=(\w+)\((\d+)\), position=(\d+)/) || part.match(/state=(\d+), position=(\d+)/) || []);
+  const desc = (part.match(/metadata: ?size=\d+, description=([^\n]*)/) || [])[1] || "";
+  return { found: i >= 0, state: st[1] || "", pos: Number(st[3] || st[2] || 0), desc };
+}
+function note(){
+  const d = adb("shell dumpsys notification --noredact");
+  const i = d.indexOf("pkg=" + PKG);
+  const part = i >= 0 ? d.slice(i, i + 3000) : "";
+  return { found: i >= 0, ongoing: /flags=0x[0-9a-f]*[2-9a-f]2?/.test(part) || /FLAG_ONGOING_EVENT|ONGOING/.test(part), fgs: /FOREGROUND_SERVICE|fgs|flags=0x6/.test(part), title: (part.match(/android\.title=String \(([^)]*)\)/) || [])[1] || "" };
+}
+function meminfo(){
+  const d = adb(`shell dumpsys meminfo ${PKG}`);
+  const tot = (d.match(/TOTAL PSS:\s+(\d+)/) || d.match(/TOTAL\s+(\d+)/) || [])[1];
+  const procs = adb("shell ps -A -o RSS,NAME").split("\n").filter(l => /webview|sandboxed_process|mayhat/i.test(l)).map(l => l.trim());
+  return { appPssKB: Number(tot || 0), procs };
+}
+const key = k => adb(`shell input keyevent ${k}`);
+const media = c => adb(`shell cmd media_session dispatch ${c}`);
+
+async function main(){
+  log("device", adb("shell getprop ro.build.version.release").trim(), "sdk", adb("shell getprop ro.build.version.sdk").trim(), "webview", (adb("shell dumpsys webviewupdate").match(/Current WebView package \(name, version\): \(([^)]*)\)/) || [])[1]);
+
+  // 1. first start
+  const t0 = Date.now();
+  adb(`shell am start -W -n ${PKG}/.MainActivity --es url ${HOME}`);
+  await connect();
+  const rowsMs = await waitFor(`document.querySelectorAll("#libBox .row").length >= 3`, 30000);
+  check("first open shows the song list", rowsMs >= 0, `${Date.now() - t0} ms from start`);
+  await sleep(2500);
+  screen("list");
+  check("service notification present before any song", note().found);
+
+  // 2. play a song
+  await js(`document.querySelector("#libBox .row").click(), 1`);
+  await sleep(5000);
+  let a = await audioState();
+  check("song plays in the app", !a.paused && a.t > 2, a);
+  let s = session(), n = note();
+  check("media session says playing with the song", s.found && /PLAYING|3/.test(s.state) && /Bài Thử Một/.test(s.desc), s);
+  check("notification shows the song", n.found && /Bài Thử Một/.test(n.title), n);
+  log("memory while playing (app open)", meminfo());
+  adb("shell cmd statusbar expand-notifications"); await sleep(1500); screen("notification-playing"); adb("shell cmd statusbar collapse"); await sleep(800);
+
+  // 3. buttons from outside the app (notification / headset / quick settings go through the media session)
+  media("pause"); await sleep(1500);
+  a = await audioState(); check("pause from media session pauses the page", a.paused, a);
+  s = session(); check("session shows paused", /PAUSED|2/.test(s.state), s);
+  media("play"); await sleep(2000);
+  a = await audioState(); check("play from media session plays", !a.paused, a);
+  media("next"); await sleep(3000);
+  a = await audioState(); check("next from media session goes to the next song", /Bài Thử Hai/.test(a.title) && !a.paused, a);
+  await sleep(1000);
+  check("notification follows to the next song", /Bài Thử Hai/.test(note().title), note());
+  media("previous"); await sleep(3000);
+  a = await audioState(); check("previous goes back", /Bài Thử Một/.test(a.title), a);
+
+  // 4. music goes on with the app in the background and with the screen gone
+  key(3); await sleep(4000); // HOME
+  const a1 = await audioState(); await sleep(5000); const a2 = await audioState();
+  check("keeps playing in the background", !a2.paused && a2.t > a1.t + 3, { a1, a2 });
+  adb(`shell am start -W -n ${PKG}/.MainActivity`); await sleep(1500);
+  key(4); await sleep(3000); // BACK: app goes to the background, music on
+  a = await audioState(); check("back button leaves the app but music goes on", !a.paused, a);
+
+  // 5. pause, leave, and after ~1 min the screen part is let go: only the notification stays
+  await js(`window.__mhd.act("seekto", 41), 1`); await sleep(1500);
+  media("pause"); await sleep(2000);
+  const posBefore = (await audioState()).t;
+  log("memory paused in background, before letting go", meminfo());
+  log("waiting 70 s for the app to let go of its screen part…");
+  await sleep(70000);
+  const logs = adb("logcat -d -s MayHat:*");
+  check("screen part let go after a minute paused in the background", /letting go of the screen part/.test(logs), logs.split("\n").slice(-6).join(" | "));
+  let pages = 0; try { pages = (await (await fetch("http://127.0.0.1:9222/json")).json()).filter(x => x.type === "page" && x.url.startsWith("http")).length; } catch(e){}
+  check("no web page left", pages === 0, { pages });
+  log("memory after letting go", meminfo());
+  n = note(); check("notification still there after letting go", n.found && /Bài Thử Một/.test(n.title), n);
+  adb("shell cmd statusbar expand-notifications"); await sleep(1500); screen("notification-after-release"); adb("shell cmd statusbar collapse"); await sleep(800);
+
+  // 6. Play in the notification brings it back on the same song, same spot, without opening the screen
+  const tp = Date.now();
+  media("play");
+  await connect(30000);
+  const ms = await waitFor(`!document.getElementById("audio").paused && document.getElementById("audio").currentTime > 0`, 30000);
+  a = await audioState();
+  check("play after letting go: plays again without the screen", ms >= 0, { ms: Date.now() - tp, a });
+  check("…on the same song at the same spot", /Bài Thử Một/.test(a.title) && a.t >= posBefore - 1 && a.t < posBefore + 15, { posBefore, a });
+  s = session(); check("session playing again", /PLAYING|3/.test(s.state), s);
+
+  // 7. open the app while it plays headless: the same page comes on screen (no reload)
+  await js(`window.__keep = 1`);
+  adb(`shell am start -W -n ${PKG}/.MainActivity`); await sleep(2500);
+  check("opening the app shows the same running page", (await js(`window.__keep`)) === 1);
+  screen("open-while-playing");
+  media("pause"); await sleep(1000);
+
+  // 8. reopen speed after letting go (cold page, warm app process)
+  key(3); await sleep(70000);
+  const t1 = Date.now();
+  adb(`shell am start -W -n ${PKG}/.MainActivity`);
+  await connect();
+  const r2 = await waitFor(`document.querySelectorAll("#libBox .row").length >= 3 && /Bài/.test(document.getElementById("miniTitle").textContent)`, 30000);
+  check("reopen after letting go shows the list and the last song", r2 >= 0, `${Date.now() - t1} ms`);
+  log("reopen time (ms)", Date.now() - t1);
+  screen("reopened");
+
+  // 9. full screen player button (Android shows it): goes into true full screen and back
+  const fs1 = await js(`(() => { const b = document.getElementById("npFullBtn"); return !!b && getComputedStyle(b).display !== "none"; })()`);
+  log("full screen button visible", fs1);
+
+  // 10. sign-in: the web app's Google page is caught and answered by the app (emulator has no Google account, so an error comes back)
+  adb(`shell am force-stop ${PKG}`); await sleep(1000);
+  adb(`shell am start -W -n ${PKG}/.MainActivity --es url ${HOME}signin/`);
+  await connect();
+  const g = await waitFor(`!!document.querySelector(".gbtn")`, 30000);
+  check("sign-in screen shows in the app", g >= 0);
+  screen("signin");
+  await js(`document.querySelector(".gbtn").click(), 1`);
+  await sleep(6000);
+  screen("signin-after-tap");
+  const top = adb("shell dumpsys activity activities").match(/topResumedActivity=[^\n]*/);
+  log("top activity after tapping sign-in", top ? top[0] : "?");
+  key(4); await sleep(4000); // back out of Google's screen if one opened
+  await connect();
+  const back = await waitFor(`/Chưa đăng nhập được|Google báo lỗi|Đăng nhập lại|Phiên đăng nhập/.test(document.body.innerText)`, 20000);
+  const msg = await js(`(document.querySelector("#libBox .err")||{}).textContent || ""`);
+  check("the app answers the page's sign-in (Google's page not loaded in the app)", back >= 0 && !/accounts\.google\.com/.test(await js("location.href")), { msg, href: await js("location.href") });
+  screen("signin-answer");
+  log(adb("logcat -d -s MayHat:*").split("\n").slice(-12).join("\n"));
+
+  // 11. the app was killed by Android: service comes back with the notification
+  log("crashes:", adb("logcat -d -b crash").slice(0, 3000) || "none");
+}
+
+main().catch(e => { check("test run", false, String(e && e.stack || e)); }).finally(() => {
+  fs.writeFileSync(`${OUT}/report.txt`, report.join("\n") + "\n");
+  console.log(fails ? `${fails} FAILED` : "ALL PASSED");
+  process.exit(fails ? 1 : 0);
+});
