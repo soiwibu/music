@@ -866,14 +866,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         <h2>Thư mục nhạc</h2>
         <label class="lib-row" id="libRow" hidden><span>Thư viện</span><select id="libPick" aria-label="Chọn thư viện nhạc"></select></label>
         <p class="hint" id="linkNow"></p>
-        <form class="field-row" id="folderForm">
+        <form class="field-row" id="folderForm" hidden>
           <label class="input">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 12a3.1 3.1 0 0 1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7A3.1 3.1 0 0 1 3.9 12zM8 13h8v-2H8v2zm9-6h-4v1.9h4a3.1 3.1 0 0 1 0 6.2h-4V17h4a5 5 0 0 0 0-10z"/></svg>
             <input id="folderInput" type="url" inputmode="url" enterkeyhint="go" placeholder="Dán link Google Drive" aria-label="Link Google Drive" autocomplete="off" autocapitalize="off" spellcheck="false">
           </label>
           <button class="link-go press" type="submit" id="folderGo">Mở</button>
         </form>
-        <p class="hint" id="setupHint">Link thư mục hoặc 1 bài, share ở chế độ “Anyone with the link”.</p>
+        <p class="hint" id="setupHint" hidden>Link thư mục hoặc 1 bài, share ở chế độ “Anyone with the link”.</p>
         <p class="err" id="setupErr" role="alert"></p>
         <div class="local-box" id="localBox" hidden>
           <div id="localBtns"></div>
@@ -1585,7 +1585,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "29/11 #51";
+  const APP_VERSION = "29/11 #52";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -3665,14 +3665,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function linkShow(){
     const loc = isLocalLib();
     $("refreshLib").hidden = !folder || !KEY || !!BRIDGE || loc;
-    $("folderForm").hidden = loc; $("setupHint").hidden = loc; $("localBox").hidden = !loc;
+    $("localBox").hidden = !loc; // no box for pasting a Drive link (29/11, the user listens to their own libraries only)
     if (loc){ const k = kept(); $("localBtns").replaceChildren(localButtons(false)); $("localClear").hidden = !localTracks.length && !k.n && !(k.dirs && k.dirs.length); $("localHint").textContent = LOCAL_HINT; localSavePaint(); }
     if (NEED_SIGNIN) accountPaint();
     if (OFF_OK) offPaint(true);
     $("linkNow").textContent = libN() ? "Đang mở: " + $("folderName").textContent + " (" + libN() + " bài)" : folder ? "Đang mở: " + $("folderName").textContent + " (chưa có bài nào)" : "";
     libPaint();
     if (isLib(folder) || loc) $("useDefault").hidden = true;
-    if (!folder) setTimeout(() => $("folderInput").focus(), 60);
   }
 
   /* ---------- Tabs: Discover, Song, Artist (and one artist's page), PEQ, Link ---------- */
