@@ -239,6 +239,19 @@ async function main(){
   media("pause"); await sleep(800);
   adb("shell wm size reset"); adb("shell wm density reset"); await sleep(3000);
 
+  // 9b. the artist page's download button (web #59) works in the app: both songs of "Ca Sĩ A" saved on the phone
+  await js(`document.querySelector('.tab[data-tab="artist"]').click(), 1`);
+  await waitFor(`document.querySelectorAll("#artistGrid .atile").length > 0`, 10000);
+  await js(`(() => { const t = [...document.querySelectorAll("#artistGrid .atile")].find(x => /Ca Sĩ A/.test(x.textContent)); if (t) t.click(); return !!t; })()`);
+  const aBtn = await waitFor(`(() => { const b = document.getElementById("aOff"); return !!b && !b.hidden && b.getBoundingClientRect().width > 0; })()`, 10000);
+  check("artist page shows the download button", aBtn >= 0, await js(`(document.getElementById("aOff") || {}).textContent || ""`));
+  screen("artist");
+  await js(`document.getElementById("aOff").click(), 1`); await sleep(400);
+  if (await js(`!!document.getElementById("aOff").dataset.sure`)) await js(`document.getElementById("aOff").click(), 1`);
+  const aDl = await waitFor(`document.getElementById("aOff").dataset.state === "done"`, 90000);
+  check("artist download finishes in the app", aDl >= 0, { ms: aDl, text: await js(`document.getElementById("aOff").textContent`) });
+  screen("artist-downloaded");
+
   // 10. sign-in: the web app's Google page is caught and answered by the app (emulator has no Google account, so an error comes back)
   adb(`shell am force-stop ${PKG}`); await sleep(1000);
   adb(`shell am start -W -n ${PKG}/.MainActivity --es url ${HOME}signin/`);
