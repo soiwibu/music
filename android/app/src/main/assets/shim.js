@@ -92,6 +92,13 @@
     };
   }
 
+  // Inside the app: no "add to home screen" tip (it is already an app)
+  try {
+    document.documentElement.classList.add("android-app");
+    var st = document.createElement("style"); st.textContent = ".android-app p.tip{display:none!important}";
+    (document.head || document.documentElement).appendChild(st);
+  } catch(e){}
+
   window.__mhd = {
     has: function(a){ return typeof handlers[a] === "function"; },
     ready: function(){ return !!meta && typeof handlers.play === "function"; },

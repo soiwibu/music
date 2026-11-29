@@ -48,6 +48,7 @@ class MainActivity : Activity() {
         }
         root = FrameLayout(this)
         setContentView(root)
+        barIcons()
         PlayerService.start(this)
         askOnce()
     }
@@ -86,6 +87,14 @@ class MainActivity : Activity() {
         super.onConfigurationChanged(newConfig)
         // light/dark switched while open: the bars follow (the page follows by itself)
         if ((newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK) != (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)) recreate()
+    }
+
+    /** dark icons on the light bars, light icons in dark mode (the theme alone did not do it on Android 15) */
+    private fun barIcons() {
+        if (Build.VERSION.SDK_INT < 30) return
+        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        window.insetsController?.setSystemBarsAppearance(if (night) 0 else mask, mask)
     }
 
     // ---------- first start: notifications (Android 13+) and running in the background ----------
