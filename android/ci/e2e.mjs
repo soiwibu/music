@@ -192,9 +192,49 @@ async function main(){
   log("reopen time (ms)", Date.now() - t1);
   screen("reopened");
 
-  // 9. full screen player button (Android shows it): goes into true full screen and back
-  const fs1 = await js(`(() => { const b = document.getElementById("npFullBtn"); return !!b && getComputedStyle(b).display !== "none"; })()`);
-  log("full screen button visible", fs1);
+  // 9. full screen player button: the phone's own bars hide (immersive mode, no browser message) and come back
+  async function fullScreen(tag){
+    await js(`(() => { const m = document.getElementById("mini"); if (m && !m.hidden && !document.getElementById("now").classList.contains("open")) m.click(); return 1; })()`);
+    await sleep(1200);
+    const vis = await js(`(() => { const b = document.getElementById("npFullBtn"); return !!b && !b.hidden && getComputedStyle(b).display !== "none" && b.getBoundingClientRect().width > 0; })()`);
+    check(`${tag}: full screen button shows`, vis);
+    const h0 = await js(`innerHeight`), dpr = await js(`devicePixelRatio`);
+    await js(`document.getElementById("npFullBtn").click(), 1`);
+    const inMs = await waitFor(`!!document.fullscreenElement && document.body.classList.contains("np-full") && innerHeight > ${h0}`, 5000);
+    const h1 = await js(`innerHeight`);
+    check(`${tag}: full screen hides the phone's bars`, inMs >= 0, { h0, h1, dpr, fsEl: await js(`!!document.fullscreenElement`), npFull: await js(`document.body.classList.contains("np-full")`) });
+    await sleep(800); screen(`${tag}-fullscreen`);
+    const a1 = await audioState(); await sleep(1500); const a2 = await audioState();
+    check(`${tag}: music keeps going in full screen`, !a2.paused && a2.t > a1.t, { a1, a2 });
+    key(4); // BACK leaves full screen (and the player shrinks back), the app stays open
+    const outMs = await waitFor(`!document.fullscreenElement && !document.body.classList.contains("np-full") && innerHeight <= ${h0}`, 5000);
+    check(`${tag}: Back leaves full screen, bars come back`, outMs >= 0, { h: await js(`innerHeight`), h0 });
+    const top = adb("shell dumpsys activity activities").match(/topResumedActivity=[^\n]*/);
+    check(`${tag}: …and the app is still open`, !!top && top[0].includes(PKG), top && top[0]);
+    // the button again: in, then out with the same button
+    await js(`document.getElementById("npFullBtn").click(), 1`);
+    const in2 = await waitFor(`!!document.fullscreenElement && innerHeight > ${h0}`, 5000);
+    await sleep(500);
+    await js(`document.getElementById("npFullBtn").click(), 1`);
+    const out2 = await waitFor(`!document.fullscreenElement && !document.body.classList.contains("np-full") && innerHeight <= ${h0}`, 5000);
+    check(`${tag}: the button goes in and out again`, in2 >= 0 && out2 >= 0, { in2, out2 });
+  }
+  media("play"); await until(x => !x.paused && x.t > 0.5, 15000);
+  await fullScreen("phone");
+  // a tablet lying sideways (the user's tablet screen is 2000x1250): the wide two-column layout
+  adb("shell wm size 2000x1250"); adb("shell wm density 240"); await sleep(4000);
+  log("window now", await js(`({ w: innerWidth, h: innerHeight, wide: matchMedia("(min-width:900px)").matches })`));
+  screen("tablet");
+  await fullScreen("tablet");
+  // full screen kept when the app goes to the background and comes back
+  await js(`document.getElementById("npFullBtn").click(), 1`); await waitFor(`!!document.fullscreenElement`, 5000);
+  const hf = await js(`innerHeight`);
+  key(3); await sleep(2500); adb(`shell am start -W -n ${PKG}/.MainActivity`); await sleep(2500);
+  check("tablet: full screen still on after leaving the app and coming back", await js(`!!document.fullscreenElement && innerHeight >= ${hf}`), { h: await js(`innerHeight`), hf });
+  screen("tablet-fullscreen-back");
+  key(4); await waitFor(`!document.fullscreenElement`, 5000);
+  media("pause"); await sleep(800);
+  adb("shell wm size reset"); adb("shell wm density reset"); await sleep(3000);
 
   // 10. sign-in: the web app's Google page is caught and answered by the app (emulator has no Google account, so an error comes back)
   adb(`shell am force-stop ${PKG}`); await sleep(1000);

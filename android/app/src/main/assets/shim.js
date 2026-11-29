@@ -1,4 +1,4 @@
-/* Máy Hát Android: runs before the web app on every page load inside the Android app.
+/* MyFLAC Android: runs before the web app on every page load inside the Android app.
    The web app keeps doing everything itself; this only passes what it tells the phone (navigator.mediaSession) to the
    Android player notification, and the notification's buttons back to the web app's own handlers. */
 (function(){
@@ -92,6 +92,38 @@
     };
   }
 
+  // Full screen: the page's full screen button hides Android's own status and navigation bars (the phone's immersive
+  // mode) instead of the browser's full screen, so there is no "drag from top to exit" message and nothing moves.
+  // The page sees the usual full screen API: fullscreenElement, the fullscreenchange event, exitFullscreen.
+  var fsNow = null;
+  function fsFire(el){
+    setTimeout(function(){
+      var t = el && el.isConnected ? el : document;
+      try { t.dispatchEvent(new Event("fullscreenchange", { bubbles: true })); } catch(e){}
+    }, 0);
+  }
+  function fsReq(){
+    var el = this;
+    if (!(el instanceof Element)) return Promise.reject(new TypeError("not an element"));
+    if (fsNow !== el){ var was = fsNow; fsNow = el; N.full(true); if (was !== el) fsFire(el); }
+    return Promise.resolve();
+  }
+  function fsExit(){
+    if (!fsNow) return Promise.resolve();
+    var was = fsNow; fsNow = null; N.full(false); fsFire(was);
+    return Promise.resolve();
+  }
+  if (typeof N.full === "function"){
+    try {
+      var EP = Element.prototype, DP = Document.prototype;
+      EP.requestFullscreen = fsReq; EP.webkitRequestFullscreen = fsReq; EP.webkitRequestFullScreen = fsReq;
+      DP.exitFullscreen = fsExit; DP.webkitExitFullscreen = fsExit; DP.webkitCancelFullScreen = fsExit;
+      ["fullscreenEnabled", "webkitFullscreenEnabled"].forEach(function(k){ Object.defineProperty(DP, k, { configurable: true, get: function(){ return true; } }); });
+      ["fullscreenElement", "webkitFullscreenElement", "webkitCurrentFullScreenElement"].forEach(function(k){ Object.defineProperty(DP, k, { configurable: true, get: function(){ return fsNow && fsNow.isConnected ? fsNow : null; } }); });
+      Object.defineProperty(DP, "webkitIsFullScreen", { configurable: true, get: function(){ return !!fsNow; } });
+    } catch(e){}
+  }
+
   // Inside the app: no "add to home screen" tip (it is already an app)
   try {
     document.documentElement.classList.add("android-app");
@@ -120,6 +152,8 @@
       try { f(d); } catch(e){}
       return true;
     },
+    // the phone's Back button (or the screen part coming back) while the player is full screen
+    exitFull: function(){ if (!fsNow) return false; fsExit(); return true; },
     back: function(){
       try { if (history.state && (history.state.artist || history.state.album)){ history.back(); return true; } } catch(e){}
       return false;

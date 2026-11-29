@@ -60,7 +60,7 @@ App tự đọc tên bài, ca sĩ, album, năm và ảnh bìa có sẵn trong fi
 Mở link bằng **Safari** → nút **Chia sẻ** → **Thêm vào MH chính**. App hiện icon như app thật, tắt màn hình vẫn nghe tiếp và điều khiển được ở màn hình khoá.
 
 ## Trên Android: app riêng (APK)
-Ngoài cách mở trang web, Android có app riêng "Máy Hát" (cùng giao diện, lấy từ trang web nên trang web cập nhật là app cập nhật theo):
+Ngoài cách mở trang web, Android có app riêng "MyFLAC" (cùng giao diện, lấy từ trang web nên trang web cập nhật là app cập nhật theo):
 - Trình phát luôn nằm trong thanh thông báo và bảng điều khiển nhanh, kể cả khi đang dừng nhạc.
 - Không dùng app (không phát nhạc) khoảng 1 phút thì app tự nhả phần giao diện cho nhẹ RAM; bấm Phát trong thông báo hoặc mở app là chạy lại đúng bài, đúng chỗ.
 - Đăng nhập Google bằng tài khoản trên máy Android. Cần thêm 1 Client loại **Android** trong Google Auth Platform → Clients (cùng project):

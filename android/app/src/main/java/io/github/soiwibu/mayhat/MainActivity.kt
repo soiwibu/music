@@ -57,6 +57,13 @@ class MainActivity : Activity() {
         super.onStart()
         onScreen = true
         WebHost.attach(this, root)
+        if (WebHost.pageFull) bars(false)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // some phones bring the bars back after a dialog or the notification shade: hide them again
+        if (hasFocus && (WebHost.pageFull || fullView != null)) bars(false)
     }
 
     override fun onStop() {
@@ -80,6 +87,7 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (fullView != null) { hideFullscreen(); return }
+        if (WebHost.pageFull) { WebHost.exitPageFull(); return }
         WebHost.back { handled -> if (!handled && !isFinishing) moveTaskToBack(true) }
     }
 
@@ -132,11 +140,16 @@ class MainActivity : Activity() {
         bars(false)
     }
 
+    /** the page's own full screen (the player's button) went on or off */
+    fun pageFullChanged() {
+        if (fullView == null) bars(!WebHost.pageFull)
+    }
+
     fun hideFullscreen() {
         val v = fullView ?: return
         fullView = null
         (window.decorView as ViewGroup).removeView(v)
-        bars(true)
+        bars(!WebHost.pageFull)
         val cb = fullCb; fullCb = null
         try { cb?.onCustomViewHidden() } catch (_: Throwable) {}
     }

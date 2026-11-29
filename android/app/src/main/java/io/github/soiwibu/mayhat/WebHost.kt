@@ -162,6 +162,7 @@ object WebHost {
             v.destroy()
         } catch (e: Throwable) { Log.w(TAG, "destroy", e) }
         wrap = null
+        setPageFull(false)
         activity?.webGone()
         PlayerService.refresh()
         PlayerService.soundChanged()
@@ -201,6 +202,23 @@ object WebHost {
         web?.evaluateJavascript(js, null)
     }
 
+    /** the page asked for full screen (its player's button); the open screen hides the phone's bars */
+    var pageFull = false
+        private set
+
+    fun setPageFull(on: Boolean) {
+        if (on == pageFull) return
+        pageFull = on
+        activity?.pageFullChanged()
+    }
+
+    /** Back while the page is full screen: the page leaves full screen itself (its player shrinks back too) */
+    fun exitPageFull() {
+        val v = web
+        if (v == null) { setPageFull(false); return }
+        v.evaluateJavascript("!!(window.__mhd&&window.__mhd.exitFull&&window.__mhd.exitFull())") { r -> if (r != "true") setPageFull(false) }
+    }
+
     fun back(done: (Boolean) -> Unit) {
         val v = web ?: return done(false)
         v.evaluateJavascript("!!(window.__mhd&&window.__mhd.back())") { r -> done(r == "true") }
@@ -233,6 +251,8 @@ object WebHost {
         }
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+            // a new page (reload, sign-in answer) starts out of full screen
+            if (view === web) setPageFull(false)
             // older WebViews without document-start scripts: add it as early as we can
             if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) && url != null && url.startsWith(home)) view.evaluateJavascript(shimJs, null)
         }
@@ -248,6 +268,7 @@ object WebHost {
                 if (Now.state == "playing") Now.state = "paused"
                 (view.parent as? ViewGroup)?.removeView(view)
                 try { view.destroy() } catch (_: Throwable) {}
+                setPageFull(false)
                 activity?.webGone()
                 PlayerService.refresh(); PlayerService.soundChanged()
             }

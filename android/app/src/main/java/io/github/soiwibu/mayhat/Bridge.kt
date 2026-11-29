@@ -73,6 +73,10 @@ class Bridge(private val gen: Int) {
         }
     }
 
+    /** the page's full screen button: hide or show the phone's status and navigation bars */
+    @JavascriptInterface
+    fun full(on: Boolean) = post { WebHost.setPageFull(on) }
+
     @JavascriptInterface
     fun net() { Now.lastNet = SystemClock.elapsedRealtime(); post { PlayerService.soundChanged() } }
 }
