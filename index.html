@@ -1368,7 +1368,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Chỉ cần khi nghe thư viện trên Google Drive. Local không cần đăng nhập.", "Only needed for libraries on Google Drive. Local needs no sign-in.", "Seulement pour les bibliothèques sur Google Drive. Local n'a pas besoin de connexion."],
     ["Bắt buộc đăng nhập: app tải nhạc trên Drive bằng tài khoản Google, nên ít bị Google chặn hơn tải ẩn danh.", "Sign-in required: the app downloads music from Drive with your Google account, so Google blocks it less than anonymous downloads.", "Connexion obligatoire : l'app télécharge la musique de Drive avec votre compte Google, donc Google la bloque moins qu'un téléchargement anonyme."],
     ["App đang tải nhạc bằng tài khoản này.", "The app downloads music with this account.", "L'app télécharge la musique avec ce compte."],
-    ["Phiên đăng nhập đã hết. App tự đăng nhập lại lần mở tới, hoặc bấm nút dưới đây.", "Your sign-in has expired. The app signs in again the next time it opens, or tap the button below.", "Votre session a expiré. L'app se reconnecte à la prochaine ouverture, ou touchez le bouton ci-dessous."],
+    ["Phiên Google (1 tiếng) vừa hết. App tự lấy phiên mới khi nhạc dừng, hoặc bấm nút dưới đây.", "Your Google session (1 hour) just ran out. The app gets a new one by itself once the music stops, or tap the button below.", "Votre session Google (1 heure) vient d'expirer. L'app en reprend une toute seule dès que la musique s'arrête, ou touchez le bouton ci-dessous."],
     ["Bản xài thử trong Claude: nhạc lấy qua kết nối Google Drive của ông. Dán link thư mục nhạc rồi bấm Mở.", "Trial version in Claude: music comes through your Google Drive connection. Paste a music folder link and tap Open.", "Version d'essai dans Claude : la musique passe par votre connexion Google Drive. Collez le lien d'un dossier de musique et touchez Ouvrir."],
     ["Đang đăng nhập Google…", "Signing in to Google…", "Connexion à Google…"],
     ["Mở tab Link ở dưới cùng, dán link thư mục Google Drive để bắt đầu.", "Open the Link tab at the bottom and paste a Google Drive folder link to start.", "Ouvrez l'onglet Link en bas et collez le lien d'un dossier Google Drive pour commencer."],
@@ -1661,7 +1661,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const REDIRECT = location.origin + location.pathname.replace(/[^/]*$/, "");
   const G_LOGO = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
   let auth = NEED_SIGNIN ? store.get("gauth", null) : null; // { tok, exp, had, email, name, pic }
-  let signGate = false, expTimer = 0;
+  let signGate = false, expTimer = 0, renewT = 0, hiddenAt = 0, backAway = false, pausedAt = Date.now();
   const tokOk = () => !!(auth && auth.tok && auth.exp > Date.now() + 60000);
   function authSet(a){
     const had = tokOk();
@@ -1670,6 +1670,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     tellWorker(); accountPaint();
     clearTimeout(expTimer);
     if (tokOk()){ expTimer = setTimeout(() => { tellWorker(); accountPaint(); }, Math.min(2147483647, auth.exp - 60000 - Date.now() + 500)); if (!had){ kickMeta(); if (OFF_OK) offKick(1500); } }
+    clearTimeout(renewT); renewT = a && a.had ? setTimeout(() => renewCheck(), 1000) : 0; // fetch the next pass before this one runs out
   }
   // Every song download goes through here: with the pass when there is one (and then without the API key).
   async function dfetch(url, opt){
@@ -2538,7 +2539,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   // the user is touching, scrolling or wheeling right now (background work waits a moment)
   let lastInputAt = 0;
-  for (const ev of ["scroll", "touchstart", "touchmove", "wheel", "pointerdown"]) window.addEventListener(ev, () => { lastInputAt = Date.now(); }, { passive: true, capture: true });
+  for (const ev of ["scroll", "touchstart", "touchmove", "wheel", "pointerdown", "keydown"]) window.addEventListener(ev, () => { lastInputAt = Date.now(); }, { passive: true, capture: true });
   const userBusy = () => Date.now() - lastInputAt < 450;
   // where the page is scrolled to, also while it is pinned under the open player
   let lockY = null;
@@ -6922,7 +6923,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     $("acctHint").textContent = !had && isLocalLib() ? "Chỉ cần khi nghe thư viện trên Google Drive. Local không cần đăng nhập."
       : !had ? "Bắt buộc đăng nhập: app tải nhạc trên Drive bằng tài khoản Google, nên ít bị Google chặn hơn tải ẩn danh."
       : ok ? "App đang tải nhạc bằng tài khoản này."
-      : "Phiên đăng nhập đã hết. App tự đăng nhập lại lần mở tới, hoặc bấm nút dưới đây.";
+      : "Phiên Google (1 tiếng) vừa hết. App tự lấy phiên mới khi nhạc dừng, hoặc bấm nút dưới đây.";
     if (msg !== undefined) $("acctErr").textContent = msg || "";
   }
   $("acctGo").addEventListener("click", () => signIn(false));
@@ -6935,14 +6936,38 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     authSet(null); store.del("gstate");
     setTimeout(() => location.reload(), 150);
   });
-  // Back after a while with nothing playing and the pass (nearly) over: fetch a new one now, like opening the app
-  let hiddenAt = 0;
+  /* Google's pass lasts an hour. A phone hides the app all the time and each return fetched a new pass, but a computer's
+     window can stay on screen for days without being hidden, so there the pass just ran out and the app looked signed out
+     (Mac, 12/2026). Now a new pass is fetched by itself once the old one is (nearly) over and the moment is safe: nothing
+     playing, online, the window on screen (a hidden iPhone app keeps its lock screen player), and the person not using it
+     (another app in front, back after 5 minutes away, or no click/key/touch for 2 minutes). The trip to Google takes about
+     a second and comes back on the same song and second. At most once every 10 minutes, so a refusal can't loop. */
+  function renewCheck(){
+    clearTimeout(renewT); renewT = 0;
+    if (!NEED_SIGNIN || signGate || !auth || !auth.had || localTracks.length) return;
+    const now = Date.now(), left = (auth.exp || 0) - now;
+    if (left > (backAway ? 15 : 5) * 60000){ renewT = setTimeout(renewCheck, Math.min(2147483647, left - 5 * 60000 + 1000)); return; }
+    if (document.hidden || navigator.onLine === false || !pausedAt) return; // visible / online / pause call again
+    // really stopped, not the blink between two songs (a new song starts with a pause too)
+    if (now - pausedAt < 20000){ renewT = setTimeout(renewCheck, pausedAt + 20000 - now + 500); return; }
+    let last = 0; try { last = Number(sessionStorage.getItem("gRenewAt")) || 0; } catch(e){}
+    if (now - last < 10 * 60000){ renewT = setTimeout(renewCheck, last + 10 * 60000 - now + 1000); return; }
+    const away = backAway || !document.hasFocus(), idle = now - lastInputAt > 120000;
+    if (!away && !idle){ renewT = setTimeout(renewCheck, lastInputAt + 120000 - now + 1000); return; }
+    try { sessionStorage.setItem("gRenewAt", String(now)); } catch(e){}
+    logp("Google: phiên " + (left > 0 ? "sắp hết" : "đã hết") + ", tự lấy phiên mới (" + (backAway ? "mở lại app" : away ? "đang dùng app khác" : "không ai dùng 2 phút") + ")");
+    signIn(true);
+  }
   document.addEventListener("visibilitychange", () => {
     if (document.hidden){ hiddenAt = Date.now(); return; }
-    const away = hiddenAt ? Date.now() - hiddenAt : 0; hiddenAt = 0;
-    if (!NEED_SIGNIN || signGate || !auth || !auth.had || localTracks.length) return;
-    if (away > 5 * 60000 && audio.paused && (auth.exp || 0) < Date.now() + 15 * 60000 && navigator.onLine !== false) signIn(true);
+    backAway = !!hiddenAt && Date.now() - hiddenAt > 5 * 60000; hiddenAt = 0;
+    renewCheck(); backAway = false;
   });
+  // a moment later: leaving the iPhone app blurs it just before it hides, and the lock screen player must stay
+  window.addEventListener("blur", () => { clearTimeout(renewT); renewT = setTimeout(renewCheck, 1500); });
+  window.addEventListener("online", () => renewCheck());
+  audio.addEventListener("play", () => { if (!isSilent()) pausedAt = 0; });
+  audio.addEventListener("pause", () => { if (!isSilent()) pausedAt = Date.now(); renewCheck(); });
 
   /* ---------- Start ---------- */
   if (BRIDGE) $("setupHint").textContent = "Bản xài thử trong Claude: nhạc lấy qua kết nối Google Drive của ông. Dán link thư mục nhạc rồi bấm Mở.";
@@ -6951,6 +6976,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   const saved = store.get("folder", null), bootLocal = !!(saved && saved.id === LOCAL_ID); // Local opens without Google
   if (NEED_SIGNIN){
     const back = authReturn(); // just came back from Google's page
+    if (back && back.err) logp("Google: " + (back.quiet ? "tự lấy phiên mới" : "đăng nhập") + " không được (" + back.err + ")");
     if (back && back.tok){
       const known = !!(auth && auth.email);
       authSet(Object.assign({}, auth || {}, { tok: back.tok, exp: back.exp, had: 1 }));
@@ -6964,6 +6990,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       if (!had || back){ showSignIn(back ? signInErr(back.err) : ""); return; }
     }
     accountPaint();
+    if (!renewT) renewT = setTimeout(renewCheck, 1000); // watch for this pass running out (authSet starts it after a sign-in)
   }
   const start = (saved && saved.id) ? saved : defaultFolder;
   // the song was from another library that kept playing in the background: load that list out of sight again
