@@ -224,14 +224,28 @@ async function stream(id, p, req){
   }
   const wp = partial && start === 0 ? warms.get(id) : null;
   const head = wp ? await wp : null;
+  // the song kept in memory (see memFor): any part already here, or arriving within a moment, comes from there
+  // (a new one only when a player asks for a real part of the song, not for a short check of a few bytes)
+  const mem = partial ? memFor(id, size, key, rk, p, head, m[2] === "" || Number(m[2]) - start >= 1048576) : null;
+  if (mem && start <= mem.got + MEM_NEAR){
+    const h = new Headers({ "Content-Type": type, "Accept-Ranges": "bytes", "Cache-Control": "no-store",
+      "Content-Range": "bytes " + start + "-" + end + "/" + size, "Content-Length": String(end - start + 1) });
+    let body = memStream(mem, start, end);
+    if (p.get("f") === "1") try {
+      const audioAt = Number(p.get("a")) || 0;
+      if (start === 0) body = body.pipeThrough(liveFlac(id));
+      else if (!(audioAt && start >= audioAt)){
+        const map = maps.get(id) || await walkFlac(id, key, rk, tk).catch(() => null);
+        if (map && map.pics.length && start < map.end) body = body.pipeThrough(knownFlac(map.pics, start));
+      }
+    } catch (e){}
+    return new Response(body, { status: 206, headers: h });
+  }
   if (head && head.length){
     const h = new Headers({ "Content-Type": type, "Accept-Ranges": "bytes", "Cache-Control": "no-store",
       "Content-Range": "bytes 0-" + end + "/" + size, "Content-Length": String(end + 1) });
-    let body = withHead(head.length > end ? head.subarray(0, end + 1) : head, head.length > end ? null : () => {
-      const more = { Range: "bytes=" + head.length + "-" + end };
-      if (rk) more["X-Goog-Drive-Resource-Keys"] = rk;
-      return drive(id, key, more, tk);
-    });
+    let body = withHead(head.length > end ? head.subarray(0, end + 1) : head,
+      head.length > end ? null : keepOn(again(id, key, rk, p)(head.length, end), head.length, end, again(id, key, rk, p)));
     if (p.get("f") === "1") try { body = body.pipeThrough(liveFlac(id)); } catch (e){}
     return new Response(body, { status: 206, headers: h });
   }
@@ -250,8 +264,8 @@ async function stream(id, p, req){
   }
   const h = new Headers({ "Content-Type": type, "Accept-Ranges": "bytes", "Cache-Control": "no-store" });
   let body = up.body;
-  // Drive answers ranges with 206; if it ever sends the whole file, cut out the part that was asked for
-  if (partial && up.status !== 206) body = slice(body, start, end - start + 1);
+  // read ahead, and pick the song up again where it stopped if the connection drops or hangs (see keepOn)
+  if (partial && body) body = keepOn(up, start, end, again(id, key, rk, p));
   if (p.get("f") === "1" && body){
     const audioAt = Number(p.get("a")) || 0;
     try {
@@ -315,7 +329,7 @@ async function walkBlob(id, blob){
 const WARM = 1536 * 1024;
 const warms = new Map(); // song id -> Promise of its first bytes (or null)
 function warmUp(id, key, rk, tk, size){
-  if (warms.has(id) || !(size > 0)) return;
+  if (warms.has(id) || mems.has(id) || !(size > 0)) return;
   const h = { Range: "bytes=0-" + (Math.min(WARM, size) - 1) };
   if (rk) h["X-Goog-Drive-Resource-Keys"] = rk;
   const pr = drive(id, key, h, tk).then(r => r.status === 206 ? r.arrayBuffer().then(b => new Uint8Array(b)) : null).catch(() => null);
@@ -323,24 +337,133 @@ function warmUp(id, key, rk, tk, size){
   warms.set(id, pr);
   while (warms.size > 2) warms.delete(warms.keys().next().value);
 }
-// the kept start, then the rest from Drive (asked for right away, read when the start has been handed over)
+// the kept start, then the rest from Drive (already being asked for, read when the start has been handed over)
 function withHead(head, rest){
-  const up = rest ? rest() : null;
-  let reader = null, sent = false;
+  const reader = rest ? rest.getReader() : null;
+  let sent = false;
   return new ReadableStream({
     async pull(ctl){
-      if (!sent){ sent = true; ctl.enqueue(head.slice()); if (!up) ctl.close(); return; } // (a copy: the kept start stays whole)
+      if (!sent){ sent = true; ctl.enqueue(head.slice()); if (!reader) ctl.close(); return; } // (a copy: the kept start stays whole)
       try {
-        if (!reader){
-          const r = await up;
-          if (r.status !== 206 || !r.body) throw new Error("drive " + r.status);
-          reader = r.body.getReader();
-        }
         const { done, value } = await reader.read();
         if (done) ctl.close(); else ctl.enqueue(value);
       } catch (e){ ctl.error(e); }
     },
-    cancel(){ if (reader) reader.cancel().catch(() => {}); else if (up) up.then(r => r.body && r.body.cancel()).catch(() => {}); }
+    cancel(){ if (reader) reader.cancel().catch(() => {}); }
+  });
+}
+/* A song's bytes from..to (both included) coming from Drive, made sturdy (#63):
+   - read ahead up to 8 MB into memory, so a short slow moment on the network is not heard as a stutter
+   - if the connection drops, ends early or sends nothing for 8 s, the rest is asked for again from the byte where it
+     stopped (up to 5 tries in a row, waiting a little longer each time), so the player never notices.
+   Before, any drop reached the player as an error: a short stop, and after 2 drops the song started over. */
+const AHEAD = 8 * 1024 * 1024, HANG = 8000, TRIES = 5;
+const again = (id, key, rk, p) => async (a, b) => {
+  const hd = { Range: "bytes=" + a + "-" + b };
+  if (rk) hd["X-Goog-Drive-Resource-Keys"] = rk;
+  return drive(id, key, hd, p.get("au") === "1" ? await bearer() : "");
+};
+function keepOn(first, from, to, ask, ahead = AHEAD){
+  let pos = from, tries = 0, reader = null, up = first, done = false;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  async function open(){ // a reader that starts exactly at pos
+    for (;;){
+      let r = null, hard = false;
+      try {
+        r = await up;
+        if (r.status === 206 && r.body){
+          const cr = /bytes (\d+)-/.exec(r.headers.get("content-range") || "");
+          if (!cr || Number(cr[1]) === pos) return r.body.getReader();
+          if (Number(cr[1]) < pos) return slice(r.body, pos - Number(cr[1]), to - pos + 1).getReader();
+        } else if (r.status === 200 && r.body) return slice(r.body, pos, to - pos + 1).getReader(); // Drive sent the whole file
+        else if (r.status >= 400 && r.status !== 429 && r.status < 500) hard = true; // refused (blocked, gone): no point asking again
+        if (r.body) r.body.cancel().catch(() => {});
+      } catch (e){}
+      up = null;
+      if (hard || ++tries > TRIES) throw new Error("drive " + (r ? r.status : "gone"));
+      await wait(Math.min(4000, 600 * tries));
+      if (done) throw new Error("cancelled");
+      up = ask(pos, to);
+    }
+  }
+  return new ReadableStream({
+    async pull(ctl){
+      for (;;){
+        if (pos > to){ ctl.close(); return; }
+        try {
+          if (!reader) reader = await open();
+          let timer;
+          const res = await Promise.race([reader.read(), new Promise((_, no) => { timer = setTimeout(() => no(new Error("hang")), HANG); })]);
+          clearTimeout(timer);
+          if (res.done) throw new Error("short");
+          let v = res.value;
+          if (!v || !v.length) continue;
+          if (pos + v.length - 1 > to) v = v.subarray(0, to - pos + 1);
+          pos += v.length; tries = 0;
+          ctl.enqueue(v); return;
+        } catch (e){
+          if (done) return;
+          if (reader){ reader.cancel().catch(() => {}); reader = null; }
+          if (/^drive/.test(e && e.message) || ++tries > TRIES){ ctl.error(e); return; }
+          await wait(Math.min(4000, 600 * tries));
+          up = ask(pos, to);
+        }
+      }
+    },
+    cancel(){ done = true; if (reader) reader.cancel().catch(() => {}); else if (up) Promise.resolve(up).then(r => r && r.body && r.body.cancel()).catch(() => {}); }
+  }, { highWaterMark: ahead, size: c => c.byteLength });
+}
+/* Song memory (#63): once a song is asked for, the worker downloads all of it, start to end in one go, into memory (only
+   the playing song and the next one; songs up to 100 MB, 60 MB in Safari; nothing is stored on the device). The player's
+   requests are answered from there, so seeking to a part already here is instant (before, every seek waited for Drive,
+   often several times over), and a network drop is picked up where it stopped (keepOn). A seek far past what has arrived
+   is asked from Drive directly, as before, while the download goes on. */
+const SAFARI = /AppleWebKit/.test(self.navigator.userAgent) && !/Chrome|Chromium|Android|CriOS|FxiOS/.test(self.navigator.userAgent);
+const MEM_MAX = (SAFARI ? 60 : 100) * 1024 * 1024, MEM_KEEP = 2, MEM_NEAR = 3 * 1024 * 1024;
+const mems = new Map(); // song id -> { size, buf, got (bytes here, from the start), done, failed, stop, wake }
+function memFor(id, size, key, rk, p, head, make){
+  let m = mems.get(id);
+  if (m && m.size === size && m.buf){
+    mems.delete(id); mems.set(id, m); // the newest last
+    if (m.failed){ m.failed = false; memRun(m, key, rk, p); } // gave up earlier: go on from where it stopped
+    return m;
+  }
+  if (!make || !(size > 0) || size > MEM_MAX) return null;
+  m = { id, size, buf: null, got: 0, done: false, failed: false, stop: false, wake: [] };
+  try { m.buf = new Uint8Array(size); } catch (e){ return null; }
+  if (head && head.length){ const n = Math.min(head.length, size); m.buf.set(head.subarray(0, n)); m.got = n; }
+  mems.set(id, m); warms.delete(id);
+  while (mems.size > MEM_KEEP){ const [k, old] = mems.entries().next().value; mems.delete(k); old.stop = true; old.buf = null; memPing(old); }
+  memRun(m, key, rk, p);
+  return m;
+}
+async function memRun(m, key, rk, p){
+  if (m.got >= m.size){ m.done = true; memPing(m); return; }
+  const ask = again(m.id, key, rk, p), rd = keepOn(ask(m.got, m.size - 1), m.got, m.size - 1, ask, 0).getReader();
+  try {
+    for (;;){
+      if (m.stop){ rd.cancel().catch(() => {}); return; }
+      const { done, value } = await rd.read();
+      if (done) break;
+      if (!m.buf) return;
+      m.buf.set(value, m.got); m.got += value.length; memPing(m);
+    }
+    m.done = true;
+  } catch (e){ m.failed = true; }
+  memPing(m);
+}
+function memPing(m){ const w = m.wake; m.wake = []; for (const f of w) f(); }
+function memStream(m, start, end){ // bytes start..end from memory, waiting for the download where they have not arrived yet
+  let pos = start;
+  return new ReadableStream({
+    async pull(ctl){
+      for (;;){
+        if (pos > end){ ctl.close(); return; }
+        if (m.buf && m.got > pos){ const n = Math.min(m.got, end + 1, pos + 262144); ctl.enqueue(m.buf.slice(pos, n)); pos = n; return; }
+        if (!m.buf || m.failed || m.done){ ctl.error(new Error("song memory")); return; }
+        await new Promise(r => m.wake.push(r));
+      }
+    }
   });
 }
 

@@ -558,6 +558,8 @@ input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:line
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:6px;height:6px;border-radius:50%;background:transparent;border:none;margin-top:0}
 input[type=range]::-moz-range-thumb{width:6px;height:6px;border:none;background:transparent}
 input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-2px;background:linear-gradient(to right,var(--ink) var(--p),var(--ink3) var(--p))}
+.seek{position:relative}
+.seek-hit{position:absolute;left:-6px;right:-6px;top:-10px;height:44px;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 
 .ctrls{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:340px;margin:0 auto}
 .c{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;color:var(--ink);position:relative}
@@ -574,7 +576,8 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
 .now input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(to right,var(--acc) var(--p),var(--ink3) var(--p))}
 .now input[type=range]:active::-webkit-slider-runnable-track{height:5px;margin-top:0;background:linear-gradient(to right,var(--acc) var(--p),var(--ink3) var(--p))}
 .now input[type=range]::-webkit-slider-thumb{width:13px;height:13px;margin-top:-4px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35);transition:transform .15s ease}
-.now input[type=range]:active::-webkit-slider-thumb{transform:scale(1.4)}
+.now input[type=range]:active::-webkit-slider-thumb,.now input[type=range].drag::-webkit-slider-thumb{transform:scale(1.4)}
+.now input[type=range].drag::-moz-range-thumb{transform:scale(1.4)}
 .now input[type=range]::-moz-range-track{height:5px;border-radius:3px;background:linear-gradient(to right,var(--acc) var(--p),var(--ink3) var(--p))}
 .now input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#fff;border:none;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .now .c.play{width:76px;height:76px;background:var(--acc);color:var(--acc-ink);box-shadow:0 14px 34px -12px var(--acc);
@@ -1365,7 +1368,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Chỉ cần khi nghe thư viện trên Google Drive. Local không cần đăng nhập.", "Only needed for libraries on Google Drive. Local needs no sign-in.", "Seulement pour les bibliothèques sur Google Drive. Local n'a pas besoin de connexion."],
     ["Bắt buộc đăng nhập: app tải nhạc trên Drive bằng tài khoản Google, nên ít bị Google chặn hơn tải ẩn danh.", "Sign-in required: the app downloads music from Drive with your Google account, so Google blocks it less than anonymous downloads.", "Connexion obligatoire : l'app télécharge la musique de Drive avec votre compte Google, donc Google la bloque moins qu'un téléchargement anonyme."],
     ["App đang tải nhạc bằng tài khoản này.", "The app downloads music with this account.", "L'app télécharge la musique avec ce compte."],
-    ["Phiên đăng nhập đã hết. App tự đăng nhập lại lần mở tới, hoặc bấm nút dưới đây.", "Your sign-in has expired. The app signs in again the next time it opens, or tap the button below.", "Votre session a expiré. L'app se reconnecte à la prochaine ouverture, ou touchez le bouton ci-dessous."],
+    ["Phiên Google (1 tiếng) vừa hết. App tự lấy phiên mới khi nhạc dừng, hoặc bấm nút dưới đây.", "Your Google session (1 hour) just ran out. The app gets a new one by itself once the music stops, or tap the button below.", "Votre session Google (1 heure) vient d'expirer. L'app en reprend une toute seule dès que la musique s'arrête, ou touchez le bouton ci-dessous."],
     ["Bản xài thử trong Claude: nhạc lấy qua kết nối Google Drive của ông. Dán link thư mục nhạc rồi bấm Mở.", "Trial version in Claude: music comes through your Google Drive connection. Paste a music folder link and tap Open.", "Version d'essai dans Claude : la musique passe par votre connexion Google Drive. Collez le lien d'un dossier de musique et touchez Ouvrir."],
     ["Đang đăng nhập Google…", "Signing in to Google…", "Connexion à Google…"],
     ["Mở tab Link ở dưới cùng, dán link thư mục Google Drive để bắt đầu.", "Open the Link tab at the bottom and paste a Google Drive folder link to start.", "Ouvrez l'onglet Link en bas et collez le lien d'un dossier Google Drive pour commencer."],
@@ -1658,7 +1661,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const REDIRECT = location.origin + location.pathname.replace(/[^/]*$/, "");
   const G_LOGO = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
   let auth = NEED_SIGNIN ? store.get("gauth", null) : null; // { tok, exp, had, email, name, pic }
-  let signGate = false, expTimer = 0;
+  let signGate = false, expTimer = 0, renewT = 0, hiddenAt = 0, backAway = false, pausedAt = Date.now();
   const tokOk = () => !!(auth && auth.tok && auth.exp > Date.now() + 60000);
   function authSet(a){
     const had = tokOk();
@@ -1667,6 +1670,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     tellWorker(); accountPaint();
     clearTimeout(expTimer);
     if (tokOk()){ expTimer = setTimeout(() => { tellWorker(); accountPaint(); }, Math.min(2147483647, auth.exp - 60000 - Date.now() + 500)); if (!had){ kickMeta(); if (OFF_OK) offKick(1500); } }
+    clearTimeout(renewT); renewT = a && a.had ? setTimeout(() => renewCheck(), 1000) : 0; // fetch the next pass before this one runs out
   }
   // Every song download goes through here: with the pass when there is one (and then without the API key).
   async function dfetch(url, opt){
@@ -1752,7 +1756,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "29/11 #62";
+  const APP_VERSION = "01/12 #64";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2389,7 +2393,67 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     return {};
   }
 
+  // Width and height of a JPEG / PNG / GIF / WebP from its first bytes (no decoding), or null
+  function imgDims(b){
+    const n = b.length, u16 = i => (b[i] << 8) | b[i + 1], l16 = i => b[i] | (b[i + 1] << 8);
+    if (n > 24 && b[0] === 0x89 && b[1] === 0x50) return { w: (b[16] << 24 | b[17] << 16 | b[18] << 8 | b[19]) >>> 0, h: (b[20] << 24 | b[21] << 16 | b[22] << 8 | b[23]) >>> 0 };
+    if (n > 10 && b[0] === 0x47 && b[1] === 0x49) return { w: l16(6), h: l16(8) };
+    if (n > 30 && b[0] === 0x52 && b[8] === 0x57 && b[9] === 0x45){ // RIFF....WEBP
+      const c = String.fromCharCode(b[12], b[13], b[14], b[15]);
+      if (c === "VP8 ") return { w: l16(26) & 0x3fff, h: l16(28) & 0x3fff };
+      if (c === "VP8L") return { w: 1 + (b[21] | ((b[22] & 0x3f) << 8)), h: 1 + ((b[22] >> 6) | (b[23] << 2) | ((b[24] & 0xf) << 10)) };
+      if (c === "VP8X") return { w: 1 + (b[24] | b[25] << 8 | b[26] << 16), h: 1 + (b[27] | b[28] << 8 | b[29] << 16) };
+      return null;
+    }
+    if (n > 4 && b[0] === 0xff && b[1] === 0xd8){
+      let i = 2;
+      while (i + 9 < n){
+        if (b[i] !== 0xff){ i++; continue; }
+        const m = b[i + 1];
+        if (m === 0xff){ i++; continue; }
+        if (m === 0xd8 || m === 0x01 || (m >= 0xd0 && m <= 0xd7)){ i += 2; continue; }
+        if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { w: u16(i + 7), h: u16(i + 5) };
+        i += 2 + u16(i + 2);
+      }
+    }
+    return null;
+  }
+  /* Fast picture shrink (#63): the browser decodes the picture already cut to the middle square and shrunk, off the main
+     thread (createImageBitmap), so a 2400 px cover no longer holds up the page while it is decoded and shrunk step by step.
+     (Every cover fills a square frame, cropped from the middle, so the square is all that is ever shown.) Gives one canvas
+     per size asked for, or null where the browser can't (the old way is used then). */
+  const bitmapOk = typeof createImageBitmap === "function";
+  async function squareCanvases(blob, sizes){
+    if (!bitmapOk) return null;
+    let head; try { head = new Uint8Array(await blob.slice(0, 262144).arrayBuffer()); } catch(e){ return null; }
+    const d = imgDims(head);
+    if (!d || !d.w || !d.h) return null;
+    const side = Math.min(d.w, d.h), M = Math.min(side, Math.max.apply(null, sizes));
+    let bm;
+    try { bm = await createImageBitmap(blob, Math.floor((d.w - side) / 2), Math.floor((d.h - side) / 2), side, side, { resizeWidth: M, resizeHeight: M, resizeQuality: "high" }); }
+    catch(e){ return null; }
+    try {
+      return sizes.map(S => {
+        const w = Math.max(1, Math.min(M, S)), c = document.createElement("canvas"); c.width = w; c.height = w;
+        const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.fillStyle = "#111"; g.fillRect(0, 0, w, w);
+        g.drawImage(bm, 0, 0, w, w);
+        return c;
+      });
+    } catch(e){ return null; }
+    finally { if (bm.close) bm.close(); }
+  }
+  const canvasBlob = c => new Promise(res => { try { if (!c.toBlob) return res(null); c.toBlob(b => res(b), "image/jpeg", 0.85); } catch(e){ res(null); } });
   function coverThumb(pic, M){
+    M = M || 600;
+    return squareCanvases(new Blob([pic.data], { type: pic.mime }), [M]).then(cs => {
+      if (!cs) return coverThumbOld(pic, M);
+      return canvasBlob(cs[0]).then(b => {
+        if (!b) return cs[0].toDataURL("image/jpeg", 0.85);
+        return new Promise(res => { const fr = new FileReader(); fr.onload = () => res(typeof fr.result === "string" ? fr.result : null); fr.onerror = () => res(null); fr.readAsDataURL(b); });
+      });
+    }).catch(() => coverThumbOld(pic, M));
+  }
+  function coverThumbOld(pic, M){
     M = M || 600;
     return new Promise(resolve => {
       const url = URL.createObjectURL(new Blob([pic.data], { type: pic.mime }));
@@ -2477,7 +2541,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   // the user is touching, scrolling or wheeling right now (background work waits a moment)
   let lastInputAt = 0;
-  for (const ev of ["scroll", "touchstart", "touchmove", "wheel", "pointerdown"]) window.addEventListener(ev, () => { lastInputAt = Date.now(); }, { passive: true, capture: true });
+  for (const ev of ["scroll", "touchstart", "touchmove", "wheel", "pointerdown", "keydown"]) window.addEventListener(ev, () => { lastInputAt = Date.now(); }, { passive: true, capture: true });
   const userBusy = () => Date.now() - lastInputAt < 450;
   // where the page is scrolled to, also while it is pinned under the open player
   let lockY = null;
@@ -2637,7 +2701,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (ref.local){
       const small = (px || 600) < 400, k = ref.id + (small ? ":s" : ":l"), got = folderCoverUrls.get(k);
       if (typeof got === "string" && got) return got;
-      if (got === undefined){ folderCoverUrls.set(k, 1); localCoverQ.push([ref, k]); localCoverPump(); }
+      if (got === undefined){ folderCoverUrls.set(ref.id + ":s", 1); folderCoverUrls.set(ref.id + ":l", 1); localCoverQ.push([ref, k]); localCoverPump(); }
       const other = folderCoverUrls.get(ref.id + (small ? ":l" : ":s"));
       return typeof other === "string" && other ? other : null; // the other size meanwhile
     }
@@ -2691,19 +2755,39 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   askCovers();
   try { if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("controllerchange", askCovers); } catch(e){}
   const keptBase = location.href.replace(/[?#].*$/, "").replace(/[^/]*$/, "");
-  const localCoverQ = []; let localCoverBusy = false;
-  async function localCoverPump(){
-    if (localCoverBusy) return; localCoverBusy = true;
-    while (localCoverQ.length){
+  /* Local folder pictures (#63): each picture is decoded once, off the main thread, into both sizes (list 240, player 600),
+     kept as small in-memory JPEGs. Two at a time; the newest asked first (what is on screen now), and scrolling no longer
+     holds them up. Before: one at a time, decoded on the main thread, once per size, and paused whenever the screen moved. */
+  const localCoverQ = []; let localCoverRun = 0;
+  function localCoverPump(){
+    while (localCoverRun < 2 && localCoverQ.length){
+      const [ref] = localCoverQ.pop();
+      for (let i = localCoverQ.length - 1; i >= 0; i--) if (localCoverQ[i][0] === ref) localCoverQ.splice(i, 1); // both sizes at once
+      localCoverRun++;
+      localCoverOne(ref).catch(() => {}).then(() => { localCoverRun--; localCoverPump(); });
+    }
+  }
+  async function localCoverOne(ref){
+    const kS = ref.id + ":s", kL = ref.id + ":l", mime = ref.local.type || (ref.ext === "png" ? "image/png" : "image/jpeg");
+    let cs = null;
+    try { cs = await squareCanvases(ref.local.type ? ref.local : new Blob([ref.local], { type: mime }), [240, 600]); } catch(e){}
+    if (cs){
+      const [bs, bl] = await Promise.all(cs.map(canvasBlob));
+      if (bs && bl){
+        folderCoverUrls.set(kS, URL.createObjectURL(bs)); folderCoverUrls.set(kL, URL.createObjectURL(bl));
+        repaintCovers(ref); return;
+      }
+    }
+    // the old way (browsers without createImageBitmap, or a picture it can't read): one size at a time, gently
+    for (const k of [kS, kL]){
+      if (typeof folderCoverUrls.get(k) === "string") continue;
       while (userBusy()) await sleep(200);
-      const [ref, k] = localCoverQ.shift();
       let u = null;
-      try { u = await coverThumb({ data: ref.local, mime: ref.local.type || (ref.ext === "png" ? "image/png" : "image/jpeg") }, k.endsWith(":s") ? 240 : 600); } catch(e){}
+      try { u = await coverThumbOld({ data: ref.local, mime }, k === kS ? 240 : 600); } catch(e){}
       folderCoverUrls.set(k, u || "");
       repaintCovers(ref);
       await sleep(30);
     }
-    localCoverBusy = false;
   }
   // A Drive picture link only lasts some hours: on failure ask Drive for a fresh one, then fall back to the full picture.
   const renewQ = []; let renewBusy = false;
@@ -3755,15 +3839,34 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   });
   for (const ev of ["playing", "pause", "emptied"]) audio.addEventListener(ev, () => clearTimeout(seekStall));
   audio.addEventListener("pause", () => { if (!isSilent()) setPlaying(false); });
-  audio.addEventListener("ended", () => { if (isSilent()) return; if (OFF_OK) offPlayed(cur); const n = takeNext(); if (n >= 0) playIndex(n, false, "end"); else { setPlaying(false); setState("Hết danh sách"); } });
+  // Mid-song trouble (#63): a song may be loaded again at the same second up to 3 times a minute (before: twice per song, and
+  // the third time the song started over from 0:00 another way). After that the next way picks up at the same second too.
+  function reloadOk(a){
+    const now = Date.now(); a.fails = (a.fails || []).filter(x => now - x < 60000);
+    if (a.fails.length >= 3) return false;
+    a.fails.push(now); return true;
+  }
+  audio.addEventListener("timeupdate", () => { const a = attempt; if (a && a.my === playToken && !audio.seeking && audio.currentTime > 0) a.pos = audio.currentTime; });
+  // the song's real length, as first known (when a song is cut short, some players move their idea of the length to the cut)
+  audio.addEventListener("loadedmetadata", () => { const a = attempt; if (a && a.my === playToken && !isSilent() && durOk()) a.dur = Math.max(a.dur || 0, audio.duration); });
+  audio.addEventListener("ended", () => {
+    if (isSilent()) return;
+    // ended well before its length (the download broke off): load it again at that second instead of going to the next song
+    const a = attempt, at = audio.currentTime;
+    if (a && a.my === playToken && a.dur && gapExact(a) && at > 0 && at < a.dur - 3 && navigator.onLine !== false){
+      if (reloadOk(a)){ reloadHere("Bài dừng sớm ở " + fmt(at) + "/" + fmt(a.dur)); return; }
+      logp("Bài cứ dừng sớm ở " + fmt(at) + ", đổi cách"); seekOnPlay = { id: a.t.id, pos: at }; setPlaying(false); nextStep(a); return;
+    }
+    if (OFF_OK) offPlayed(cur); const n = takeNext(); if (n >= 0) playIndex(n, false, "end"); else { setPlaying(false); setState("Hết danh sách"); } });
   audio.addEventListener("error", () => {
     if (cur < 0 || isSilent()) return;
     const a = attempt, src = audio.currentSrc || audio.src;
     if (a && a.my === playToken && a.url && src === a.url){
       const er = audio.error;
       logp("Trình phát báo lỗi: mã " + (er ? er.code : "?") + (er && er.message ? " " + er.message : ""));
-      if (a.started && (a.redo || 0) < 2 && navigator.onLine !== false){ a.redo = (a.redo || 0) + 1; reloadHere("Lỗi giữa bài"); return; }
+      if (a.started && navigator.onLine !== false && reloadOk(a)){ reloadHere("Lỗi giữa bài"); return; }
       if ((a.via === "caf" || a.via === "lcaf") && er && (er.code === 3 || er.code === 4)) a.cafBad = true;
+      if (a.started && a.pos > 1) seekOnPlay = { id: a.t.id, pos: a.pos }; // the next way goes on from the same second
       setPlaying(false); nextStep(a); return;
     }
     if (!a){ setPlaying(false); setState("Không phát được bài này.", true); }
@@ -3843,6 +3946,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     gap.timer = 0;
     const a = attempt;
     if (!a || a.my !== playToken || audio.paused || !durOk() || !gapExact(a)) return;
+    if (a.dur && audio.duration < a.dur - 3) return; // the length shrank: the song broke off, it is not really ending
     const rem = (audio.duration - audio.currentTime) / (audio.playbackRate || 1);
     const n = peekNext();
     if (n < 0 || !gapReady(tracks[n])) return;
@@ -3884,13 +3988,39 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     miniProg(f);
   });
   function bigTime(f){
+    if (seeking) return; // the finger on the seek bar decides what it shows
     const tc = $("tCur"), ts = fmt(audio.currentTime); if (tc.textContent !== ts) tc.textContent = ts;
-    if (!seeking){ const v = Math.round(f * 1000); if (+seek.value !== v || !seek.style.getPropertyValue("--p")){ seek.value = v; setRange(seek, f); } }
+    const v = Math.round(f * 1000); if (+seek.value !== v || !seek.style.getPropertyValue("--p")){ seek.value = v; setRange(seek, f); }
   }
   const bigShown = () => $("now").classList.contains("open") || deskMQ.matches;
   const durOk = () => isFinite(audio.duration) && audio.duration > 0;
   seek.addEventListener("input", () => { seeking = true; setRange(seek, seek.value/1000); if (durOk()) $("tCur").textContent = fmt(seek.value/1000*audio.duration); });
   seek.addEventListener("change", () => { if (durOk()) audio.currentTime = seek.value/1000*audio.duration; seeking = false; });
+  // The seek bar takes the finger anywhere on it (#63), a bit above and below too: touch to jump there, drag to move, the
+  // song moves when the finger lifts. (The slider's own knob is tiny: on iPhone it only moved when that knob was caught.)
+  // The slider stays underneath for the keyboard and screen readers.
+  const seekHit = document.createElement("div");
+  seekHit.className = "seek-hit"; seekHit.setAttribute("aria-hidden", "true");
+  seek.after(seekHit);
+  let seekPid = null;
+  const seekFrac = e => { const r = seek.getBoundingClientRect(); return r.width ? Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) : 0; };
+  const seekShow = f => { seek.value = Math.round(f * 1000); setRange(seek, f); if (durOk()) $("tCur").textContent = fmt(f * audio.duration); };
+  seekHit.addEventListener("pointerdown", e => {
+    if (e.button > 0 || cur < 0 || !durOk()) return;
+    e.preventDefault(); seekPid = e.pointerId;
+    try { seekHit.setPointerCapture(e.pointerId); } catch(err){}
+    seeking = true; seek.classList.add("drag"); seekShow(seekFrac(e));
+  });
+  seekHit.addEventListener("pointermove", e => { if (e.pointerId === seekPid) seekShow(seekFrac(e)); });
+  const seekLet = (e, go) => {
+    if (e.pointerId !== seekPid) return;
+    seekPid = null; seek.classList.remove("drag");
+    if (go && durOk()){ const f = seekFrac(e); seekShow(f); audio.currentTime = f * audio.duration; }
+    seeking = false;
+    if (!go && bigShown() && durOk()) bigTime(audio.currentTime / audio.duration);
+  };
+  seekHit.addEventListener("pointerup", e => seekLet(e, true));
+  seekHit.addEventListener("pointercancel", e => seekLet(e, false));
   audio.addEventListener("durationchange", () => { if (!isSilent() && durOk()) $("tDur").textContent = fmt(audio.duration); });
   document.addEventListener("keydown", e => {
     if (e.target.tagName === "INPUT") return;
@@ -6478,7 +6608,9 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const ln = L.lines[Number(p.dataset.k)];
     if (!ln) return;
     lyrHoldUntil = 0;
-    audio.currentTime = Math.max(0, ln.t - 0.2);
+    // (a hair before the line, but late enough that this line, not the one above, is the one lit right away)
+    audio.currentTime = Math.max(0, ln.t - 0.1);
+    lyrSetLine(L, Number(p.dataset.k));
     if (audio.paused) togglePlay();
     lyrKick();
   });
@@ -6623,7 +6755,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const ln = L.lines[Number(p.dataset.k)];
     if (!ln) return;
     lcHoldUntil = 0; L.followed = false;
-    audio.currentTime = Math.max(0, ln.t - 0.2);
+    audio.currentTime = Math.max(0, ln.t - 0.1);
+    lcSetLine(L, Number(p.dataset.k));
     if (audio.paused) togglePlay();
     lcKick();
   });
@@ -6792,7 +6925,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     $("acctHint").textContent = !had && isLocalLib() ? "Chỉ cần khi nghe thư viện trên Google Drive. Local không cần đăng nhập."
       : !had ? "Bắt buộc đăng nhập: app tải nhạc trên Drive bằng tài khoản Google, nên ít bị Google chặn hơn tải ẩn danh."
       : ok ? "App đang tải nhạc bằng tài khoản này."
-      : "Phiên đăng nhập đã hết. App tự đăng nhập lại lần mở tới, hoặc bấm nút dưới đây.";
+      : "Phiên Google (1 tiếng) vừa hết. App tự lấy phiên mới khi nhạc dừng, hoặc bấm nút dưới đây.";
     if (msg !== undefined) $("acctErr").textContent = msg || "";
   }
   $("acctGo").addEventListener("click", () => signIn(false));
@@ -6805,14 +6938,38 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     authSet(null); store.del("gstate");
     setTimeout(() => location.reload(), 150);
   });
-  // Back after a while with nothing playing and the pass (nearly) over: fetch a new one now, like opening the app
-  let hiddenAt = 0;
+  /* Google's pass lasts an hour. A phone hides the app all the time and each return fetched a new pass, but a computer's
+     window can stay on screen for days without being hidden, so there the pass just ran out and the app looked signed out
+     (Mac, 12/2026). Now a new pass is fetched by itself once the old one is (nearly) over and the moment is safe: nothing
+     playing, online, the window on screen (a hidden iPhone app keeps its lock screen player), and the person not using it
+     (another app in front, back after 5 minutes away, or no click/key/touch for 2 minutes). The trip to Google takes about
+     a second and comes back on the same song and second. At most once every 10 minutes, so a refusal can't loop. */
+  function renewCheck(){
+    clearTimeout(renewT); renewT = 0;
+    if (!NEED_SIGNIN || signGate || !auth || !auth.had || localTracks.length) return;
+    const now = Date.now(), left = (auth.exp || 0) - now;
+    if (left > (backAway ? 15 : 5) * 60000){ renewT = setTimeout(renewCheck, Math.min(2147483647, left - 5 * 60000 + 1000)); return; }
+    if (document.hidden || navigator.onLine === false || !pausedAt) return; // visible / online / pause call again
+    // really stopped, not the blink between two songs (a new song starts with a pause too)
+    if (now - pausedAt < 20000){ renewT = setTimeout(renewCheck, pausedAt + 20000 - now + 500); return; }
+    let last = 0; try { last = Number(sessionStorage.getItem("gRenewAt")) || 0; } catch(e){}
+    if (now - last < 10 * 60000){ renewT = setTimeout(renewCheck, last + 10 * 60000 - now + 1000); return; }
+    const away = backAway || !document.hasFocus(), idle = now - lastInputAt > 120000;
+    if (!away && !idle){ renewT = setTimeout(renewCheck, lastInputAt + 120000 - now + 1000); return; }
+    try { sessionStorage.setItem("gRenewAt", String(now)); } catch(e){}
+    logp("Google: phiên " + (left > 0 ? "sắp hết" : "đã hết") + ", tự lấy phiên mới (" + (backAway ? "mở lại app" : away ? "đang dùng app khác" : "không ai dùng 2 phút") + ")");
+    signIn(true);
+  }
   document.addEventListener("visibilitychange", () => {
     if (document.hidden){ hiddenAt = Date.now(); return; }
-    const away = hiddenAt ? Date.now() - hiddenAt : 0; hiddenAt = 0;
-    if (!NEED_SIGNIN || signGate || !auth || !auth.had || localTracks.length) return;
-    if (away > 5 * 60000 && audio.paused && (auth.exp || 0) < Date.now() + 15 * 60000 && navigator.onLine !== false) signIn(true);
+    backAway = !!hiddenAt && Date.now() - hiddenAt > 5 * 60000; hiddenAt = 0;
+    renewCheck(); backAway = false;
   });
+  // a moment later: leaving the iPhone app blurs it just before it hides, and the lock screen player must stay
+  window.addEventListener("blur", () => { clearTimeout(renewT); renewT = setTimeout(renewCheck, 1500); });
+  window.addEventListener("online", () => renewCheck());
+  audio.addEventListener("play", () => { if (!isSilent()) pausedAt = 0; });
+  audio.addEventListener("pause", () => { if (!isSilent()) pausedAt = Date.now(); renewCheck(); });
 
   /* ---------- Start ---------- */
   if (BRIDGE) $("setupHint").textContent = "Bản xài thử trong Claude: nhạc lấy qua kết nối Google Drive của ông. Dán link thư mục nhạc rồi bấm Mở.";
@@ -6821,6 +6978,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   const saved = store.get("folder", null), bootLocal = !!(saved && saved.id === LOCAL_ID); // Local opens without Google
   if (NEED_SIGNIN){
     const back = authReturn(); // just came back from Google's page
+    if (back && back.err) logp("Google: " + (back.quiet ? "tự lấy phiên mới" : "đăng nhập") + " không được (" + back.err + ")");
     if (back && back.tok){
       const known = !!(auth && auth.email);
       authSet(Object.assign({}, auth || {}, { tok: back.tok, exp: back.exp, had: 1 }));
@@ -6834,6 +6992,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       if (!had || back){ showSignIn(back ? signInErr(back.err) : ""); return; }
     }
     accountPaint();
+    if (!renewT) renewT = setTimeout(renewCheck, 1000); // watch for this pass running out (authSet starts it after a sign-in)
   }
   const start = (saved && saved.id) ? saved : defaultFolder;
   // the song was from another library that kept playing in the background: load that list out of sight again
@@ -6943,7 +7102,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   const now = $("now");
   let y0 = null, dy = 0, t0 = 0;
   now.addEventListener("touchstart", e => {
-    if (!now.classList.contains("open") || now.scrollTop > 0 || e.target.closest("input")) return;
+    if (!now.classList.contains("open") || now.scrollTop > 0 || e.target.closest("input, .seek-hit")) return;
     y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); nowDrag = false;
   }, { passive: true });
   let nowRaf = 0, nowDrag = false;
