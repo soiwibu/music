@@ -284,6 +284,7 @@ async function main(){
   if (await js(`!!document.getElementById("aOff").dataset.sure`)) await js(`document.getElementById("aOff").click(), 1`);
   const aDl = await waitFor(`document.getElementById("aOff").dataset.state === "done"`, 90000);
   check("artist download finishes in the app", aDl >= 0, { ms: aDl, text: await js(`document.getElementById("aOff").textContent`) });
+  if (aDl < 0) log("app log (artist download)", await js(`(localStorage.getItem("plog")||"").slice(-2500)`), "console:", consoleLog.slice(-15).join(" | "));
   screen("artist-downloaded");
 
   // 10. sign-in: the web app's Google page is caught and answered by the app (emulator has no Google account, so an error comes back)
