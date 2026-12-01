@@ -316,7 +316,7 @@ async function main(){
   const offer = await uiWait(/text="Có bản MyFLAC mới/, 30000);
   check("the app offers the new version", !!offer);
   screen("update-offer");
-  if (await uiTap(/text="Cập nhật"/)){
+  if (await uiTap(/text="(Cập nhật|CẬP NHẬT)"|resource-id="android:id\/button1"/)){ // the box's "Cập nhật" (shown in capitals)
     const ask = await uiWait(/text="(Update|Cập nhật|Install|Cài đặt)"[^>]*clickable="true"|resource-id="android:id\/button1"/, 40000, "com.google.android.packageinstaller|com.android.packageinstaller");
     screen("update-android-asks");
     check("Android's installer asks to update", !!ask);
