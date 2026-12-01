@@ -21,7 +21,13 @@ jobs:
         working-directory: android
         env:
           MHD_VERSION_CODE: ${{ github.run_number }}
-        run: ./gradlew --no-daemon assembleDebug assembleRelease
+        run: |
+          ./gradlew --no-daemon assembleDebug assembleRelease
+          # a newer test build, for checking the app's own update (it must install over the first one)
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/first-debug.apk
+          MHD_VERSION_CODE=$(( ${{ github.run_number }} + 100000 )) ./gradlew --no-daemon assembleDebug
+          mv app/build/outputs/apk/debug/app-debug.apk ci/next.apk
+          mv /tmp/first-debug.apk app/build/outputs/apk/debug/app-debug.apk
       - name: Keep the APKs
         uses: actions/upload-artifact@v4
         with:
@@ -55,7 +61,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
-          script: bash android/ci/e2e.sh
+          script: NEXT_VC=$(( ${{ github.run_number }} + 100000 )) bash android/ci/e2e.sh
       - name: Keep the test results
         if: always()
         env:

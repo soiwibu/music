@@ -88,6 +88,14 @@ function meminfo(){
   const procs = adb("shell ps -A -o RSS,NAME").split("\n").filter(l => /webview|sandboxed_process|mayhat/i.test(l)).map(l => l.trim());
   return { appPssKB: Number(tot || 0), procs };
 }
+// Android screens outside the WebView (dialogs, Android's installer): read with uiautomator
+function uiDump(){ adb("shell uiautomator dump /sdcard/ui.xml"); return adb("shell cat /sdcard/ui.xml"); }
+async function uiWait(re, ms = 20000){ const t0 = Date.now(); while (Date.now() - t0 < ms){ const x = uiDump(); const m = x.match(new RegExp("<node[^>]*(" + re.source + ")[^>]*>")); if (m) return m[0]; await sleep(1500); } return null; }
+async function uiTap(re){
+  const x = uiDump(); const m = x.match(new RegExp("<node[^>]*(" + re.source + ")[^>]*>")); if (!m) { log("not on screen:", re.source); return false; }
+  const b = m[0].match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/); if (!b) return false;
+  adb(`shell input tap ${(+b[1] + +b[3]) >> 1} ${(+b[2] + +b[4]) >> 1}`); await sleep(1500); return true;
+}
 async function until(cond, ms = 12000){ const t0 = Date.now(); let a; while (Date.now() - t0 < ms){ a = await audioState(); if (cond(a)) return a; await sleep(400); } return a; }
 async function sessionUntil(re, ms = 5000){ const t0 = Date.now(); let x = session(); while (!re.test(x.state) && Date.now() - t0 < ms){ await sleep(400); x = session(); } return x; }
 const key = k => adb(`shell input keyevent ${k}`);
@@ -297,6 +305,30 @@ async function main(){
   check("the app answers the page's sign-in (Google's page not loaded in the app)", back >= 0 && !/accounts\.google\.com/.test(await js("location.href")), { msg, href: await js("location.href") });
   screen("signin-answer");
   log(adb("logcat -d -s MayHat:*").split("\n").slice(-12).join("\n"));
+
+  // 11. the app's own update: it sees a newer version, downloads it and hands it to Android's installer; after one tap
+  //     on Android's question the new version is installed and the player notification comes back
+  const vc = () => Number((adb(`shell dumpsys package ${PKG}`).match(/versionCode=(\d+)/) || [])[1] || 0);
+  const vc0 = vc();
+  adb(`shell appops set ${PKG} REQUEST_INSTALL_PACKAGES allow`);
+  adb(`shell am force-stop ${PKG}`); await sleep(1000);
+  adb(`shell am start -W -n ${PKG}/.MainActivity --es url ${HOME} --es updateUrl ${HOME}update/latest.json`);
+  const offer = await uiWait(/text="Có bản MyFLAC mới/, 30000);
+  check("the app offers the new version", !!offer);
+  screen("update-offer");
+  if (await uiTap(/text="Cập nhật"/)){
+    const ask = await uiWait(/text="(Update|Cập nhật|Install|Cài đặt)"[^>]*clickable="true"|resource-id="android:id\/button1"/, 40000, "com.google.android.packageinstaller|com.android.packageinstaller");
+    screen("update-android-asks");
+    check("Android's installer asks to update", !!ask);
+    if (ask) await uiTap(/resource-id="android:id\/button1"|text="(Update|Install)"/);
+  }
+  let vc1 = vc0; const tu = Date.now();
+  while (Date.now() - tu < 60000 && (vc1 = vc()) === vc0) await sleep(2000);
+  check("the new version is installed", vc1 > vc0, { before: vc0, after: vc1 });
+  await sleep(5000);
+  nn = note(); for (let i = 0; i < 20 && !nn.found; i++){ await sleep(1000); nn = note(); }
+  check("player notification is back after the update", nn.found, nn);
+  log(adb("logcat -d -s MayHat:*").split("\n").filter(l => /update|installer/i.test(l)).slice(-10).join("\n"));
 
   log("page console errors:", consoleLog.slice(-30).join("\n"));
   // 11. the app was killed by Android: service comes back with the notification

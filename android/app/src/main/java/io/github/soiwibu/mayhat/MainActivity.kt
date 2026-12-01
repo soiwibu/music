@@ -46,6 +46,7 @@ class MainActivity : Activity() {
         if (BuildConfig.DEBUG) {
             WebView.setWebContentsDebuggingEnabled(true)
             intent?.getStringExtra("url")?.let { if (!WebHost.alive) WebHost.home = it }
+            intent?.getStringExtra("updateUrl")?.let { Updater.setTestUrl(this, it) }
         }
         root = FrameLayout(this)
         setContentView(root)
@@ -59,6 +60,7 @@ class MainActivity : Activity() {
         onScreen = true
         WebHost.attach(this, root)
         if (WebHost.pageFull) bars(false)
+        Updater.check(this)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

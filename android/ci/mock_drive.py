@@ -58,12 +58,27 @@ class H(http.server.BaseHTTPRequestHandler):
         path = u.path
         if path.startswith("/drive/v3/"):
             return self.drive(path[len("/drive/v3/"):], q)
+        if path.startswith("/update/"): return self.update(path[len("/update/"):])
         variant = ""
         if path.startswith("/signin/"): variant = "signin"; path = path[len("/signin"):]
         name = path.lstrip("/") or "index.html"
         if "/" in name or not os.path.isfile(os.path.join(SITE, name)): return self.send(404, b"no", "text/plain")
         ctype = {"html": "text/html; charset=utf-8", "js": "text/javascript", "png": "image/png", "webmanifest": "application/manifest+json"}.get(name.rsplit(".", 1)[-1], "application/octet-stream")
         self.send(200, site_file(name, variant), ctype)
+    # the app's own updates: a newer test build (CI makes it as android/ci/next.apk, version number in NEXT_VC)
+    def update(self, rest):
+        apk = os.path.join(HERE, "next.apk")
+        if not os.path.isfile(apk): return self.send(404, b"no", "text/plain")
+        if rest == "latest.json":
+            import hashlib
+            data = open(apk, "rb").read()
+            info = {"versionCode": int(os.environ.get("NEXT_VC", "999999")), "name": "test", "notes": "Bản thử của CI.",
+                    "url": "http://localhost:8080/update/go/next.apk", "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+            return self.send(200, json.dumps(info).encode(), "application/json")
+        if rest == "go/next.apk": # like GitHub: the download link sends you on to the file
+            self.send_response(302); self.send_header("Location", "/update/next.apk"); self.send_header("Content-Length", "0"); self.end_headers(); return
+        if rest == "next.apk": return self.send(200, open(apk, "rb").read(), "application/vnd.android.package-archive")
+        self.send(404, b"no", "text/plain")
     def drive(self, rest, q):
         if rest == "about":
             return self.send(200, json.dumps({"user": {"displayName": "Test", "emailAddress": "test@example.com"}}).encode(), "application/json")
