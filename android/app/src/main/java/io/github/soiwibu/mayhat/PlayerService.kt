@@ -86,7 +86,7 @@ class PlayerService : Service() {
             val style = Notification.MediaStyle().setShowActionsInCompactView(0, 1, 2)
             if (token != null) style.setMediaSession(token)
             val b = Notification.Builder(ctx, CHANNEL)
-                .setSmallIcon(R.drawable.ic_note)
+                .setSmallIcon(if (Build.VERSION.SDK_INT >= 33) R.drawable.ic_blank else R.drawable.ic_note)
                 .setContentTitle(title)
                 .setContentText(sub)
                 .setContentIntent(openApp(ctx))
@@ -183,7 +183,7 @@ class PlayerService : Service() {
     }
 
     private fun updateSession() {
-        val key = Now.title + "\u0000" + Now.artist + "\u0000" + Now.album + "\u0000" + Now.durationMs + "\u0000" + System.identityHashCode(Now.art)
+        val key = Card.version.toString() + "\u0000" + Now.title + "\u0000" + Now.artist + "\u0000" + Now.album + "\u0000" + Now.durationMs + "\u0000" + System.identityHashCode(Now.art)
         if (key != lastMetaKey) {
             lastMetaKey = key
             val m = MediaMetadata.Builder()

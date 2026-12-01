@@ -25,7 +25,14 @@ object Card {
     private var from: Bitmap? = null
     private var made: Bitmap? = null
 
+    /** test builds only: "white" / "black" give a plain picture, to measure how much Android tints the card */
+    var test = ""
+        set(v) { field = v; version++ }
+    var version = 0
+        private set
+
     fun of(art: Bitmap?): Bitmap? {
+        if (BuildConfig.DEBUG && test.isNotEmpty()) return Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888).apply { eraseColor(if (test == "white") Color.WHITE else Color.BLACK) }
         if (art == null || Build.VERSION.SDK_INT < 33) return art
         if (art === from) made?.let { return it }
         val b = try { make(art) } catch (e: Throwable) { Log.w(WebHost.TAG, "card", e); art }
