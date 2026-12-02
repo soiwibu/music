@@ -2,6 +2,10 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
+<!-- Safety rules for the browser (Content Security Policy): the page may only run its own code, and may only talk to
+     Google (Drive, sign-in, pictures, font) and Apple's cover lookup. Anything else is blocked, so even a bad song tag or
+     a broken page can't send the Google pass anywhere else. Blocked things are noted in "Chi tiết kỹ thuật". -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com https://*.mzstatic.com https://www.googleapis.com; media-src 'self' data: blob: https://www.googleapis.com https://*.googleusercontent.com; connect-src 'self' data: blob: https://www.googleapis.com https://oauth2.googleapis.com https://*.googleusercontent.com https://itunes.apple.com https://*.mzstatic.com https://fonts.googleapis.com https://fonts.gstatic.com; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MyFLAC</title>
 <meta name="description" content="Nghe nhạc từ thư mục Google Drive công khai">
@@ -1775,6 +1779,16 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     plog.push(z(d.getDate()) + "/" + z(d.getMonth() + 1) + " " + z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg); if (plog.length > 80) plog.shift();
     try { localStorage.setItem("plog", JSON.stringify(plog)); } catch(e){}
   }
+  // Something the safety rules (Content-Security-Policy at the top) blocked: noted once per kind, only the site's name
+  // (never the full address, which can hold the API key)
+  const cspSeen = new Set();
+  document.addEventListener("securitypolicyviolation", e => {
+    let where = String(e.blockedURI || "");
+    try { where = /^[a-z]+:\/\//i.test(where) ? new URL(where).origin : where.split(":")[0]; } catch(err){}
+    const k = (e.effectiveDirective || e.violatedDirective || "") + " " + where;
+    if (cspSeen.has(k) || cspSeen.size >= 10) return;
+    cspSeen.add(k); logp("An toàn: đã chặn " + k);
+  });
   function setState(msg, bad){
     const el = $("npState"); el.textContent = msg || ""; el.classList.toggle("bad", !!bad);
     $("npDiag").hidden = !bad;
