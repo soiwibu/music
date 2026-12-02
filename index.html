@@ -1340,6 +1340,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Bản xài thử: đang dùng 4 bài mẫu. Khi có API key, dán link Drive vào đây là app tự lấy bài và thông tin bài.", "Trial version: using 4 sample songs. With an API key, paste a Drive link here and the app gets the songs and their details.", "Version d'essai : 4 morceaux d'exemple. Avec une clé API, collez ici un lien Drive et l'app récupère les morceaux et leurs infos."],
     ["iPhone đã ngắt âm thanh của app. Vuốt tắt app rồi mở lại giúp tui nha.", "iPhone cut off the app's sound. Please swipe the app closed and open it again.", "L'iPhone a coupé le son de l'app. Fermez l'app d'un glissement puis rouvrez-la, s'il vous plaît."],
     ["iPhone ngắt âm thanh, đang mở lại app…", "iPhone cut off the sound, reopening the app…", "L'iPhone a coupé le son, réouverture de l'app…"],
+    ["Âm thanh bị lệch tông, đang mở lại app…", "The sound went off pitch, reopening the app…", "Le son s'est désaccordé, réouverture de l'app…"],
+    ["Âm thanh có thể đang bị lệch tông. Tắt app rồi mở lại giúp tui nha.", "The sound may be off pitch. Please close the app and open it again.", "Le son est peut-être désaccordé. Fermez l'app puis rouvrez-la, s'il vous plaît."],
     ["Tự hạ Preamp", "Lower Preamp", "Baisser le Preamp"],
     ["Trình duyệt này không hỗ trợ EQ.", "This browser doesn't support EQ.", "Ce navigateur ne prend pas en charge l'EQ."],
     ["Chắc chưa?", "Sure?", "Sûr ?"],
@@ -1754,7 +1756,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "01/12 #64";
+  const APP_VERSION = "02/12 #65";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -3825,7 +3827,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         if (a.directFailed && !badDirect.has(a.t.ext)){ badDirect.add(a.t.ext); store.set("badDirect", Array.from(badDirect)); }
       }
     }
-    if (a && a.my === playToken) logp("Đang phát (" + a.via + ")");
+    if (a && a.my === playToken){ const fm = a.t.meta && a.t.meta.fmt; logp("Đang phát (" + a.via + (fm && fm.rate ? ", " + (fm.rate / 1000) + " kHz" : "") + ")"); }
     setPlaying(true); setState(""); showBlocked(false);
   });
   audio.addEventListener("loadedmetadata", () => { const a = attempt; if (a && !isSilent()) clearTimeout(a.timer); });
@@ -3979,7 +3981,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!isSilent() && cur >= 0 && isFinite(audio.duration) && audio.duration - audio.currentTime < 40) warmNext();
     gapTick();
     if (eq.on) eqListen();
-    eqWatch();
+    eqWatch(); eqClock();
     const f = isFinite(audio.duration) && audio.duration > 0 ? audio.currentTime / audio.duration : 0;
     // the big player's time and bar only while it can be seen (a closed one sat off screen being redrawn 4 times a second)
     if (bigShown()) bigTime(f);
@@ -5476,38 +5478,62 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   // The EQ's own filters run in the sound thread (AudioWorklet): a chain of biquads with those exact numbers, both channels,
   // in double precision. Moving a slider only swaps the numbers (the filters keep their state, so no clicks), as in Equaliser.
+  // A whole new set of numbers (another profile, a band added or removed) fades over from the old set in 50 ms (#65): both
+  // sets run side by side for that moment, so a switch is never a click or a thump. Slider moves still swap in place.
   const PEQ_PROC = `class PeqBiquads extends AudioWorkletProcessor {
   constructor(){
     super();
-    this.n = 0; this.k = new Float64Array(320); this.s = new Float64Array(512); this.w = new Float64Array(128);
-    this.port.onmessage = e => { const d = e.data; const n = d && d.length ? Math.min(64, Math.floor(d.length / 5)) : 0; for (let i = 0; i < n * 5; i++) this.k[i] = d[i]; this.n = n; };
+    this.n = 0; this.k = new Float64Array(320); this.s = new Float64Array(512);
+    this.on = 0; this.ok = new Float64Array(320); this.os = new Float64Array(512); // the set fading out
+    this.fade = 0; this.F = Math.max(64, Math.round(sampleRate * 0.05));
+    this.w = new Float64Array(128); this.v = new Float64Array(128);
+    this.port.onmessage = e => {
+      let d = e.data, fade = false;
+      if (d && d.k){ fade = !!d.fade; d = d.k; }
+      const n = d && d.length ? Math.min(64, Math.floor(d.length / 5)) : 0;
+      if (fade){ // the set playing now becomes the one fading out; the new one starts from the same filter state
+        const k = this.ok, s = this.os; this.ok = this.k; this.os = this.s; this.on = this.n; this.k = k; this.s = s;
+        this.s.set(this.os); this.fade = this.F;
+      }
+      for (let i = 0; i < n * 5; i++) this.k[i] = d[i];
+      this.n = n;
+    };
+  }
+  run(w, len, n, k, s, c){
+    for (let b = 0; b < n; b++){
+      const o = b * 5, b0 = k[o], b1 = k[o + 1], b2 = k[o + 2], a1 = k[o + 3], a2 = k[o + 4], so = (c * 64 + b) * 4;
+      if (b0 === 1 && b1 === 0 && b2 === 0 && a1 === 0 && a2 === 0){ // switched off: the sound passes, the state follows it
+        if (len > 1){ s[so] = s[so + 2] = w[len - 1]; s[so + 1] = s[so + 3] = w[len - 2]; }
+        continue;
+      }
+      let x1 = s[so], x2 = s[so + 1], y1 = s[so + 2], y2 = s[so + 3];
+      for (let i = 0; i < len; i++){
+        const xi = w[i];
+        let yi = b0 * xi + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+        if (yi < 1e-30 && yi > -1e-30) yi = 0;
+        x2 = x1; x1 = xi; y2 = y1; y1 = yi; w[i] = yi;
+      }
+      s[so] = x1; s[so + 1] = x2; s[so + 2] = y1; s[so + 3] = y2;
+    }
   }
   process(inputs, outputs){
     const inp = inputs[0], out = outputs[0];
     if (!inp || !inp.length){ for (let c = 0; c < out.length; c++) out[c].fill(0); return true; }
-    const n = this.n, k = this.k, s = this.s;
+    const F = this.F, f0 = this.fade;
     for (let c = 0; c < out.length && c < 2; c++){
       const x = inp[c < inp.length ? c : inp.length - 1], y = out[c], len = y.length;
-      if (this.w.length < len) this.w = new Float64Array(len);
+      if (this.w.length < len){ this.w = new Float64Array(len); this.v = new Float64Array(len); }
       const w = this.w;
       for (let i = 0; i < len; i++) w[i] = x[i];
-      for (let b = 0; b < n; b++){
-        const o = b * 5, b0 = k[o], b1 = k[o + 1], b2 = k[o + 2], a1 = k[o + 3], a2 = k[o + 4], so = (c * 64 + b) * 4;
-        if (b0 === 1 && b1 === 0 && b2 === 0 && a1 === 0 && a2 === 0){ // switched off: the sound passes, the state follows it
-          if (len > 1){ s[so] = s[so + 2] = w[len - 1]; s[so + 1] = s[so + 3] = w[len - 2]; }
-          continue;
-        }
-        let x1 = s[so], x2 = s[so + 1], y1 = s[so + 2], y2 = s[so + 3];
-        for (let i = 0; i < len; i++){
-          const xi = w[i];
-          let yi = b0 * xi + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
-          if (yi < 1e-30 && yi > -1e-30) yi = 0;
-          x2 = x1; x1 = xi; y2 = y1; y1 = yi; w[i] = yi;
-        }
-        s[so] = x1; s[so + 1] = x2; s[so + 2] = y1; s[so + 3] = y2;
-      }
-      for (let i = 0; i < len; i++) y[i] = w[i];
+      this.run(w, len, this.n, this.k, this.s, c);
+      if (f0 > 0){
+        const v = this.v;
+        for (let i = 0; i < len; i++) v[i] = x[i];
+        this.run(v, len, this.on, this.ok, this.os, c);
+        for (let i = 0; i < len; i++){ const left = Math.max(0, f0 - i) / F, a = 0.5 - 0.5 * Math.cos(Math.PI * (1 - left)); y[i] = w[i] * a + v[i] * (1 - a); }
+      } else for (let i = 0; i < len; i++) y[i] = w[i];
     }
+    if (f0 > 0) this.fade = Math.max(0, f0 - out[0].length);
     return true;
   }
 }
@@ -5527,11 +5553,12 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     }).catch(e => { logp("EQ: dùng bộ lọc của trình duyệt (" + ((e && e.message) || e) + ")"); })
       .finally(() => { try { URL.revokeObjectURL(url); } catch(e){} });
   }
-  function eqPost(){
+  const preLin = P => Math.pow(10, (P.preamp || 0) / 20);
+  function eqPost(fade){
     const g = eqAudio; if (!g.wn) return;
     const P = eqProf(), fs = g.ctx.sampleRate, k = new Float64Array(P.bands.length * 5);
     P.bands.forEach((b, i) => k.set(b.off ? [1, 0, 0, 0, 0] : bqCoef(b, fs), i * 5));
-    g.wn.port.postMessage(k);
+    g.wn.port.postMessage(fade ? { k, fade: 1 } : k);
   }
   // Fallback when AudioWorklet is missing: the browser's filters (the same maths, except that a shelf there ignores Q)
   const qWeb = b => (b.type === "lowpass" || b.type === "highpass") ? 20 * Math.log10(Math.max(0.1, b.q)) : Math.max(0.1, b.q); // Web Audio: Q of a cut in dB
@@ -5638,6 +5665,33 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (playing) audio.play().catch(() => {});
     return true;
   }
+  /* Pitch check (#65): the sound engine's clock must keep time with the real clock. If the device changes its sample rate
+     under a running engine (Hi-Res songs, headphones or a DAC switching), the engine can go on at the old rate: everything
+     then sounds higher (or lower) although the song's time looks right. A drift over 3% for 15 s while a song plays on screen
+     is taken as that; the app then reopens on the same song and second, which starts a new engine at the device's rate. */
+  const eqClk = { c: 0, w: 0, bad: 0, said: 0 };
+  function eqClock(){
+    const c = eqAudio.ctx;
+    if (!c || c.state !== "running" || document.hidden || audio.paused || isSilent()){ eqClk.w = 0; eqClk.bad = 0; return; }
+    const now = performance.now();
+    if (!eqClk.w){ eqClk.c = c.currentTime; eqClk.w = now; return; }
+    const dw = (now - eqClk.w) / 1000; if (dw < 5) return;
+    const r = (c.currentTime - eqClk.c) / dw; eqClk.c = c.currentTime; eqClk.w = now;
+    eqClk.last = r;
+    if (dw > 9 || audio.seeking || audio.readyState < 3){ eqClk.bad = 0; return; } // timers held up, or the song waiting: not a fair measure
+    const off = r > 1.03 ? r < 2.5 : r < 0.97 && r > 0.4; // (a stalled engine, near 0, is eqWatch's business)
+    if (!off){ eqClk.bad = 0; return; }
+    if (++eqClk.bad < 3) return;
+    eqClk.bad = 0;
+    const t = tracks[cur], sr = t && t.meta && t.meta.fmt && t.meta.fmt.rate;
+    logp("EQ: đồng hồ âm thanh chạy x" + r.toFixed(3) + " (bộ xử lý " + c.sampleRate + " Hz" + (sr ? ", bài " + sr + " Hz" : "") + "): lệch tông");
+    let was = 0; try { was = Number(sessionStorage.getItem("toneFix")) || 0; } catch(e){}
+    if (Date.now() - was < 600000 || localTracks.length){ if (Date.now() - eqClk.said > 600000){ eqClk.said = Date.now(); setState("Âm thanh có thể đang bị lệch tông. Tắt app rồi mở lại giúp tui nha.", true); } return; }
+    try { sessionStorage.setItem("toneFix", String(Date.now())); } catch(e){}
+    saveLast(); audio.pause();
+    toast("Âm thanh bị lệch tông, đang mở lại app…");
+    setTimeout(() => location.reload(), 400);
+  }
   function eqRevive(){
     let was = 0; try { was = Number(sessionStorage.getItem("revived")) || 0; } catch(e){}
     logp("EQ: vẫn đứng sau khi khởi động lại");
@@ -5648,17 +5702,28 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     setTimeout(() => location.reload(), 400);
   }
   function eqHearNew(){ const g = eqAudio; if (!g.ear) return; if (g.quiet >= 3) eqDeafShow(false); g.quiet = 0; g.heard = false; g.checkAt = Date.now() + 1000; }
-  function eqWire(){
+  function eqWire(hard){
     const g = eqAudio; if (!g.ctx) return;
+    // Another profile (or bands added / removed) while the EQ is on and running: fade over, never a jump (#65)
+    if (!hard && eq.on && g.ctx.state === "running" && ((g.wn && g.via === "wn") || (!g.wn && g.iir && g.via === "iir"))){
+      if (g.via === "iir"){ eqIirSwap(g, 0.02); return; }
+      const t = g.ctx.currentTime, pg = g.pre.gain;
+      pg.cancelScheduledValues(t); pg.setValueAtTime(pg.value, t); pg.setTargetAtTime(preLin(eqProf()), t, 0.012);
+      eqPost(true);
+      return;
+    }
+    g.via = "";
     try { g.pre.disconnect(); } catch(e){}
     g.map.forEach(n => { if (n) try { n.disconnect(); } catch(e){} });
     g.map = [];
     eqIirDrop(g);
-    if (!eq.on){ g.pre.gain.value = 1; g.pre.connect(g.out); eqDeafShow(false); g.quiet = 0; return; }
+    const pg = g.pre.gain; pg.cancelScheduledValues(0);
+    if (!eq.on){ pg.value = 1; g.pre.connect(g.out); eqDeafShow(false); g.quiet = 0; return; }
     const P = eqProf();
-    g.pre.gain.value = Math.pow(10, (P.preamp || 0) / 20);
-    if (g.wn){ eqPost(); g.pre.connect(g.wn); return; }
-    if (typeof g.ctx.createIIRFilter === "function"){ eqIirChain(g, 1); return; }
+    pg.value = Math.pow(10, (P.preamp || 0) / 20);
+    if (g.wn){ eqPost(); g.pre.connect(g.wn); g.via = "wn"; return; }
+    // IIR chains carry the preamp themselves (pre stays at 1), so a profile change fades the preamp with the filters
+    if (typeof g.ctx.createIIRFilter === "function"){ pg.value = 1; eqIirChain(g, preLin(P)); g.via = "iir"; return; }
     let last = g.pre;
     P.bands.forEach((b, i) => { if (b.off) return; const f = g.ctx.createBiquadFilter(); setBand(f, b); last.connect(f); last = f; g.map[i] = f; });
     last.connect(g.out);
@@ -5692,24 +5757,31 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const wait = Math.max(0, 50 - (Date.now() - (g.iirAt || 0)));
     g.iirT = setTimeout(() => { g.iirT = 0; g.iirAt = Date.now(); if (g.iir && eq.on && g.ctx.state === "running") eqIirSwap(g); }, wait);
   }
-  function eqIirSwap(g){
-    const old = g.iir, t = g.ctx.currentTime;
+  // (tau: how fast the fade goes. A whole new profile fades slower than a slider, #65)
+  function eqIirSwap(g, tau){
+    tau = tau || 0.006;
+    // (a whole new profile: the new filters first run unheard for 60 ms, so they have settled when they come in)
+    const old = g.iir, t = g.ctx.currentTime + (tau > 0.01 ? 0.06 : 0);
     const c = eqIirChain(g, 0);
-    c.xg.gain.setTargetAtTime(1, t, 0.006);
-    old.xg.gain.cancelScheduledValues(t); old.xg.gain.setValueAtTime(old.xg.gain.value, t); old.xg.gain.setTargetAtTime(0, t, 0.006);
+    c.xg.gain.setTargetAtTime(preLin(eqProf()), t, tau);
+    old.xg.gain.cancelScheduledValues(t); old.xg.gain.setTargetAtTime(0, t, tau); // (from wherever it is at that moment: no jump)
     (g.iirOld = g.iirOld || []).push(old);
     setTimeout(() => {
       const k = (g.iirOld || []).indexOf(old); if (k < 0) return; // already let go by a rewire
       g.iirOld.splice(k, 1);
       try { g.pre.disconnect(old.first); } catch(e){}
       eqIirFree(old);
-    }, 120);
+    }, Math.round(tau * 20000) + 60);
   }
   function eqLive(i){ // a slider moved: change that filter in place (no clicks)
     const g = eqAudio; if (!g.ctx || !eq.on) return;
     if (g.ctx.state !== "running"){ g.stale = true; return; }
     const P = eqProf(), t = g.ctx.currentTime;
-    if (i < 0){ g.pre.gain.setTargetAtTime(Math.pow(10, (P.preamp || 0) / 20), t, 0.02); return; }
+    if (i < 0){
+      if (g.iir && g.via === "iir") eqIirSoon(g); // (the chain carries the preamp: a new one fades in)
+      else g.pre.gain.setTargetAtTime(preLin(P), t, 0.02);
+      return;
+    }
     if (g.wn){ eqPost(); return; }
     if (g.iir){ eqIirSoon(g); return; }
     const n = g.map[i], b = P.bands[i]; if (!n || !b) return;
@@ -6846,7 +6918,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       "Thư viện: " + (!folder ? "chưa mở" : folder.local ? "Local (" + localTracks.length + " bài; lưu vào app " + (store.get("localSave", false) ? "bật" : "tắt") + ", đã lưu " + kept().n + " bài " + mb(kept().bytes) + (FSA ? ", nhớ " + (kept().dirs || []).length + " thư mục, chờ cho phép " + localNeed.length : "") + ")" : $("folderName").textContent),
       "Đăng nhập Google: " + (!NEED_SIGNIN ? "chưa cài" : tokOk() ? "có (còn " + Math.round((auth.exp - Date.now()) / 60000) + " phút)" : auth && auth.had ? "hết hạn" : "chưa"),
       "Trợ lý phát nhạc: " + (swOn() ? "đang chạy" : swPending ? "đang khởi động" : "không có"),
-      "EQ: " + (eq.on ? "bật" : "tắt") + ", " + (!eqAudio.ctx ? "chưa chạy" : (eqAudio.wn ? "bộ lọc theo công thức Equaliser" : "bộ lọc của trình duyệt") + " " + eqAudio.ctx.sampleRate + " Hz, " + eqAudio.ctx.state) + ", âm lượng " + vol.value + "%",
+      "EQ: " + (eq.on ? "bật" : "tắt") + ", " + (!eqAudio.ctx ? "chưa chạy" : (eqAudio.wn ? "bộ lọc theo công thức Equaliser" : "bộ lọc của trình duyệt") + " " + eqAudio.ctx.sampleRate + " Hz, " + eqAudio.ctx.state + (eqClk.last ? ", đồng hồ x" + eqClk.last.toFixed(3) : "")) + ", âm lượng " + vol.value + "%",
       "AirPlay: " + (!apOk ? "trình duyệt này không có" : audio.webkitCurrentPlaybackTargetIsWireless ? "đang phát qua loa khác" : apAvail === "available" ? "có loa gần đây" : apAvail === "not-available" ? "chưa thấy loa nào" : "có"),
       "Bài: " + (t ? t.title + " (" + (t.ext || "?").toUpperCase() + ", " + (Math.round((t.size || 0) / 104857.6) / 10) + " MB)" : "chưa chọn"),
       "",
@@ -7034,7 +7106,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       const dur = (tracks[li].meta && tracks[li].meta.fmt && tracks[li].meta.fmt.dur) || 0;
       if (pos > 3){ $("tCur").textContent = fmt(pos); if (dur > pos){ $("tDur").textContent = fmt(dur); const f = pos / dur; $("seek").value = Math.round(f * 1000); setRange($("seek"), f); miniProg(f); } }
       setState(""); render(); // no "press Play to go on from 0:40" line (user asked to remove it)
-      try { if (Date.now() - (Number(sessionStorage.getItem("revived")) || 0) < 15000) setTimeout(() => toast("Đã mở lại app. Bấm Phát để nghe tiếp."), 600); } catch(e){}
+      try { if (Date.now() - Math.max(Number(sessionStorage.getItem("revived")) || 0, Number(sessionStorage.getItem("toneFix")) || 0) < 15000) setTimeout(() => toast("Đã mở lại app. Bấm Phát để nghe tiếp."), 600); } catch(e){}
       // an Opus song gets made ready in the helper, so Play starts right away
       if (wantsWebm(tracks[li]) && !tracks[li].local && swOn() && !swBroken){ const t = tracks[li]; setTimeout(() => { if (cur >= 0 && tracks[cur] === t && !audio.src){ warmed = t.id; fetch(streamUrl(t, noCaf ? "webm" : "caf"), { headers: { Range: "bytes=0-0" } }).then(r => r.body && r.body.cancel && r.body.cancel()).catch(() => {}); } }, 1500); }
     }
