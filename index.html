@@ -1756,7 +1756,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "02/12 #65";
+  const APP_VERSION = "02/12 #66";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -6894,7 +6894,11 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   }, 500);
   // A newer version on the web gets picked up when the app comes back from the background with the music paused
   // (iPhone keeps an opened app running as it was, so an update only showed after the app was closed and opened again).
-  let verTag = null, verAt = 0, verNew = false;
+  // A computer's window (Mac Dock app) can stay on screen for days and never goes to the background, so it also looks for a
+  // new version every 30 minutes and when its window comes to the front after 10 minutes, and updates itself once the music
+  // has stopped and nobody is using it (another app in front, or no click/key for 2 minutes).
+  let verTag = null, verAt = 0, verNew = false, verT = 0;
+  const pageLM = Date.parse(document.lastModified) || 0; // when the version on screen was put online (from its own copy)
   async function verCheck(){
     if (BRIDGE || !/^https?:$/.test(location.protocol)) return;
     verAt = Date.now();
@@ -6902,20 +6906,34 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       const r = await fetch(location.pathname, { method: "HEAD", cache: "no-store" });
       const tag = r.ok && (r.headers.get("last-modified") || r.headers.get("etag")); // the time it was put online
       if (!tag) return;
-      if (verTag === null){ verTag = tag; return; }
-      if (tag !== verTag && !verNew){ verNew = true; logp("Có bản mới trên web"); }
-      if (verNew) verApply();
+      const lm = Date.parse(r.headers.get("last-modified") || "") || 0, older = !!(pageLM && lm && lm - pageLM > 60000);
+      const first = verTag === null;
+      if (first){ verTag = tag; if (!older) return; }
+      if ((tag !== verTag || older) && !verNew){ verNew = true; logp("Có bản mới trên web"); }
+      if (verNew) verApply(first); // right after opening: reload at once if nothing plays, like before
     } catch(e){}
   }
-  function verApply(){
+  function verApply(back){ // back: the app just came back on screen
+    clearTimeout(verT); verT = 0;
     if (!verNew) return;
-    if ((audio.paused || isSilent()) && !localTracks.length){ if (cur >= 0 && !isSilent()) saveLast(); location.reload(); return; }
-    $("appVer").textContent = "Bản app " + APP_VERSION + " · có bản mới, dừng nhạc rồi mở lại app là cập nhật";
+    const label = () => { $("appVer").textContent = "Bản app " + APP_VERSION + " · có bản mới, dừng nhạc rồi mở lại app là cập nhật"; };
+    if (!(audio.paused || isSilent()) || localTracks.length || document.hidden){ label(); return; } // the pause / back on screen call again
+    let last = 0; try { last = Number(sessionStorage.getItem("verReloadAt")) || 0; } catch(e){}
+    if (Date.now() - last < 3 * 60000){ label(); return; } // just reloaded for this: never loop
+    const now = Date.now(), away = back || !document.hasFocus(), idle = now - lastInputAt > 120000, stopped = !!pausedAt && now - pausedAt > 20000;
+    if (!back && !(stopped && (away || idle))){ label(); verT = setTimeout(verApply, 30000); return; }
+    try { sessionStorage.setItem("verReloadAt", String(now)); } catch(e){}
+    if (cur >= 0 && !isSilent()) saveLast();
+    location.reload();
   }
   document.addEventListener("visibilitychange", () => {
     if (document.hidden){ if (verNew && (audio.paused || isSilent()) && !localTracks.length && !ka.on) location.reload(); return; }
-    if (verNew) verApply(); else if (Date.now() - verAt > 60000) verCheck();
+    if (verNew) verApply(true); else if (Date.now() - verAt > 60000) verCheck();
   });
+  window.addEventListener("focus", () => { if (!verNew && Date.now() - verAt > 10 * 60000) verCheck(); });
+  window.addEventListener("blur", () => { if (verNew){ clearTimeout(verT); verT = setTimeout(verApply, 1500); } });
+  audio.addEventListener("pause", () => { if (verNew){ clearTimeout(verT); verT = setTimeout(verApply, 21000); } });
+  setInterval(() => { if (!document.hidden && !verNew && Date.now() - verAt > 30 * 60000) verCheck(); }, 60000);
   setTimeout(verCheck, 3000);
   // The app opens from the copy kept on this device (instant); sw.js fetches the newest one meanwhile
   // and says so when it differs: picked up like above (reload now if no music plays, else on the next pause and exit).
@@ -6924,7 +6942,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       if (!e.data || e.data.type !== "shell-new" || verNew) return;
       let again = 0; try { again = Number(sessionStorage.getItem("shellNewAt")) || 0; sessionStorage.setItem("shellNewAt", String(Date.now())); } catch(err){}
       if (Date.now() - again < 30000) return; // just reloaded for this: never loop
-      verNew = true; logp("Có bản mới trên web (vừa tải về máy)"); verApply();
+      verNew = true; logp("Có bản mới trên web (vừa tải về máy)"); verApply(true);
     });
   } catch(e){}
 
