@@ -77,6 +77,17 @@ class Bridge(private val gen: Int) {
     @JavascriptInterface
     fun full(on: Boolean) = post { WebHost.setPageFull(on) }
 
+    /** the page's "Kiểm tra cập nhật" button: look for a new app version now; the answer goes back to the page's log */
+    @JavascriptInterface
+    fun checkUpdate() = post {
+        val tell = { st: String, name: String ->
+            WebHost.web?.evaluateJavascript("window.__mhdUpdate&&window.__mhdUpdate(${org.json.JSONObject.quote(st)},${org.json.JSONObject.quote(name)})", null)
+            Unit
+        }
+        val act = WebHost.activity
+        if (act == null || act.isFinishing || act.isDestroyed) tell("error", "") else Updater.check(act, force = true, told = tell)
+    }
+
     @JavascriptInterface
     fun net() { Now.lastNet = SystemClock.elapsedRealtime(); post { PlayerService.soundChanged() } }
 }

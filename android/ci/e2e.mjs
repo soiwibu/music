@@ -316,6 +316,20 @@ async function main(){
   adb(`shell am start -W -n ${PKG}/.MainActivity --es url ${HOME} --es updateUrl ${HOME}update/latest.json`);
   const offer = await uiWait(/text="Có bản MyFLAC mới/, 30000);
   check("the app offers the new version", !!offer);
+  // the page's "Kiểm tra cập nhật" button: after "Để sau" the box is gone; the button asks again and it comes back
+  if (offer && await uiTap(/text="(Để sau|ĐỂ SAU)"|resource-id="android:id\/button2"/)){
+    await sleep(1500);
+    let heard = null;
+    try {
+      await connect();
+      await js(`window.__heard = []; window.__mhdUpdate = (s, n) => window.__heard.push(s + " " + n); 1`);
+      await js(`window.MHDNative.checkUpdate(), 1`);
+      await waitFor(`window.__heard.length > 0`, 30000);
+      heard = await js(`window.__heard.join(",")`);
+    } catch (e){ heard = String(e); }
+    const again = await uiWait(/text="Có bản MyFLAC mới/, 20000);
+    check("the check button finds the new version again after Để sau", !!again && /^new /.test(heard || ""), { heard });
+  }
   screen("update-offer");
   if (await uiTap(/text="(Cập nhật|CẬP NHẬT)"|resource-id="android:id\/button1"/)){ // the box's "Cập nhật" (shown in capitals)
     const ask = await uiWait(/text="(Update|Cập nhật|Install|Cài đặt)"[^>]*clickable="true"|resource-id="android:id\/button1"/, 40000, "com.google.android.packageinstaller|com.android.packageinstaller");

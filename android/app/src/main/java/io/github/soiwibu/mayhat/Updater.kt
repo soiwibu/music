@@ -41,12 +41,14 @@ object Updater {
     /** test builds: point the check somewhere else (CI's fake server) */
     fun setTestUrl(ctx: Context, url: String) { prefs(ctx).edit().putString("url", url).putLong("last", 0).apply() }
 
-    /** the app came on screen: look for a new version now and then (at most every 30 minutes, or when asked) */
-    fun check(act: MainActivity, force: Boolean = false) {
-        waiting?.let { w -> waiting = null; if (act.packageManager.canRequestPackageInstalls()) download(act, w); return }
+    /** the app came on screen: look for a new version now and then (at most every 30 minutes); or the page's
+     *  "Kiểm tra cập nhật" button asked (force: now, even after "Để sau"). [told] hears "new", "latest", "busy" or "error". */
+    fun check(act: MainActivity, force: Boolean = false, told: ((String, String) -> Unit)? = null) {
+        waiting?.let { w -> waiting = null; if (act.packageManager.canRequestPackageInstalls()) { download(act, w); told?.invoke("new", w.optString("name", "")) }; return }
         val p = prefs(act)
         val now = System.currentTimeMillis()
-        if (busy || (!force && now - p.getLong("last", 0) < EVERY_MS)) return
+        if (busy) { told?.invoke("busy", ""); return } // a check or a download is already on its way
+        if (!force && now - p.getLong("last", 0) < EVERY_MS) return
         busy = true
         val url = infoUrl(act)
         Thread {
@@ -55,8 +57,13 @@ object Updater {
                 p.edit().putLong("last", now).apply()
                 val vc = j.getLong("versionCode")
                 Log.i(WebHost.TAG, "update check: newest $vc, this ${BuildConfig.VERSION_CODE}")
-                if (vc > BuildConfig.VERSION_CODE && (force || p.getLong("later", 0) != vc)) main.post { offer(act, j) }
-            } catch (e: Throwable) { Log.w(WebHost.TAG, "update check", e) }
+                val newer = vc > BuildConfig.VERSION_CODE
+                if (newer && (force || p.getLong("later", 0) != vc)) main.post { offer(act, j) }
+                told?.let { t -> main.post { t(if (newer) "new" else "latest", j.optString("name", "")) } }
+            } catch (e: Throwable) {
+                Log.w(WebHost.TAG, "update check", e)
+                told?.let { t -> main.post { t("error", "") } }
+            }
             finally { busy = false }
         }.start()
     }
