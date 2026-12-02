@@ -1772,7 +1772,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "02/12 #67";
+  const APP_VERSION = "02/12 #68";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -5512,7 +5512,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
-  const eqAudio = { ctx: null, src: null, pre: null, out: null, wn: null, map: [] };
+  const eqAudio = { ctx: null, src: null, pre: null, out: null, wn: null, slots: null };
   // One band, worked out exactly as Equaliser does (RBJ Audio EQ Cookbook, Q for every type, shelves too),
   // normalised: [b0, b1, b2, a1, a2] (all divided by a0). Used for the sound and for every curve and peak shown.
   function bqCoef(b, fs){
@@ -5574,6 +5574,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         if (yi < 1e-30 && yi > -1e-30) yi = 0;
         x2 = x1; x1 = xi; y2 = y1; y1 = yi; w[i] = yi;
       }
+      if (!isFinite(y1) || !isFinite(y2)){ x1 = x2 = y1 = y2 = 0; w.fill(0, 0, len); } // a filter that ran away: start it again (one quiet block)
       s[so] = x1; s[so + 1] = x2; s[so + 2] = y1; s[so + 3] = y2;
     }
   }
@@ -5618,19 +5619,79 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       .finally(() => { try { URL.revokeObjectURL(url); } catch(e){} });
   }
   const preLin = P => Math.pow(10, (P.preamp || 0) / 20);
+  // A band's numbers, checked the way Equaliser checks them (BiquadValidator): a frequency at or above half the sample rate,
+  // a Q of 0 or less, numbers that aren't finite, or a filter that could run away (a pole on or outside the unit circle)
+  // make that band pass the sound through untouched instead. null = pass through (also for a band switched off).
+  function bandCoef(b, fs){
+    const f = +b.f, q = +b.q || 0.71;
+    if (!b || b.off || !(fs > 0) || !(f > 0) || f >= fs / 2 || !(q > 0)) return null;
+    const k = bqCoef(b, fs);
+    if (!k.every(isFinite) || !(Math.abs(k[4]) < 1) || !(Math.abs(k[3]) < 1 + k[4])) return null;
+    return k;
+  }
   function eqPost(fade){
     const g = eqAudio; if (!g.wn) return;
     const P = eqProf(), fs = g.ctx.sampleRate, k = new Float64Array(P.bands.length * 5);
-    P.bands.forEach((b, i) => k.set(b.off ? [1, 0, 0, 0, 0] : bqCoef(b, fs), i * 5));
+    P.bands.forEach((b, i) => k.set(bandCoef(b, fs) || [1, 0, 0, 0, 0], i * 5));
     g.wn.port.postMessage(fade ? { k, fade: 1 } : k);
   }
-  // Fallback when AudioWorklet is missing: the browser's filters (the same maths, except that a shelf there ignores Q)
-  const qWeb = b => (b.type === "lowpass" || b.type === "highpass") ? 20 * Math.log10(Math.max(0.1, b.q)) : Math.max(0.1, b.q); // Web Audio: Q of a cut in dB
-  function setBand(node, b){
-    node.type = b.type;
-    node.frequency.value = b.f;
-    node.gain.value = NO_GAIN[b.type] ? 0 : (b.g || 0);
-    node.Q.value = qWeb(b);
+  // iPhone/iPad (no AudioWorklet there: with one running, iPhone stopped showing the player on the lock screen), and any
+  // browser without it: a fixed row of EQ_MAX browser filters, made once when the EQ starts and never re-wired (#68). A new
+  // profile or a moved slider only changes their numbers in place, gliding there in a few ms (no clicks); a band that isn't
+  // used is a Parametric at 0 dB, which passes the sound through exactly. (Before, every profile change built a new row of
+  // filters and wired it in next to the old one: the graph changed under the playing song each time.)
+  // The browser's filter uses the very same formulas as Equaliser (RBJ cookbook) for every type, with Q given in dB for
+  // Low/High Pass; only its shelves ignore Q (always Q 0.7071). A shelf with another Q gets an IIR filter with bqCoef's exact
+  // numbers in its place instead, made again only when that band itself changes.
+  const qWeb = b => { const q = Math.max(0.1, +b.q || 0.71); return (b.type === "lowpass" || b.type === "highpass") ? 20 * Math.log10(q) : q; };
+  const webExact = b => !(b.type === "lowshelf" || b.type === "highshelf") || Math.abs((+b.q || 0.71) - Math.SQRT1_2) < 1e-9;
+  const slotNode = s => s.x || s.n;
+  function eqSlotsMake(g){
+    if (g.slots) return;
+    g.slots = []; let last = null;
+    for (let i = 0; i < EQ_MAX; i++){
+      const n = g.ctx.createBiquadFilter(); n.type = "peaking"; n.frequency.value = 1000; n.Q.value = 1; n.gain.value = 0;
+      if (last) last.connect(n);
+      g.slots.push({ n, x: null, key: "" }); last = n;
+    }
+    last.connect(g.out);
+  }
+  // put another node in slot i (between the one before it and the one after it)
+  function eqSlotSwap(g, i, node){
+    const s = g.slots[i], old = slotNode(s), next = i + 1 < g.slots.length ? slotNode(g.slots[i + 1]) : g.out;
+    const prev = i > 0 ? slotNode(g.slots[i - 1]) : (g.via === "bq" ? g.pre : null);
+    try { if (prev) prev.disconnect(old); } catch(e){}
+    try { old.disconnect(); } catch(e){}
+    node.connect(next); if (prev) prev.connect(node);
+    if (node === s.n){ s.x = null; s.key = ""; } else s.x = node;
+  }
+  // band b into slot i (null: pass through); tau > 0 glides there
+  function eqSlotSet(g, i, b, t, tau){
+    const s = g.slots[i], fs = g.ctx.sampleRate, k = b ? bandCoef(b, fs) : null;
+    if (k && !webExact(b) && typeof g.ctx.createIIRFilter === "function"){
+      const key = k.join(","); if (s.x && s.key === key) return;
+      const x = g.ctx.createIIRFilter([k[0], k[1], k[2]], [1, k[3], k[4]]);
+      eqSlotSwap(g, i, x); s.key = key;
+      return;
+    }
+    if (s.x) eqSlotSwap(g, i, s.n);
+    const n = s.n, go = (p, v, tau) => {
+      p.cancelScheduledValues(t);
+      if (tau > 0 && p.value !== v){ p.setValueAtTime(p.value, t); p.setTargetAtTime(v, t, tau); p.setValueAtTime(v, t + tau * 8); }
+      else p.setValueAtTime(v, t);
+    };
+    if (!k){ // pass through: a Parametric at 0 dB (exact for any frequency and Q)
+      if (n.type !== "peaking"){ n.type = "peaking"; go(n.gain, 0, 0); return; }
+      go(n.gain, 0, tau); return;
+    }
+    const f = Math.max(1, Math.min(fs * 0.499, +b.f)), q = qWeb(b), gn = NO_GAIN[b.type] ? 0 : (+b.g || 0);
+    if (n.type !== b.type){ n.type = b.type; go(n.frequency, f, 0); go(n.Q, q, 0); go(n.gain, gn, 0); return; } // (a new kind can't glide)
+    const free = n.type === "peaking" && n.gain.value === 0; // a slot passing the sound through: its frequency and Q can jump
+    go(n.frequency, f, free ? 0 : tau); go(n.Q, q, free ? 0 : tau); go(n.gain, gn, tau);
+  }
+  function eqSlotsSet(g, tau){
+    const P = eqProf(), t = g.ctx.currentTime;
+    for (let i = 0; i < g.slots.length; i++) eqSlotSet(g, i, P.bands[i] || null, t, tau);
   }
   function eqGraph(){
     if (eqAudio.ctx) return true;
@@ -5650,7 +5711,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       volApply();
       // iPhone/iPad: no AudioWorklet. With one running, iPhone stopped showing the player on the lock screen and in
       // Control Center (the owner checked: fine with the EQ off). The browser's IIR filters take the same exact numbers.
-      if (isIOS) logp("EQ: bộ lọc IIR theo công thức Equaliser (" + ctx.sampleRate + " Hz)"); else eqWorklet(ctx);
+      if (isIOS) logp("EQ: bộ lọc cố định theo công thức Equaliser (" + ctx.sampleRate + " Hz)"); else eqWorklet(ctx);
       const wake = () => { if (ctx.state !== "running") ctx.resume().catch(() => {}); };
       ctx.addEventListener("statechange", () => {
         if (ctx.state === "running"){ if (eqAudio.stale){ eqAudio.stale = false; eqWire(); } return; }
@@ -5740,20 +5801,24 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const c = eqAudio.ctx;
     if (!c || c.state !== "running" || document.hidden || audio.paused || isSilent()){ eqClk.w = 0; eqClk.bad = 0; return; }
     // (not getOutputTimestamp: Safari's engine gives a wrong pair there. currentTime moves in steps of at most ~0.1 s: 2% of 5 s)
-    const now = performance.now(), ct = c.currentTime;
-    if (!eqClk.w){ eqClk.c = ct; eqClk.w = now; return; }
+    const now = performance.now(), ct = c.currentTime, at = audio.currentTime, el = attempt;
+    if (!eqClk.w){ eqClk.c = ct; eqClk.w = now; eqClk.a = at; eqClk.el = el; return; }
     const dw = (now - eqClk.w) / 1000; if (dw < 5) return;
-    const r = (ct - eqClk.c) / dw; eqClk.c = ct; eqClk.w = now;
-    eqClk.last = r;
+    const r = (ct - eqClk.c) / dw, sameSong = eqClk.el === el && Date.now() - seekAt > dw * 1000 + 500;
+    // the song's own time too: a song running fast ("nightcore": higher and quicker) shows there (#68)
+    const ra = sameSong ? (at - eqClk.a) / dw / (audio.playbackRate || 1) : 1;
+    eqClk.c = ct; eqClk.w = now; eqClk.a = at; eqClk.el = el;
+    eqClk.last = r; eqClk.song = ra;
     if (dw > 9 || audio.seeking || audio.readyState < 3){ eqClk.bad = 0; return; } // timers held up, or the song waiting: not a fair measure
     // A wrong rate is at least 8.8% off (44.1 against 48 kHz), so 5% leaves room for any wobble; two 5 s looks in a row decide.
-    const off = r > 1.05 ? r < 2.5 : r < 0.95 && r > 0.4; // (a stalled engine, near 0, is eqWatch's business)
+    // (the song's time is only taken when it runs fast: one that waits for data runs slow for good reasons)
+    const off = (r > 1.05 ? r < 2.5 : r < 0.95 && r > 0.4) || (ra > 1.05 && ra < 2.5); // (a stalled engine, near 0, is eqWatch's business)
     if (!off){ eqClk.bad = 0; return; }
     if (++eqClk.bad < 2) return;
     eqClk.bad = 0;
     if (Date.now() - eqClk.said < 600000) return; // (said already: once every 10 minutes is enough)
     const t = tracks[cur], sr = t && t.meta && t.meta.fmt && t.meta.fmt.rate;
-    logp("EQ: đồng hồ âm thanh chạy x" + r.toFixed(3) + " (bộ xử lý " + c.sampleRate + " Hz" + (sr ? ", bài " + sr + " Hz" : "") + "): lệch tông");
+    logp("EQ: đồng hồ âm thanh chạy x" + r.toFixed(3) + ", bài chạy x" + ra.toFixed(3) + " (bộ xử lý " + c.sampleRate + " Hz" + (sr ? ", bài " + sr + " Hz" : "") + "): lệch tông");
     let was = 0; try { was = Number(sessionStorage.getItem("toneFix")) || 0; } catch(e){}
     if (Date.now() - was < 600000 || localTracks.length){ eqClk.said = Date.now(); setState("Âm thanh có thể đang bị lệch tông. Tắt app rồi mở lại giúp tui nha.", true); return; }
     try { sessionStorage.setItem("toneFix", String(Date.now())); } catch(e){}
@@ -5773,98 +5838,31 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function eqHearNew(){ const g = eqAudio; if (!g.ear) return; if (g.quiet >= 3) eqDeafShow(false); g.quiet = 0; g.heard = false; g.checkAt = Date.now() + 1000; }
   function eqWire(hard){
     const g = eqAudio; if (!g.ctx) return;
-    // Another profile (or bands added / removed) while the EQ is on and running: fade over, never a jump (#65)
-    if (!hard && eq.on && g.ctx.state === "running" && ((g.wn && g.via === "wn") || (!g.wn && g.iir && g.via === "iir"))){
-      if (g.via === "iir"){ eqIirProf(g); return; }
+    // Another profile (or bands added / removed) while the EQ is on and running: no new wiring, only new numbers
+    // (the AudioWorklet fades over from the old set in 50 ms, #65; the browser's filters glide there, #68)
+    if (!hard && eq.on && g.ctx.state === "running" && ((g.wn && g.via === "wn") || (!g.wn && g.slots && g.via === "bq"))){
       const t = g.ctx.currentTime, pg = g.pre.gain;
       pg.cancelScheduledValues(t); pg.setValueAtTime(pg.value, t); pg.setTargetAtTime(preLin(eqProf()), t, 0.012);
-      eqPost(true);
+      if (g.via === "bq") eqSlotsSet(g, 0.008); else eqPost(true);
       return;
     }
     g.via = "";
     try { g.pre.disconnect(); } catch(e){}
-    g.map.forEach(n => { if (n) try { n.disconnect(); } catch(e){} });
-    g.map = [];
-    eqIirDrop(g);
     const pg = g.pre.gain; pg.cancelScheduledValues(0);
     if (!eq.on){ pg.value = 1; g.pre.connect(g.out); eqDeafShow(false); g.quiet = 0; return; }
     const P = eqProf();
-    pg.value = Math.pow(10, (P.preamp || 0) / 20);
+    pg.value = preLin(P);
     if (g.wn){ eqPost(); g.pre.connect(g.wn); g.via = "wn"; return; }
-    // IIR chains carry the preamp themselves (pre stays at 1), so a profile change fades the preamp with the filters
-    if (typeof g.ctx.createIIRFilter === "function"){ pg.value = 1; eqIirChain(g, preLin(P)); g.via = "iir"; return; }
-    let last = g.pre;
-    P.bands.forEach((b, i) => { if (b.off) return; const f = g.ctx.createBiquadFilter(); setBand(f, b); last.connect(f); last = f; g.map[i] = f; });
-    last.connect(g.out);
-  }
-  // IIR filters (iPhone, or no AudioWorklet): one per band with bqCoef's exact numbers, computed in double precision.
-  // Their numbers can't change once made, so a moved slider builds a new chain next to the old one and fades over in
-  // about 20 ms (no clicks), at most every 50 ms while dragging; the old chain is let go right after.
-  function eqIirChain(g, level){
-    const P = eqProf(), fs = g.ctx.sampleRate, nodes = [], xg = g.ctx.createGain();
-    xg.gain.value = level;
-    let last = g.pre;
-    for (const b of P.bands){
-      if (b.off) continue;
-      const k = bqCoef(b, fs), f = g.ctx.createIIRFilter([k[0], k[1], k[2]], [1, k[3], k[4]]);
-      last.connect(f); last = f; nodes.push(f);
-    }
-    last.connect(xg); xg.connect(g.out);
-    const c = { nodes, xg, first: nodes[0] || xg };
-    g.iir = c;
-    return c;
-  }
-  function eqIirFree(c){ for (const n of c.nodes) try { n.disconnect(); } catch(e){} try { c.xg.disconnect(); } catch(e){} }
-  function eqIirDrop(g){
-    clearTimeout(g.iirT); g.iirT = 0; g.iirAt = 0; clearTimeout(g.iirPT); g.iirPT = 0;
-    for (const c of g.iirOld || []) eqIirFree(c);
-    g.iirOld = [];
-    if (g.iir){ eqIirFree(g.iir); g.iir = null; }
-  }
-  // Another profile on the IIR path: quick taps through the list build one new chain at most every 150 ms (the last pick wins),
-  // so fast switching doesn't stack up many chains on an iPhone.
-  function eqIirProf(g){
-    clearTimeout(g.iirPT);
-    const wait = 150 - (Date.now() - (g.iirPAt || 0));
-    if (wait <= 0){ g.iirPAt = Date.now(); eqIirSwap(g, 0.02); return; }
-    g.iirPT = setTimeout(() => { g.iirPT = 0; if (!(g.iir && g.via === "iir" && eq.on)) return; if (g.ctx.state !== "running"){ g.stale = true; return; } g.iirPAt = Date.now(); eqIirSwap(g, 0.02); }, wait);
-  }
-  function eqIirSoon(g){
-    if (g.iirT) return;
-    const wait = Math.max(0, 50 - (Date.now() - (g.iirAt || 0)));
-    g.iirT = setTimeout(() => { g.iirT = 0; g.iirAt = Date.now(); if (g.iir && eq.on && g.ctx.state === "running") eqIirSwap(g); }, wait);
-  }
-  // (tau: how fast the fade goes. A whole new profile fades slower than a slider, #65)
-  function eqIirSwap(g, tau){
-    tau = tau || 0.006;
-    // (a whole new profile: the new filters first run unheard for 60 ms, so they have settled when they come in)
-    const old = g.iir, t = g.ctx.currentTime + (tau > 0.01 ? 0.06 : 0);
-    const c = eqIirChain(g, 0);
-    c.xg.gain.setTargetAtTime(preLin(eqProf()), t, tau);
-    old.xg.gain.cancelScheduledValues(t); old.xg.gain.setTargetAtTime(0, t, tau); // (from wherever it is at that moment: no jump)
-    (g.iirOld = g.iirOld || []).push(old);
-    setTimeout(() => {
-      const k = (g.iirOld || []).indexOf(old); if (k < 0) return; // already let go by a rewire
-      g.iirOld.splice(k, 1);
-      try { g.pre.disconnect(old.first); } catch(e){}
-      eqIirFree(old);
-    }, Math.round(tau * 20000) + 60);
+    eqSlotsMake(g); eqSlotsSet(g, 0);
+    g.pre.connect(slotNode(g.slots[0])); g.via = "bq";
   }
   function eqLive(i){ // a slider moved: change that filter in place (no clicks)
     const g = eqAudio; if (!g.ctx || !eq.on) return;
     if (g.ctx.state !== "running"){ g.stale = true; return; }
     const P = eqProf(), t = g.ctx.currentTime;
-    if (i < 0){
-      if (g.iir && g.via === "iir") eqIirSoon(g); // (the chain carries the preamp: a new one fades in)
-      else g.pre.gain.setTargetAtTime(preLin(P), t, 0.02);
-      return;
-    }
-    if (g.wn){ eqPost(); return; }
-    if (g.iir){ eqIirSoon(g); return; }
-    const n = g.map[i], b = P.bands[i]; if (!n || !b) return;
-    n.frequency.setTargetAtTime(b.f, t, 0.02);
-    if (!NO_GAIN[b.type]) n.gain.setTargetAtTime(b.g || 0, t, 0.02);
-    n.Q.setTargetAtTime(qWeb(b), t, 0.02);
+    if (i < 0){ g.pre.gain.setTargetAtTime(preLin(P), t, 0.02); return; }
+    if (g.wn && g.via === "wn"){ eqPost(); return; }
+    if (g.slots && g.via === "bq" && i < g.slots.length) eqSlotSet(g, i, P.bands[i] || null, t, 0.01);
   }
   // Total response (dB, preamp included) of the current profile at the given frequencies, from the very numbers the EQ uses,
   // at the sound engine's real sample rate (48 kHz until it runs). Worked out here on purpose: measuring with throwaway
@@ -5874,8 +5872,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const cs = new Float64Array(n), sn = new Float64Array(n), c2 = new Float64Array(n), s2 = new Float64Array(n);
     for (let i = 0; i < n; i++){ const w = 2 * Math.PI * freqs[i] / fs; cs[i] = Math.cos(w); sn[i] = Math.sin(w); c2[i] = Math.cos(2 * w); s2[i] = Math.sin(2 * w); }
     for (const b of P.bands){
-      if (b.off) continue;
-      const [b0, b1, b2, a1, a2] = bqCoef(b, fs);
+      const k = bandCoef(b, fs); if (!k) continue;
+      const [b0, b1, b2, a1, a2] = k;
       for (let i = 0; i < n; i++){
         const nr = b0 + b1 * cs[i] + b2 * c2[i], ni = b1 * sn[i] + b2 * s2[i], dr = 1 + a1 * cs[i] + a2 * c2[i], di = a1 * sn[i] + a2 * s2[i];
         total[i] += 10 * Math.log10(Math.max(1e-12, (nr * nr + ni * ni) / Math.max(1e-24, dr * dr + di * di)));
@@ -7059,7 +7057,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       "Thư viện: " + (!folder ? "chưa mở" : folder.local ? "Local (" + localTracks.length + " bài; lưu vào app " + (store.get("localSave", false) ? "bật" : "tắt") + ", đã lưu " + kept().n + " bài " + mb(kept().bytes) + (FSA ? ", nhớ " + (kept().dirs || []).length + " thư mục, chờ cho phép " + localNeed.length : "") + ")" : $("folderName").textContent),
       "Đăng nhập Google: " + (!NEED_SIGNIN ? "chưa cài" : tokOk() ? "có (còn " + Math.round((auth.exp - Date.now()) / 60000) + " phút)" : auth && auth.had ? "hết hạn" : "chưa"),
       "Trợ lý phát nhạc: " + (swOn() ? "đang chạy" : swPending ? "đang khởi động" : "không có"),
-      "EQ: " + (eq.on ? "bật" : "tắt") + ", " + (!eqAudio.ctx ? "chưa chạy" : (eqAudio.wn ? "bộ lọc theo công thức Equaliser" : "bộ lọc của trình duyệt") + " " + eqAudio.ctx.sampleRate + " Hz, " + eqAudio.ctx.state + (eqClk.last ? ", đồng hồ x" + eqClk.last.toFixed(3) : "")) + ", âm lượng " + vol.value + "%",
+      "EQ: " + (eq.on ? "bật" : "tắt") + ", " + (!eqAudio.ctx ? "chưa chạy" : (eqAudio.wn ? "bộ lọc theo công thức Equaliser" : "bộ lọc của trình duyệt") + " " + eqAudio.ctx.sampleRate + " Hz, " + eqAudio.ctx.state + (eqClk.last ? ", đồng hồ x" + eqClk.last.toFixed(3) + (eqClk.song ? ", bài x" + eqClk.song.toFixed(3) : "") : "")) + ", âm lượng " + vol.value + "%",
       "AirPlay: " + (!apOk ? "trình duyệt này không có" : audio.webkitCurrentPlaybackTargetIsWireless ? "đang phát qua loa khác" : apAvail === "available" ? "có loa gần đây" : apAvail === "not-available" ? "chưa thấy loa nào" : "có"),
       "Bài: " + (t ? t.title + " (" + (t.ext || "?").toUpperCase() + ", " + (Math.round((t.size || 0) / 104857.6) / 10) + " MB)" : "chưa chọn"),
       "",
