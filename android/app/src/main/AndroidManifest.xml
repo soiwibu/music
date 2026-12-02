@@ -35,14 +35,12 @@
             </intent-filter>
         </activity>
 
+        <!-- not exported: only the app itself (its notification buttons) may start or steer the player;
+             outside controls (headset, lock screen, quick settings) reach it through its media session -->
         <service
             android:name=".PlayerService"
-            android:exported="true"
-            android:foregroundServiceType="mediaPlayback">
-            <intent-filter>
-                <action android:name="android.media.browse.MediaBrowserService" />
-            </intent-filter>
-        </service>
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>

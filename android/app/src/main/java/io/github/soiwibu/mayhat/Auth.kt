@@ -97,8 +97,12 @@ object Auth {
         Thread {
             var secs = 3000L
             try {
-                val c = URL("https://oauth2.googleapis.com/tokeninfo?access_token=" + URLEncoder.encode(tok, "UTF-8")).openConnection() as HttpURLConnection
+                // the pass goes in the request body, not the address (addresses end up in logs more easily)
+                val c = URL("https://oauth2.googleapis.com/tokeninfo").openConnection() as HttpURLConnection
                 c.connectTimeout = 8000; c.readTimeout = 8000
+                c.requestMethod = "POST"; c.doOutput = true
+                c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                c.outputStream.use { it.write(("access_token=" + URLEncoder.encode(tok, "UTF-8")).toByteArray()) }
                 if (c.responseCode == 200) {
                     val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
                     secs = j.optString("expires_in", "3000").toLongOrNull() ?: 3000L

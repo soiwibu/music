@@ -44,6 +44,7 @@ object Updater {
     /** the app came on screen: look for a new version now and then (at most every 30 minutes); or the page's
      *  "Kiểm tra cập nhật" button asked (force: now, even after "Để sau"). [told] hears "new", "latest", "busy" or "error". */
     fun check(act: MainActivity, force: Boolean = false, told: ((String, String) -> Unit)? = null) {
+        testServer = BuildConfig.DEBUG && prefs(act).getString("url", null) != null
         waiting?.let { w -> waiting = null; if (act.packageManager.canRequestPackageInstalls()) { download(act, w); told?.invoke("new", w.optString("name", "")) }; return }
         val p = prefs(act)
         val now = System.currentTimeMillis()
@@ -68,9 +69,21 @@ object Updater {
         }.start()
     }
 
+    /** test builds pointed at CI's fake server may use it; everything else must be GitHub */
+    @Volatile private var testServer = false
+
+    /** new versions come only from GitHub, over https (every redirect is checked too) */
+    private fun trusted(u: String): Boolean {
+        if (BuildConfig.DEBUG && testServer) return true
+        val x = try { URL(u) } catch (e: Throwable) { return false }
+        val h = (x.host ?: "").lowercase()
+        return x.protocol == "https" && (h == "github.com" || h.endsWith(".githubusercontent.com"))
+    }
+
     private fun get(url: String): java.io.InputStream {
         var u = url
         repeat(5) {
+            if (!trusted(u)) throw java.io.IOException("not a GitHub https address")
             val c = URL(u).openConnection() as HttpURLConnection
             c.connectTimeout = 15000; c.readTimeout = 30000
             c.instanceFollowRedirects = false
@@ -131,8 +144,10 @@ object Updater {
                     }
                 } }
                 val sha = md.digest().joinToString("") { "%02x".format(it) }
+                // the file must be exactly the one latest.json describes (Android itself also refuses an app signed with another key)
                 val want = j.optString("sha256", "").lowercase()
-                if (want.isNotEmpty() && want != sha) throw java.io.IOException("file check failed")
+                if (!Regex("[0-9a-f]{64}").matches(want) || want != sha) throw java.io.IOException("file check failed")
+                if (total > 0 && got != total) throw java.io.IOException("file size wrong")
                 main.post { box.setMessage("Đang mở trình cài đặt của Android…") }
                 install(app, f)
                 main.postDelayed({ try { box.dismiss() } catch (_: Throwable) {} }, 1500)

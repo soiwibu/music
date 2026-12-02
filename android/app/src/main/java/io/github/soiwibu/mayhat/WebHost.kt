@@ -292,6 +292,8 @@ object WebHost {
     }
 
     fun openOutside(u: Uri) {
+        // only ordinary web and mail links leave the app (never intent:, file:, content: or other app-internal kinds)
+        if (u.scheme !in setOf("https", "http", "mailto")) { Log.w(TAG, "not opened: ${u.scheme} link"); return }
         try {
             val i = Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             (activity ?: appCtx).startActivity(i)
