@@ -5487,17 +5487,22 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     this.on = 0; this.ok = new Float64Array(320); this.os = new Float64Array(512); // the set fading out
     this.fade = 0; this.F = Math.max(64, Math.round(sampleRate * 0.05));
     this.w = new Float64Array(128); this.v = new Float64Array(128);
+    this.pk = null; // a set waiting for the fade going on now to end (quick switching: one fade at a time, never a cut)
     this.port.onmessage = e => {
       let d = e.data, fade = false;
       if (d && d.k){ fade = !!d.fade; d = d.k; }
-      const n = d && d.length ? Math.min(64, Math.floor(d.length / 5)) : 0;
-      if (fade){ // the set playing now becomes the one fading out; the new one starts from the same filter state
-        const k = this.ok, s = this.os; this.ok = this.k; this.os = this.s; this.on = this.n; this.k = k; this.s = s;
-        this.s.set(this.os); this.fade = this.F;
-      }
-      for (let i = 0; i < n * 5; i++) this.k[i] = d[i];
-      this.n = n;
+      if (this.fade > 0 && (fade || this.pk)){ this.pk = d; return; } // (newer numbers replace the waiting ones)
+      this.take(d, fade);
     };
+  }
+  take(d, fade){
+    const n = d && d.length ? Math.min(64, Math.floor(d.length / 5)) : 0;
+    if (fade){ // the set playing now becomes the one fading out; the new one starts from the same filter state
+      const k = this.ok, s = this.os; this.ok = this.k; this.os = this.s; this.on = this.n; this.k = k; this.s = s;
+      this.s.set(this.os); this.fade = this.F;
+    }
+    for (let i = 0; i < n * 5; i++) this.k[i] = d[i];
+    this.n = n;
   }
   run(w, len, n, k, s, c){
     for (let b = 0; b < n; b++){
@@ -5533,7 +5538,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         for (let i = 0; i < len; i++){ const left = Math.max(0, f0 - i) / F, a = 0.5 - 0.5 * Math.cos(Math.PI * (1 - left)); y[i] = w[i] * a + v[i] * (1 - a); }
       } else for (let i = 0; i < len; i++) y[i] = w[i];
     }
-    if (f0 > 0) this.fade = Math.max(0, f0 - out[0].length);
+    if (f0 > 0){
+      this.fade = Math.max(0, f0 - out[0].length);
+      if (!this.fade && this.pk){ const d = this.pk; this.pk = null; this.take(d, true); }
+    }
     return true;
   }
 }
@@ -5667,26 +5675,31 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   }
   /* Pitch check (#65): the sound engine's clock must keep time with the real clock. If the device changes its sample rate
      under a running engine (Hi-Res songs, headphones or a DAC switching), the engine can go on at the old rate: everything
-     then sounds higher (or lower) although the song's time looks right. A drift over 3% for 15 s while a song plays on screen
+     then sounds higher (or lower) although the song's time looks right. A drift over 5% for 10 s while a song plays on screen
      is taken as that; the app then reopens on the same song and second, which starts a new engine at the device's rate. */
   const eqClk = { c: 0, w: 0, bad: 0, said: 0 };
+  // headphones, a DAC or AirPods in or out: start a fresh look right away
+  try { if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener("devicechange", () => { eqClk.w = 0; eqClk.bad = 0; }); } catch(e){}
   function eqClock(){
     const c = eqAudio.ctx;
     if (!c || c.state !== "running" || document.hidden || audio.paused || isSilent()){ eqClk.w = 0; eqClk.bad = 0; return; }
-    const now = performance.now();
-    if (!eqClk.w){ eqClk.c = c.currentTime; eqClk.w = now; return; }
+    // (not getOutputTimestamp: Safari's engine gives a wrong pair there. currentTime moves in steps of at most ~0.1 s: 2% of 5 s)
+    const now = performance.now(), ct = c.currentTime;
+    if (!eqClk.w){ eqClk.c = ct; eqClk.w = now; return; }
     const dw = (now - eqClk.w) / 1000; if (dw < 5) return;
-    const r = (c.currentTime - eqClk.c) / dw; eqClk.c = c.currentTime; eqClk.w = now;
+    const r = (ct - eqClk.c) / dw; eqClk.c = ct; eqClk.w = now;
     eqClk.last = r;
     if (dw > 9 || audio.seeking || audio.readyState < 3){ eqClk.bad = 0; return; } // timers held up, or the song waiting: not a fair measure
-    const off = r > 1.03 ? r < 2.5 : r < 0.97 && r > 0.4; // (a stalled engine, near 0, is eqWatch's business)
+    // A wrong rate is at least 8.8% off (44.1 against 48 kHz), so 5% leaves room for any wobble; two 5 s looks in a row decide.
+    const off = r > 1.05 ? r < 2.5 : r < 0.95 && r > 0.4; // (a stalled engine, near 0, is eqWatch's business)
     if (!off){ eqClk.bad = 0; return; }
-    if (++eqClk.bad < 3) return;
+    if (++eqClk.bad < 2) return;
     eqClk.bad = 0;
+    if (Date.now() - eqClk.said < 600000) return; // (said already: once every 10 minutes is enough)
     const t = tracks[cur], sr = t && t.meta && t.meta.fmt && t.meta.fmt.rate;
     logp("EQ: đồng hồ âm thanh chạy x" + r.toFixed(3) + " (bộ xử lý " + c.sampleRate + " Hz" + (sr ? ", bài " + sr + " Hz" : "") + "): lệch tông");
     let was = 0; try { was = Number(sessionStorage.getItem("toneFix")) || 0; } catch(e){}
-    if (Date.now() - was < 600000 || localTracks.length){ if (Date.now() - eqClk.said > 600000){ eqClk.said = Date.now(); setState("Âm thanh có thể đang bị lệch tông. Tắt app rồi mở lại giúp tui nha.", true); } return; }
+    if (Date.now() - was < 600000 || localTracks.length){ eqClk.said = Date.now(); setState("Âm thanh có thể đang bị lệch tông. Tắt app rồi mở lại giúp tui nha.", true); return; }
     try { sessionStorage.setItem("toneFix", String(Date.now())); } catch(e){}
     saveLast(); audio.pause();
     toast("Âm thanh bị lệch tông, đang mở lại app…");
@@ -5706,7 +5719,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const g = eqAudio; if (!g.ctx) return;
     // Another profile (or bands added / removed) while the EQ is on and running: fade over, never a jump (#65)
     if (!hard && eq.on && g.ctx.state === "running" && ((g.wn && g.via === "wn") || (!g.wn && g.iir && g.via === "iir"))){
-      if (g.via === "iir"){ eqIirSwap(g, 0.02); return; }
+      if (g.via === "iir"){ eqIirProf(g); return; }
       const t = g.ctx.currentTime, pg = g.pre.gain;
       pg.cancelScheduledValues(t); pg.setValueAtTime(pg.value, t); pg.setTargetAtTime(preLin(eqProf()), t, 0.012);
       eqPost(true);
@@ -5747,10 +5760,18 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   }
   function eqIirFree(c){ for (const n of c.nodes) try { n.disconnect(); } catch(e){} try { c.xg.disconnect(); } catch(e){} }
   function eqIirDrop(g){
-    clearTimeout(g.iirT); g.iirT = 0; g.iirAt = 0;
+    clearTimeout(g.iirT); g.iirT = 0; g.iirAt = 0; clearTimeout(g.iirPT); g.iirPT = 0;
     for (const c of g.iirOld || []) eqIirFree(c);
     g.iirOld = [];
     if (g.iir){ eqIirFree(g.iir); g.iir = null; }
+  }
+  // Another profile on the IIR path: quick taps through the list build one new chain at most every 150 ms (the last pick wins),
+  // so fast switching doesn't stack up many chains on an iPhone.
+  function eqIirProf(g){
+    clearTimeout(g.iirPT);
+    const wait = 150 - (Date.now() - (g.iirPAt || 0));
+    if (wait <= 0){ g.iirPAt = Date.now(); eqIirSwap(g, 0.02); return; }
+    g.iirPT = setTimeout(() => { g.iirPT = 0; if (!(g.iir && g.via === "iir" && eq.on)) return; if (g.ctx.state !== "running"){ g.stale = true; return; } g.iirPAt = Date.now(); eqIirSwap(g, 0.02); }, wait);
   }
   function eqIirSoon(g){
     if (g.iirT) return;
