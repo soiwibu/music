@@ -125,6 +125,8 @@ body{padding-top:env(safe-area-inset-top,0px)}
 .link-go:disabled{opacity:.5}
 .hint{color:var(--label2);font-size:13px;margin:0 4px;line-height:1.35}
 .app-ver{text-align:center;margin-top:6px}
+.upd-line{margin-top:-8px}
+#updBtn:disabled{color:var(--ink2);opacity:1}
 .link-btn{color:var(--tint);font-size:13px;font-weight:600;padding:6px 2px}
 .err{color:var(--danger);font-size:13px;margin:0 4px}
 .err:empty{display:none}
@@ -934,6 +936,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         </div>
       </section>
         <p class="hint app-ver"><span id="appVer"></span> · <button class="link-btn" id="diagOpen" type="button">Chi tiết kỹ thuật</button></p>
+        <p class="hint app-ver upd-line"><button class="link-btn" id="updBtn" type="button">Kiểm tra cập nhật</button></p>
       </section>
     </main>
 
@@ -1340,6 +1343,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Bản xài thử: đang dùng 4 bài mẫu. Khi có API key, dán link Drive vào đây là app tự lấy bài và thông tin bài.", "Trial version: using 4 sample songs. With an API key, paste a Drive link here and the app gets the songs and their details.", "Version d'essai : 4 morceaux d'exemple. Avec une clé API, collez ici un lien Drive et l'app récupère les morceaux et leurs infos."],
     ["iPhone đã ngắt âm thanh của app. Vuốt tắt app rồi mở lại giúp tui nha.", "iPhone cut off the app's sound. Please swipe the app closed and open it again.", "L'iPhone a coupé le son de l'app. Fermez l'app d'un glissement puis rouvrez-la, s'il vous plaît."],
     ["iPhone ngắt âm thanh, đang mở lại app…", "iPhone cut off the sound, reopening the app…", "L'iPhone a coupé le son, réouverture de l'app…"],
+    ["Kiểm tra cập nhật", "Check for updates", "Rechercher une mise à jour"],
+    ["Đang kiểm tra…", "Checking…", "Vérification…"],
+    ["Đã là bản mới nhất", "You have the latest version", "Vous avez déjà la dernière version"],
+    ["Không kiểm tra được, xem lại mạng rồi thử lại nha.", "Couldn't check. Check your connection and try again.", "Impossible de vérifier. Vérifiez la connexion puis réessayez."],
     ["Âm thanh bị lệch tông, đang mở lại app…", "The sound went off pitch, reopening the app…", "Le son s'est désaccordé, réouverture de l'app…"],
     ["Âm thanh có thể đang bị lệch tông. Tắt app rồi mở lại giúp tui nha.", "The sound may be off pitch. Please close the app and open it again.", "Le son est peut-être désaccordé. Fermez l'app puis rouvrez-la, s'il vous plaît."],
     ["Tự hạ Preamp", "Lower Preamp", "Baisser le Preamp"],
@@ -1459,6 +1466,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     [/^Bỏ (.*) khỏi hàng chờ$/, m => "Remove " + m[1] + " from the queue", m => "Retirer " + m[1] + " de la file"],
     [/^Tiếp theo \(trộn bài\): (.*)$/, m => "Up next (shuffled): " + t0(m[1]), m => "Ensuite (aléatoire) : " + t0(m[1])],
     [/^Tiếp theo trong danh sách: (.*)$/, m => "Up next in the list: " + t0(m[1]), m => "Ensuite dans la liste : " + t0(m[1])],
+    [/^Có bản (.+?) · bấm để cập nhật( \(phải chọn lại nhạc Local\))?$/, m => "Version " + m[1] + " is out · tap to update" + (m[2] ? " (you'll need to pick your Local music again)" : ""), m => "La version " + m[1] + " est sortie · touchez pour mettre à jour" + (m[2] ? " (il faudra rechoisir la musique Local)" : "")],
+    [/^Đang cập nhật lên bản (.+)…$/, m => "Updating to version " + m[1] + "…", m => "Mise à jour vers la version " + m[1] + "…"],
     [/^Bản app (.*?)( · có bản mới, dừng nhạc rồi mở lại app là cập nhật)?$/, m => "App version " + m[1] + (m[2] ? " · a new version is ready: stop the music and reopen the app to update" : ""), m => "Version de l'app " + m[1] + (m[2] ? " · une nouvelle version est prête : arrêtez la musique et rouvrez l'app pour la mettre à jour" : "")]
   ];
   const DICT = new Map(D.map(d => [d[0], d]));
@@ -6945,6 +6954,52 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       verNew = true; logp("Có bản mới trên web (vừa tải về máy)"); verApply(true);
     });
   } catch(e){}
+  // "Kiểm tra cập nhật" (the user asked 02/12, every device): fetch the newest app from the web now, put it in the copy kept
+  // on this device (so it opens straight away as the new one), and open it. With nothing playing that is one tap; while music
+  // plays, or with Local music picked (it has to be picked again after reopening), a second tap does it.
+  // The Android app also looks for a new APK (its own box shows if there is one).
+  let updBusy = false, updT = 0;
+  function updLabel(txt, sure){ const b = $("updBtn"); b.textContent = txt; if (sure) b.dataset.sure = "1"; else delete b.dataset.sure; }
+  function updGo(ver){
+    toast("Đang cập nhật lên bản " + ver + "…"); logp("Cập nhật lên bản " + ver + " (bấm nút)");
+    try { sessionStorage.setItem("verReloadAt", String(Date.now())); } catch(e){}
+    if (cur >= 0 && !isSilent()) saveLast();
+    setTimeout(() => location.reload(), 300);
+  }
+  async function updCheck(){
+    const b = $("updBtn");
+    if (b.dataset.sure && b.dataset.ver){ updGo(b.dataset.ver); return; }
+    if (updBusy || BRIDGE) return;
+    updBusy = true; clearTimeout(updT); b.disabled = true; updLabel("Đang kiểm tra…");
+    try { if (window.MHDNative && typeof window.MHDNative.checkUpdate === "function") window.MHDNative.checkUpdate(); } catch(e){}
+    let ver = "", ok = false;
+    try {
+      let reg = null; try { reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); } catch(e){}
+      const home = (reg && reg.scope) || new URL(".", location.href).href;
+      // "reload": straight from the web, and the browser's own copy gets refreshed too (devices without the helper)
+      const r = await fetch(home, { cache: "reload", credentials: "same-origin" });
+      if (r.ok && !r.redirected){
+        const keep = r.clone(), m = (await r.text()).match(/const APP_VERSION = "([^"]+)"/);
+        if (m){
+          ok = true; ver = m[1];
+          if (ver !== APP_VERSION){
+            try { if (reg && typeof caches !== "undefined") await (await caches.open("shell-v1")).put(home, keep); } catch(e){}
+            try { if (reg) reg.update().catch(() => {}); } catch(e){}
+          }
+        }
+      }
+    } catch(e){}
+    updBusy = false; b.disabled = false;
+    if (!ok){ updLabel("Kiểm tra cập nhật"); toast("Không kiểm tra được, xem lại mạng rồi thử lại nha."); logp("Kiểm tra cập nhật: không tới được trang web"); return; }
+    if (ver === APP_VERSION){ logp("Kiểm tra cập nhật: đã là bản mới nhất (" + ver + ")"); updLabel("Đã là bản mới nhất"); updT = setTimeout(() => updLabel("Kiểm tra cập nhật"), 4000); return; }
+    logp("Kiểm tra cập nhật: có bản " + ver); verNew = true;
+    b.dataset.ver = ver;
+    if ((audio.paused || isSilent()) && !localTracks.length){ updGo(ver); return; }
+    updLabel("Có bản " + ver + " · bấm để cập nhật" + (localTracks.length ? " (phải chọn lại nhạc Local)" : ""), true);
+  }
+  $("updBtn").addEventListener("click", updCheck);
+  // the Android app says what it found (its own box does the rest); kept in "Chi tiết kỹ thuật"
+  window.__mhdUpdate = (state, name) => { logp("App Android: " + (state === "new" ? "có bản mới " + (name || "") : state === "latest" ? "đã là bản mới nhất" : "không kiểm tra được")); };
 
   /* ---------- "Chi tiết": what happened, plus a live check, to screenshot and send ---------- */
   function diagText(extra){
