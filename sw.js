@@ -150,14 +150,26 @@ async function font(req){
 
 /* ---------- Album pictures (Drive's small copies, a few KB each), kept on this device by file ----------
    The page asks for ./cover/<picture id>?s=<px>&z=<file size>&u=<Drive's link>. Drive's links change every few hours,
-   the picture does not: kept by id + size + px, it shows at once on the next opening and never needs a new link. */
-const COVERS = "covers-v1";
+   the picture does not: kept by id + size + px, it shows at once on the next opening and never needs a new link.
+   The page also keeps its Local folder pictures here (./lcover/<key>-s|-l, never fetched, only looked up).
+   Room: big Drive pictures (player 1200 px, album page 600 px, ~100-250 KB each) are the last BIG_MAX used;
+   the rest (list 144 px, grids 300 px, Local 240 + 600 px, 5-60 KB) up to 3000. */
+const COVERS = "covers-v1", BIG_MAX = 80;
 let coverPuts = 0;
+const touched = new Set();
+const isBig = url => /\/cover\//.test(url) && +(url.match(/-(\d+)$/) || [0, 0])[1] >= 500;
 async function cover(id, p){
   const key = self.registration.scope + "cover/" + id + "-" + (p.get("z") || "0") + "-" + (p.get("s") || "0");
   const u = p.get("u") || "";
   let c = null;
-  try { c = await caches.open(COVERS); const hit = await c.match(key); if (hit) return hit; } catch (err){}
+  try {
+    c = await caches.open(COVERS); const hit = await c.match(key);
+    if (hit){
+      // a big picture in use moves to the back of the line, so the ones played often are not the first let go
+      if (isBig(key) && !touched.has(key)){ touched.add(key); c.put(key, hit.clone()).catch(() => {}); }
+      return hit;
+    }
+  } catch (err){}
   if (!/^https:\/\/[a-z0-9.-]+\.googleusercontent\.com\//.test(u)) return new Response(null, { status: 404 });
   let r;
   try { r = await fetch(u, { mode: "cors", credentials: "omit" }); }
@@ -168,14 +180,29 @@ async function cover(id, p){
   if (r.ok && c && /^image\//.test(r.headers.get("content-type") || "")){
     const body = await r.blob();
     const keep = new Response(body, { headers: { "Content-Type": body.type || "image/jpeg", "Cache-Control": "no-store" } });
-    try { await c.put(key, keep.clone()); if (++coverPuts % 50 === 0) trimCovers(c); } catch (err){}
+    try { touched.add(key); await c.put(key, keep.clone()); if (++coverPuts % 25 === 0 || isBig(key)) trimCovers(c); } catch (err){}
     return keep;
   }
   return r;
 }
-async function trimCovers(c){ // only pictures in use stay: at most 3000 (well under 50 MB)
-  try { const ks = await c.keys(); if (ks.length > 3000) for (const k of ks.slice(0, ks.length - 2500)) await c.delete(k); } catch (err){}
+let trimming = null;
+function trimCovers(c){ // oldest first (a picture used again moved to the back)
+  if (!trimming) trimming = (async () => {
+    try {
+      let ks = await c.keys();
+      const old = ks.filter(k => /\/cover\/.*-72$/.test(k.url)); // the colour pictures before #69 (the 144 one is used now)
+      if (old.length){ for (const k of old) await c.delete(k); ks = ks.filter(k => !old.includes(k)); }
+      const big = ks.filter(k => isBig(k.url));
+      for (const k of big.slice(0, Math.max(0, big.length - BIG_MAX))) await c.delete(k);
+      if (ks.length > 3000) for (const k of ks.filter(k => !isBig(k.url)).slice(0, ks.length - 2500)) await c.delete(k);
+    } catch (err){}
+    trimming = null;
+  })();
+  return trimming;
 }
+self.addEventListener("message", e => {
+  if (e.data && e.data.type === "trimCovers") e.waitUntil(caches.open(COVERS).then(trimCovers).catch(() => {}));
+});
 
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);

@@ -1772,7 +1772,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "02/12 #68";
+  const APP_VERSION = "02/12 #69";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -1895,7 +1895,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   const sortImages = list => list.sort((a, b) => imgRank(a) - imgRank(b) || (a.name || "").localeCompare(b.name || "", "en", { numeric: true }));
   function picOf(im){
-    if (im && im.local) return { id: im.id, local: im.local, size: im.size || 0, ext: ((im.name || "").match(/\.(\w+)$/) || [,"jpg"])[1].toLowerCase() };
+    if (im && im.local) return { id: im.id, local: im.local, name: im.name || "", size: im.size || 0, ext: ((im.name || "").match(/\.(\w+)$/) || [,"jpg"])[1].toLowerCase() };
     const dim = (im && im.imageMediaMetadata) || {};
     return im ? { id: im.id, thumb: im.thumbnailLink || "", w: dim.width || 0, h: dim.height || 0, size: Number(im.size) || 0, ext: ((im.name || "").match(/\.(\w+)$/) || [,"jpg"])[1].toLowerCase(), mime: im.mimeType || "" } : null;
   }
@@ -2755,11 +2755,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     return API + "/" + ref.id + "?" + new URLSearchParams({ alt: "media", key: KEY, supportsAllDrives: "true" }).toString();
   }
   // Drive's small picture, through sw.js, which keeps it on this device by picture id: shown at once next time,
-  // and an old Drive link (they last some hours) no longer matters. iPhone keeps only the small list pictures (little room).
-  // The lock screen picture (512) stays a plain link: the phone fetches it outside the app.
-  const smallStore = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  // and an old Drive link (they last some hours) no longer matters. Every device keeps every size (#69: iPhone kept only
+  // the list pictures, so the player's picture came from Drive at each opening, and not at all once its link was old);
+  // sw.js keeps only the last 80 big ones. The lock screen picture (512) stays a plain link: the phone fetches it outside the app.
   function keptCover(ref, px, u){
-    if (px === 512 || !swCovers || !swOn() || swBroken || (smallStore && px > 300)) return "";
+    if (px === 512 || !swCovers || !swOn() || swBroken) return "";
     let memo = keptMemo.get(ref); if (!memo) keptMemo.set(ref, memo = new Map()); // (asked for every row drawn: worked out once)
     const had = memo.get(px);
     if (had && had[0] === u) return had[1];
@@ -2795,13 +2795,15 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   async function localCoverOne(ref){
     const kS = ref.id + ":s", kL = ref.id + ":l", mime = ref.local.type || (ref.ext === "png" ? "image/png" : "image/jpeg");
+    const pk = await localPicKey(ref), had = pk && await lcoverGet(pk); // #69: made on an earlier opening, kept on this device
+    if (had){ folderCoverUrls.set(kS, URL.createObjectURL(had[0])); folderCoverUrls.set(kL, URL.createObjectURL(had[1])); repaintCovers(ref); return; }
     let cs = null;
     try { cs = await squareCanvases(ref.local.type ? ref.local : new Blob([ref.local], { type: mime }), [240, 600]); } catch(e){}
     if (cs){
       const [bs, bl] = await Promise.all(cs.map(canvasBlob));
       if (bs && bl){
         folderCoverUrls.set(kS, URL.createObjectURL(bs)); folderCoverUrls.set(kL, URL.createObjectURL(bl));
-        repaintCovers(ref); return;
+        repaintCovers(ref); if (pk) lcoverPut(pk, bs, bl); return;
       }
     }
     // the old way (browsers without createImageBitmap, or a picture it can't read): one size at a time, gently
@@ -2814,6 +2816,38 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       repaintCovers(ref);
       await sleep(30);
     }
+  }
+  /* Local pictures kept on this device (#69), so a Local library opened again shows its covers at once instead of
+     decoding every picture again: the two small squares (240 + 600 px JPEG, ~15 + 60 KB) go into the same store as the
+     Drive pictures (up to 3000 small ones), under the picture's name, size and first 8 KB (the same file
+     picked again, by any way, finds them; another picture never does). Never the picture itself. */
+  const lcoverOk = typeof caches !== "undefined" && window.isSecureContext !== false && !BRIDGE;
+  async function localPicKey(ref){
+    if (!lcoverOk) return "";
+    try {
+      const src = typeof Blob !== "undefined" && ref.local instanceof Blob ? ref.local : new Blob([ref.local]);
+      const b = new Uint8Array(await src.slice(0, 8192).arrayBuffer());
+      let h = 2166136261; for (let i = 0; i < b.length; i++){ h ^= b[i]; h = Math.imul(h, 16777619); }
+      return hash((ref.name || "") + "|" + src.size).toString(36) + (h >>> 0).toString(36) + "-" + src.size.toString(36);
+    } catch(e){ return ""; }
+  }
+  const lcoverUrl = (pk, s) => keptBase + "lcover/" + pk + "-" + s;
+  async function lcoverGet(pk){
+    try {
+      const c = await caches.open("covers-v1"), [a, b] = await Promise.all([c.match(lcoverUrl(pk, "s")), c.match(lcoverUrl(pk, "l"))]);
+      if (!a || !b) return null;
+      const out = await Promise.all([a.blob(), b.blob()]);
+      return out[0].size && out[1].size ? out : null;
+    } catch(e){ return null; }
+  }
+  let lcoverPuts = 0;
+  async function lcoverPut(pk, bs, bl){
+    try {
+      const c = await caches.open("covers-v1"), h = { "Content-Type": "image/jpeg", "Cache-Control": "no-store" };
+      await c.put(lcoverUrl(pk, "s"), new Response(bs, { headers: h }));
+      await c.put(lcoverUrl(pk, "l"), new Response(bl, { headers: h }));
+      if (++lcoverPuts % 25 === 0){ const w = navigator.serviceWorker && navigator.serviceWorker.controller; if (w) w.postMessage({ type: "trimCovers" }); }
+    } catch(e){}
   }
   // A Drive picture link only lasts some hours: on failure ask Drive for a fresh one, then fall back to the full picture.
   const renewQ = []; let renewBusy = false;
@@ -2841,6 +2875,18 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     else { for (const i of rowEls.keys()){ const t = tracks[i]; if (t && t.folderCover === ref) dirtyGroups.add(t.group); } if (!rowTimer) rowTimer = setTimeout(flushRows, 300); }
     if (cur >= 0 && tracks[cur] && (!ref || tracks[cur].folderCover === ref)) showNow(tracks[cur]);
     if (artistsBuilt) for (const b of $("artistGrid").children) if (b._a && (!ref || b._ref === ref || b._noArt)) paintTile(b);
+    // album tiles and the open album's picture too (#69: a Local library opened again kept some tiles on their letter,
+    // as their picture was ready only after the tile was drawn); a few at once, a moment later
+    albumArtDue.add(ref || 0); if (!albumArtTimer) albumArtTimer = setTimeout(albumArtFlush, 120);
+  }
+  const albumArtDue = new Set(); let albumArtTimer = 0;
+  function albumArtFlush(){
+    albumArtTimer = 0;
+    const due = new Set(albumArtDue); albumArtDue.clear();
+    if (tab !== "song" || (songView !== "album" && !albumOpen)) return;
+    const uses = a => due.has(0) || a.songs.some(i => tracks[i] && due.has(tracks[i].folderCover));
+    if (albumOpen){ const a = albumMap.get(albumOpen); if (a && uses(a)) paintAlbumCover($("albumCover"), a, 600); return; }
+    for (const b of $("libBox").querySelectorAll(".altile")){ const a = albumMap.get(b.dataset.k); if (a && uses(a)) paintAlbumCover(b.firstChild, a, 300); }
   }
   function siblingCover(t){
     if (!t.group && !t.meta) return null;
@@ -2880,7 +2926,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         box.append(img);
       }
       img._track = t; img._ini = initialEl || null; img._onFail = null;
-      if (img.getAttribute("src") !== cover) img.src = cover;
+      if (px >= 500) bigSrc(img, cover, t);
+      else if (img.getAttribute("src") !== cover || img._want){ img._want = ""; img.src = cover; }
       if (initialEl){
         const bad = img.classList.contains("bad");
         initialEl.hidden = !bad;
@@ -2892,6 +2939,19 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       box.classList.remove("odd");
       if (initialEl){ initialEl.hidden = false; initialEl.textContent = initialOf(nameOf(t)); }
     }
+  }
+  /* Big pictures (player 1200 px, album page 600 px), #69: one on this device shows straight away; one that is not yet
+     (first time that album is seen big) is stood in for by the small picture of the list / mini player, already here,
+     until the big one has come. (The browser otherwise kept the last song's picture, or nothing, meanwhile.) */
+  function bigSrc(img, cover, t){
+    if (img._want === cover || (!img._want && img.getAttribute("src") === cover)) return;
+    const low = coverOf(t, 144);
+    if (!low || low === cover || badArt.has(low)){ img._want = ""; img.src = cover; return; }
+    img._want = cover;
+    const pre = new Image(); pre.decoding = "async";
+    const stand = setTimeout(() => { if (img._want === cover && img.getAttribute("src") !== low) img.src = low; }, 80); // (a kept one comes sooner: no blur in between)
+    pre.onload = pre.onerror = () => { clearTimeout(stand); if (img._want === cover){ img._want = ""; img.src = cover; } }; // (a failure: the picture's own error handling takes over)
+    pre.src = cover;
   }
   // Every picture fills its square frame (cropped from the middle when it is not square). Until 29/11 pictures that were not
   // square were shown whole over a blurred copy of themselves, which left dark strips at the sides (the user: "khung bị lỗi").
@@ -3141,7 +3201,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     });
   }
   async function applyTone(t){
-    const url = coverOf(t, 72), key = url || "name:" + nameOf(t);
+    const url = coverOf(t, 144), key = url || "name:" + nameOf(t); // the mini player's picture (already loaded)
     if (key === toneKey) return;
     toneKey = key;
     let tone = toneCache.get(key);
