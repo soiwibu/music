@@ -578,6 +578,9 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
 .now .c:active{transform:scale(.88);background:rgba(255,255,255,.12)}
 .vol{display:flex;align-items:center;gap:12px;width:100%;color:var(--ink2)}
 .vol input[type=range]{flex:1;min-width:0}
+.vol-bar{position:relative;flex:1;min-width:0;display:flex;align-items:center}
+.vol-bar input[type=range]{width:100%}
+.vol-hit{position:absolute;left:-6px;right:-6px;top:-10px;bottom:-10px;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 /* player controls in the cover's accent colour */
 .now input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(to right,var(--acc) var(--p),var(--ink3) var(--p))}
 .now input[type=range]:active::-webkit-slider-runnable-track{height:5px;margin-top:0;background:linear-gradient(to right,var(--acc) var(--p),var(--ink3) var(--p))}
@@ -1770,7 +1773,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "02/12 #69";
+  const APP_VERSION = "02/12 #70";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -4069,8 +4072,17 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     progPaint();
   });
   // Where the song is, for the bars and the time: while a seek is on its way, the spot it goes to (the bar never jumps back)
-  const shownTime = () => (audio.seeking && seekGoal !== null) ? seekGoal : audio.currentTime;
-  let seekGoal = null;
+  // #70: held until the player really is there (or 4 s), not only while it says "seeking": some players report the old
+  // spot for a moment after the seek, and the bar jumped back and forth
+  let seekGoal = null, seekHoldTo = 0, seekEl = null;
+  function shownTime(){
+    if (seekGoal === null) return audio.currentTime;
+    if (seekEl !== plays[playOn]){ seekGoal = null; return audio.currentTime; } // another song since (gapless: the other player)
+    if (audio.seeking || (Date.now() < seekHoldTo && Math.abs(audio.currentTime - seekGoal) > 1)) return seekGoal;
+    seekGoal = null; return audio.currentTime;
+  }
+  function seekTo(t){ seekGoal = t; seekHoldTo = Date.now() + 4000; seekEl = plays[playOn]; audio.currentTime = t; progPaint(); }
+  for (const p of plays) p.addEventListener("loadstart", () => { if (p === seekEl) seekGoal = null; }); // a new song in that player
   function progPaint(){
     const f = durOk() ? shownTime() / audio.duration : 0;
     // the big player's time and bar only while it can be seen (a closed one sat off screen being redrawn 4 times a second)
@@ -4109,7 +4121,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const bigShown = () => $("now").classList.contains("open") || deskMQ.matches;
   const durOk = () => isFinite(audio.duration) && audio.duration > 0;
   seek.addEventListener("input", () => { seeking = true; setRange(seek, seek.value/1000); if (durOk()) $("tCur").textContent = fmt(seek.value/1000*audio.duration); });
-  seek.addEventListener("change", () => { if (durOk()){ seekGoal = seek.value/1000*audio.duration; audio.currentTime = seekGoal; } seeking = false; });
+  seek.addEventListener("change", () => { seeking = false; if (durOk()) seekTo(seek.value/1000*audio.duration); });
   // The seek bar takes the finger anywhere on it (#63), a bit above and below too: touch to jump there, drag to move, the
   // song moves when the finger lifts. (The slider's own knob is tiny: on iPhone it only moved when that knob was caught.)
   // The slider stays underneath for the keyboard and screen readers.
@@ -4129,8 +4141,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const seekLet = (e, go) => {
     if (e.pointerId !== seekPid) return;
     seekPid = null; seek.classList.remove("drag");
-    if (go && durOk()){ const f = seekFrac(e); seekShow(f); seekGoal = f * audio.duration; audio.currentTime = seekGoal; }
     seeking = false;
+    if (go && durOk()){ const f = seekFrac(e); seekShow(f); seekTo(f * audio.duration); }
     if (!go && bigShown() && durOk()) bigTime(audio.currentTime / audio.duration);
   };
   seekHit.addEventListener("pointerup", e => seekLet(e, true));
@@ -6070,11 +6082,37 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (g.ctx && g.out){ for (const p of plays) if (p.volume !== 1) p.volume = 1; g.out.gain.setTargetAtTime(hush.on ? 0 : a, g.ctx.currentTime, hush.on ? 0.004 : 0.015); }
     else for (const p of plays) if (p.volume !== a) p.volume = a;
   }
-  vol.addEventListener("input", () => {
-    setRange(vol, vol.value / 100); store.set("volP", Number(vol.value) / 100);
+  // #70: the level follows the finger at once; it is written to storage only once the finger rests (a write per move
+  // was work on every frame of a drag)
+  let volSaveT = 0;
+  function volSet(p){
+    p = Math.max(0, Math.min(100, Math.round(p)));
+    if (+vol.value !== p) vol.value = p;
+    setRange(vol, p / 100);
     if (!eqAudio.ctx && volNeedsEngine() && eqGraph()) eqWire();
     volApply();
+    clearTimeout(volSaveT); volSaveT = setTimeout(() => store.set("volP", Number(vol.value) / 100), 250);
+  }
+  vol.addEventListener("input", () => volSet(Number(vol.value)));
+  /* The volume bar takes the finger anywhere on it, a bit above and below too (#70), like the seek bar: touch to jump there,
+     drag to move, and the sound follows on the same frame. (The slider's own knob is tiny: on iPhone a tap on the bar was
+     only taken a moment later, after the phone had decided it wasn't a scroll, and could then jump back.) */
+  const volBar = document.createElement("span"); volBar.className = "vol-bar";
+  vol.before(volBar); volBar.append(vol);
+  const volHit = document.createElement("div"); volHit.className = "vol-hit"; volHit.setAttribute("aria-hidden", "true");
+  volBar.append(volHit);
+  let volPid = null;
+  const volFrac = e => { const r = vol.getBoundingClientRect(); return r.width ? Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) : 0; };
+  volHit.addEventListener("pointerdown", e => {
+    if (e.button > 0) return;
+    e.preventDefault(); volPid = e.pointerId;
+    try { volHit.setPointerCapture(e.pointerId); } catch(err){}
+    vol.classList.add("drag"); eqOnTap(); volSet(volFrac(e) * 100);
   });
+  volHit.addEventListener("pointermove", e => { if (e.pointerId === volPid) volSet(volFrac(e) * 100); });
+  const volLet = e => { if (e.pointerId !== volPid) return; volPid = null; vol.classList.remove("drag"); clearTimeout(volSaveT); store.set("volP", Number(vol.value) / 100); };
+  volHit.addEventListener("pointerup", volLet);
+  volHit.addEventListener("pointercancel", volLet);
   volApply();
 
 
@@ -7369,7 +7407,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   const now = $("now");
   let y0 = null, dy = 0, t0 = 0;
   now.addEventListener("touchstart", e => {
-    if (!now.classList.contains("open") || now.scrollTop > 0 || e.target.closest("input, .seek-hit")) return;
+    if (!now.classList.contains("open") || now.scrollTop > 0 || e.target.closest("input, .seek-hit, .vol-hit")) return;
     y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); nowDrag = false;
   }, { passive: true });
   let nowRaf = 0, nowDrag = false;
