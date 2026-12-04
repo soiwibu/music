@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.MayHat" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">#ff5f2e</item>
+    </style>
+</resources>
