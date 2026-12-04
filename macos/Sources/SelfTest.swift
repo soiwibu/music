@@ -16,6 +16,7 @@ final class SelfTest {
 
     func pageReady() {
         note("build", Bundle.main.build)
+        if ENV["MYFLAC_SCENARIO"] == "explore" { after(6) { self.explore() }; return }
         // give the page and its helper (service worker) time to start
         after(8) { self.pageChecks() }
     }
@@ -110,6 +111,109 @@ final class SelfTest {
                     self.after(60) { self.note("updateTimeout", true); self.flush(); NSApp.terminate(nil) }
                 } else { NSApp.terminate(nil) }
             }
+        }
+    }
+
+    // MARK: explore (CI): plays the test library from the fake Drive, records what the page shows over time and takes pictures
+
+    private var shotDir: String { (out as NSString).deletingLastPathComponent }
+    func shot(_ name: String, _ done: @escaping () -> Void) {
+        app.web.takeSnapshot(with: nil) { img, _ in
+            if let img = img, let t = img.tiffRepresentation, let b = NSBitmapImageRep(data: t), let png = b.representation(using: .png, properties: [:]) {
+                try? png.write(to: URL(fileURLWithPath: self.shotDir + "/" + name + ".png"))
+            }
+            done()
+        }
+    }
+    /// a real mouse click (or drag) at a spot in the page, as macOS would deliver it
+    func mouse(_ x: Double, _ y: Double, to x2: Double? = nil) {
+        let w = app.window!, v = app.web!
+        func pt(_ x: Double, _ y: Double) -> NSPoint { v.convert(NSPoint(x: x, y: v.isFlipped ? y : v.bounds.height - y), to: nil) }
+        func ev(_ t: NSEvent.EventType, _ p: NSPoint) {
+            if let e = NSEvent.mouseEvent(with: t, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                          windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: t == .leftMouseUp ? 0 : 1) { w.sendEvent(e) }
+        }
+        ev(.leftMouseDown, pt(x, y))
+        if let x2 = x2 { for i in 1...10 { ev(.leftMouseDragged, pt(x + (x2 - x) * Double(i) / 10, y)) } }
+        ev(.leftMouseUp, pt(x2 ?? x, y))
+    }
+    private func rect(_ sel: String, _ done: @escaping ([Double]) -> Void) {
+        js("const e = document.querySelector(\(jsString(sel))); if (!e) return []; const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height];") { v in
+            done((v as? [NSNumber])?.map { $0.doubleValue } ?? [])
+        }
+    }
+    func explore() {
+        let steps = """
+        const S = ms => new Promise(r => setTimeout(r, ms)), $ = id => document.getElementById(id);
+        window.__trace = []; let last = "";
+        window.__tr = setInterval(() => {
+          const els = [...document.querySelectorAll("audio")].map(a => [(a.currentSrc || "").split("/stream/")[1] ? (a.currentSrc.split("/stream/")[1] || "").slice(0, 12) : (a.currentSrc ? "other" : ""), Math.round(a.currentTime * 10) / 10, Math.round((a.duration || 0) * 10) / 10, a.paused ? "P" : ">"]);
+          const r = [$("npTitle").textContent, $("tCur").textContent, $("tDur").textContent, $("seek").value, els];
+          const k = JSON.stringify(r); if (k !== last){ last = k; window.__trace.push([Math.round(performance.now()), ...r]); }
+        }, 100);
+        for (let i = 0; i < 50 && !document.querySelector(".row"); i++) await S(200);
+        const rows = [...document.querySelectorAll(".row")];
+        window.__rows = rows.map(r => r.textContent.replace(/\s+/g, " ").trim());
+        rows[0].click();
+        await S(5000);
+        return window.__rows;
+        """
+        js(steps) { v in
+            self.note("rows", v ?? "nil")
+            self.shot("1-playing") {
+                self.rect("#seek") { r in
+                    guard r.count == 4 else { self.note("seekRect", "none"); self.exploreEnd(); return }
+                    self.note("seekRect", r)
+                    // a click on the bar at 85% (real mouse), then watch the song run out and the next one start
+                    self.mouse(r[0] + r[2] * 0.85, r[1] + r[3] / 2)
+                    self.after(14) {
+                        self.shot("2-next-song") {
+                            // a drag from 10% to 90% on the second song, then to its end and into the third
+                            self.mouse(r[0] + r[2] * 0.1, r[1] + r[3] / 2, to: r[0] + r[2] * 0.9)
+                            self.after(12) { self.lyricsAndSheets() }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    private func lyricsAndSheets() {
+        let code = """
+        const S = ms => new Promise(r => setTimeout(r, ms)), $ = id => document.getElementById(id);
+        const rows = [...document.querySelectorAll(".row")]; rows[0].click(); await S(4000);
+        return { lc: !$("lcWrap").hidden, lines: $("lcLines").children.length, plain: ($("lcPlain").textContent || "").slice(0, 80), title: $("npTitle").textContent };
+        """
+        js(code) { v in
+            self.note("lyricsCard", v ?? "nil")
+            self.shot("3-lyrics-card") {
+                self.js("document.getElementById('lyrBtn').click(); await new Promise(r => setTimeout(r, 1500)); return document.getElementById('lyrLines').children.length") { n in
+                    self.note("lyricsSheetLines", n ?? "nil")
+                    self.shot("4-lyrics-sheet") {
+                        self.js("document.getElementById('lyrDone').click(); document.getElementById('eqBtn').click(); await new Promise(r => setTimeout(r, 1200)); return 1") { _ in
+                            self.shot("5-peq") {
+                                self.js("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); document.querySelectorAll('.sheet:not([hidden]) .done, #eqDone').forEach(b => b.click()); document.getElementById('qBtn').click(); await new Promise(r => setTimeout(r, 1200)); return 1") { _ in
+                                    self.shot("6-queue") {
+                                        self.js("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); document.querySelectorAll('.sheet:not([hidden]) .done, #qDone').forEach(b => b.click()); const r = [...document.querySelectorAll('.row')]; const o = r.find(x => /Opus/.test(x.textContent)); if (o) o.click(); await new Promise(r => setTimeout(r, 8000)); return getComputedStyle(document.documentElement).overscrollBehaviorY + '/' + getComputedStyle(document.body).overscrollBehaviorY") { ob in
+                                            self.note("overscroll", ob ?? "nil")
+                                            self.shot("7-opus") {
+                                                self.app.window.setContentSize(NSSize(width: 640, height: 820))
+                                                self.after(2) { self.shot("8-narrow") { self.exploreEnd() } }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    private func exploreEnd() {
+        js("clearInterval(window.__tr); return { trace: window.__trace, log: JSON.parse(localStorage.getItem('plog') || '[]') }") { v in
+            self.note("explore", v ?? "nil")
+            self.flush()
+            NSApp.terminate(nil)
         }
     }
 }

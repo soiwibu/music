@@ -24,6 +24,18 @@ jobs:
           BUILD=$(( ${{ github.run_number }} + 100000 )) VERSION=test OUT=$PWD/out-next macos/build.sh
       - name: Check on this Mac
         run: bash macos/ci/test.sh ${{ github.run_number }} $(( ${{ github.run_number }} + 100000 ))
+      - name: Explore (plays the fake Drive library, pictures + timeline)
+        if: always()
+        run: |
+          mkdir -p ci-out/explore
+          python3 macos/ci/mock_drive.py 8080 2> ci-out/explore/mock.log & M=$!
+          sleep 1
+          MYFLAC_SELFTEST=$PWD/ci-out/explore/explore.json MYFLAC_SCENARIO=explore MYFLAC_START_URL=http://127.0.0.1:8080/ \
+            out/MyFLAC.app/Contents/MacOS/MyFLAC > ci-out/explore/app.log 2>&1 & A=$!
+          for i in $(seq 1 150); do kill -0 $A 2>/dev/null || break; sleep 1; done
+          kill $A 2>/dev/null; kill $M 2>/dev/null
+          (cd ci-out && zip -q -r explore.zip explore)
+          python3 -c "import json; j=json.load(open('ci-out/explore/explore.json')); print(json.dumps({k: v for k, v in j.items() if k != 'explore'}, ensure_ascii=False)[:3000])" || true
       - name: Keep the build and test results (pre-release named after the branch)
         if: always()
         env:
@@ -31,7 +43,7 @@ jobs:
         run: |
           TAG=$(echo "build-mac-${{ github.ref_name }}" | tr '/' '-')
           gh release delete "$TAG" -y --cleanup-tag || true
-          F=""; for x in out/MyFLAC.dmg out/MyFLAC.zip ci-out/selftest.json ci-out/screen.png ci-out/app.log; do [ -f "$x" ] && F="$F $x"; done
+          F=""; for x in out/MyFLAC.dmg out/MyFLAC.zip ci-out/selftest.json ci-out/screen.png ci-out/app.log ci-out/explore.zip; do [ -f "$x" ] && F="$F $x"; done
           gh release create "$TAG" --prerelease --target "$GITHUB_SHA" -t "Mac build ${{ github.ref_name }} #${{ github.run_number }}" \
             -n "Test build of $GITHUB_SHA. Results: selftest.json, screen.png." $F
       # main only, tests green: this becomes what everyone's app updates to (and the .dmg to download)
