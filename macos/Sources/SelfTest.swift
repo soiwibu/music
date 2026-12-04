@@ -56,11 +56,17 @@ final class SelfTest {
           native: !!(window.MHDNative && window.MHDNative.mac), ua: navigator.userAgent, played,
           signInScreen: !!document.querySelector(".signin"), localStorage: (() => { try { localStorage.setItem("t", "1"); return true; } catch(e){ return false; } })(),
           fullscreen: !!document.fullscreenEnabled,
-          tipHidden: [...document.querySelectorAll(".tip")].every(e => getComputedStyle(e).display === "none")
+          tipHidden: [...document.querySelectorAll(".tip")].every(e => getComputedStyle(e).display === "none"),
+          sat: document.documentElement.style.getPropertyValue("--sat")
         };
         """
         js(code) { v in
             self.note("page", v ?? "nil")
+            let w = self.app.window!, box = w.contentView!.bounds, st = self.app.strip.frame
+            self.note("titleBar", ["transparent": w.titlebarAppearsTransparent, "titleHidden": w.titleVisibility == .hidden,
+                                   "fullSize": w.styleMask.contains(.fullSizeContentView), "bar": Int(self.app.barH),
+                                   "strip": [Int(st.minX), Int(box.height - st.maxY), Int(st.width), Int(st.height)], "box": [Int(box.width), Int(box.height)],
+                                   "web": [Int(self.app.web.frame.width), Int(self.app.web.frame.height)], "stripOnTop": w.contentView!.subviews.last === self.app.strip])
             self.signInChecks()
         }
     }

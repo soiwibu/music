@@ -19,6 +19,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     let dac = DacRate()
     var selfTest: SelfTest?
     var firstLoad = true
+    /// No grey title bar: the page's own background runs up to the top edge, the three window buttons sit on it,
+    /// and this strip where the bar was still moves the window (the page keeps that much room free: --sat)
+    var strip: DragStrip!
+    let barH: CGFloat = {
+        let r = NSRect(x: 0, y: 0, width: 600, height: 400), h = NSWindow.frameRect(forContentRect: r, styleMask: [.titled]).height - r.height
+        return h >= 20 && h <= 60 ? h : 28
+    }()
 
     var startURL: URL {
         if SELFTEST, let s = ENV["MYFLAC_START_URL"], let u = URL(string: s) { return u }
@@ -59,6 +66,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     func windowShouldClose(_ w: NSWindow) -> Bool { w.orderOut(nil); return false }
     @objc func showWindow() { window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
 
+    // Full screen has no window buttons at the top (they slide in with the menu bar): no room kept, no strip
+    func windowWillEnterFullScreen(_ n: Notification) { topRoom(false) }
+    func windowWillExitFullScreen(_ n: Notification) { topRoom(true) }
+    func topRoom(_ on: Bool) {
+        strip.isHidden = !on
+        web.evaluateJavaScript("document.documentElement.style.setProperty('--sat','\(on ? Int(barH) : 0)px')", completionHandler: nil)
+    }
+
     private func makeWindow() {
         let cfg = WKWebViewConfiguration()
         cfg.websiteDataStore = .default() // songs list, settings, PEQ, sign-in: kept between openings
@@ -72,6 +87,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
           checkUpdate: function(){ try { window.webkit.messageHandlers.mhd.postMessage({ type: "checkUpdate" }); } catch(e){} } };
         """
         cfg.userContentController.addUserScript(WKUserScript(source: shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        let room = "(function(){ var f = function(){ document.documentElement.style.setProperty('--sat','\(Int(barH))px'); }; if (document.documentElement) f(); else document.addEventListener('DOMContentLoaded', f); })();"
+        cfg.userContentController.addUserScript(WKUserScript(source: room, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         // the page's "add to Home Screen" tip means nothing inside the app; and the page must not stretch past its ends like a web page
         let style = "(function(){ var s = document.createElement('style'); s.textContent = '.tip{display:none!important} html,body{overscroll-behavior:none}'; (document.head || document.documentElement).appendChild(s); })();"
         cfg.userContentController.addUserScript(WKUserScript(source: style, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
@@ -83,11 +100,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         web.setValue(false, forKey: "drawsBackground") // no white flash before the page paints (it follows light/dark itself)
 
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 780),
-                          styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        window.title = "MyFLAC"
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.title = "MyFLAC" // (still named in the Window menu, Mission Control and the Dock)
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.titlebarSeparatorStyle = .none
         window.minSize = NSSize(width: 420, height: 560)
         window.isReleasedWhenClosed = false
-        window.contentView = web
+        let box = NSView(frame: NSRect(x: 0, y: 0, width: 1180, height: 780))
+        web.frame = box.bounds; web.autoresizingMask = [.width, .height]
+        box.addSubview(web)
+        strip = DragStrip(frame: NSRect(x: 0, y: box.bounds.height - barH, width: box.bounds.width, height: barH))
+        strip.autoresizingMask = [.width, .minYMargin]
+        box.addSubview(strip)
+        window.contentView = box
         window.delegate = self
         window.collectionBehavior = [.fullScreenPrimary]
         if !window.setFrameUsingName("MyFLACMain") { window.center() }
@@ -197,6 +223,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     }
 
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+        if window.styleMask.contains(.fullScreen) { topRoom(false) }
         if firstLoad { firstLoad = false; selfTest?.pageReady() }
     }
 
@@ -335,4 +362,22 @@ func jsString(_ s: String) -> String {
     let d = try? JSONSerialization.data(withJSONObject: [s], options: [])
     let a = d.flatMap { String(data: $0, encoding: .utf8) } ?? "[\"\"]"
     return String(a.dropFirst().dropLast())
+}
+
+/// Where the title bar was: dragging it moves the window, a double-click does what the Mac is set to do (zoom or minimise)
+final class DragStrip: NSView {
+    override var mouseDownCanMoveWindow: Bool { true }
+    override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true }
+    override func mouseDown(with e: NSEvent) {
+        guard let w = window else { return }
+        if e.clickCount == 2 {
+            switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") ?? "Maximize" {
+            case "Minimize": w.performMiniaturize(nil)
+            case "None": break
+            default: w.performZoom(nil)
+            }
+            return
+        }
+        w.performDrag(with: e)
+    }
 }

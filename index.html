@@ -86,6 +86,8 @@ window.APP_CONFIG = {
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%;min-height:calc(100% + env(safe-area-inset-top,0px))}
+/* room at the top: the iPhone status bar, or the Mac app's window buttons once its title bar is gone (the app sets --sat) */
+:root{--sat:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--label);font-family:var(--font);font-size:17px;line-height:1.3;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
 button{font:inherit;color:inherit;cursor:pointer;background:none;border:none;padding:0;touch-action:manipulation;-webkit-user-select:none;user-select:none}
@@ -95,8 +97,8 @@ svg{display:block}
 .press:active{transform:scale(.94);opacity:.75}
 
 /* ---------- Navigation bar ---------- */
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:41;background-color:var(--bg);transition:background-color .2s}
-body{padding-top:env(safe-area-inset-top,0px)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:var(--sat);z-index:41;background-color:var(--bg);transition:background-color .2s}
+body{padding-top:var(--sat)}
 .navbar{position:relative;z-index:40;height:var(--nav-h);
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
   display:grid;grid-template-columns:1fr auto 1fr;align-items:center;border-bottom:.5px solid transparent;transition:background .2s,border-color .2s}
@@ -284,10 +286,10 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
 .now-bg.on{opacity:1}
 .np-min-btn,.mini .js-prev{display:none}
 .now-bg::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(0,0,0,0) 40%,rgba(0,0,0,.32) 100%)}
-@media (min-width:900px){.now{position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px);overflow:hidden}}
+@media (min-width:900px){.now{position:sticky;top:calc(var(--sat) + 16px);overflow:hidden}}
 @media (max-width:899px){
   .now{position:fixed;inset:0;z-index:50;border-radius:12px 12px 0 0;overflow-y:auto;overscroll-behavior:contain;
-    padding:calc(env(safe-area-inset-top,0px) + 8px) max(28px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(28px,env(safe-area-inset-left,0px));
+    padding:calc(var(--sat) + 8px) max(28px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(28px,env(safe-area-inset-left,0px));
     transform:translateY(105%);transition:transform .42s cubic-bezier(.32,.72,0,1);visibility:hidden;will-change:transform}
   .now.open{transform:none;visibility:visible}
   .now.parked{content-visibility:hidden} /* closed and slid away: nothing inside is drawn (it kept being redrawn while music played) */
@@ -499,6 +501,10 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
 .eq-off .pq3-card.cur .c{stroke:var(--label2)}
 .eq-off .pq3-card.cur .a{fill:var(--label2)}
 .pq3-act{display:flex;gap:10px;flex-wrap:wrap}
+/* the same simple view in the player's PEQ panel (one choice for both places) */
+.eqs:not(.pq3on) .pq3-only,.eqs.pq3on .eq-detail{display:none!important}
+#eqSCv{display:block;width:100%;height:clamp(140px,34vw,180px)}
+.eqs .pq3-h{font-size:17px;margin-top:2px}
 .pq3-act .pop-btn{flex:1 1 150px;margin:0}
 .tool{position:relative}
 .tool-n{position:absolute;top:0;right:4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--ink);color:#000;font-size:11px;font-weight:700;font-style:normal;line-height:18px;text-align:center}
@@ -734,14 +740,14 @@ body.offline .row:not(.got){opacity:.38}
 body.np-full .np-full-btn .fs-out{display:block}
 .now:hover .np-full-btn,.np-full-btn:focus-visible,body.np-full .np-full-btn{opacity:1}
 .np-full-btn:active{transform:scale(.9)}
-@media (max-width:899px){.np-full-btn{top:calc(env(safe-area-inset-top,0px) + 4px);right:max(16px,env(safe-area-inset-right,0px))}}
+@media (max-width:899px){.np-full-btn{top:calc(var(--sat) + 4px);right:max(16px,env(safe-area-inset-right,0px))}}
 @media (min-width:900px){
   .np-full-btn{top:12px;right:52px}
   body.np-full{overflow:hidden}
   body.np-full .now{--fc:min(44vw,calc(100dvh - 2 * var(--fpy)));--fpy:clamp(28px,7dvh,80px);
     position:fixed;inset:0;z-index:60;max-height:none;border-radius:0;overflow:auto;overscroll-behavior:contain;
     display:grid;grid-template-columns:var(--fc) minmax(0,520px);align-items:center;align-content:center;justify-content:center;column-gap:clamp(40px,6vw,104px);
-    padding:max(var(--fpy),env(safe-area-inset-top,0px)) max(clamp(32px,6vw,96px),env(safe-area-inset-right,0px)) max(var(--fpy),env(safe-area-inset-bottom,0px)) max(clamp(32px,6vw,96px),env(safe-area-inset-left,0px));
+    padding:max(var(--fpy),var(--sat)) max(clamp(32px,6vw,96px),env(safe-area-inset-right,0px)) max(var(--fpy),env(safe-area-inset-bottom,0px)) max(clamp(32px,6vw,96px),env(safe-area-inset-left,0px));
     animation:npFull .36s cubic-bezier(.32,.72,0,1)}
   body.np-full .now>.cover-box{grid-column:1;grid-row:1;width:var(--fc);height:var(--fc);min-height:0;flex:none}
   body.np-full .now>.np-side{grid-column:2;grid-row:1;gap:clamp(16px,3dvh,28px)}
@@ -749,12 +755,12 @@ body.np-full .np-full-btn .fs-out{display:block}
   body.np-full .now-title{font-size:clamp(24px,2.3vw,34px);letter-spacing:-.015em}
   body.np-full .now-sub{font-size:clamp(17px,1.5vw,22px)}
   body.np-full .np-min-btn{display:none}
-  body.np-full .np-full-btn{top:max(18px,env(safe-area-inset-top,0px));right:max(18px,env(safe-area-inset-right,0px));width:38px;height:38px}
+  body.np-full .np-full-btn{top:max(18px,var(--sat));right:max(18px,env(safe-area-inset-right,0px));width:38px;height:38px}
 }
 @media (min-width:900px) and (min-aspect-ratio:1001/1000){ /* wide full screen with lyrics: left column only the cover; the lyrics card
      sits in the right column under the controls and runs down to the bottom of the screen (no scrolling) */
   body.np-full .now.has-lyr{--peek:0px;grid-template-rows:auto minmax(150px,1fr);row-gap:clamp(16px,3dvh,28px);align-content:stretch;
-    padding-top:max(var(--fpy),env(safe-area-inset-top,0px));padding-bottom:max(var(--fpy),env(safe-area-inset-bottom,0px))}
+    padding-top:max(var(--fpy),var(--sat));padding-bottom:max(var(--fpy),env(safe-area-inset-bottom,0px))}
   body.np-full .now.has-lyr>.cover-box{grid-row:1/3;align-self:center;position:sticky;top:0} /* the cover stays put; a short window scrolls only the right side */
   body.np-full .now.has-lyr>.np-side{grid-row:1;align-self:start}
   body.np-full .now.has-lyr .now-bg{bottom:0;height:auto}
@@ -789,7 +795,7 @@ body.np-full .np-full-btn .fs-out{display:block}
   .now>.np-side{grid-column:2;grid-row:2;align-self:center;justify-self:center;width:100%;max-width:460px}
 }
 @media (min-width:900px){ /* side player: fits the window height, the cover gives way first */
-  .now{max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - var(--nav-h) - var(--tab-h) - 28px)}
+  .now{max-height:calc(100dvh - var(--sat) - env(safe-area-inset-bottom,0px) - var(--nav-h) - var(--tab-h) - 28px)}
   .now>*{flex:none}
   .now>.cover-box{flex:0 1 320px;min-height:150px;container-type:size;display:grid;place-items:center}
   .cover-box .cover{width:100%;width:min(100cqw,100cqh);max-width:none;margin:0}
@@ -1106,19 +1112,37 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       <button class="sheet2-done" id="eqDone" type="button">Xong</button>
     </header>
     <div class="sheet2-body">
-      <div class="eq-prof">
+      <div class="seg eq-style" role="tablist" aria-label="Kiểu giao diện PEQ">
+        <button type="button" role="tab" id="eqStyleNew" aria-selected="true">Đơn giản</button>
+        <button type="button" role="tab" id="eqStyleOld" aria-selected="false">Chi tiết</button>
+      </div>
+      <div class="pq3 pq3-only" id="eqS">
+        <div class="pq3-now">
+          <div class="pq3-top"><div><span class="pq3-lbl">Đang dùng</span><b id="eqSName" data-notr></b></div></div>
+          <canvas id="eqSCv" role="img" aria-label="Đường cong PEQ"></canvas>
+          <p class="pq3-off" id="eqSOff" hidden>PEQ đang tắt: bật công tắc ở trên, hoặc bấm một profile bên dưới.</p>
+        </div>
+        <h2 class="pq3-h">Chọn profile</h2>
+        <p class="pq3-sub">Bấm một profile là nghe ngay.</p>
+        <div class="pq3-grid" id="eqSGrid"></div>
+        <div class="pq3-act">
+          <button class="pop-btn press" id="eqSEdit" type="button">Chỉnh chi tiết</button>
+          <button class="pop-btn press" id="eqSNew" type="button">+ Tạo profile mới</button>
+        </div>
+      </div>
+      <div class="eq-prof eq-detail">
         <select id="eqProfile" aria-label="Chọn profile"></select>
         <button class="mini-btn" id="eqNew" type="button">Mới</button>
         <button class="mini-btn danger" id="eqDel" type="button">Xoá</button>
       </div>
-      <label class="eq-name">Tên profile <input id="eqName" type="text" maxlength="40" autocomplete="off"></label>
-      <canvas id="eqCurve" aria-label="Đường cong EQ"></canvas>
-      <p class="eq-warn" id="eqWarn"></p>
+      <label class="eq-name eq-detail">Tên profile <input id="eqName" type="text" maxlength="40" autocomplete="off"></label>
+      <canvas id="eqCurve" class="eq-detail" aria-label="Đường cong EQ"></canvas>
+      <p class="eq-warn eq-detail" id="eqWarn"></p>
       <p class="eq-deaf" id="eqDeaf" hidden>EQ chưa xử lý được bài đang phát: máy đang phát bài này theo cách EQ không với tới, nên kéo band sẽ không nghe khác.</p>
-      <div class="ctl"><span>Preamp</span><input type="range" id="eqPre" min="-24" max="6" step="0.5" aria-label="Preamp"><output id="eqPreVal"></output></div>
-      <div id="eqBands" class="eq-bands"></div>
-      <button class="pop-btn" id="eqAdd" type="button">+ Thêm dải lọc</button>
-      <p class="eq-note">Mỗi dải lọc: <b>Peak</b> tăng/giảm quanh một tần số, <b>Low shelf</b>/<b>High shelf</b> tăng/giảm cả vùng trầm/cao, <b>Low pass</b>/<b>High pass</b> cắt bớt vùng cao/trầm, <b>Notch</b> khoét hẳn một tần số. Q càng lớn thì vùng chỉnh càng hẹp. Tăng dB thì nên hạ Preamp để khỏi rè.</p>
+      <div class="ctl eq-detail"><span>Preamp</span><input type="range" id="eqPre" min="-24" max="6" step="0.5" aria-label="Preamp"><output id="eqPreVal"></output></div>
+      <div id="eqBands" class="eq-bands eq-detail"></div>
+      <button class="pop-btn eq-detail" id="eqAdd" type="button">+ Thêm dải lọc</button>
+      <p class="eq-note eq-detail">Mỗi dải lọc: <b>Peak</b> tăng/giảm quanh một tần số, <b>Low shelf</b>/<b>High shelf</b> tăng/giảm cả vùng trầm/cao, <b>Low pass</b>/<b>High pass</b> cắt bớt vùng cao/trầm, <b>Notch</b> khoét hẳn một tần số. Q càng lớn thì vùng chỉnh càng hẹp. Tăng dB thì nên hạ Preamp để khỏi rè.</p>
       <p class="eq-note" id="eqIos" hidden>Trên iPhone: nếu bật EQ rồi khoá màn hình mà nhạc tắt tiếng, tắt EQ và mở lại app để nghe nền như cũ.</p>
     </div>
   </div>
@@ -1479,7 +1503,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Mở Trung tâm điều khiển để chọn loa AirPlay", "Open Control Center to choose an AirPlay speaker", "Ouvrez le Centre de contrôle pour choisir une enceinte AirPlay"],
     ["Đăng nhập Google để nghe nhạc", "Sign in with Google to listen", "Connectez-vous avec Google pour écouter"],
     ["App tải nhạc trên Drive bằng tài khoản Google, nên ít bị Google chặn hơn tải ẩn danh.", "The app downloads music from Drive with your Google account, so Google blocks it less than anonymous downloads.", "L'app télécharge la musique de Drive avec votre compte Google, donc Google la bloque moins qu'un téléchargement anonyme."],
-    ["Chỉ cần khi nghe thư viện trên Google Drive. Local không cần đăng nhập.", "Only needed for libraries on Google Drive. Local needs no sign-in.", "Seulement pour les bibliothèques sur Google Drive. Local n'a pas besoin de connexion."],
     ["Bắt buộc đăng nhập: app tải nhạc trên Drive bằng tài khoản Google, nên ít bị Google chặn hơn tải ẩn danh.", "Sign-in required: the app downloads music from Drive with your Google account, so Google blocks it less than anonymous downloads.", "Connexion obligatoire : l'app télécharge la musique de Drive avec votre compte Google, donc Google la bloque moins qu'un téléchargement anonyme."],
     ["App đang tải nhạc bằng tài khoản này.", "The app downloads music with this account.", "L'app télécharge la musique avec ce compte."],
     ["Phiên Google (1 tiếng) vừa hết. App tự lấy phiên mới khi nhạc dừng, hoặc bấm nút dưới đây.", "Your Google session (1 hour) just ran out. The app gets a new one by itself once the music stops, or tap the button below.", "Votre session Google (1 heure) vient d'expirer. L'app en reprend une toute seule dès que la musique s'arrête, ou touchez le bouton ci-dessous."],
@@ -6439,10 +6462,11 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     clearTimeout($("eqDel").t); delete $("eqDel").dataset.sure; $("eqDel").textContent = "Xoá"; $("eqDel").disabled = eq.profiles.length < 2;
     $("eqPre").value = P.preamp || 0; $("eqPreVal").textContent = dbText(P.preamp || 0);
     const box = $("eqBands"); box.replaceChildren();
-    P.bands.forEach((b, i) => box.append(bandRow(b, i)));
+    if (!pq3.on) P.bands.forEach((b, i) => box.append(bandRow(b, i))); // (the simple view has no band list: lighter to open)
     $("eqAdd").hidden = P.bands.length >= EQ_MAX;
     if (!noDraw) eqDraw();
     $("eqBtn").setAttribute("aria-pressed", eq.on ? "true" : "false");
+    pq3Soon();
   }
   function ctlRow(label, input, out){ const r = document.createElement("div"); r.className = "ctl"; const l = document.createElement("span"); l.textContent = label; r.append(l, input, out); return r; }
   function rangeEl(min, max, step, value, aria){ const r = document.createElement("input"); r.type = "range"; r.min = min; r.max = max; r.step = step; r.value = value; r.setAttribute("aria-label", aria); return r; }
@@ -6960,7 +6984,14 @@ registerProcessor("peq-biquads", PeqBiquads);`;
      a simpler one). "Đang dùng": the profile in use as one big curve (bass on the left, treble on the right); under it every
      profile as a card with its own small curve: one tap and it plays (PEQ turns on if it was off). Editing stays in
      "Chi tiết", the old look, untouched. Same profiles, same sound, same maths. ---------- */
-  const pq3 = { on: store.get("peqStyle", "simple") !== "old", raf: 0, cols: null, trig: null, mini: new Map(), gridKey: "" };
+  // (stored under a new name: a choice of "Cũ" made against the #76 look must not hide this simple view, so it shows once for all)
+  const pq3 = { on: store.get("peqLook", "simple") !== "old", raf: 0, cols: null, mini: new Map() };
+  // two places show it: the PEQ tab and the player's PEQ panel; one choice of look for both
+  const PQ3_VIEWS = [
+    { page: true, name: "pq3Name", cv: "pq3Cv", off: "pq3Off", grid: "pq3Grid", key: "", trig: null },
+    { page: false, name: "eqSName", cv: "eqSCv", off: "eqSOff", grid: "eqSGrid", key: "", trig: null }
+  ];
+  const pq3Shown = v => v.page ? tab === "peq" : !shut($("eqSheet"));
   const PQ_LO = 20, PQ_DEC = Math.log10(20000 / PQ_LO); // 20 Hz .. 20 kHz
   function pqTrig(n, fs, lo){
     const dec = Math.log10(20000 / lo), f = new Float64Array(n), cs = new Float64Array(n), sn = new Float64Array(n), c2 = new Float64Array(n), s2 = new Float64Array(n);
@@ -6979,21 +7010,34 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   }
   function pqSum(P, T){ const sum = new Float64Array(T.n); for (const b of P.bands){ const d = pqDb(b, T); if (d) for (let k = 0; k < T.n; k++) sum[k] += d[k]; } return sum; }
   function pq3Style(on){
-    pq3.on = on; store.set("peqStyle", on ? "simple" : "old");
-    $("peqStyleNew").setAttribute("aria-selected", on ? "true" : "false"); $("peqStyleOld").setAttribute("aria-selected", on ? "false" : "true");
+    pq3.on = on; store.set("peqLook", on ? "simple" : "old");
+    for (const [a, b] of [["peqStyleNew", "peqStyleOld"], ["eqStyleNew", "eqStyleOld"]]){ $(a).setAttribute("aria-selected", on ? "true" : "false"); $(b).setAttribute("aria-selected", on ? "false" : "true"); }
     $("pgPeq").classList.toggle("pq3on", on);
+    $("eqSheet").firstElementChild.classList.toggle("pq3on", on);
   }
-  $("peqStyleNew").addEventListener("click", () => { if (!pq3.on){ pq3Style(true); peqFill(); } });
-  $("peqStyleOld").addEventListener("click", () => { if (pq3.on){ pq3Style(false); peqFill(); } });
-  const pq3Soon = () => { if (pq3.on && !pq3.raf && tab === "peq") pq3.raf = requestAnimationFrame(pq3Paint); };
+  function pq3Switch(on){
+    if (pq3.on === on) return;
+    pq3Style(on);
+    if (tab === "peq") peqFill();
+    if (!shut($("eqSheet"))){ eqFill(true); eqDrawSoon(); }
+    pq3Soon();
+  }
+  $("peqStyleNew").addEventListener("click", () => pq3Switch(true));
+  $("peqStyleOld").addEventListener("click", () => pq3Switch(false));
+  $("eqStyleNew").addEventListener("click", () => pq3Switch(true));
+  $("eqStyleOld").addEventListener("click", () => pq3Switch(false));
+  const pq3Soon = () => { if (pq3.on && !pq3.raf && PQ3_VIEWS.some(pq3Shown)) pq3.raf = requestAnimationFrame(pq3Paint); };
   if (window.matchMedia) try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { pq3.cols = null; pq3Soon(); }); } catch(e){}
   function pq3Paint(){
     pq3.raf = 0;
-    if (!pq3.on || tab !== "peq") return;
-    const P = eqProf();
-    $("pq3Name").textContent = P.name || "Profile " + (eq.cur + 1);
-    $("pq3Off").hidden = !!eq.on;
-    pq3Grid(); pq3Draw();
+    if (!pq3.on) return;
+    const nm = eqProf().name || "Profile " + (eq.cur + 1);
+    $("eqSheet").firstElementChild.classList.toggle("eq-off", !eq.on);
+    for (const v of PQ3_VIEWS){
+      if (!pq3Shown(v)) continue;
+      $(v.name).textContent = nm; $(v.off).hidden = !!eq.on;
+      pq3Grid(v); pq3Draw(v);
+    }
   }
   // a profile's shape as a small picture (the preamp only moves it up or down, so it is left out)
   function pq3Mini(P){
@@ -7011,11 +7055,11 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     }
     return d;
   }
-  function pq3Grid(){
+  function pq3Grid(v){
     const key = eq.cur + "|" + eq.profiles.map(P => (P.name || "") + "\u0001" + JSON.stringify(P.bands)).join("\u0002");
-    const box = $("pq3Grid");
-    if (key === pq3.gridKey && box.children.length){ [...box.children].forEach((c, i) => { c.classList.toggle("cur", i === eq.cur); c.setAttribute("aria-pressed", i === eq.cur ? "true" : "false"); }); return; }
-    pq3.gridKey = key;
+    const box = $(v.grid);
+    if (key === v.key && box.children.length){ [...box.children].forEach((c, i) => { c.classList.toggle("cur", i === eq.cur); c.setAttribute("aria-pressed", i === eq.cur ? "true" : "false"); }); return; }
+    v.key = key;
     const frag = document.createDocumentFragment();
     eq.profiles.forEach((P, i) => {
       const m = pq3Mini(P), c = document.createElement("button");
@@ -7033,21 +7077,24 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     let on = false;
     if (!eq.on){ if (eqGraph()){ eq.on = true; on = true; } else toast("Trình duyệt này không hỗ trợ EQ."); }
     if (!changed && !on) return;
-    eqSave(); eqWire(); peqFill(); peqSync();
+    eqSave(); eqWire(); if (tab === "peq") peqFill(); peqSync();
     const nm = eqProf().name || "Profile " + (eq.cur + 1);
     toast(on ? "Đã bật PEQ: " + nm : "Đang dùng: " + nm);
   }
-  $("pq3Edit").addEventListener("click", () => { pq3Style(false); peqFill(); pageTo(0); });
-  $("pq3New").addEventListener("click", () => { pq3Style(false); $("peqNewProf").click(); pageTo(0); });
-  function pq3Draw(){
-    const cv = $("pq3Cv"), W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+  $("pq3Edit").addEventListener("click", () => { pq3Switch(false); pageTo(0); });
+  $("pq3New").addEventListener("click", () => { pq3Switch(false); $("peqNewProf").click(); pageTo(0); });
+  const eqTop = () => { $("eqSheet").querySelector(".sheet2-body").scrollTop = 0; };
+  $("eqSEdit").addEventListener("click", () => { pq3Switch(false); eqTop(); });
+  $("eqSNew").addEventListener("click", () => { pq3Switch(false); eqTop(); $("eqNew").click(); });
+  function pq3Draw(v){
+    const cv = $(v.cv), W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
     const dpr = Math.min(3, window.devicePixelRatio || 1), cw = Math.round(W * dpr), chh = Math.round(H * dpr);
     if (cv.width !== cw || cv.height !== chh){ cv.width = cw; cv.height = chh; }
     const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     if (!pq3.cols){ const css = getComputedStyle(document.documentElement), v = k => css.getPropertyValue(k).trim(); pq3.cols = { sep: v("--sep") || "#888", lab: v("--label2") || "#888", lab3: v("--label3") || "#666", tint: v("--tint") || "#f60", fill: v("--fill") || "rgba(128,128,128,.12)" }; }
     const C = pq3.cols, P = eqProf(), fs = eqAudio.ctx ? eqAudio.ctx.sampleRate : 48000;
     const n = Math.max(120, Math.min(480, Math.round(W)));
-    const T = pq3.trig && pq3.trig.n === n && pq3.trig.fs === fs ? pq3.trig : (pq3.trig = pqTrig(n, fs, PQ_LO));
+    const T = v.trig && v.trig.n === n && v.trig.fs === fs ? v.trig : (v.trig = pqTrig(n, fs, PQ_LO));
     const sum = pqSum(P, T);
     let m = 0; for (let k = 0; k < n; k++) m = Math.max(m, Math.abs(sum[k]));
     const span = Math.max(6, Math.min(30, Math.ceil((m + 0.5) / 3) * 3));
@@ -7069,7 +7116,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     line(); g.strokeStyle = col; g.lineWidth = 3; g.lineJoin = "round"; g.lineCap = "round"; g.stroke();
     g.restore();
   }
-  try { new ResizeObserver(() => { if (pq3.on && tab === "peq") pq3Soon(); }).observe($("pq3Cv")); } catch(e){ window.addEventListener("resize", pq3Soon); }
+  try { const ro = new ResizeObserver(() => pq3Soon()); ro.observe($("pq3Cv")); ro.observe($("eqSCv")); } catch(e){ window.addEventListener("resize", pq3Soon); }
   pq3Style(pq3.on);
 
 
@@ -7822,8 +7869,9 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     accountPaint(msg || "");
   }
   function accountPaint(msg){
-    const box = $("acct"); box.hidden = !NEED_SIGNIN;
-    if (!NEED_SIGNIN) return;
+    // Local plays files from this device: no Google account card there (the person asked, 12/2026)
+    const box = $("acct"); box.hidden = !NEED_SIGNIN || !!(folder && folder.local);
+    if (box.hidden) return;
     const had = !!(auth && auth.had), ok = tokOk();
     $("acctIn").hidden = !had;
     if (had){
@@ -7841,8 +7889,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     }
     $("acctGo").hidden = had && ok;
     $("acctGoText").textContent = had ? "Đăng nhập lại" : "Đăng nhập bằng Google";
-    $("acctHint").textContent = !had && isLocalLib() ? "Chỉ cần khi nghe thư viện trên Google Drive. Local không cần đăng nhập."
-      : !had ? "Bắt buộc đăng nhập: app tải nhạc trên Drive bằng tài khoản Google, nên ít bị Google chặn hơn tải ẩn danh."
+    $("acctHint").textContent = !had ? "Bắt buộc đăng nhập: app tải nhạc trên Drive bằng tài khoản Google, nên ít bị Google chặn hơn tải ẩn danh."
       : ok ? "App đang tải nhạc bằng tài khoản này."
       : "Phiên Google (1 tiếng) vừa hết. App tự lấy phiên mới khi nhạc dừng, hoặc bấm nút dưới đây.";
     if (msg !== undefined) $("acctErr").textContent = msg || "";
