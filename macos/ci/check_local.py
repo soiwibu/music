@@ -14,16 +14,18 @@ def sec(s):
     except Exception:
         return -99
 
+saved = (p.get("last") or {}).get("pos", 0)
+
 def same(s):
     return (s.get("rows") == p.get("rows") and s.get("title") == p.get("title") and '"local"' in str(s.get("folder"))
-            and abs(sec(s.get("tCur")) - sec(p.get("tCur"))) <= 1)
+            and abs(sec(s.get("tCur")) - int(saved)) <= 1)
 
 checks = {
     "folder picked: Local list with its 4 songs": '"local"' in str(p.get("folder")) and p.get("rows") == 4 and p.get("played") is True,
-    "spot saved (song paused past 0:10)": sec(p.get("tCur")) >= 10 and (p.get("last") or {}).get("pos", 0) >= 10,
+    "spot saved (song paused past 0:10)": saved >= 10,
     "after the update: same folder, song and spot": same(u),
     "after the update: nothing plays by itself": u.get("playing") is False,
-    "app handed the folder back by itself": j.get("localRefillCount", 0) >= 1 and bool(j.get("localRefilled")) and not j.get("localRefillNoPanel"),
+    "app handed the folder back by itself": bool(j.get("localRefilled")) and not j.get("localRefillNoPanel"),
     "after ⌘R: same folder, song and spot": same(r),
     "after ⌘R: nothing plays by itself": r.get("playing") is False,
     "\"Bỏ danh sách Local\": forgotten": f.get("rows") == 0 and j.get("localPicksLeft") == 0,

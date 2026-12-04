@@ -49,9 +49,17 @@ jobs:
           MYFLAC_SELFTEST=$PWD/ci-out/local/local.json MYFLAC_SCENARIO=local MYFLAC_LOCAL_DIR="$L" MYFLAC_START_URL=http://127.0.0.1:8080/ \
             out/MyFLAC.app/Contents/MacOS/MyFLAC > ci-out/local/app.log 2>&1 & A=$!
           for i in $(seq 1 200); do kill -0 $A 2>/dev/null || break; sleep 1; done
+          kill $A 2>/dev/null || true
+          # the output device changing its sample rate (a song of another rate) must not change any player's speed
+          MYFLAC_SELFTEST=$PWD/ci-out/local/dac.json MYFLAC_SCENARIO=dac MYFLAC_START_URL=http://127.0.0.1:8080/ \
+            out/MyFLAC.app/Contents/MacOS/MyFLAC > ci-out/local/app-dac.log 2>&1 & A=$!
+          for i in $(seq 1 240); do kill -0 $A 2>/dev/null || break; sleep 1; done
           kill $A 2>/dev/null || true; kill $M 2>/dev/null || true
           (cd ci-out && zip -q -r local.zip local)
-          python3 macos/ci/check_local.py ci-out/local/local.json
+          R=0
+          python3 macos/ci/check_local.py ci-out/local/local.json || R=1
+          python3 macos/ci/check_dac.py ci-out/local/dac.json || R=1
+          exit $R
       - name: Keep the build and test results (pre-release named after the branch)
         if: always()
         env:
