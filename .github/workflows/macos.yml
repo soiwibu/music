@@ -33,7 +33,7 @@ jobs:
           MYFLAC_SELFTEST=$PWD/ci-out/explore/explore.json MYFLAC_SCENARIO=explore MYFLAC_START_URL=http://127.0.0.1:8080/ \
             out/MyFLAC.app/Contents/MacOS/MyFLAC > ci-out/explore/app.log 2>&1 & A=$!
           for i in $(seq 1 150); do kill -0 $A 2>/dev/null || break; sleep 1; done
-          kill $A 2>/dev/null; kill $M 2>/dev/null
+          kill $A 2>/dev/null || true; kill $M 2>/dev/null || true
           (cd ci-out && zip -q -r explore.zip explore)
           python3 -c "import json; j=json.load(open('ci-out/explore/explore.json')); print(json.dumps({k: v for k, v in j.items() if k != 'explore'}, ensure_ascii=False)[:3000])" || true
       - name: Keep the build and test results (pre-release named after the branch)
