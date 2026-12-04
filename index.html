@@ -2304,7 +2304,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const rate = (b[10] << 12) | (b[11] << 4) | (b[12] >> 4);
     const ch = ((b[12] >> 1) & 7) + 1, bits = (((b[12] & 1) << 4) | (b[13] >> 4)) + 1;
     const total = (b[13] & 15) * 4294967296 + ((b[14] << 24) >>> 0) + (b[15] << 16) + (b[16] << 8) + b[17];
-    return { codec: "flac", lossless: 1, rate, bits, ch, dur: rate ? Math.round(total / rate) : 0 };
+    return { codec: "flac", lossless: 1, rate, bits, ch, dur: rate ? Math.round(total / rate) : 0, len: rate ? total / rate : 0 };
   }
   function flacPicture(b){
     let q = 4; const ml = be32(b, q); const mime = str(b, q + 4, q + 4 + ml); q += 4 + ml; const dl = be32(b, q); q += 4 + dl + 16; const len = be32(b, q); q += 4;
@@ -3724,8 +3724,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!("mediaSession" in navigator)) return;
     try {
       navigator.mediaSession.playbackState = (audio.paused || isSilent()) ? "paused" : "playing";
-      if (navigator.mediaSession.setPositionState && !isSilent() && isFinite(audio.duration) && audio.duration > 0)
-        navigator.mediaSession.setPositionState({ duration: audio.duration, position: Math.min(holdPos !== null && holdFor === attempt ? holdPos : audio.currentTime, audio.duration), playbackRate: audio.playbackRate || 1 });
+      if (navigator.mediaSession.setPositionState && !isSilent() && durOk())
+        navigator.mediaSession.setPositionState({ duration: durNow(), position: Math.min(holdPos !== null && holdFor === attempt ? holdPos : audio.currentTime, durNow()), playbackRate: audio.playbackRate || 1 });
     } catch(e){}
   }
   for (const ev of ["play", "pause", "loadedmetadata", "durationchange", "seeked", "ratechange"]) audio.addEventListener(ev, mediaPos);
@@ -3756,7 +3756,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     eqKick();
     const pos = Math.max(0, d.seekTime);
     if (cur >= 0 && !audio.src){ seekOnPlay = { id: tracks[cur].id, pos }; return; }
-    try { if (navigator.mediaSession.setPositionState && isFinite(audio.duration) && audio.duration > 0) navigator.mediaSession.setPositionState({ duration: audio.duration, position: Math.min(pos, audio.duration), playbackRate: audio.playbackRate || 1 }); } catch(e){}
+    try { if (navigator.mediaSession.setPositionState && durOk()) navigator.mediaSession.setPositionState({ duration: durNow(), position: Math.min(pos, durNow()), playbackRate: audio.playbackRate || 1 }); } catch(e){}
     const now = Date.now(), quick = now - lsAt < 350; lsAt = now;
     if (!quick && !lsT){ audio.currentTime = pos; return; }
     lsWant = pos;
@@ -3851,7 +3851,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!on && !deskMQ.matches && document.body.classList.contains("np-full")) npFull(false);
     if (on){ clearTimeout(wakeNow.t); wakeNow(); }
     if (!on) setTimeout(park, 600); // in case the slide away ends without a transitionend (e.g. the app was hidden)
-    if (on && cur >= 0 && !isSilent() && audio.src) bigTime(isFinite(audio.duration) && audio.duration > 0 ? audio.currentTime / audio.duration : 0); // up to date before it slides in
+    if (on && cur >= 0 && !isSilent() && audio.src) bigTime(durOk() ? Math.min(1, audio.currentTime / durNow()) : 0); // up to date before it slides in
     $("now").classList.toggle("open", on); document.body.classList.toggle("sheet-open", on);
     pageLock(on && !deskMQ.matches);
     viewSoon();
@@ -3973,9 +3973,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   audio.addEventListener("ended", () => {
     if (isSilent()) return;
     // ended well before its length (the download broke off): load it again at that second instead of going to the next song
-    const a = attempt, at = audio.currentTime;
-    if (a && a.my === playToken && a.dur && gapExact(a) && at > 0 && at < a.dur - 3 && navigator.onLine !== false){
-      if (reloadOk(a)){ reloadHere("Bài dừng sớm ở " + fmt(at) + "/" + fmt(a.dur)); return; }
+    // (#73: against the length written in the file when known, not the player's guess; and never after a seek the player
+    // may have placed wrong, or for a file on this device: those can't break off)
+    const a = attempt, at = audio.currentTime, L = a ? lenOf(a.t) || a.dur : 0;
+    if (a && a.my === playToken && L && gapExact(a) && !a.vague && !/^(local|lcaf|lwebm|offline)$/.test(a.via) && at > 0 && at < L - 3 && navigator.onLine !== false){
+      if (reloadOk(a)){ reloadHere("Bài dừng sớm ở " + fmt(at) + "/" + fmt(L)); return; }
       logp("Bài cứ dừng sớm ở " + fmt(at) + ", đổi cách"); seekOnPlay = { id: a.t.id, pos: at }; setPlaying(false); nextStep(a); return;
     }
     if (OFF_OK) offPlayed(cur); const n = takeNext(); if (n >= 0) playIndex(n, false, "end"); else { setPlaying(false); setState("Hết danh sách"); } });
@@ -3992,7 +3994,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     }
     if (!a){ setPlaying(false); setState("Không phát được bài này.", true); }
   });
-  audio.addEventListener("loadedmetadata", () => { $("tDur").textContent = fmt(audio.duration); if (!isSilent() && tracks[cur]) showFmt(tracks[cur]); });
+  audio.addEventListener("loadedmetadata", () => { $("tDur").textContent = fmt(durNow()); if (!isSilent() && tracks[cur]){ showFmt(tracks[cur]); lenFill(tracks[cur]); } });
   let seeking = false;
   const seek = $("seek");
   let warmed = "";
@@ -4004,6 +4006,29 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (wantsWebm(t)){ fetch(streamUrl(t, noCaf ? "webm" : "caf"), { headers: { Range: "bytes=0-0" } }).then(r => r.body && r.body.cancel && r.body.cancel()).catch(() => {}); return; }
     // other songs: sw.js keeps the first 1.5 MB in memory, so the song starts at once when its turn comes
     if (planFor(t)[0] === "proxy") fetch(streamUrl(t), { headers: { Range: "bytes=0-0", "X-Mhd-Warm": "1" } }).then(r => r.body && r.body.cancel && r.body.cancel()).catch(() => {});
+  }
+  /* #73 How long the playing song really is. Apple's player (Safari, iPhone, the Mac app) guesses a FLAC's length from
+     its size while it downloads and keeps changing the guess: the end time jumped around, the bar too, and a song that
+     "ended early" by that guess was loaded again (the bit just heard played a second time before the next song).
+     A FLAC writes its exact length in its first bytes (read with the tags, or here when the song starts): that wins. */
+  const lenOf = t => { const f = t && t.meta && t.meta.fmt; return f && f.codec === "flac" && f.len > 0 ? f.len : 0; };
+  function durNow(){ return (cur >= 0 && !isSilent() && lenOf(tracks[cur])) || audio.duration; }
+  // a song whose tags were read before this: its exact length from the same first bytes (from memory: the player has them)
+  const lenAsked = new Set();
+  async function lenFill(t){
+    if (!t || t.ext !== "flac" || lenOf(t) || lenAsked.has(t.id) || !t.meta || (t.meta.fmt && t.meta.fmt.codec && t.meta.fmt.codec !== "flac")) return;
+    lenAsked.add(t.id);
+    try {
+      let b;
+      if (t.local) b = new Uint8Array(await t.local.slice(0, 42).arrayBuffer());
+      else if (swOn() && !swBroken && !t.demo && !BRIDGE){ const r = await fetch(streamUrl(t), { headers: { Range: "bytes=0-41" } }); b = new Uint8Array(await r.arrayBuffer()); }
+      if (!b || b.length < 42 || b[0] !== 0x66 || b[1] !== 0x4C || b[2] !== 0x61 || b[3] !== 0x43 || (b[4] & 0x7f) !== 0) return;
+      const f = flacInfo(b.subarray(8, 42));
+      if (!(f.len > 0)) return;
+      t.meta.fmt = Object.assign({}, t.meta.fmt || {}, { codec: "flac", len: f.len });
+      if (!t.local) metaCache.set(t, t.meta);
+      if (tracks[cur] === t){ $("tDur").textContent = fmt(durNow()); progPaint(); mediaPos(); }
+    } catch(e){}
   }
   // ===== GAPLESS START =====
   // Songs follow each other with no gap: ~25 s before the end the next song loads in the second player, and it starts right
@@ -4066,9 +4091,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function gapEnd(){ // starting the next song a moment before this one ends
     gap.timer = 0;
     const a = attempt;
-    if (!a || a.my !== playToken || audio.paused || !durOk() || !gapExact(a)) return;
-    if (a.dur && audio.duration < a.dur - 3) return; // the length shrank: the song broke off, it is not really ending
-    const rem = (audio.duration - audio.currentTime) / (audio.playbackRate || 1);
+    if (!a || a.my !== playToken || audio.paused || !durOk() || !gapExact(a) || a.vague) return;
+    const L = lenOf(a.t);
+    if (!L && a.dur && audio.duration < a.dur - 3) return; // the length shrank: the song broke off, it is not really ending
+    const rem = ((L || audio.duration) - audio.currentTime) / (audio.playbackRate || 1);
     const n = peekNext();
     if (n < 0 || !gapReady(tracks[n])) return;
     const wait = (rem - gap.lead) * 1000;
@@ -4079,7 +4105,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   function gapTick(){
     if (isSilent() || cur < 0 || !durOk()) return;
-    const rem = audio.duration - audio.currentTime;
+    const rem = durNow() - audio.currentTime;
     if (rem < 25) gapArm();
     if (rem < 1.5 && !gap.timer && !audio.paused) gap.timer = setTimeout(gapEnd, 0);
   }
@@ -4099,7 +4125,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // the small player's bar (a transform: no layout) and the time, written only when they change
   function miniProg(f){ const el = $("miniProg"), v = Math.round(Math.max(0, Math.min(1, f || 0)) * 1000) / 1000; if (el._f !== v){ el._f = v; el.style.transform = "scaleX(" + v + ")"; } }
   audio.addEventListener("timeupdate", () => {
-    if (!isSilent() && cur >= 0 && isFinite(audio.duration) && audio.duration - audio.currentTime < 40) warmNext();
+    if (!isSilent() && cur >= 0 && durOk() && durNow() - audio.currentTime < 40) warmNext();
     gapTick();
     if (eq.on) eqListen();
     eqWatch(); eqClock();
@@ -4118,7 +4144,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function seekTo(t){ seekGoal = t; seekHoldTo = Date.now() + 4000; seekEl = plays[playOn]; audio.currentTime = t; progPaint(); }
   for (const p of plays) p.addEventListener("loadstart", () => { if (p === seekEl) seekGoal = null; }); // a new song in that player
   function progPaint(){
-    const f = durOk() ? shownTime() / audio.duration : 0;
+    const f = durOk() ? Math.min(1, shownTime() / durNow()) : 0;
     // the big player's time and bar only while it can be seen (a closed one sat off screen being redrawn 4 times a second)
     if (bigShown()) bigTime(f);
     miniProg(f);
@@ -4153,9 +4179,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
 
   const bigShown = () => $("now").classList.contains("open") || deskMQ.matches;
-  const durOk = () => isFinite(audio.duration) && audio.duration > 0;
-  seek.addEventListener("input", () => { seeking = true; setRange(seek, seek.value/1000); if (durOk()) $("tCur").textContent = fmt(seek.value/1000*audio.duration); });
-  seek.addEventListener("change", () => { seeking = false; if (durOk()) seekTo(seek.value/1000*audio.duration); });
+  const durOk = () => { const d = durNow(); return isFinite(d) && d > 0; };
+  seek.addEventListener("input", () => { seeking = true; setRange(seek, seek.value/1000); if (durOk()) $("tCur").textContent = fmt(seek.value/1000*durNow()); });
+  seek.addEventListener("change", () => { seeking = false; if (durOk()) seekTo(seek.value/1000*durNow()); });
   // The seek bar takes the finger anywhere on it (#63), a bit above and below too: touch to jump there, drag to move, the
   // song moves when the finger lifts. (The slider's own knob is tiny: on iPhone it only moved when that knob was caught.)
   // The slider stays underneath for the keyboard and screen readers.
@@ -4164,7 +4190,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   seek.after(seekHit);
   let seekPid = null;
   const seekFrac = e => { const r = seek.getBoundingClientRect(); return r.width ? Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) : 0; };
-  const seekShow = f => { seek.value = Math.round(f * 1000); setRange(seek, f); if (durOk()) $("tCur").textContent = fmt(f * audio.duration); };
+  const seekShow = f => { seek.value = Math.round(f * 1000); setRange(seek, f); if (durOk()) $("tCur").textContent = fmt(f * durNow()); };
   seekHit.addEventListener("pointerdown", e => {
     if (e.button > 0 || cur < 0 || !durOk()) return;
     e.preventDefault(); seekPid = e.pointerId;
@@ -4176,12 +4202,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (e.pointerId !== seekPid) return;
     seekPid = null; seek.classList.remove("drag");
     seeking = false;
-    if (go && durOk()){ const f = seekFrac(e); seekShow(f); seekTo(f * audio.duration); }
-    if (!go && bigShown() && durOk()) bigTime(audio.currentTime / audio.duration);
+    if (go && durOk()){ const f = seekFrac(e); seekShow(f); seekTo(f * durNow()); }
+    if (!go && bigShown() && durOk()) bigTime(Math.min(1, audio.currentTime / durNow()));
   };
   seekHit.addEventListener("pointerup", e => seekLet(e, true));
   seekHit.addEventListener("pointercancel", e => seekLet(e, false));
-  audio.addEventListener("durationchange", () => { if (!isSilent() && durOk()) $("tDur").textContent = fmt(audio.duration); });
+  audio.addEventListener("durationchange", () => { if (!isSilent() && durOk()) $("tDur").textContent = fmt(durNow()); });
   // Esc closes what is on top, one layer per press (user: every panel that opens closes with Esc): technical details,
   // song menu, PEQ, queue, lyrics, then the full screen / open player.
   // (The Mac app sends its Esc here too, through window.__mhdEsc.)

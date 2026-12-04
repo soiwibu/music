@@ -271,7 +271,8 @@ final class SelfTest {
         """
         js(natural) { v in
             self.note("k1Natural", v ?? "nil")
-            self.js(SelfTest.seekMeasureJS + "window.__ev.push([Math.round(performance.now()), 'K-SEEKS']); return [await seekMeasure(/K1/, 12, 24), await seekMeasure(/K2/, 12, 24), await seekMeasure(/K3/, 12, 24)];") { m in
+            // (next song only when this one has really run out: no gapless start, which would cut the end off and hide it)
+            self.js(SelfTest.seekMeasureJS + "localStorage.setItem('gapBad', String(Date.now())); window.__ev.push([Math.round(performance.now()), 'K-SEEKS']); const out = [await seekMeasure(/K1/, 12, 24), await seekMeasure(/K1/, 4, 24), await seekMeasure(/K1/, 18, 24), await seekMeasure(/K2/, 12, 24), await seekMeasure(/K2/, 4, 24), await seekMeasure(/K3/, 12, 24)]; localStorage.removeItem('gapBad'); return out;") { m in
                 self.note("kSeeks", m ?? "nil")
                 self.localSeek()
             }
@@ -306,7 +307,7 @@ final class SelfTest {
                             self.shot("8-local") {
                                 self.app.window.setContentSize(NSSize(width: 640, height: 820))
                                 self.after(2) { self.shot("9-narrow") {
-                                    self.js(SelfTest.seekMeasureJS + "return await seekMeasure(/K1/, 12, 24);") { m in self.note("kLocalSeek", m ?? "nil"); self.exploreEnd() }
+                                    self.js(SelfTest.seekMeasureJS + "localStorage.setItem('gapBad', String(Date.now())); const r = [await seekMeasure(/K1/, 12, 24), await seekMeasure(/K1/, 18, 24)]; localStorage.removeItem('gapBad'); return r;") { m in self.note("kLocalSeek", m ?? "nil"); self.exploreEnd() }
                                 } }
                             }
                         }
