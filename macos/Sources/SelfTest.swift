@@ -159,7 +159,7 @@ final class SelfTest {
         }, 100);
         for (let i = 0; i < 50 && !document.querySelector(".row"); i++) await S(200);
         const rows = [...document.querySelectorAll(".row")];
-        window.__rows = rows.map(r => r.textContent.replace(/\s+/g, " ").trim());
+        window.__rows = rows.map(r => r.textContent.replace(/\\s+/g, " ").trim());
         rows[0].click();
         await S(5000);
         return window.__rows;
