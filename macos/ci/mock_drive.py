@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Test server for the app checks (copied from android/ci): serves a copy of the web app (pointed at this server instead of Google)
 and a tiny fake Google Drive with a few songs. Usage: mock_drive.py PORT"""
-import http.server, json, os, re, sys, urllib.parse
+import http.server, json, os, re, sys, tempfile, urllib.parse
+import gen_flac
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -17,9 +18,21 @@ TREE = {
     "coverA000000": {"name": "cover.jpg", "mimeType": "image/jpeg", "parent": "ALBUMA000000", "file": "ca.jpg"},
     "songB1000000": {"name": "01 Bai Opus.opus", "mimeType": "audio/ogg", "parent": "ALBUMB000000", "file": "b1.opus"},
     "coverB000000": {"name": "cover.jpg", "mimeType": "image/jpeg", "parent": "ALBUMB000000", "file": "cb.jpg"},
+    # songs whose loudness (data per second) changes a lot, like big real FLACs: no SEEKTABLE / a full one / 3 points
+    "ALBUMK000000": {"name": "Album K", "mimeType": FOLDER, "parent": "TESTROOT0000"},
+    "songK1000000": {"name": "01 Bai K1.flac", "mimeType": "audio/flac", "parent": "ALBUMK000000", "gen": (None, "Bài K1 không seektable", 1)},
+    "songK2000000": {"name": "02 Bai K2.flac", "mimeType": "audio/flac", "parent": "ALBUMK000000", "gen": ("dense", "Bài K2 seektable đủ", 2)},
+    "songK3000000": {"name": "03 Bai K3.flac", "mimeType": "audio/flac", "parent": "ALBUMK000000", "gen": ("sparse", "Bài K3 seektable thưa", 3)},
+    "coverK000000": {"name": "cover.jpg", "mimeType": "image/jpeg", "parent": "ALBUMK000000", "file": "ca.jpg"},
 }
+GEN = os.path.join(tempfile.gettempdir(), "myflac-gen")
+os.makedirs(GEN, exist_ok=True)
 for k, v in TREE.items():
-    if "file" in v: v["size"] = os.path.getsize(os.path.join(MEDIA, v["file"]))
+    if "gen" in v:
+        v["path"] = os.path.join(GEN, k + ".flac")
+        with open(v["path"], "wb") as f: f.write(gen_flac.make(*v["gen"]))
+    elif "file" in v: v["path"] = os.path.join(MEDIA, v["file"])
+    if "path" in v: v["size"] = os.path.getsize(v["path"])
 
 def site_file(name, variant):
     p = os.path.join(SITE, name)
@@ -93,7 +106,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if not v: return self.send(404, json.dumps({"error": {"code": 404, "errors": [{"reason": "notFound"}]}}).encode(), "application/json")
         if (q.get("alt") or [""])[0] != "media":
             return self.send(200, json.dumps(dict(id=fid, name=v["name"], mimeType=v["mimeType"], size=str(v.get("size", 0)), thumbnailLink="")).encode(), "application/json")
-        data = open(os.path.join(MEDIA, v["file"]), "rb").read()
+        data = open(v["path"], "rb").read()
         rng = self.headers.get("Range")
         m = re.match(r"bytes=(\d*)-(\d*)", rng or "")
         if m:

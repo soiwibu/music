@@ -80,7 +80,7 @@ final class SelfTest {
             // 2. with a key: a new pass at once (the test's own token server)
             KeyStore.refreshToken = "TEST-REFRESH"
             // the page itself only takes an answer to a question it asked (same "state")
-            self.js("localStorage.setItem('gstate', JSON.stringify({ s: 'T2', quiet: true, resume: null })); return 1") { _ in
+            self.js("localStorage.removeItem('gauth'); localStorage.setItem('gstate', JSON.stringify({ s: 'T2', quiet: true, resume: null })); return 1") { _ in
                 self.app.auth.start(ask("T2", quiet: true))
             }
             self.after(5) {
@@ -220,7 +220,7 @@ final class SelfTest {
                                                     self.note("escQueue", o ?? "nil")
                                                     self.js("const r = [...document.querySelectorAll('.row')]; const o = r.find(x => /Opus/.test(x.textContent)); if (o) o.click(); await new Promise(r => setTimeout(r, 8000)); return getComputedStyle(document.documentElement).overscrollBehaviorY + '/' + getComputedStyle(document.body).overscrollBehaviorY") { ob in
                                                         self.note("overscroll", ob ?? "nil")
-                                                        self.shot("7-opus") { self.localSeek() }
+                                                        self.shot("7-opus") { self.flacCheck() }
                                                     }
                                                 } }
                                             }
@@ -234,12 +234,55 @@ final class SelfTest {
             }
         }
     }
+    /// JS: play the song whose row matches, put it at `at` seconds, and time how long it takes to run out: a song that
+    /// really went to `at` ends (len - at) seconds later. Gives where the player truly landed (WebKit guesses for FLACs
+    /// without a SEEKTABLE).
+    static let seekMeasureJS = """
+    const S = ms => new Promise(r => setTimeout(r, ms));
+    const playingEl = () => [...document.querySelectorAll("audio")].find(x => !x.paused && x.currentTime > 0.5);
+    async function seekMeasure(match, at, len){
+      const r = [...document.querySelectorAll(".row")].find(x => match.test(x.textContent)); if (!r) return "no row";
+      r.click(); await S(600);
+      for (let i = 0; i < 50 && !playingEl(); i++) await S(200);
+      const a = playingEl(); if (!a) return "not playing";
+      const d0 = a.duration; await S(1500);
+      const t0 = performance.now(); let tsk = 0, tend = 0, curEnd = 0, durEnd = 0, curSk = 0;
+      const p = new Promise(res => {
+        a.addEventListener("seeked", () => { if (!tsk){ tsk = performance.now(); curSk = a.currentTime; } }, { once: true });
+        a.addEventListener("ended", () => { tend = performance.now(); curEnd = a.currentTime; durEnd = a.duration; res(); }, { once: true });
+        setTimeout(res, len * 1000 + 8000);
+      });
+      a.currentTime = at;
+      await p;
+      const r2 = x => Math.round(x * 100) / 100;
+      return { song: match.source, at, d0: r2(d0), seekMs: tsk ? Math.round(tsk - t0) : -1, curAtSeeked: r2(curSk),
+               landing: tend && tsk ? r2(len - (tend - tsk) / 1000) : null, curEnd: r2(curEnd), durEnd: r2(durEnd) };
+    }
+    """
+    /// Songs shaped like big real FLACs (loudness changes a lot): what length the player shows, what the app does when one
+    /// runs out by itself, and where a seek really lands, with no SEEKTABLE / a full one / a thin one
+    private func flacCheck() {
+        let natural = """
+        const S = ms => new Promise(r => setTimeout(r, ms));
+        const r = [...document.querySelectorAll(".row")].find(x => /K1/.test(x.textContent)); if (!r) return "no row";
+        window.__ev.push([Math.round(performance.now()), "K1-NATURAL"]);
+        r.click(); await S(33000);
+        return document.getElementById("npTitle").textContent;
+        """
+        js(natural) { v in
+            self.note("k1Natural", v ?? "nil")
+            self.js(SelfTest.seekMeasureJS + "window.__ev.push([Math.round(performance.now()), 'K-SEEKS']); return [await seekMeasure(/K1/, 12, 24), await seekMeasure(/K2/, 12, 24), await seekMeasure(/K3/, 12, 24)];") { m in
+                self.note("kSeeks", m ?? "nil")
+                self.localSeek()
+            }
+        }
+    }
     /// Local songs: picked "files" (made here from the fake Drive's songs), then clicks on the seek bar; the timeline shows
     /// how long each click takes to reach the new spot
     private func localSeek() {
         let code = """
         const S = ms => new Promise(r => setTimeout(r, ms));
-        const ids = [["songA1000000", "01 Bai Mot.flac"], ["songA2000000", "02 Bai Hai.flac"], ["songB1000000", "01 Bai Opus.opus"]];
+        const ids = [["songA1000000", "01 Bai Mot.flac"], ["songA2000000", "02 Bai Hai.flac"], ["songB1000000", "01 Bai Opus.opus"], ["songK1000000", "01 Bai K1.flac"]];
         const dt = new DataTransfer();
         for (const [id, name] of ids){ const b = await (await fetch("/drive/v3/files/" + id + "?alt=media")).blob(); dt.items.add(new File([b], name, { type: b.type })); }
         const inp = document.getElementById("localFiles"); inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true }));
@@ -262,7 +305,9 @@ final class SelfTest {
                         self.after(2) {
                             self.shot("8-local") {
                                 self.app.window.setContentSize(NSSize(width: 640, height: 820))
-                                self.after(2) { self.shot("9-narrow") { self.exploreEnd() } }
+                                self.after(2) { self.shot("9-narrow") {
+                                    self.js(SelfTest.seekMeasureJS + "return await seekMeasure(/K1/, 12, 24);") { m in self.note("kLocalSeek", m ?? "nil"); self.exploreEnd() }
+                                } }
                             }
                         }
                     }

@@ -35,7 +35,8 @@ checks = {
   "service worker registered": p.get("swReg") is True,
   "quiet renewal w/o key -> login_required": j.get("quietNoKey") == "error=login_required",
   "quiet renewal with key -> new pass": str(j.get("quietWithKey", "")).startswith("access_token="),
-  "page took the pass": isinstance(j.get("gauthAfter"), dict) and j["gauthAfter"].get("tok") == "MOCKTOKEN",
+  # had=1 is written only when the page takes a pass; the live page may already have tried Drive with the fake token (401) and emptied tok
+  "page took the pass": isinstance(j.get("gauthAfter"), dict) and (j["gauthAfter"].get("tok") == "MOCKTOKEN" or j["gauthAfter"].get("had") == 1),
   "refused key -> login_required": j.get("quietRefused") == "error=login_required",
   "refused key dropped": j.get("keyAfterRefused") == "nil",
   "other sites stay out": j.get("externalStayed") == "soiwibu.github.io",
