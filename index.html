@@ -336,6 +336,14 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
   padding-bottom:env(safe-area-inset-bottom,0px);box-shadow:0 -8px 40px rgba(0,0,0,.3);animation:sheetUp .32s cubic-bezier(.32,.72,0,1)}
 @media (min-width:700px){.sheet2{align-items:center}.sheet2-card{border-radius:14px;max-height:88dvh}}
 @keyframes sheetUp{from{transform:translateY(48px);opacity:.3}to{transform:none;opacity:1}}
+/* every panel opens and closes smoothly (04/12, the user asked): the dim fades in and out, the card slides up and back down
+   (Esc, Xong, a tap outside: all the same). Only opacity and transform move, so the phone's graphics chip does the work. */
+.sheet2,.diag{animation:ovIn .24s ease-out}
+.sheet2.closing,.diag.closing{animation:ovOut .2s ease-in forwards;pointer-events:none}
+.sheet2.closing .sheet2-card{animation:sheetDown .2s cubic-bezier(.4,0,1,1) forwards}
+@keyframes ovIn{from{opacity:0}}
+@keyframes ovOut{to{opacity:0}}
+@keyframes sheetDown{from{transform:none}to{transform:translateY(48px)}}
 .sheet2-head{display:flex;align-items:center;gap:12px;padding:14px 16px 12px;border-bottom:.5px solid var(--sep)}
 .sheet2-head h2{margin:0;font-size:17px;font-weight:600;flex:1}
 .sheet2-done{color:var(--tint);font-weight:600;font-size:17px;padding:6px 2px}
@@ -590,6 +598,11 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
 .note{color:var(--danger);font-size:13px;line-height:1.35;margin:6px 0 0}
 .diag{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px}
 .diag-card{width:100%;max-width:560px;max-height:calc(100dvh - 32px);overflow:auto;background:var(--card);color:var(--label);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.diag-card{animation:cardIn .3s cubic-bezier(.32,.72,0,1)}
+.diag.closing .diag-card{animation:cardOut .2s ease-in forwards}
+@keyframes cardIn{from{transform:scale(.95);opacity:0}}
+@keyframes cardOut{from{transform:none}to{transform:scale(.95)}}
+@media (prefers-reduced-motion:reduce){.sheet2,.diag,.sheet2-card,.diag-card,.sheet2.closing .sheet2-card,.diag.closing .diag-card{animation:none}}
 .diag-card h2{margin:0;font-size:17px;font-weight:600}
 .diag-hint{margin:0;color:var(--label2);font-size:13px;line-height:1.35}
 .diag-card pre{margin:0;white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--fill);border-radius:8px;padding:10px;max-height:58dvh;overflow:auto}
@@ -756,7 +769,19 @@ body.np-full .np-full-btn .fs-out{display:block}
 @keyframes npFull{from{opacity:0;transform:scale(.97)}}
 @keyframes npPop{from{opacity:0;transform:translateY(28px) scale(.97)}}
 @keyframes miniIn{from{opacity:0;transform:translateY(14px)}}
-@media (prefers-reduced-motion:reduce){.now.pop,body.np-min .mini,body.np-full .now{animation:none}}
+/* the player shrinks into the small bar at the bottom right and grows back out of that corner; the full screen player
+   shrinks away before the side player comes back; the page beside it settles in with a short fade (04/12, the user asked) */
+@media (min-width:900px){
+  body.np-shrink .now{animation:npShrink .24s cubic-bezier(.4,0,1,1) forwards;transform-origin:100% 100%;pointer-events:none}
+  .now.grow{animation:npGrow .38s cubic-bezier(.32,.72,0,1);transform-origin:100% 100%}
+  body.np-full.np-leave .now{animation:npFullOut .22s cubic-bezier(.4,0,1,1) forwards;pointer-events:none}
+  main.lib.relay{animation:libIn .3s ease-out}
+}
+@keyframes npShrink{from{opacity:1;transform:none}to{opacity:0;transform:translateY(18px) scale(.9)}}
+@keyframes npGrow{from{opacity:0;transform:translateY(18px) scale(.9)}}
+@keyframes npFullOut{from{opacity:1;transform:none}to{opacity:0;transform:scale(.97)}}
+@keyframes libIn{from{opacity:.6}}
+@media (prefers-reduced-motion:reduce){.now.pop,.now.grow,body.np-min .mini,body.np-full .now,body.np-shrink .now,body.np-full.np-leave .now,main.lib.relay{animation:none}}
 @media (max-width:899px) and (min-width:680px) and (min-aspect-ratio:23/20){
   .now{display:grid;grid-template-columns:min(46%,calc(100dvh - 80px)) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:clamp(24px,5vw,56px);row-gap:8px;
     padding-left:max(32px,env(safe-area-inset-left,0px));padding-right:max(32px,env(safe-area-inset-right,0px))}
@@ -1838,7 +1863,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "04/12 #76";
+  const APP_VERSION = "04/12 #77";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -3787,8 +3812,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     }
     saveLast(0);
     markCurrent();
-    if (!$("qSheet").hidden) qRender();
-    if (!$("lyrSheet").hidden) lyrShow();
+    if (!shut($("qSheet"))) qRender();
+    if (!shut($("lyrSheet"))) lyrShow();
     if (!t.meta) queueMeta(i); else upgradeFmt(t);
     attempt = { t, i, my, plan: planFor(t), step: 0 };
     eqHearNew();
@@ -4007,8 +4032,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   $$(".js-next").forEach(b => b.addEventListener("click", goNext));
   $("prev").addEventListener("click", goPrev);
   $("playAll").addEventListener("click", () => { if (!view.length) return; ctx = null; playIndex(shuffle ? shuffleOrder(true, true)[0] : view[0]); });
-  $("shuffle").addEventListener("click", () => { shuffle = !shuffle; store.set("shuffle", shuffle); if (shuffle) shuffleOrder(true); syncToggles(); if (!$("qSheet").hidden) qRender(); });
-  $("repeat").addEventListener("click", () => { repeat = !repeat; store.set("repeat", repeat); syncToggles(); if (!$("qSheet").hidden) qRender(); });
+  $("shuffle").addEventListener("click", () => { shuffle = !shuffle; store.set("shuffle", shuffle); if (shuffle) shuffleOrder(true); syncToggles(); if (!shut($("qSheet"))) qRender(); });
+  $("repeat").addEventListener("click", () => { repeat = !repeat; store.set("repeat", repeat); syncToggles(); if (!shut($("qSheet"))) qRender(); });
   // one listener for all the rows (not one per row)
   $("libBox").addEventListener("click", e => { const b = e.target.closest(".row"); if (!b) return; ctx = null; playIndex(Number(b.dataset.i)); });
   $("artistSongs").addEventListener("click", e => { const b = e.target.closest(".row"), a = b && artistMap.get(artistOpen); if (a) playArtist(a, Number(b.dataset.i)); });
@@ -4066,10 +4091,30 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     soon();
   }
   const deskMin = () => deskMQ.matches && document.body.classList.contains("np-min");
+  // Smaller: the player first shrinks into the bottom right corner, then the small bar slides up; bigger: it grows back out of
+  // that corner. The page beside it fades in again at its new width, so its jump to the new width doesn't show.
+  let npMinT = 0;
   function npMin(on){
-    document.body.classList.toggle("np-min", on); store.set("npMin", on);
-    const n = $("now"); n.classList.toggle("pop", false);
-    if (!on){ void n.offsetWidth; n.classList.add("pop"); }
+    const B = document.body;
+    clearTimeout(npMinT); B.classList.remove("np-shrink"); store.set("npMin", on);
+    if (on && !B.classList.contains("np-min") && deskMQ.matches && moveOK()){
+      B.classList.add("np-shrink");
+      npMinT = setTimeout(() => { B.classList.remove("np-shrink"); npMinSet(true); }, 230);
+      return;
+    }
+    npMinSet(on);
+  }
+  function npMinSet(on){
+    const B = document.body, n = $("now"), was = B.classList.contains("np-min");
+    B.classList.toggle("np-min", on);
+    n.classList.remove("pop", "grow");
+    if (!on && was && moveOK()){ void n.offsetWidth; n.classList.add("grow"); }
+    if (on !== was) libSettle();
+  }
+  function libSettle(){
+    if (!deskMQ.matches || !moveOK()) return;
+    const m = document.querySelector("main.lib"); if (!m) return;
+    m.classList.remove("relay"); void m.offsetWidth; m.classList.add("relay");
   }
   if (store.get("npMin", false)) document.body.classList.add("np-min");
   $("npMinBtn").addEventListener("click", () => npMin(true));
@@ -4081,10 +4126,22 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const fsCan = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !!(de.requestFullscreen || de.webkitRequestFullscreen);
   const npFullBtn = $("npFullBtn");
   function npFullShow(){ npFullBtn.hidden = !(deskMQ.matches || fsCan); }
+  // Leaving the full screen player on a wide screen: it shrinks away first, then the side player comes back in (04/12).
+  let npLeaveT = 0;
   function npFull(on){
-    if (on === document.body.classList.contains("np-full")) return;
-    document.body.classList.toggle("np-full", on);
-    if (!on && deskMQ.matches && $("now").classList.contains("open")) sheet(false); // opened upright, shrunk sideways: let the page go again
+    const B = document.body;
+    if (B.classList.contains("np-leave")){ // still shrinking away
+      if (!on) return;
+      clearTimeout(npLeaveT); B.classList.remove("np-leave"); // back in: the full screen player comes up again
+    }
+    else if (on === B.classList.contains("np-full")) return;
+    const done = () => {
+      B.classList.toggle("np-full", on);
+      if (!on && deskMQ.matches && $("now").classList.contains("open")) sheet(false); // opened upright, shrunk sideways: let the page go again
+      if (!on && deskMQ.matches && moveOK()){ const n = $("now"); n.classList.remove("pop", "grow"); void n.offsetWidth; n.classList.add("pop"); }
+    };
+    if (!on && deskMQ.matches && moveOK()){ B.classList.add("np-leave"); npLeaveT = setTimeout(() => { B.classList.remove("np-leave"); done(); }, 220); }
+    else done();
     npFullBtn.setAttribute("aria-pressed", on ? "true" : "false");
     npFullBtn.setAttribute("aria-label", on ? "Thu nhỏ lại" : "Phóng to toàn màn hình"); npFullBtn.title = on ? "Thu nhỏ" : "Phóng to";
     try {
@@ -4101,11 +4158,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!fsEl()) npFull(false);
     if (cur >= 0) sheet(true);
   });
-  npFullBtn.addEventListener("click", () => npFull(!document.body.classList.contains("np-full")));
+  npFullBtn.addEventListener("click", () => { const B = document.body; npFull(!B.classList.contains("np-full") || B.classList.contains("np-leave")); });
   // the browser's own way out (Esc, the system's exit gesture) also shrinks the player back
   const fsChange = () => { if (!fsEl() && document.body.classList.contains("np-full")) npFull(false); };
   document.addEventListener("fullscreenchange", fsChange); document.addEventListener("webkitfullscreenchange", fsChange);
-  $("now").addEventListener("animationend", e => { if (e.target === $("now")) $("now").classList.toggle("pop", false); });
+  $("now").addEventListener("animationend", e => { if (e.target === $("now")) $("now").classList.remove("pop", "grow"); });
   $$(".js-prev").forEach(b => b.addEventListener("click", goPrev));
   $("closeNow").addEventListener("click", () => sheet(false));
   // Volume: the slider's place (0..1) is kept; how it reaches the sound is set up with the EQ below
@@ -4426,18 +4483,38 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // Esc closes what is on top, one layer per press (user: every panel that opens closes with Esc): technical details,
   // song menu, PEQ, queue, lyrics, then the full screen / open player.
   // (The Mac app sends its Esc here too, through window.__mhdEsc.)
+  // Panels open and close with a short slide (the user asked 04/12). A panel sliding away is still in the page for a moment
+  // but already counts as closed (Esc goes on to the next one; nothing redraws it); opening it again stops the slide.
+  function moveOK(){ return !document.hidden && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); }
+  function shut(el){ return el.hidden || el.classList.contains("closing"); }
+  function ovShow(el){ clearTimeout(el._ovT); el.classList.remove("closing"); el.hidden = false; }
+  function ovHide(el){
+    if (shut(el)) return;
+    if (!moveOK()){ el.hidden = true; return; }
+    el.classList.add("closing");
+    el._ovT = setTimeout(() => { if (el.classList.contains("closing")){ el.classList.remove("closing"); el.hidden = true; } }, 200);
+  }
   function escClose(){
-    const open = id => !$(id).hidden;
-    if (open("diag")) $("diag").hidden = true;
+    const open = id => !shut($(id));
+    if (open("diag")) ovHide($("diag"));
     else if (open("actSheet")) actClose();
     else if (open("eqSheet")) eqClose();
     else if (open("qSheet")) qClose();
     else if (open("lyrSheet")) lyrClose();
-    else { const o = document.querySelector(".sheet2:not([hidden])"); if (o){ o.hidden = true; return true; }
+    else { const o = document.querySelector(".sheet2:not([hidden]):not(.closing)"); if (o){ ovHide(o); return true; }
       if (deskMQ.matches && document.body.classList.contains("np-full")) npFull(false); else if ($("now").classList.contains("open")) sheet(false); else return false; }
     return true;
   }
   window.__mhdEsc = escClose;
+  // No browser right-click / long-press menu anywhere (the user, 04/12: "đây là 1 cái app", the Mac app showed the web's
+  // "Mở hình ảnh trong cửa sổ mới / Tải về hình ảnh…" menu on covers). Typing boxes and selected text keep theirs (copy, paste).
+  // The song list's own right-click (the song menu) still opens: it runs before this one.
+  document.addEventListener("contextmenu", e => {
+    const t = e.target;
+    if (t && t.closest && t.closest("input, textarea, select, [contenteditable]")) return;
+    if (window.getSelection && String(getSelection()).trim()) return;
+    e.preventDefault();
+  });
   document.addEventListener("keydown", e => {
     if (e.key === "Escape"){ escClose(); return; }
     if (e.target.tagName === "INPUT") return;
@@ -5442,7 +5519,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!$("pgLink").hidden) offCardPaint(full);
     if (albumOpen && !$("pgAlbumOne").hidden) offAlbumPaint();
     if (artistOpen && !$("pgArtistOne").hidden) offArtistPaint();
-    if (!$("actSheet").hidden) offActPaint();
+    if (!shut($("actSheet"))) offActPaint();
   }
   const offBytes = () => { let n = 0; for (const [, v] of offIds) n += v[0] || 0; return n; };
   function offCardPaint(full){
@@ -6323,8 +6400,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     row.append(top, fRow, gRow, qRow);
     return row;
   }
-  function eqOpen(){ eqCols = null; $("eqIos").hidden = !isIOS; $("eqSheet").hidden = false; eqFill(true); eqDrawSoon(); }
-  function eqClose(){ $("eqSheet").hidden = true; if (tab === "peq") peqFill(); }
+  function eqOpen(){ eqCols = null; $("eqIos").hidden = !isIOS; ovShow($("eqSheet")); eqFill(true); eqDrawSoon(); }
+  function eqClose(){ ovHide($("eqSheet")); if (tab === "peq") peqFill(); }
   $("eqBtn").addEventListener("click", eqOpen);
   $("eqDone").addEventListener("click", eqClose);
   $("eqSheet").addEventListener("click", e => { if (e.target === $("eqSheet")) eqClose(); });
@@ -6354,7 +6431,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   });
   $("eqPre").addEventListener("input", () => { const P = eqProf(); P.preamp = Number($("eqPre").value); $("eqPreVal").textContent = dbText(P.preamp); eqSave(); eqDrawSoon(); eqLive(-1); });
   $("eqAdd").addEventListener("click", () => { const P = eqProf(); if (P.bands.length >= EQ_MAX) return; P.bands.push({ type: "peaking", f: 1000, g: 0, q: 1.41 }); eqSave(); eqWire(); eqFill(); });
-  window.addEventListener("resize", () => { if (!$("eqSheet").hidden) eqDraw(); });
+  window.addEventListener("resize", () => { if (!shut($("eqSheet"))) eqDraw(); });
   $("eqBtn").setAttribute("aria-pressed", eq.on ? "true" : "false");
   // EQ was left on: the sound path is built on the first tap that plays (browsers only allow it then)
   function eqOnTap(){
@@ -6462,7 +6539,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function peqSync(){
     $("eqBtn").setAttribute("aria-pressed", eq.on ? "true" : "false");
     if (tab === "peq") peqResetPaint();
-    if (!$("eqSheet").hidden) eqFill();
+    if (!shut($("eqSheet"))) eqFill();
     if (peq.mode === "text" && document.activeElement !== $("peqText")) peqTextFill();
     pq2DrawSoon();
   }
@@ -6699,7 +6776,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       P.name = name; P.preamp = r.preamp; P.bands = r.bands;
       if (sameShape){ for (let i = 0; i < P.bands.length; i++) peqLive(i); peqLive(-1); } else eqWire();
       peqSaveSoon(); peqChips(); $("peqName").value = P.name || ""; peqPreFill(); peqWarnSoon(); peqResetPaint(); pq2DrawSoon();
-      if (!$("eqSheet").hidden) eqFill();
+      if (!shut($("eqSheet"))) eqFill();
     }
     if (/^\s*\{/.test(ta.value)) peqTextFill(); // an EasyEffects file: shown as lines once it is in
     msg.className = "peq-msg ok";
@@ -7108,7 +7185,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     store.set("upNext", upNext);
     const c = $("qCount"), n = upNext.length;
     c.textContent = n > 99 ? "99+" : String(n); c.hidden = !n;
-    if (!$("qSheet").hidden) qRender();
+    if (!shut($("qSheet"))) qRender();
   }
   function takeNext(){
     if (!upNext.length) return nextIndex(1);
@@ -7177,8 +7254,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     $("qAutoH").textContent = (shuffle ? "Tiếp theo (trộn bài)" : "Tiếp theo trong danh sách") + (ctx ? ": " + ctx.name : "");
     $("qAutoH").hidden = !out.length;
   }
-  function qOpen(){ qRender(); $("qSheet").hidden = false; $("qBody").scrollTop = 0; }
-  function qClose(){ $("qSheet").hidden = true; }
+  function qOpen(){ qRender(); ovShow($("qSheet")); $("qBody").scrollTop = 0; }
+  function qClose(){ ovHide($("qSheet")); }
   $("qBtn").addEventListener("click", qOpen);
   $("qDone").addEventListener("click", qClose);
   $("qSheet").addEventListener("click", e => {
@@ -7201,9 +7278,9 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     setArt($("actThumb"), t, $("actIni"), 144);
     $("actTitle").textContent = nameOf(t); $("actSub").textContent = subOf(t);
     if (OFF_OK) offActPaint();
-    $("actSheet").hidden = false;
+    ovShow($("actSheet"));
   }
-  function actClose(){ $("actSheet").hidden = true; actI = -1; }
+  function actClose(){ ovHide($("actSheet")); actI = -1; }
   $("actNext").addEventListener("click", () => { const i = actI; actClose(); enqueue(i, true); });
   $("actLast").addEventListener("click", () => { const i = actI; actClose(); enqueue(i, false); });
   $("actCancel").addEventListener("click", actClose);
@@ -7227,7 +7304,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     lib.addEventListener("contextmenu", e => {
       const row = e.target.closest(".row"); if (!row) return;
       e.preventDefault(); lpStop();
-      if ($("actSheet").hidden) actOpen(Number(row.dataset.i));
+      if (shut($("actSheet"))) actOpen(Number(row.dataset.i));
     });
   }
 
@@ -7431,7 +7508,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function lyrTick(){
     lyrRaf = 0;
     const L = lyrSync, t = tracks[cur];
-    if (!L || lyrSheetEl.hidden || !t || t.id !== L.id || isSilent()) return;
+    if (!L || shut(lyrSheetEl) || !t || t.id !== L.id || isSilent()) return;
     const now = lyrNow();
     const k = lyrLineFor(L, now);
     if (k !== L.k) lyrSetLine(L, k);
@@ -7439,7 +7516,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (k >= 0 && L.lines[k].wEls) lyrWords(L.lines[k], L.lines[k + 1], now);
     if (!audio.paused && !document.hidden) lyrRaf = requestAnimationFrame(lyrTick);
   }
-  function lyrKick(){ if (!lyrRaf && lyrSync && !lyrSheetEl.hidden) lyrRaf = requestAnimationFrame(lyrTick); }
+  function lyrKick(){ if (!lyrRaf && lyrSync && !shut(lyrSheetEl)) lyrRaf = requestAnimationFrame(lyrTick); }
   function lyrStop(){ if (lyrRaf){ cancelAnimationFrame(lyrRaf); lyrRaf = 0; } lyrSync = null; }
   for (const ev of ["play", "playing", "pause", "seeked", "timeupdate"]) audio.addEventListener(ev, lyrKick);
   document.addEventListener("visibilitychange", lyrKick);
@@ -7500,7 +7577,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       hint.textContent = "Lời trong file không có mốc thời gian nên không chạy theo nhạc được."; hint.hidden = false;
     }
   }
-  function lyrOpen(){ lyrSheetEl.hidden = false; lyrShow(); }
+  function lyrOpen(){ ovShow(lyrSheetEl); lyrShow(); }
 
   /* The lyrics card under the player. Shown only for songs whose file has lyrics; hidden otherwise.
      Whether a song has lyrics is known from its tags (read anyway for the song list), so songs without lyrics cost nothing.
@@ -7611,7 +7688,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   });
   $("lcOpen").addEventListener("click", lyrOpen);
   if (cur >= 0 && tracks[cur]) lcUpdate(tracks[cur]);
-  function lyrClose(){ lyrSheetEl.hidden = true; lyrFor = null; lyrStop(); }
+  function lyrClose(){ ovHide(lyrSheetEl); lyrFor = null; lyrStop(); }
   $("lyrBtn").addEventListener("click", lyrOpen);
 
   // AirPlay: only where Safari offers it. One tap opens the system list of speakers (AirPlay, Bluetooth, this phone).
@@ -7632,7 +7709,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   lyrSheetEl.addEventListener("click", e => { if (e.target === lyrSheetEl) lyrClose(); });
 
   $("appVer").textContent = "Bản app " + APP_VERSION;
-  $("diagOpen").addEventListener("click", () => { $("diagText").textContent = diagText(); $("diag").hidden = false; });
+  $("diagOpen").addEventListener("click", () => { $("diagText").textContent = diagText(); ovShow($("diag")); });
   // Notes for "Chi tiết kỹ thuật": what got touched on the PEQ page, whether it scrolled, and any moment the app stopped answering
   let lastTouch = "", touchLogAt = 0, scrollLogAt = 0, peqBeatAt = 0;
   const elName = d => !d || !d.tagName ? "?" : d.id ? "#" + d.id : d.tagName.toLowerCase() + (typeof d.className === "string" && d.className ? "." + d.className.trim().split(/\s+/)[0] : "");
@@ -7821,9 +7898,9 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     await step("Trình duyệt đọc", async () => { const x = document.createElement("audio"); return "FLAC " + (x.canPlayType("audio/flac") || "không") + ", Opus " + (x.canPlayType('audio/ogg; codecs="opus"') || "không") + ", WebM Opus " + (x.canPlayType('audio/webm; codecs="opus"') || "không") + ", CAF " + (x.canPlayType("audio/x-caf") || "không") + (oggBug ? " (Opus sẽ phát dạng " + (noCaf ? "WebM" : "CAF") + ")" : ""); });
     $("diagRun").disabled = false;
   }
-  $("npDiag").addEventListener("click", () => { $("diagText").textContent = diagText(); $("diag").hidden = false; });
-  $("diagClose").addEventListener("click", () => { $("diag").hidden = true; });
-  $("diag").addEventListener("click", e => { if (e.target === $("diag")) $("diag").hidden = true; });
+  $("npDiag").addEventListener("click", () => { $("diagText").textContent = diagText(); ovShow($("diag")); });
+  $("diagClose").addEventListener("click", () => ovHide($("diag")));
+  $("diag").addEventListener("click", e => { if (e.target === $("diag")) ovHide($("diag")); });
   $("diagRun").addEventListener("click", diagRun);
 
   /* ---------- Sign-in screens ---------- */
