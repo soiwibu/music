@@ -30,7 +30,7 @@ checks = {
 }
 for k in ("localPlayed", "localAfterUpdate", "localAfterReload", "localAfterForget"):
     v = d(k); print(k + ":", json.dumps({x: v.get(x) for x in ("folder", "rows", "title", "tCur", "playing", "empty", "last")}, ensure_ascii=False))
-print("app:", json.dumps({k: j.get(k) for k in ("localRefillCount", "localRefilled", "localRefillNoPanel", "localPicksLeft")}, ensure_ascii=False))
+print("app:", json.dumps({k: j.get(k) for k in ("localRefillCount", "localRefilled", "localRefillNoPanel", "localPicksLeft", "dacLog")}, ensure_ascii=False))
 bad = [k for k, v in checks.items() if not v]
 for k, v in checks.items(): print(("PASS " if v else "FAIL ") + k)
 if bad:

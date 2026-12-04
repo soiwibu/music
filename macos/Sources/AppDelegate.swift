@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     var web: WKWebView!
     let auth = Auth()
     let updater = Updater()
+    let dac = DacRate()
     var selfTest: SelfTest?
     var firstLoad = true
 
@@ -38,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         makeWindow()
         auth.host = self
         updater.host = self
+        dac.host = self
         if let out = ENV["MYFLAC_SELFTEST"], !out.isEmpty { selfTest = SelfTest(app: self, out: out) }
         web.load(URLRequest(url: startURL))
         updater.start()
@@ -66,7 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         cfg.applicationNameForUserAgent = "Version/17.4 Safari/605.1.15 MyFLACMac/\(Bundle.main.build)"
         if #available(macOS 12.3, *) { cfg.preferences.isElementFullscreenEnabled = true }
         let shim = """
-        window.MHDNative = { mac: true, build: \(Bundle.main.build), localKeep: true,
+        window.MHDNative = { mac: true, build: \(Bundle.main.build), localKeep: true, dacRate: true,
           checkUpdate: function(){ try { window.webkit.messageHandlers.mhd.postMessage({ type: "checkUpdate" }); } catch(e){} } };
         """
         cfg.userContentController.addUserScript(WKUserScript(source: shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -155,6 +157,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         if t == "webUpdate" { askWebUpdate(d["ver"] as? String ?? "") }
         if t == "localRefill" { localRefill() }
         if t == "localForget" { localForget() }
+        if t == "rate", let hz = (d["hz"] as? NSNumber)?.doubleValue, hz >= 8000, hz <= 768000 { dac.set(hz) }
     }
 
     /// a new version of the music part (the web app) is out: the person decides when (the user wants a box for every update)

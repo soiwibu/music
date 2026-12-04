@@ -3181,6 +3181,20 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     }
     return (await readTags(t, false)).fmt || null;
   }
+  /* Mac app (the build that says dacRate): the sound card / DAC follows each song's own sample rate (44.1, 48, 88.2, 96,
+     176.4, 192 kHz…) like Apple Music (the user approved 04/12). The app is told when a song plays, or once its rate is
+     known; it picks the device's nearest rate of the same family when the device lacks it, and leaves Bluetooth/AirPlay. */
+  const DAC_OK = !!(window.MHDNative && window.MHDNative.mac && window.MHDNative.dacRate);
+  let dacSent = 0;
+  function dacTell(){
+    if (!DAC_OK || cur < 0 || audio.paused || isSilent()) return;
+    const t = tracks[cur], r = t && t.meta && t.meta.fmt && t.meta.fmt.rate;
+    if (!(r > 0) || r === dacSent) return;
+    dacSent = r;
+    try { window.webkit.messageHandlers.mhd.postMessage({ type: "rate", hz: r }); } catch(e){}
+  }
+  window.__mhdDac = txt => logp("App Mac, DAC: " + txt);
+  audio.addEventListener("playing", dacTell);
   function saveFmt(t, f, lyr){
     if (!t.meta) return;
     t.meta.fmt = f || { codec: t.ext, none: 1 };
@@ -3188,7 +3202,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     metaCache.set(t, t.meta);
     const i = tracks.indexOf(t);
     if (i >= 0) rowChanged(i);
-    if (tracks[cur] === t) showFmt(t);
+    if (tracks[cur] === t){ showFmt(t); dacTell(); }
   }
 
   // Player: "FLAC 16-bit 44.1kHz", "OPUS", "MP3 320kbps"
@@ -3814,6 +3828,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     }
     saveLast(0);
     markCurrent();
+    dacTell(); // a gapless change: the next song already plays
     if (!shut($("qSheet"))) qRender();
     if (!shut($("lyrSheet"))) lyrShow();
     if (!t.meta) queueMeta(i); else upgradeFmt(t);

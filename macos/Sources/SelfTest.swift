@@ -423,6 +423,7 @@ final class SelfTest {
                                     self.after(8) { self.localState { v in
                                         self.note("localAfterForget", v ?? "nil")
                                         self.note("localPicksLeft", (UserDefaults.standard.array(forKey: AppDelegate.picksKey) ?? []).count)
+                                        self.note("dacLog", self.app.dac.log)
                                         self.shot("L2-after-forget") { self.flush(); NSApp.terminate(nil) }
                                     } }
                                 }
@@ -441,6 +442,7 @@ final class SelfTest {
     private func exploreFinish() {
         js("clearInterval(window.__tr); return { trace: window.__trace, ev: window.__ev, log: JSON.parse(localStorage.getItem('plog') || '[]') }") { v in
             self.note("explore", v ?? "nil")
+            self.note("dacLog", self.app.dac.log)
             self.flush()
             NSApp.terminate(nil)
         }
