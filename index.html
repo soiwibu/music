@@ -4182,11 +4182,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   seekHit.addEventListener("pointerup", e => seekLet(e, true));
   seekHit.addEventListener("pointercancel", e => seekLet(e, false));
   audio.addEventListener("durationchange", () => { if (!isSilent() && durOk()) $("tDur").textContent = fmt(audio.duration); });
-  // Esc closes what is on top, one layer per press: song menu, PEQ, queue, lyrics, then the full screen / open player.
+  // Esc closes what is on top, one layer per press (user: every panel that opens closes with Esc): technical details,
+  // song menu, PEQ, queue, lyrics, then the full screen / open player.
   // (The Mac app sends its Esc here too, through window.__mhdEsc.)
   function escClose(){
     const open = id => !$(id).hidden;
-    if (open("actSheet")) actClose();
+    if (open("diag")) $("diag").hidden = true;
+    else if (open("actSheet")) actClose();
     else if (open("eqSheet")) eqClose();
     else if (open("qSheet")) qClose();
     else if (open("lyrSheet")) lyrClose();
