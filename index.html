@@ -455,6 +455,44 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
 .peq-actions .mini-btn{flex:1 1 auto;min-width:0;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #peqBack{height:auto;min-height:44px;padding:10px 14px;line-height:1.3;text-align:center}
 .peq-actions .mini-btn:disabled{opacity:.4}
+/* PEQ, new look (04/12, the user asked: easy, clean, beginner friendly). The old look stays one tap away ("Cũ") to compare. */
+.peq-head{flex-wrap:wrap;row-gap:8px}
+.peq-head h1{flex:none}
+.peq-hr{display:flex;align-items:center;gap:12px;margin-left:auto}
+.pq-style{grid-template-columns:auto auto;flex:none}
+.pq-style button{height:28px;padding:0 12px;font-size:13px}
+.peqp:not(.pq2on) .pq2-only,.peqp.pq2on .pq1-only{display:none!important}
+.pq2-graph{background:var(--card);border-radius:16px;padding:4px 4px 0;display:flex;flex-direction:column}
+#pq2Cv{display:block;width:100%;height:clamp(200px,30vw,280px);touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.pq2-tip{margin:0;padding:0 10px 9px;font-size:12px;line-height:1.35;color:var(--label3);text-align:center}
+.pq2{display:flex;flex-direction:column;gap:10px}
+.pq2-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+.pq2-tile{--c:#888;display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;padding:8px 7px 7px 8px;border-radius:12px;background:var(--card);color:var(--label);text-align:left;font-variant-numeric:tabular-nums;box-shadow:inset 0 0 0 1.5px transparent;transition:box-shadow .15s,background-color .15s,opacity .2s,transform .12s}
+.pq2-tile:active{transform:scale(.96)}
+.pq2-tile.on{box-shadow:inset 0 0 0 2px var(--c);background:color-mix(in srgb,var(--c) 13%,var(--card))}
+.pq2-tile.off{opacity:.45}
+.pq2-tile .t1{display:flex;align-items:center;justify-content:space-between;width:100%}
+.pq2-tile .n{width:20px;height:20px;border-radius:50%;background:var(--c);color:#0b0d12;font-size:11px;font-weight:700;display:grid;place-items:center}
+.pq2-tile svg{width:24px;height:13px;fill:none;stroke:var(--c);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pq2-tile .f,.pq2-tile .g{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pq2-tile .f{font-size:13px;font-weight:600}
+.pq2-tile .g{font-size:12px;color:var(--label2)}
+.pq2-tile.add{align-items:center;justify-content:center;min-height:62px;background:transparent;color:var(--tint);box-shadow:inset 0 0 0 1px var(--sep);font-size:14px;font-weight:600}
+.pq2-ed{--c:#888;background:var(--card);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:12px;box-shadow:inset 3px 0 0 var(--c)}
+.pq2-ed.off .pq2-vals,.pq2-ed.off .pb-top select{opacity:.45}
+.pq2-ed.off .pb-n{background:transparent;color:var(--c);box-shadow:inset 0 0 0 2px var(--c)}
+.pq2-vals{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr);gap:8px}
+.pq2-v{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:12px;color:var(--label2);transition:opacity .2s}
+.pq2-v i{font-style:normal;color:var(--label3)}
+.pq2-in{display:flex;align-items:stretch;height:42px;border-radius:10px;background:var(--fill);overflow:hidden}
+.pq2-in button{flex:none;width:28px;font-size:20px;font-weight:500;line-height:1;color:var(--label);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.pq2-in button:active{background:var(--press)}
+.pq2-in button:disabled{color:var(--label3)}
+.pq2-in input{flex:1;min-width:0;width:0;border:none;background:transparent;color:var(--label);font:inherit;font-size:16px;font-weight:600;text-align:center;padding:0;font-variant-numeric:tabular-nums}
+.pq2-in input:focus{outline:2px solid var(--c);outline-offset:-2px;border-radius:9px}
+.pq2-in input.err{outline:2px solid var(--danger);outline-offset:-2px;border-radius:9px}
+.pq2-in input:disabled{color:var(--label3)}
+.pq2-v.dis{opacity:.45}
 .tool{position:relative}
 .tool-n{position:absolute;top:0;right:4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--ink);color:#000;font-size:11px;font-weight:700;font-style:normal;line-height:18px;text-align:center}
 .row{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
@@ -814,12 +852,22 @@ body.np-full .np-full-btn .fs-out{display:block}
 
       <section class="pg peqp" id="pgPeq" hidden>
         <header class="large peq-head"><h1>PEQ</h1>
-          <label class="switch"><input type="checkbox" id="peqOn" aria-label="Bật EQ"><span></span><b id="peqOnText">Tắt</b></label>
+          <div class="peq-hr">
+            <div class="seg pq-style" role="tablist" aria-label="Kiểu giao diện PEQ">
+              <button type="button" role="tab" id="peqStyleNew" aria-selected="true">Mới</button>
+              <button type="button" role="tab" id="peqStyleOld" aria-selected="false">Cũ</button>
+            </div>
+            <label class="switch"><input type="checkbox" id="peqOn" aria-label="Bật EQ"><span></span><b id="peqOnText">Tắt</b></label>
+          </div>
         </header>
         <div class="peq-profs" id="peqProfs">
           <label class="ppick press"><span id="peqProfLbl"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
             <select id="peqProfSel" aria-label="Chọn profile PEQ"></select></label>
           <button class="pchip add" id="peqNewProf" type="button">+ Mới</button>
+        </div>
+        <div class="pq2-graph pq2-only" id="pq2Graph">
+          <canvas id="pq2Cv" role="img" aria-label="Đường cong PEQ"></canvas>
+          <p class="pq2-tip" id="pq2Tip"></p>
         </div>
         <div class="peq-pre">
           <span>Preamp</span>
@@ -833,10 +881,15 @@ body.np-full .np-full-btn .fs-out{display:block}
           <button type="button" role="tab" id="peqModeTable" aria-selected="true">Bảng</button>
           <button type="button" role="tab" id="peqModeText" aria-selected="false">Chữ</button>
         </div>
-        <div class="peq-table" id="peqTable">
+        <div class="peq-table pq1-only" id="peqTable">
           <div class="peq-bands" id="peqBands"></div>
           <p class="peq-none" id="peqNone" hidden>Profile này chưa có dải lọc nào.</p>
           <button class="pop-btn" id="peqAdd" type="button">+ Thêm dải lọc</button>
+        </div>
+        <div class="pq2 pq2-only" id="pq2">
+          <div class="pq2-strip" id="pq2Strip"></div>
+          <p class="peq-none" id="pq2None" hidden>Profile này chưa có dải lọc nào.</p>
+          <div class="pq2-ed" id="pq2Ed" hidden></div>
         </div>
         <div class="peq-textbox" id="peqTextBox" hidden>
           <textarea id="peqText" rows="8" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="EQ viết bằng chữ"></textarea>
@@ -1135,6 +1188,15 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Chữ", "Text", "Texte"],
     ["Profile này chưa có dải lọc nào.", "This profile has no bands yet.", "Ce profil n'a encore aucune bande."],
     ["+ Thêm dải lọc", "+ Add band", "+ Ajouter une bande"],
+    ["+ Thêm", "+ Add", "+ Ajouter"],
+    ["Kiểu giao diện PEQ", "PEQ layout", "Disposition du PEQ"],
+    ["Cũ", "Classic", "Classique"],
+    ["Dải lọc", "Bands", "Bandes"],
+    ["Đường cong PEQ", "PEQ curve", "Courbe du PEQ"],
+    ["Kéo chấm để chỉnh · cuộn trên chấm để đổi Q · bấm đúp để thêm dải", "Drag a dot to adjust · scroll on it to change Q · double-click to add a band", "Glissez un point pour régler · faites défiler dessus pour le Q · double-cliquez pour ajouter une bande"],
+    ["Kéo chấm để chỉnh tần số và gain", "Drag a dot to change frequency and gain", "Glissez un point pour changer la fréquence et le gain"],
+    ["Giảm", "Lower", "Baisser"],
+    ["Tăng", "Raise", "Monter"],
     ["Chép", "Copy", "Copier"],
     ["Cách viết", "How to write it", "Comment l'écrire"],
     ["Mỗi dòng một dải lọc:", "One band per line:", "Une bande par ligne :"],
@@ -1451,6 +1513,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     [/^Đang tải (\d+) bài nhạc offline$/, m => "Downloading " + pl(m[1], "song") + " for offline", m => "Téléchargement de " + plf(m[1], "morceau", "morceaux") + " hors ligne"],
     [/^Chỗ cao nhất đang \+(.+) dB, có thể bị rè\.$/, m => "The highest point is +" + m[1] + " dB, it may distort.", m => "Le point le plus haut est à +" + m[1] + " dB, ça peut saturer."],
     [/^Chỗ cao nhất đang \+(.+) dB, nhạc to có thể bị rè\.$/, m => "The highest point is +" + m[1] + " dB, loud music may distort.", m => "Le point le plus haut est à +" + m[1] + " dB, la musique forte peut saturer."],
+    [/^Dải (\d+)$/, m => "Band " + m[1], m => "Bande " + m[1]],
     [/^Loại lọc dải (\d+)$/, m => "Band " + m[1] + " filter type", m => "Type de filtre, bande " + m[1]], [/^Bật dải (\d+)$/, m => "Band " + m[1] + " on", m => "Activer la bande " + m[1]], [/^Xoá dải (\d+)$/, m => "Delete band " + m[1], m => "Supprimer la bande " + m[1]],
     [/^Tần số dải (\d+)$/, m => "Band " + m[1] + " frequency", m => "Fréquence, bande " + m[1]], [/^Tần số \(Hz\) dải (\d+)$/, m => "Band " + m[1] + " frequency (Hz)", m => "Fréquence (Hz), bande " + m[1]],
     [/^Gain dải (\d+)$/, m => "Band " + m[1] + " gain", m => "Gain, bande " + m[1]], [/^Q dải (\d+)$/, m => "Band " + m[1] + " Q", m => "Q, bande " + m[1]], [/^Kéo gain dải (\d+)$/, m => "Drag band " + m[1] + " gain", m => "Glisser le gain de la bande " + m[1]],
@@ -6401,11 +6464,13 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (tab === "peq") peqResetPaint();
     if (!$("eqSheet").hidden) eqFill();
     if (peq.mode === "text" && document.activeElement !== $("peqText")) peqTextFill();
+    pq2DrawSoon();
   }
 
   function peqHead(){
     $("peqOn").checked = !!eq.on; $("peqOnText").textContent = eq.on ? "Bật" : "Tắt";
     $("pgPeq").classList.toggle("eq-off", !eq.on);
+    pq2DrawSoon();
   }
   function peqChips(){
     eqOpts($("peqProfSel"));
@@ -6478,6 +6543,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     return c;
   }
   function peqBandsFill(){
+    if (pq2.on){ pq2Fill(); return; }
     const P = eqProf(), frag = document.createDocumentFragment();
     P.bands.forEach((b, i) => frag.append(peqCard(b, i)));
     $("peqBands").replaceChildren(frag);
@@ -6632,7 +6698,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (changed){
       P.name = name; P.preamp = r.preamp; P.bands = r.bands;
       if (sameShape){ for (let i = 0; i < P.bands.length; i++) peqLive(i); peqLive(-1); } else eqWire();
-      peqSaveSoon(); peqChips(); $("peqName").value = P.name || ""; peqPreFill(); peqWarnSoon(); peqResetPaint();
+      peqSaveSoon(); peqChips(); $("peqName").value = P.name || ""; peqPreFill(); peqWarnSoon(); peqResetPaint(); pq2DrawSoon();
       if (!$("eqSheet").hidden) eqFill();
     }
     if (/^\s*\{/.test(ta.value)) peqTextFill(); // an EasyEffects file: shown as lines once it is in
@@ -6652,7 +6718,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     peq.mode = m; store.set("peqMode", m);
     $("peqModeTable").setAttribute("aria-selected", m === "table" ? "true" : "false");
     $("peqModeText").setAttribute("aria-selected", m === "text" ? "true" : "false");
-    $("peqTable").hidden = m !== "table"; $("peqTextBox").hidden = m !== "text";
+    $("peqTable").hidden = m !== "table"; $("pq2").hidden = m !== "table"; $("peqTextBox").hidden = m !== "text";
     if (m === "text"){ peqTextFill(); $("peqMsg").className = "peq-msg"; $("peqMsg").textContent = ""; }
     else peqBandsFill();
   }
@@ -6669,7 +6735,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     peqMode(peq.mode);
     peq.warnWas = null; peqWarnSoon();
   }
-  function peqShow(){ $("peqIos").hidden = !isIOS; peqFill(); }
+  function peqShow(){ $("peqIos").hidden = !isIOS; pq2.cols = null; pq2Style(pq2.on); peqFill(); }
   // A built-in profile can go back to how it came; built-in profiles that were deleted can be added again.
   function peqResetPaint(){
     const P = eqProf(), B = builtinOf(P), r = $("peqReset");
@@ -6737,6 +6803,301 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     eq.profiles.splice(eq.cur, 1); eq.cur = Math.max(0, eq.cur - 1);
     eqSave(); eqWire(); peqFill(); peqSync(); toast("Đã xoá: " + (gone || "profile"));
   });
+
+  /* ---------- PEQ, new look (04/12, the user asked: easy to use, clean, beginner friendly; the old look stays, "Cũ", to
+     compare). A big curve of the profile with one round handle per band: drag it sideways for the frequency and up/down for
+     the gain (scroll on it for Q, double-click the graph for a new band). Under it one small tile per band, and the band
+     picked is edited in one card with − / + buttons. Same profiles, same sound, same maths as the old look. ---------- */
+  const pq2 = { on: store.get("peqStyle", "new") !== "old", sel: 0, prof: null, drag: null, raf: 0, cols: null, hits: [], span: 12, trig: null, geo: null, ed: null, wq: 0, wt: 0 };
+  const PQ2_ICON = { peaking: "M1 11C7 11 9 2 13 2s6 9 12 9", lowshelf: "M1 3h6c4 0 6 8 10 8h8", highshelf: "M1 11h8c4 0 6-8 10-8h6", lowpass: "M1 4h12c5 0 7 4 11 9", highpass: "M2 13c4-5 6-9 11-9h12", bandpass: "M2 13c6 0 7-10 11-10s5 10 11 10", notch: "M1 4h9c1 0 2 9 3 9s2-9 3-9h9" };
+  const pq2Icon = t => '<svg viewBox="0 0 26 14" aria-hidden="true"><path d="' + (PQ2_ICON[t] || PQ2_ICON.peaking) + '"/></svg>';
+  const PQ2_LO = 10, PQ2_DEC = Math.log10(20000 / PQ2_LO); // the graph runs 10 Hz .. 20 kHz (a band may sit as low as 10 Hz)
+  function pq2Style(on){
+    pq2.on = on; store.set("peqStyle", on ? "new" : "old");
+    $("peqStyleNew").setAttribute("aria-selected", on ? "true" : "false"); $("peqStyleOld").setAttribute("aria-selected", on ? "false" : "true");
+    $("pgPeq").classList.toggle("pq2on", on);
+    $("peqModeTable").textContent = on ? "Dải lọc" : "Bảng";
+    $("pq2Tip").textContent = matchMedia("(pointer: fine)").matches ? "Kéo chấm để chỉnh · cuộn trên chấm để đổi Q · bấm đúp để thêm dải" : "Kéo chấm để chỉnh tần số và gain";
+  }
+  $("peqStyleNew").addEventListener("click", () => { if (!pq2.on){ pq2Style(true); peqFill(); } });
+  $("peqStyleOld").addEventListener("click", () => { if (pq2.on){ pq2Style(false); peqFill(); } });
+  function pq2Fill(){
+    const P = eqProf();
+    if (pq2.prof !== P){ pq2.prof = P; pq2.sel = 0; }
+    pq2.sel = Math.max(0, Math.min(pq2.sel, P.bands.length - 1));
+    pq2Strip(); pq2Ed(); pq2DrawSoon();
+  }
+  function pq2TileVals(t, b){
+    t.querySelector(".f").textContent = fTxt(b.f) + " Hz";
+    t.querySelector(".g").textContent = NO_GAIN[b.type] ? typeName(b.type) : gTxt(b.g || 0) + " dB";
+  }
+  function pq2Strip(){
+    const P = eqProf(), frag = document.createDocumentFragment();
+    P.bands.forEach((b, i) => {
+      const t = document.createElement("button"); t.type = "button"; t.className = "pq2-tile" + (i === pq2.sel ? " on" : "") + (b.off ? " off" : "");
+      t.style.setProperty("--c", peqCol(i)); t.setAttribute("aria-label", "Dải " + (i + 1)); t.setAttribute("aria-pressed", i === pq2.sel ? "true" : "false");
+      t.innerHTML = '<span class="t1"><b class="n"></b>' + pq2Icon(b.type) + '</span><span class="f"></span><span class="g"></span>';
+      t.querySelector(".n").textContent = i + 1;
+      pq2TileVals(t, b);
+      t.addEventListener("click", () => pq2Pick(i));
+      frag.append(t);
+    });
+    if (P.bands.length < EQ_MAX){
+      const a = document.createElement("button"); a.type = "button"; a.className = "pq2-tile add"; a.textContent = "+ Thêm"; a.setAttribute("aria-label", "+ Thêm dải lọc");
+      a.addEventListener("click", () => pq2Add());
+      frag.append(a);
+    }
+    $("pq2Strip").replaceChildren(frag);
+    $("pq2None").hidden = P.bands.length > 0;
+  }
+  function pq2Pick(i){
+    if (i === pq2.sel && pq2.ed && pq2.ed.i === i) return;
+    pq2.sel = i;
+    [...$("pq2Strip").children].forEach((t, k) => { if (t.classList.contains("add")) return; t.classList.toggle("on", k === i); t.setAttribute("aria-pressed", k === i ? "true" : "false"); });
+    pq2Ed(); pq2DrawSoon();
+  }
+  // a value box: label, − / + (hold to keep going), the number itself (typed, or ↑ ↓ keys)
+  function pq2Val(label, unit, aria){
+    const el = document.createElement("div"); el.className = "pq2-v";
+    const l = document.createElement("span"); l.textContent = label;
+    const lab = document.createElement("div"); lab.append(l); if (unit){ const u = document.createElement("i"); u.textContent = " " + unit; lab.append(u); }
+    const box = document.createElement("div"); box.className = "pq2-in";
+    const minus = document.createElement("button"); minus.type = "button"; minus.textContent = "−"; minus.setAttribute("aria-label", "Giảm");
+    const plus = document.createElement("button"); plus.type = "button"; plus.textContent = "+"; plus.setAttribute("aria-label", "Tăng");
+    const inp = document.createElement("input"); inp.type = "text"; inp.inputMode = "decimal"; inp.autocomplete = "off"; inp.spellcheck = false;
+    inp.setAttribute("enterkeyhint", "done"); inp.setAttribute("aria-label", aria);
+    box.append(minus, inp, plus); el.append(lab, box);
+    return { el, inp, minus, plus };
+  }
+  function pq2Hold(btn, step, done){
+    let t = 0;
+    const stop = () => { if (t){ clearTimeout(t); t = 0; done(); } };
+    btn.addEventListener("pointerdown", e => {
+      if (e.button || btn.disabled) return;
+      e.preventDefault(); clearTimeout(t); step();
+      let d = 400; const go = () => { step(); d = Math.max(50, d * 0.8); t = setTimeout(go, d); };
+      t = setTimeout(go, d);
+    });
+    for (const ev of ["pointerup", "pointercancel", "pointerleave"]) btn.addEventListener(ev, stop);
+    btn.addEventListener("click", e => { if (e.detail === 0 && !btn.disabled){ step(); done(); } }); // Enter / Space
+    btn.addEventListener("contextmenu", e => e.preventDefault());
+  }
+  function pq2Ed(){
+    const P = eqProf(), ed = $("pq2Ed"), i = pq2.sel, b = P.bands[i];
+    pq2.ed = null; ed.replaceChildren(); ed.hidden = !b;
+    if (!b) return;
+    const n = i + 1;
+    ed.style.setProperty("--c", peqCol(i));
+    const top = document.createElement("div"); top.className = "pb-top";
+    const num = document.createElement("span"); num.className = "pb-n"; num.textContent = n;
+    const sel = document.createElement("select"); sel.setAttribute("aria-label", "Loại lọc dải " + n);
+    for (const [v, t] of EQ_TYPES){ const o = document.createElement("option"); o.value = v; o.textContent = t; sel.append(o); }
+    const sw = document.createElement("label"); sw.className = "switch sm";
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.setAttribute("aria-label", "Bật dải " + n); sw.append(cb, document.createElement("span"));
+    const del = document.createElement("button"); del.type = "button"; del.className = "peq-x"; del.innerHTML = PEQ_TRASH; del.setAttribute("aria-label", "Xoá dải " + n);
+    top.append(num, sel, sw, del);
+    const vals = document.createElement("div"); vals.className = "pq2-vals";
+    const F = pq2Val("Tần số", "Hz", "Tần số dải " + n), G = pq2Val("Gain", "dB", "Gain dải " + n), Q = pq2Val("Q", "", "Q dải " + n);
+    vals.append(F.el, G.el, Q.el);
+    ed.append(top, vals);
+    const upd = () => {
+      const ng = !!NO_GAIN[b.type], nq = !!NO_Q[b.type];
+      if (document.activeElement !== F.inp) F.inp.value = fTxt(b.f);
+      if (document.activeElement !== G.inp) G.inp.value = ng ? "—" : gTxt(b.g || 0);
+      if (document.activeElement !== Q.inp) Q.inp.value = nq ? "—" : qTxt(b.q);
+      G.el.classList.toggle("dis", ng); Q.el.classList.toggle("dis", nq);
+      for (const x of [G.inp, G.minus, G.plus]) x.disabled = ng;
+      for (const x of [Q.inp, Q.minus, Q.plus]) x.disabled = nq;
+      for (const x of [F.inp, G.inp, Q.inp]) x.classList.remove("err");
+      sel.value = b.type; cb.checked = !b.off; ed.classList.toggle("off", !!b.off);
+    };
+    pq2.ed = { i, upd };
+    upd();
+    sel.addEventListener("change", () => { peqSetType(b, sel.value); upd(); pq2Strip(); peqChanged(true); });
+    cb.addEventListener("change", () => { b.off = !cb.checked; upd(); pq2Strip(); peqChanged(true); });
+    del.addEventListener("click", () => pq2Delete(i));
+    const stepF = up => { b.f = peqRoundF(b.f * Math.pow(2, up / 12)); };
+    const stepG = up => { b.g = r10(Math.max(-30, Math.min(30, (b.g || 0) + up * 0.5))); };
+    const stepQ = up => { b.q = peqClampQ(b.q * Math.pow(1.1, up)); };
+    const after = () => { eqSave(); peqSync(); };
+    for (const [V, fn] of [[F, stepF], [G, stepG], [Q, stepQ]]){
+      pq2Hold(V.minus, () => { fn(-1); upd(); pq2Moved(i); }, after);
+      pq2Hold(V.plus, () => { fn(1); upd(); pq2Moved(i); }, after);
+    }
+    const commit = (inp, parse, set) => () => {
+      const v = parse(inp.value);
+      if (v === null){ inp.classList.add("err"); return; }
+      set(v); upd(); pq2Moved(i); peqChanged(false);
+    };
+    const fields = [[F.inp, commit(F.inp, parseFreq, v => { b.f = Math.round(v * 10) / 10; }), stepF], [G.inp, commit(G.inp, parseGain, v => { b.g = r10(v); }), stepG], [Q.inp, commit(Q.inp, parseQ, v => { b.q = peqClampQ(v); }), stepQ]];
+    for (const [inp, fn, stepper] of fields){
+      inp.addEventListener("change", fn);
+      inp.addEventListener("focus", () => { try { inp.select(); } catch(e){} });
+      inp.addEventListener("blur", () => { if (inp.classList.contains("err")){ toast("Số chưa đúng, giữ giá trị cũ"); upd(); } });
+      inp.addEventListener("keydown", e => {
+        if (e.key === "Enter"){ inp.blur(); return; }
+        if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+        e.preventDefault();
+        const up = e.key === "ArrowUp" ? 1 : -1;
+        if (stepper === stepG && NO_GAIN[b.type]) return;
+        if (e.shiftKey) (stepper === stepF ? (u => { b.f = peqRoundF(b.f * Math.pow(2, u / 3)); }) : stepper === stepG ? (u => { b.g = r10(Math.max(-30, Math.min(30, (b.g || 0) + u * 0.1))); }) : stepper)(up);
+        else stepper(up);
+        inp.value = stepper === stepF ? fTxt(b.f) : stepper === stepG ? gTxt(b.g) : qTxt(b.q);
+        pq2Moved(i); peqChanged(false);
+      });
+    }
+  }
+  // a band moved (dragged, − / +, typed): its sound at once, its tile, the card's numbers, the curve; saved a moment later
+  function pq2Moved(i){
+    const b = eqProf().bands[i]; if (!b) return;
+    peqLive(i); peqSaveSoon(); peqWarnSoon(); pq2DrawSoon();
+    if (pq2.ed && pq2.ed.i === i) pq2.ed.upd();
+    const t = $("pq2Strip").children[i]; if (t && !t.classList.contains("add")) pq2TileVals(t, b);
+  }
+  // a new band: where asked (double-click on the graph), else a flat Parametric in the widest stretch without a band
+  function pq2Add(f, g){
+    const P = eqProf(); if (P.bands.length >= EQ_MAX){ toast("Tối đa " + EQ_MAX + " dải lọc"); return; }
+    if (!(f > 0)){
+      const fs = P.bands.map(b => b.f).concat([20, 20000]).sort((a, b) => a - b);
+      let gap = 0; f = 1000;
+      for (let k = 1; k < fs.length; k++){ const d = Math.log(fs[k] / fs[k - 1]); if (d > gap){ gap = d; f = Math.sqrt(fs[k] * fs[k - 1]); } }
+    }
+    P.bands.push({ type: "peaking", f: peqRoundF(f), g: r10(g || 0), q: 1.41 });
+    pq2.prof = P; pq2.sel = P.bands.length - 1;
+    eqSave(); eqWire(); pq2Fill(); peqWarnSoon(); peqSync();
+    const t = $("pq2Strip").children[pq2.sel]; if (t && t.animate) t.animate([{ opacity: 0, transform: "scale(.9)" }, { opacity: 1, transform: "none" }], { duration: 200, easing: "ease-out" });
+  }
+  function pq2Delete(i){
+    const P = eqProf(); if (!P.bands[i]) return;
+    P.bands.splice(i, 1);
+    pq2.sel = Math.min(i, P.bands.length - 1);
+    eqSave(); eqWire(); pq2Fill(); peqWarnSoon(); peqSync();
+  }
+  // the curve: each band worked out from the very numbers the EQ uses (bandCoef), summed; the preamp is left out so the
+  // handles sit on the curve (the warning above the bands says when the total gets too loud)
+  function pq2Trig(n, fs){
+    const f = new Float64Array(n), cs = new Float64Array(n), sn = new Float64Array(n), c2 = new Float64Array(n), s2 = new Float64Array(n);
+    for (let k = 0; k < n; k++){ f[k] = PQ2_LO * Math.pow(10, PQ2_DEC * k / (n - 1)); const w = 2 * Math.PI * f[k] / fs; cs[k] = Math.cos(w); sn[k] = Math.sin(w); c2[k] = Math.cos(2 * w); s2[k] = Math.sin(2 * w); }
+    return { n, fs, f, cs, sn, c2, s2 };
+  }
+  function pq2Db(b, T){
+    const k = bandCoef(b, T.fs); if (!k) return null;
+    const [b0, b1, b2, a1, a2] = k, d = new Float64Array(T.n);
+    for (let i = 0; i < T.n; i++){
+      const nr = b0 + b1 * T.cs[i] + b2 * T.c2[i], ni = b1 * T.sn[i] + b2 * T.s2[i], dr = 1 + a1 * T.cs[i] + a2 * T.c2[i], di = a1 * T.sn[i] + a2 * T.s2[i];
+      d[i] = 10 * Math.log10(Math.max(1e-12, (nr * nr + ni * ni) / Math.max(1e-24, dr * dr + di * di)));
+    }
+    return d;
+  }
+  const pq2DrawSoon = () => { if (pq2.on && !pq2.raf && tab === "peq") pq2.raf = requestAnimationFrame(pq2Draw); };
+  if (window.matchMedia) try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { pq2.cols = null; pq2DrawSoon(); }); } catch(e){}
+  function pq2Draw(){
+    pq2.raf = 0;
+    const cv = $("pq2Cv"), W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+    const dpr = Math.min(3, window.devicePixelRatio || 1), cw = Math.round(W * dpr), chh = Math.round(H * dpr);
+    if (cv.width !== cw || cv.height !== chh){ cv.width = cw; cv.height = chh; }
+    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    if (!pq2.cols){ const css = getComputedStyle(document.documentElement), v = k => css.getPropertyValue(k).trim(); pq2.cols = { sep: v("--sep") || "#888", lab: v("--label2") || "#888", lab3: v("--label3") || "#666", tint: v("--tint") || "#f60", card: v("--card") || "#222" }; }
+    const C = pq2.cols, P = eqProf(), fs = eqAudio.ctx ? eqAudio.ctx.sampleRate : 48000;
+    const n = Math.max(160, Math.min(600, Math.round(W)));
+    const T = pq2.trig && pq2.trig.n === n && pq2.trig.fs === fs ? pq2.trig : (pq2.trig = pq2Trig(n, fs));
+    const sum = new Float64Array(n), one = P.bands.map(b => pq2Db(b, T));
+    for (const d of one) if (d) for (let k = 0; k < n; k++) sum[k] += d[k];
+    // the scale stays put while a handle is held, so nothing jumps under the finger
+    if (!pq2.drag){
+      let m = 0; for (let k = 0; k < n; k++) m = Math.max(m, Math.abs(sum[k]));
+      for (const b of P.bands) if (!NO_GAIN[b.type] && !b.off) m = Math.max(m, Math.abs(b.g || 0));
+      pq2.span = Math.max(12, Math.min(36, Math.ceil((m + 0.5) / 3) * 3));
+    }
+    const span = pq2.span, L = 32, R = 10, Tp = 12, B = 20, pw = W - L - R, ph = H - Tp - B;
+    const x = f => L + Math.log10(f / PQ2_LO) / PQ2_DEC * pw, y = db => Tp + (span - db) / (2 * span) * ph;
+    pq2.geo = { L, Tp, pw, ph, span };
+    g.lineWidth = 1; g.strokeStyle = C.sep; g.fillStyle = C.lab3; g.font = "10.5px -apple-system, system-ui, sans-serif"; g.textAlign = "center";
+    for (const [f, t] of [[20, "20"], [50, "50"], [100, "100"], [200, "200"], [500, "500"], [1000, "1k"], [2000, "2k"], [5000, "5k"], [10000, "10k"], [20000, "20k"]]){
+      const xx = Math.round(x(f)) + .5; g.globalAlpha = .55; g.beginPath(); g.moveTo(xx, Tp); g.lineTo(xx, Tp + ph); g.stroke(); g.globalAlpha = 1;
+      g.fillText(t, Math.min(xx, W - 12), H - 5);
+    }
+    g.textAlign = "right";
+    const step = span <= 18 ? 6 : 12;
+    for (let k = -Math.floor(span / step); k <= Math.floor(span / step); k++){ const db = k * step, yy = Math.round(y(db)) + .5; g.globalAlpha = db === 0 ? 1 : .45; g.beginPath(); g.moveTo(L, yy); g.lineTo(L + pw, yy); g.stroke(); g.globalAlpha = 1; g.fillText((db > 0 ? "+" : "") + db, L - 5, yy + 3.5); }
+    g.save(); g.beginPath(); g.rect(L, Tp - 3, pw, ph + 6); g.clip();
+    const line = d => { g.beginPath(); for (let k = 0; k < n; k++){ const px = x(T.f[k]), py = y(d[k]); if (k) g.lineTo(px, py); else g.moveTo(px, py); } };
+    // the band picked, on its own, faintly
+    const s = pq2.sel, sd = one[s];
+    if (sd){ const c = peqCol(s); line(sd); g.globalAlpha = .75; g.strokeStyle = c; g.lineWidth = 1.5; g.stroke(); g.lineTo(x(T.f[n - 1]), y(0)); g.lineTo(x(T.f[0]), y(0)); g.closePath(); g.globalAlpha = .16; g.fillStyle = c; g.fill(); g.globalAlpha = 1; }
+    // the whole EQ
+    const col = eq.on ? C.tint : C.lab;
+    line(sum); g.lineTo(x(T.f[n - 1]), y(0)); g.lineTo(x(T.f[0]), y(0)); g.closePath(); g.globalAlpha = .13; g.fillStyle = col; g.fill(); g.globalAlpha = 1;
+    line(sum); g.strokeStyle = col; g.lineWidth = 2.5; g.lineJoin = "round"; g.stroke();
+    g.restore();
+    // the handles (the picked one last, on top)
+    pq2.hits = P.bands.map((b, i) => ({ i, x: x(Math.max(PQ2_LO, Math.min(20000, b.f))), y: y(NO_GAIN[b.type] ? 0 : Math.max(-span, Math.min(span, b.g || 0))) }));
+    const order = pq2.hits.filter(h => h.i !== s).concat(pq2.hits.filter(h => h.i === s));
+    g.textAlign = "center"; g.font = "700 10.5px -apple-system, system-ui, sans-serif";
+    for (const h of order){
+      const b = P.bands[h.i], c = peqCol(h.i), big = h.i === s, r = big ? 11 : 9;
+      if (big){ g.beginPath(); g.arc(h.x, h.y, r + 5, 0, 2 * Math.PI); g.globalAlpha = .28; g.fillStyle = c; g.fill(); g.globalAlpha = 1; }
+      g.beginPath(); g.arc(h.x, h.y, r, 0, 2 * Math.PI);
+      g.fillStyle = b.off ? C.card : c; g.fill(); g.lineWidth = 2; g.strokeStyle = b.off ? c : C.card; g.stroke();
+      g.fillStyle = b.off ? c : "#0b0d12"; g.fillText(String(h.i + 1), h.x, h.y + 3.8);
+    }
+  }
+  {
+    const cv = $("pq2Cv");
+    const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const hit = (px, py, rad) => { let best = -1, bd = rad * rad; for (const h of pq2.hits){ const d = (h.x - px) * (h.x - px) + (h.y - py) * (h.y - py); if (d < bd || (d === bd && h.i === pq2.sel)){ bd = d; best = h.i; } } return best; };
+    // a finger on a handle drags it; anywhere else on the graph the page scrolls as usual
+    cv.addEventListener("touchstart", e => { const t = e.touches[0]; if (t && e.touches.length === 1 && hit(...at(t), 26) >= 0) e.preventDefault(); }, { passive: false });
+    let byMouse = false; // a double tap on a phone must not add a band: double-click is for the mouse only
+    cv.addEventListener("pointerdown", e => {
+      byMouse = e.pointerType === "mouse";
+      if (e.button) return;
+      const [px, py] = at(e), i = hit(px, py, byMouse ? 16 : 26), b = eqProf().bands[i];
+      if (!b) return;
+      e.preventDefault();
+      if (i !== pq2.sel) pq2Pick(i);
+      pq2.drag = { id: e.pointerId, i, px, py, f: b.f, g: b.g || 0, moved: false };
+      try { cv.setPointerCapture(e.pointerId); } catch(e2){}
+      cv.style.cursor = "grabbing";
+    });
+    cv.addEventListener("pointermove", e => {
+      const d = pq2.drag;
+      if (!d){ if (e.pointerType === "mouse") cv.style.cursor = hit(...at(e), 16) >= 0 ? "grab" : ""; return; }
+      if (e.pointerId !== d.id) return;
+      const b = eqProf().bands[d.i], G = pq2.geo; if (!b || !G){ pq2.drag = null; return; }
+      const [px, py] = at(e);
+      if (!d.moved && Math.hypot(px - d.px, py - d.py) < 3) return;
+      d.moved = true;
+      const fine = e.shiftKey ? 0.25 : 1;
+      b.f = peqRoundF(d.f * Math.pow(10, (px - d.px) * fine / G.pw * PQ2_DEC));
+      if (!NO_GAIN[b.type]) b.g = r10(Math.max(-G.span, Math.min(G.span, d.g - (py - d.py) * fine / G.ph * 2 * G.span)));
+      pq2Moved(d.i);
+    });
+    const end = e => {
+      const d = pq2.drag; if (!d || e.pointerId !== d.id) return;
+      pq2.drag = null; cv.style.cursor = "";
+      if (d.moved){ eqSave(); peqSync(); }
+      pq2DrawSoon();
+    };
+    for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) cv.addEventListener(ev, end);
+    cv.addEventListener("wheel", e => {
+      const i = hit(...at(e), 18), b = eqProf().bands[i];
+      if (!b || NO_Q[b.type]) return;
+      e.preventDefault();
+      pq2.wq += e.deltaY; if (Math.abs(pq2.wq) < 30) return;
+      const up = pq2.wq < 0 ? 1 : -1; pq2.wq = 0;
+      if (i !== pq2.sel) pq2Pick(i);
+      b.q = peqClampQ(b.q * Math.pow(1.08, up)); pq2Moved(i);
+      clearTimeout(pq2.wt); pq2.wt = setTimeout(() => { eqSave(); peqSync(); }, 400);
+    }, { passive: false });
+    cv.addEventListener("dblclick", e => {
+      const [px, py] = at(e), G = pq2.geo;
+      if (!byMouse || !G || hit(px, py, 16) >= 0 || px < G.L || px > G.L + G.pw || py < G.Tp || py > G.Tp + G.ph) return;
+      pq2Add(PQ2_LO * Math.pow(10, (px - G.L) / G.pw * PQ2_DEC), Math.max(-G.span, Math.min(G.span, G.span - (py - G.Tp) / G.ph * 2 * G.span)));
+    });
+    try { new ResizeObserver(() => pq2DrawSoon()).observe(cv); } catch(e){ window.addEventListener("resize", pq2DrawSoon); }
+  }
+  pq2Style(pq2.on);
 
 
   /* ---------- Hàng chờ (queue): songs picked to play next come first, then the list (or the shuffle order) ---------- */
