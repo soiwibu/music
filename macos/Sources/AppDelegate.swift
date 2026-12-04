@@ -1,0 +1,213 @@
+import Cocoa
+import WebKit
+
+extension Bundle {
+    var build: Int { Int(object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0 }
+    var shortVersion: String { object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
+}
+
+let ENV = ProcessInfo.processInfo.environment
+/// Test switches (only the CI test run sets MYFLAC_SELFTEST; a normal start never has it)
+let SELFTEST = !(ENV["MYFLAC_SELFTEST"] ?? "").isEmpty
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+    static let home = URL(string: "https://soiwibu.github.io/music/")!
+    var window: NSWindow!
+    var web: WKWebView!
+    let auth = Auth()
+    let updater = Updater()
+    var selfTest: SelfTest?
+    var firstLoad = true
+
+    var startURL: URL {
+        if SELFTEST, let s = ENV["MYFLAC_START_URL"], let u = URL(string: s) { return u }
+        return AppDelegate.home
+    }
+
+    /// pages that open inside the app: the web app itself (anything else opens in the normal browser)
+    static func isOurs(_ u: URL?) -> Bool {
+        guard let u = u else { return false }
+        if u.absoluteString == "about:blank" { return true }
+        if u.scheme == "https" && u.host == "soiwibu.github.io" && (u.path == "/music" || u.path.hasPrefix("/music/")) { return true }
+        if SELFTEST, let s = ENV["MYFLAC_START_URL"], let t = URL(string: s), t.host == u.host, t.port == u.port { return true }
+        return false
+    }
+
+    func applicationDidFinishLaunching(_ n: Notification) {
+        buildMenu()
+        makeWindow()
+        auth.host = self
+        updater.host = self
+        if let out = ENV["MYFLAC_SELFTEST"], !out.isEmpty { selfTest = SelfTest(app: self, out: out) }
+        web.load(URLRequest(url: startURL))
+        updater.start()
+    }
+
+    // Closing the window only hides it: the music plays on. Clicking the Dock icon brings it back; Quit (⌘Q) stops all.
+    func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { false }
+    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool { showWindow(); return true }
+    func windowShouldClose(_ w: NSWindow) -> Bool { w.orderOut(nil); return false }
+    @objc func showWindow() { window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
+
+    private func makeWindow() {
+        let cfg = WKWebViewConfiguration()
+        cfg.websiteDataStore = .default() // songs list, settings, PEQ, sign-in: kept between openings
+        cfg.mediaTypesRequiringUserActionForPlayback = []
+        cfg.allowsAirPlayForMediaPlayback = true
+        // looks like Safari to the page (it picks Apple's ways of playing music), plus the app's own name
+        cfg.applicationNameForUserAgent = "Version/17.4 Safari/605.1.15 MyFLACMac/\(Bundle.main.build)"
+        if #available(macOS 12.3, *) { cfg.preferences.isElementFullscreenEnabled = true }
+        let shim = """
+        window.MHDNative = { mac: true, build: \(Bundle.main.build),
+          checkUpdate: function(){ try { window.webkit.messageHandlers.mhd.postMessage({ type: "checkUpdate" }); } catch(e){} } };
+        """
+        cfg.userContentController.addUserScript(WKUserScript(source: shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        cfg.userContentController.add(self, name: "mhd")
+        web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1180, height: 780), configuration: cfg)
+        web.navigationDelegate = self
+        web.uiDelegate = self
+        web.allowsBackForwardNavigationGestures = false
+        web.setValue(false, forKey: "drawsBackground") // no white flash before the page paints (it follows light/dark itself)
+
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 780),
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window.title = "MyFLAC"
+        window.minSize = NSSize(width: 420, height: 560)
+        window.isReleasedWhenClosed = false
+        window.contentView = web
+        window.delegate = self
+        window.collectionBehavior = [.fullScreenPrimary]
+        if !window.setFrameUsingName("MyFLACMain") { window.center() }
+        window.setFrameAutosaveName("MyFLACMain")
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func buildMenu() {
+        let main = NSMenu()
+        func sub(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
+            let it = NSMenuItem(title: title, action: nil, keyEquivalent: ""); let m = NSMenu(title: title)
+            items.forEach { m.addItem($0) }; it.submenu = m; return it
+        }
+        func item(_ t: String, _ a: Selector?, _ k: String, _ mods: NSEvent.ModifierFlags = [.command], target: AnyObject? = nil) -> NSMenuItem {
+            let i = NSMenuItem(title: t, action: a, keyEquivalent: k); i.keyEquivalentModifierMask = mods; if let target = target { i.target = target }; return i
+        }
+        main.addItem(sub("MyFLAC", [
+            item("Giới thiệu MyFLAC", #selector(about), "", [], target: self),
+            item("Kiểm tra cập nhật…", #selector(checkUpdates), "", [], target: self),
+            .separator(),
+            item("Ẩn MyFLAC", #selector(NSApplication.hide(_:)), "h"),
+            item("Ẩn các app khác", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
+            item("Hiện tất cả", #selector(NSApplication.unhideAllApplications(_:)), ""),
+            .separator(),
+            item("Thoát MyFLAC", #selector(NSApplication.terminate(_:)), "q"),
+        ]))
+        main.addItem(sub("Sửa", [
+            item("Hoàn tác", Selector(("undo:")), "z"),
+            item("Làm lại", Selector(("redo:")), "z", [.command, .shift]),
+            .separator(),
+            item("Cắt", #selector(NSText.cut(_:)), "x"),
+            item("Sao chép", #selector(NSText.copy(_:)), "c"),
+            item("Dán", #selector(NSText.paste(_:)), "v"),
+            item("Chọn tất cả", #selector(NSText.selectAll(_:)), "a"),
+        ]))
+        main.addItem(sub("Xem", [
+            item("Tải lại", #selector(reload), "r", target: self),
+            item("Toàn màn hình", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
+        ]))
+        let win = sub("Cửa sổ", [
+            item("Thu nhỏ", #selector(NSWindow.performMiniaturize(_:)), "m"),
+            item("Đóng", #selector(NSWindow.performClose(_:)), "w"),
+            .separator(),
+            item("MyFLAC", #selector(showWindow), "1", target: self),
+        ])
+        main.addItem(win)
+        NSApp.mainMenu = main
+        NSApp.windowsMenu = win.submenu
+    }
+
+    @objc func reload() { web.reload() }
+    @objc func checkUpdates() { updater.check(manual: true) }
+    @objc func about() {
+        let a = NSAlert()
+        a.messageText = "MyFLAC cho Mac"
+        a.informativeText = "Bản app Mac \(Bundle.main.shortVersion) (build \(Bundle.main.build)).\nPhần nghe nhạc lấy thẳng từ https://soiwibu.github.io/music/ nên luôn là bản mới nhất."
+        a.runModal()
+    }
+
+    // MARK: web view
+
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        guard let d = m.body as? [String: Any], let t = d["type"] as? String else { return }
+        if t == "checkUpdate" { updater.check(manual: true, fromPage: true) }
+    }
+
+    /// tells the page what the app's own update check found ("new" / "latest" / "busy" / "error")
+    func tellPage(update state: String, name: String = "") {
+        let js = "window.__mhdUpdate && window.__mhdUpdate(\(jsString(state)), \(jsString(name)))"
+        web.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let u = a.request.url else { decisionHandler(.cancel); return }
+        if Auth.isGoogleSignIn(u) { decisionHandler(.cancel); auth.start(u); return }
+        let scheme = (u.scheme ?? "").lowercased()
+        if a.targetFrame == nil || a.targetFrame!.isMainFrame {
+            if AppDelegate.isOurs(u) || scheme == "blob" || scheme == "data" { decisionHandler(.allow); return }
+            if ["http", "https", "mailto"].contains(scheme) { NSWorkspace.shared.open(u) }
+            decisionHandler(.cancel); return
+        }
+        decisionHandler(.allow)
+    }
+
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+        if firstLoad { firstLoad = false; selfTest?.pageReady() }
+    }
+
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { w.reload() }
+
+    // links that want a new window: the normal browser
+    func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? {
+        if let u = a.request.url, ["http", "https", "mailto"].contains((u.scheme ?? "").lowercased()) {
+            if Auth.isGoogleSignIn(u) { auth.start(u) } else { NSWorkspace.shared.open(u) }
+        }
+        return nil
+    }
+
+    // "Local" library: picking songs or a whole folder
+    func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = p.allowsDirectories
+        panel.allowsMultipleSelection = p.allowsMultipleSelection
+        panel.beginSheetModal(for: window) { r in completionHandler(r == .OK ? panel.urls : nil) }
+    }
+
+    func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        let a = NSAlert(); a.messageText = m; a.beginSheetModal(for: window) { _ in completionHandler() }
+    }
+
+    func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        let a = NSAlert(); a.messageText = m; a.addButton(withTitle: "OK"); a.addButton(withTitle: "Huỷ")
+        a.beginSheetModal(for: window) { r in completionHandler(r == .alertFirstButtonReturn) }
+    }
+
+    /// Back from sign-in: the page gets the answer the way Google's own page would give it (#access_token=…&state=…)
+    func deliverSignIn(redirect: URL, fragment: String) {
+        guard var c = URLComponents(url: redirect, resolvingAgainstBaseURL: false) else { return }
+        c.fragment = nil
+        let target = (c.url?.absoluteString ?? AppDelegate.home.absoluteString) + "#" + fragment
+        if let cur = web.url, cur.host == redirect.host, cur.path == redirect.path {
+            // same page: a plain load would only change the part after #, so swap the address and load it fully
+            web.evaluateJavaScript("history.replaceState(null, '', \(jsString(target))); location.reload();", completionHandler: nil)
+        } else if let u = URL(string: target) {
+            web.load(URLRequest(url: u))
+        }
+    }
+}
+
+func jsString(_ s: String) -> String {
+    let d = try? JSONSerialization.data(withJSONObject: [s], options: [])
+    let a = d.flatMap { String(data: $0, encoding: .utf8) } ?? "[\"\"]"
+    return String(a.dropFirst().dropLast())
+}

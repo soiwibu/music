@@ -1,0 +1,49 @@
+#!/bin/bash
+# CI only: installs the fresh build, runs its self test (page, sign-in answers, links), lets it update itself to the
+# "next" build from a local feed, and checks the new one opened by itself.  test.sh <build> <next build>
+set -uo pipefail
+BUILD=$1; NEXT=$2
+ROOT=$(pwd); R="$ROOT/ci-out"; mkdir -p "$R"
+APPS="$HOME/TestApps"; rm -rf "$APPS"; mkdir -p "$APPS"; cp -R out/MyFLAC.app "$APPS/"
+SIZE=$(stat -f %z out-next/MyFLAC.zip); SHA=$(shasum -a 256 out-next/MyFLAC.zip | cut -d' ' -f1)
+echo "{\"build\": $NEXT, \"version\": \"test\", \"notes\": \"CI\", \"url\": \"http://127.0.0.1:8099/MyFLAC.zip\", \"size\": $SIZE, \"sha256\": \"$SHA\"}" > out-next/latest.json
+python3 macos/ci/mock.py 8099 out-next 2> "$R/mock.log" & MOCK=$!
+sleep 1
+MYFLAC_SELFTEST="$R/selftest.json" MYFLAC_TOKEN_URL=http://127.0.0.1:8099/token MYFLAC_UPDATE_URL=http://127.0.0.1:8099/latest.json \
+  "$APPS/MyFLAC.app/Contents/MacOS/MyFLAC" > "$R/app.log" 2>&1 & APP=$!
+for i in $(seq 1 150); do kill -0 $APP 2>/dev/null || break; sleep 1; done
+kill $APP 2>/dev/null && echo "app did not finish in time" >> "$R/app.log"
+sleep 10
+NEWB=$(defaults read "$APPS/MyFLAC.app/Contents/Info.plist" CFBundleVersion 2>/dev/null || echo none)
+RUNNING=$(pgrep -f "$APPS/MyFLAC.app/Contents/MacOS/MyFLAC" | head -1)
+screencapture -x "$R/screen.png" || true
+[ -n "$RUNNING" ] && kill "$RUNNING"
+kill $MOCK 2>/dev/null
+cat "$R/app.log" | tail -40
+echo "--- selftest.json"; cat "$R/selftest.json"
+python3 - "$R/selftest.json" "$NEXT" "$NEWB" "${RUNNING:-}" <<'PY'
+import json, sys
+j = json.load(open(sys.argv[1])); nxt, newb, running = sys.argv[2], sys.argv[3], sys.argv[4]
+p = j.get("page", {}) if isinstance(j.get("page"), dict) else {}
+checks = {
+  "page opened": str(p.get("href", "")).startswith("https://soiwibu.github.io/music/"),
+  "app bridge in page": p.get("native") is True,
+  "media keys (mediaSession)": p.get("mediaSession") is True,
+  "sound starts without a click": p.get("played") == "yes",
+  "storage kept": p.get("localStorage") is True,
+  "service worker registered": p.get("swReg") is True,
+  "quiet renewal w/o key -> login_required": j.get("quietNoKey") == "error=login_required",
+  "quiet renewal with key -> new pass": str(j.get("quietWithKey", "")).startswith("access_token="),
+  "page took the pass": isinstance(j.get("gauthAfter"), dict) and j["gauthAfter"].get("tok") == "MOCKTOKEN",
+  "refused key -> login_required": j.get("quietRefused") == "error=login_required",
+  "refused key dropped": j.get("keyAfterRefused") == "nil",
+  "other sites stay out": j.get("externalStayed") == "soiwibu.github.io",
+  "updater installed next build": str(j.get("updated")) == nxt and newb == nxt,
+  "updated app opened again": bool(running),
+}
+info = {k: p.get(k) for k in ("swControl", "flac", "opus", "caf", "worklet", "fullscreen", "appVer", "ua", "signInScreen")}
+print("info:", json.dumps(info, ensure_ascii=False))
+bad = [k for k, v in checks.items() if not v]
+for k, v in checks.items(): print(("PASS " if v else "FAIL ") + k)
+sys.exit(1 if bad else 0)
+PY
