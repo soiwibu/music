@@ -10,6 +10,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaSession
@@ -22,6 +24,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
+import android.view.KeyEvent
 
 /**
  * The always-there player: a small foreground service with the media notification (also the player in the quick
@@ -115,6 +118,18 @@ class PlayerService : Service() {
     private var noisyOn = false
     private var lastMetaKey = ""
     private var foreground = false
+    /** when a Bluetooth audio device last connected (elapsedRealtime) */
+    private var btAt = 0L
+    private var devicesFrom = 0L // (Android first lists the devices already there: those are not new connections)
+    private val BT_QUIET_MS = 10_000L
+    private val devices = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) {
+            val bt = added.any { it.isSink && (it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                (Build.VERSION.SDK_INT >= 31 && (it.type == AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER))) }
+            val now = SystemClock.elapsedRealtime()
+            if (bt && now - devicesFrom > 1000) btAt = now
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -125,6 +140,18 @@ class PlayerService : Service() {
         session = MediaSession(this, "MayHat")
         session.setCallback(object : MediaSession.Callback() {
             override fun onPlay() = WebHost.act("play")
+            // Cars and some Bluetooth speakers send "play" by themselves the moment they connect. The user's rule: music
+            // starts only when they press Play. So a bare PLAY key right after a Bluetooth audio device connects is ignored;
+            // a real headset tap (play/pause key) and the notification's button still work.
+            override fun onMediaButtonEvent(i: Intent): Boolean {
+                @Suppress("DEPRECATION")
+                val k = i.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT)
+                if (k != null && k.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY && !Now.playing && SystemClock.elapsedRealtime() - btAt < BT_QUIET_MS) {
+                    if (k.action == KeyEvent.ACTION_DOWN) Log.i(WebHost.TAG, "play key right after a Bluetooth device connected: ignored")
+                    return true
+                }
+                return super.onMediaButtonEvent(i)
+            }
             override fun onPause() = WebHost.act("pause")
             override fun onStop() = WebHost.act("pause")
             override fun onSkipToNext() = WebHost.act("nexttrack")
@@ -135,6 +162,8 @@ class PlayerService : Service() {
                 WebHost.act("seekto", pos / 1000.0)
             }
         })
+        devicesFrom = SystemClock.elapsedRealtime()
+        try { audio.registerAudioDeviceCallback(devices, main) } catch (e: Throwable) { Log.w(WebHost.TAG, "devices", e) }
         session.setSessionActivity(openApp(this))
         session.isActive = true
         val pm = getSystemService(PowerManager::class.java)
@@ -240,6 +269,7 @@ class PlayerService : Service() {
     override fun onDestroy() {
         me = null
         noisy(false)
+        try { audio.unregisterAudioDeviceCallback(devices) } catch (_: Throwable) {}
         try { wake?.release(); wifi?.release() } catch (_: Throwable) {}
         session.release()
         super.onDestroy()
