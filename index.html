@@ -7097,10 +7097,42 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       if (verNew) verApply(first); // right after opening: reload at once if nothing plays, like before
     } catch(e){}
   }
+  // The Mac app (MyFLAC.dmg) asks before every update (the user's wish): its own box, "Cập nhật" / "Để sau", shown once
+  // the music has stopped (or right away when nothing plays). "Để sau" asks again 30 minutes later.
+  const MAC_APP = !!(window.MHDNative && window.MHDNative.mac);
+  async function macAsk(){
+    let at = 0; try { at = Number(sessionStorage.getItem("macAskAt")) || 0; } catch(e){}
+    if (Date.now() - at < 30 * 60000){ clearTimeout(verT); verT = setTimeout(verApply, at + 30 * 60000 - Date.now() + 1000); return; }
+    try { sessionStorage.setItem("macAskAt", String(Date.now())); } catch(e){}
+    clearTimeout(verT); verT = setTimeout(verApply, 30 * 60000 + 1000); // "Để sau": asked again in 30 minutes
+    let ver = "";
+    try {
+      let reg = null; try { reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); } catch(e){}
+      const home = (reg && reg.scope) || new URL(".", location.href).href;
+      const r = await fetch(home, { cache: "reload", credentials: "same-origin" });
+      if (r.ok && !r.redirected){
+        const keep = r.clone(), m = (await r.text()).match(/const APP_VERSION = "([^"]+)"/);
+        if (m) ver = m[1];
+        if (ver && ver !== APP_VERSION){ try { if (reg && typeof caches !== "undefined") await (await caches.open("shell-v1")).put(home, keep); } catch(e){} }
+      }
+    } catch(e){}
+    if (ver === APP_VERSION){ verNew = false; return; } // nothing new after all
+    logp("Có bản mới " + (ver || "") + ": hỏi trong app Mac");
+    try { window.webkit.messageHandlers.mhd.postMessage({ type: "webUpdate", ver: ver || "" }); } catch(e){}
+  }
+  window.__mhdWebUpdateGo = () => {
+    try { sessionStorage.setItem("verReloadAt", String(Date.now())); sessionStorage.removeItem("macAskAt"); } catch(e){}
+    if (cur >= 0 && !isSilent()) saveLast();
+    location.reload();
+  };
   function verApply(back){ // back: the app just came back on screen
     clearTimeout(verT); verT = 0;
     if (!verNew) return;
     const label = () => { $("appVer").textContent = "Bản app " + APP_VERSION + " · có bản mới, dừng nhạc rồi mở lại app là cập nhật"; };
+    if (MAC_APP){
+      if (!(audio.paused || isSilent()) || document.hidden){ label(); return; } // asked at the next pause / when back on screen
+      macAsk(); return;
+    }
     if (!(audio.paused || isSilent()) || localTracks.length || document.hidden){ label(); return; } // the pause / back on screen call again
     let last = 0; try { last = Number(sessionStorage.getItem("verReloadAt")) || 0; } catch(e){}
     if (Date.now() - last < 3 * 60000){ label(); return; } // just reloaded for this: never loop
@@ -7111,12 +7143,12 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     location.reload();
   }
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden){ if (verNew && (audio.paused || isSilent()) && !localTracks.length && !ka.on) location.reload(); return; }
+    if (document.hidden){ if (verNew && !MAC_APP && (audio.paused || isSilent()) && !localTracks.length && !ka.on) location.reload(); return; }
     if (verNew) verApply(true); else if (Date.now() - verAt > 60000) verCheck();
   });
   window.addEventListener("focus", () => { if (!verNew && Date.now() - verAt > 10 * 60000) verCheck(); });
   window.addEventListener("blur", () => { if (verNew){ clearTimeout(verT); verT = setTimeout(verApply, 1500); } });
-  audio.addEventListener("pause", () => { if (verNew){ clearTimeout(verT); verT = setTimeout(verApply, 21000); } });
+  audio.addEventListener("pause", () => { if (verNew){ clearTimeout(verT); verT = setTimeout(verApply, MAC_APP ? 3000 : 21000); } });
   setInterval(() => { if (!document.hidden && !verNew && Date.now() - verAt > 30 * 60000) verCheck(); }, 60000);
   setTimeout(verCheck, 3000);
   // The app opens from the copy kept on this device (instant); sw.js fetches the newest one meanwhile

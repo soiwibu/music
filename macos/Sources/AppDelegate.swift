@@ -143,6 +143,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
         guard let d = m.body as? [String: Any], let t = d["type"] as? String else { return }
         if t == "checkUpdate" { updater.check(manual: true, fromPage: true) }
+        if t == "webUpdate" { askWebUpdate(d["ver"] as? String ?? "") }
+    }
+
+    /// a new version of the music part (the web app) is out: the person decides when (the user wants a box for every update)
+    private var askingWeb = false
+    func askWebUpdate(_ ver: String) {
+        if askingWeb || window.attachedSheet != nil { return }
+        if SELFTEST { selfTest?.note("webUpdateAsked", ver); return }
+        askingWeb = true
+        let a = NSAlert()
+        a.messageText = "Có bản cập nhật mới cho MyFLAC"
+        a.informativeText = (ver.isEmpty ? "" : "Bản \(ver). ") + "Cập nhật bây giờ? Chỉ mất vài giây, app mở lại đúng bài đang nghe."
+        a.addButton(withTitle: "Cập nhật")
+        a.addButton(withTitle: "Để sau")
+        showWindow()
+        a.beginSheetModal(for: window) { r in
+            self.askingWeb = false
+            if r == .alertFirstButtonReturn { self.web.evaluateJavaScript("window.__mhdWebUpdateGo && window.__mhdWebUpdateGo()", completionHandler: nil) }
+        }
     }
 
     /// tells the page what the app's own update check found ("new" / "latest" / "busy" / "error")

@@ -146,6 +146,12 @@ final class SelfTest {
         let steps = """
         const S = ms => new Promise(r => setTimeout(r, ms)), $ = id => document.getElementById(id);
         window.__trace = []; let last = "";
+        window.__ev = [];
+        const evs = ["seeking", "seeked", "playing", "waiting", "pause", "ended", "loadstart", "durationchange", "error", "stalled"];
+        const hook = a => { if (a.__h) return; a.__h = 1; for (const n of evs) a.addEventListener(n, () => window.__ev.push([Math.round(performance.now()), n, [...document.querySelectorAll("audio")].indexOf(a), Math.round(a.currentTime * 100) / 100, Math.round((a.duration || 0) * 100) / 100])); };
+        document.querySelectorAll("audio").forEach(hook); setInterval(() => document.querySelectorAll("audio").forEach(hook), 500);
+        window.addEventListener("pointerup", e => window.__ev.push([Math.round(performance.now()), "pointerup", e.target.className || e.target.id || e.target.tagName]), true);
+        window.addEventListener("pointerdown", e => window.__ev.push([Math.round(performance.now()), "pointerdown", e.target.className || e.target.id || e.target.tagName]), true);
         window.__tr = setInterval(() => {
           const els = [...document.querySelectorAll("audio")].map(a => [(a.currentSrc || "").split("/stream/")[1] ? (a.currentSrc.split("/stream/")[1] || "").slice(0, 12) : (a.currentSrc ? "other" : ""), Math.round(a.currentTime * 10) / 10, Math.round((a.duration || 0) * 10) / 10, a.paused ? "P" : ">"]);
           const r = [$("npTitle").textContent, $("tCur").textContent, $("tDur").textContent, $("seek").value, els];
@@ -196,8 +202,7 @@ final class SelfTest {
                                         self.js("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); document.querySelectorAll('.sheet:not([hidden]) .done, #qDone').forEach(b => b.click()); const r = [...document.querySelectorAll('.row')]; const o = r.find(x => /Opus/.test(x.textContent)); if (o) o.click(); await new Promise(r => setTimeout(r, 8000)); return getComputedStyle(document.documentElement).overscrollBehaviorY + '/' + getComputedStyle(document.body).overscrollBehaviorY") { ob in
                                             self.note("overscroll", ob ?? "nil")
                                             self.shot("7-opus") {
-                                                self.app.window.setContentSize(NSSize(width: 640, height: 820))
-                                                self.after(2) { self.shot("8-narrow") { self.exploreEnd() } }
+                                                self.localSeek()
                                             }
                                         }
                                     }
@@ -209,8 +214,44 @@ final class SelfTest {
             }
         }
     }
+    /// Local songs: picked "files" (made here from the fake Drive's songs), then clicks on the seek bar; the timeline shows
+    /// how long each click takes to reach the new spot
+    private func localSeek() {
+        let code = """
+        const S = ms => new Promise(r => setTimeout(r, ms));
+        const ids = [["songA1000000", "01 Bai Mot.flac"], ["songA2000000", "02 Bai Hai.flac"], ["songB1000000", "01 Bai Opus.opus"]];
+        const dt = new DataTransfer();
+        for (const [id, name] of ids){ const b = await (await fetch("/drive/v3/files/" + id + "?alt=media")).blob(); dt.items.add(new File([b], name, { type: b.type })); }
+        const inp = document.getElementById("localFiles"); inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true }));
+        await S(3000);
+        const rows = [...document.querySelectorAll(".row")]; window.__ev.push([Math.round(performance.now()), "LOCAL", rows.length]);
+        const r = rows.find(x => /Hai/.test(x.textContent)) || rows[0]; if (r) r.click();
+        await S(3000);
+        return rows.map(x => x.textContent.replace(/\\s+/g, " ").trim().slice(0, 60));
+        """
+        js(code) { v in
+            self.note("localRows", v ?? "nil")
+            self.rect("#seek") { r in
+                guard r.count == 4 else { self.exploreEnd(); return }
+                let y = r[1] + r[3] / 2
+                self.mouse(r[0] + r[2] * 0.3, y)
+                self.after(2) {
+                    self.mouse(r[0] + r[2] * 0.7, y)
+                    self.after(2) {
+                        self.mouse(r[0] + r[2] * 0.5, y)
+                        self.after(2) {
+                            self.shot("8-local") {
+                                self.app.window.setContentSize(NSSize(width: 640, height: 820))
+                                self.after(2) { self.shot("9-narrow") { self.exploreEnd() } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     private func exploreEnd() {
-        js("clearInterval(window.__tr); return { trace: window.__trace, log: JSON.parse(localStorage.getItem('plog') || '[]') }") { v in
+        js("clearInterval(window.__tr); return { trace: window.__trace, ev: window.__ev, log: JSON.parse(localStorage.getItem('plog') || '[]') }") { v in
             self.note("explore", v ?? "nil")
             self.flush()
             NSApp.terminate(nil)
