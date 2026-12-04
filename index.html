@@ -3661,7 +3661,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   let meantAt = 0, tick = null;
   function meant(){ meantAt = Date.now(); }
   for (const ev of ["pointerdown", "keydown", "touchend"]) window.addEventListener(ev, meant, { passive: true, capture: true });
-  const asked = () => Date.now() - meantAt < 8000;
+  const asked = () => Date.now() - Math.max(meantAt, Number(window.__mhdUserPlay) || 0) < 8000; // (__mhdUserPlay: the Android app's own Play)
   const tickNow = () => { tick = { wall: Date.now(), media: audio.currentTime || 0, el: plays[playOn] }; };
   function selfStart(why){
     logp("Nhạc tự phát lại khi không ai bấm (" + why + "): dừng lại");
@@ -3763,6 +3763,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!lsT) lsT = setTimeout(() => { lsT = 0; const p = lsWant; lsWant = null; if (p !== null) audio.currentTime = p; }, 300);
   }
   function togglePlay(){
+    meant(); // (also when the Android app presses this button for its notification's Play)
     eqOnTap(); kaBless();
     if (cur < 0 || !audio.src){ const s = cur >= 0 ? cur : takeNext(); if (s !== undefined && s >= 0) playIndex(s); return; }
     if (audio.paused){ kaStop(); audio.play().catch(()=>{}); } else { audio.pause(); kaStart(); }
