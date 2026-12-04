@@ -3301,9 +3301,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   try { if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { const d = e.data || {}; if (d.type === "fcaf" && d.id) fcafOk.add(d.id); else if (d.type === "fcafGone" && d.id) fcafOk.delete(d.id); }); } catch(e){}
   function planFor(t){
     if (t.demo || BRIDGE) return ["plain"];
-    if (t.local) return wantsWebm(t) ? (noCaf ? ["lwebm", "local"] : ["lcaf", "lwebm", "local"]) : wantsFcaf(t) ? ["lfcaf", "local"] : ["local"];
+    if (t.local) return wantsWebm(t) ? (noCaf ? ["lwebm", "local"] : ["lcaf", "lwebm", "local"]) : wantsFcaf(t) && fcafFits(t) ? ["lfcaf", "local"] : ["local"];
     const p = [];
-    if (offHas(t)) return swOn() && !swBroken ? (wantsFcaf(t) ? ["fcaf", "proxy", "offline", "direct", "memory"] : ["proxy", "offline", "direct", "memory"]) : ["offline", "direct", "memory"];
+    if (offHas(t)) return swOn() && !swBroken ? (wantsFcaf(t) && fcafFits(t) ? ["fcaf", "proxy", "offline", "direct", "memory"] : ["proxy", "offline", "direct", "memory"]) : ["offline", "direct", "memory"];
     if (swOn() && !swBroken && wantsWebm(t)){ if (!noCaf) p.push("caf"); p.push("webm"); }
     // FLAC on Apple: as CAF at once when sw.js has it whole, or when going on from a saved spot (a seek right at the start:
     // worth the wait for the download); otherwise as FLAC, which starts at once, and CAF from the first seek once ready
@@ -4156,10 +4156,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // waiting earlier: 75 s before the end instead of 25 s)
   function gapVia(t){
     const p = planFor(t);
-    if (wantsFcaf(t)){ if (t.local) return "lfcaf"; if (p[0] === "proxy" && fcafFits(t)) return "fcaf"; }
+    if (wantsFcaf(t) && fcafFits(t)){ if (t.local) return "lfcaf"; if (p[0] === "proxy") return "fcaf"; }
     return p[0];
   }
-  const gapEarly = () => { const n = peekNext(), t = n >= 0 ? tracks[n] : null; return !!t && wantsFcaf(t) && !t.local && n !== cur; };
+  const gapEarly = () => { const n = peekNext(), t = n >= 0 ? tracks[n] : null; return !!t && wantsFcaf(t) && fcafFits(t) && !t.local && n !== cur; };
   const gapOther = () => plays[1 - playOn];
   const gapBad = () => { const b = Number(store.get("gapBad", 0)) || 0; return Date.now() - b < 86400000; };
   try { const l = Number(store.get("gapLead", 0.03)); if (isFinite(l)) gap.lead = Math.max(0.005, Math.min(0.25, l)); } catch(e){}
