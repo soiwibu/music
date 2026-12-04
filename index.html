@@ -3195,7 +3195,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   let dacSent = 0;
   function dacTell(){
     if (!DAC_OK || cur < 0 || audio.paused || isSilent()) return;
-    const t = tracks[cur], r = t && t.meta && t.meta.fmt && t.meta.fmt.rate;
+    const t = tracks[cur];
+    let r = t && t.meta && t.meta.fmt && t.meta.fmt.rate;
+    // Once the PEQ sound engine exists every song goes through it, at the rate it was made with: the device stays at that
+    // rate (switching under a running engine upsets its clock, and the engine would convert the song once more anyway).
+    try { if (eqAudio.ctx) r = eqAudio.ctx.sampleRate; } catch(e){}
     if (!(r > 0) || r === dacSent) return;
     dacSent = r;
     try { window.webkit.messageHandlers.mhd.postMessage({ type: "rate", hz: r }); } catch(e){}
@@ -6227,6 +6231,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       // a song already loaded straight from Drive must load again with permission to be processed, or it would go silent
       if (wasRemote){ const at = audio.currentTime, playing = !audio.paused; audio.src = src0; audio.currentTime = at; if (playing) audio.play().catch(() => {}); }
       logp("EQ: bật bộ xử lý âm thanh (" + ctx.sampleRate + " Hz)");
+      dacTell();
       return true;
     } catch(e){ logp("EQ: không bật được (" + e.message + ")"); return false; }
   }
