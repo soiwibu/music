@@ -17,6 +17,7 @@ final class SelfTest {
     func pageReady() {
         note("build", Bundle.main.build)
         if ENV["MYFLAC_SCENARIO"] == "explore" { after(6) { self.explore() }; return }
+        if ENV["MYFLAC_SCENARIO"] == "local" { after(6) { self.localKeep() }; return }
         // give the page and its helper (service worker) time to start
         after(8) { self.pageChecks() }
     }
@@ -374,6 +375,65 @@ final class SelfTest {
             }
         }
     }
+    // MARK: local (CI): a music folder picked in the app stays after the web update, ⌘R and a new start, on the same song
+    // and second, paused; "Bỏ danh sách Local" forgets it
+
+    private func localState(_ done: @escaping (Any?) -> Void) {
+        js("""
+        const S = ms => new Promise(r => setTimeout(r, ms)), $ = id => document.getElementById(id);
+        for (let i = 0; i < 48 && !document.querySelector(".row"); i++) await S(250);
+        await S(1000);
+        return { folder: localStorage.getItem("folder"), rows: document.querySelectorAll(".row").length, title: $("npTitle").textContent,
+                 tCur: $("tCur").textContent, playing: [...document.querySelectorAll("audio")].some(a => !a.paused && a.currentTime > 0),
+                 last: JSON.parse(localStorage.getItem("last") || "null"), empty: (document.querySelector(".empty strong") || {}).textContent || "",
+                 log: JSON.parse(localStorage.getItem("plog") || "[]").slice(-14) };
+        """, done)
+    }
+    func localKeep() {
+        let play = """
+        const S = ms => new Promise(r => setTimeout(r, ms)), $ = id => document.getElementById(id);
+        for (let i = 0; i < 40 && !document.querySelector(".row"); i++) await S(250);
+        const rows = [...document.querySelectorAll(".row")];
+        const r = rows.find(x => /Hai/.test(x.textContent)) || rows[0];
+        if (!r) return { rows: 0, empty: (document.querySelector(".empty strong") || {}).textContent || "", log: JSON.parse(localStorage.getItem("plog") || "[]").slice(-14) };
+        r.click(); await S(3000);
+        const a = [...document.querySelectorAll("audio")].find(x => !x.paused);
+        if (a) a.currentTime = 12;
+        await S(1500);
+        document.querySelectorAll("audio").forEach(x => x.pause()); await S(800);
+        return { rows: rows.length, title: $("npTitle").textContent, tCur: $("tCur").textContent, played: !!a,
+                 folder: localStorage.getItem("folder"), last: JSON.parse(localStorage.getItem("last") || "null") };
+        """
+        // 1. the person picks the folder ("Chọn cả thư mục"); the click comes through the app, like a real one
+        app.web.evaluateJavaScript("document.getElementById('localDir').click(); 1") { _, _ in
+            self.after(5) { self.js(play) { v in
+                self.note("localPlayed", v ?? "nil")
+                // 2. "Cập nhật" in the app's update box
+                self.app.web.evaluateJavaScript("window.__mhdWebUpdateGo && window.__mhdWebUpdateGo(); 1") { _, _ in
+                    self.after(8) { self.localState { v in
+                        self.note("localAfterUpdate", v ?? "nil")
+                        self.shot("L1-after-update") {
+                            // 3. ⌘R (Xem > Tải lại)
+                            self.app.reload()
+                            self.after(8) { self.localState { v in
+                                self.note("localAfterReload", v ?? "nil")
+                                // 4. "Bỏ danh sách Local": forgotten, so the next start shows the screen to pick music
+                                self.js("const b = document.getElementById('localClear'); b.click(); await new Promise(r => setTimeout(r, 400)); if (b.dataset.sure) b.click(); await new Promise(r => setTimeout(r, 1500)); return 1") { _ in
+                                    self.app.reload()
+                                    self.after(8) { self.localState { v in
+                                        self.note("localAfterForget", v ?? "nil")
+                                        self.note("localPicksLeft", (UserDefaults.standard.array(forKey: AppDelegate.picksKey) ?? []).count)
+                                        self.shot("L2-after-forget") { self.flush(); NSApp.terminate(nil) }
+                                    } }
+                                }
+                            } }
+                        }
+                    } }
+                }
+            } }
+        }
+    }
+
     private func exploreEnd() {
         // the page's "new version" message reaches the app's own box (in a test run the box only notes it)
         js("window.webkit.messageHandlers.mhd.postMessage({ type: 'webUpdate', ver: 'CI' }); return 1") { _ in self.after(1) { self.exploreFinish() } }

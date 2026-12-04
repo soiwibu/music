@@ -36,6 +36,22 @@ jobs:
           kill $A 2>/dev/null || true; kill $M 2>/dev/null || true
           (cd ci-out && zip -q -r explore.zip explore)
           python3 -c "import json; j=json.load(open('ci-out/explore/explore.json')); print(json.dumps({k: v for k, v in j.items() if k != 'explore'}, ensure_ascii=False)[:3000])" || true
+      - name: Local music folder kept (web update, reload, forget)
+        if: always()
+        run: |
+          mkdir -p ci-out/local
+          L="$RUNNER_TEMP/LocalMusic"; mkdir -p "$L/Album A" "$L/Album B"
+          cp macos/ci/media/a1.flac "$L/Album A/01 Bai Mot.flac"; cp macos/ci/media/a2.flac "$L/Album A/02 Bai Hai.flac"
+          cp macos/ci/media/a3.flac "$L/Album A/03 Bai Ba.flac"; cp macos/ci/media/ca.jpg "$L/Album A/cover.jpg"
+          cp macos/ci/media/b1.opus "$L/Album B/01 Bai Opus.opus"; cp macos/ci/media/cb.jpg "$L/Album B/cover.jpg"
+          python3 macos/ci/mock_drive.py 8080 2> ci-out/local/mock.log & M=$!
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:8080/ && break; sleep 0.5; done
+          MYFLAC_SELFTEST=$PWD/ci-out/local/local.json MYFLAC_SCENARIO=local MYFLAC_LOCAL_DIR="$L" MYFLAC_START_URL=http://127.0.0.1:8080/ \
+            out/MyFLAC.app/Contents/MacOS/MyFLAC > ci-out/local/app.log 2>&1 & A=$!
+          for i in $(seq 1 200); do kill -0 $A 2>/dev/null || break; sleep 1; done
+          kill $A 2>/dev/null || true; kill $M 2>/dev/null || true
+          (cd ci-out && zip -q -r local.zip local)
+          python3 macos/ci/check_local.py ci-out/local/local.json
       - name: Keep the build and test results (pre-release named after the branch)
         if: always()
         env:
@@ -43,7 +59,7 @@ jobs:
         run: |
           TAG=$(echo "build-mac-${{ github.ref_name }}" | tr '/' '-')
           gh release delete "$TAG" -y --cleanup-tag || true
-          F=""; for x in out/MyFLAC.dmg out/MyFLAC.zip ci-out/selftest.json ci-out/screen.png ci-out/app.log ci-out/explore.zip; do [ -f "$x" ] && F="$F $x"; done
+          F=""; for x in out/MyFLAC.dmg out/MyFLAC.zip ci-out/selftest.json ci-out/screen.png ci-out/app.log ci-out/explore.zip ci-out/local.zip; do [ -f "$x" ] && F="$F $x"; done
           gh release create "$TAG" --prerelease --target "$GITHUB_SHA" -t "Mac build ${{ github.ref_name }} #${{ github.run_number }}" \
             -n "Test build of $GITHUB_SHA. Results: selftest.json, screen.png." $F
       # main only, tests green: this becomes what everyone's app updates to (and the .dmg to download)

@@ -1383,6 +1383,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. Chọn từng file, hoặc chọn cả thư mục nhạc (app đọc luôn các thư mục con và ảnh bìa).", "Music on this device: no Google Drive, no sign-in. Pick single files, or a whole music folder (the app also reads subfolders and cover pictures).", "Musique sur l'appareil : pas de Google Drive, pas de connexion. Choisissez des fichiers, ou tout un dossier de musique (l'app lit aussi les sous-dossiers et les pochettes)."],
     ["Bật lên thì file chọn lẻ được chép vào app, mở lại app khỏi chọn lại (thư mục thì app đã nhớ sẵn, không cần chép).", "When on, single files you pick are copied into the app, so you don't pick them again after reopening (folders are already remembered, nothing to copy).", "Si c'est activé, les fichiers choisis un par un sont copiés dans l'app, plus besoin de les rechoisir après réouverture (les dossiers sont déjà retenus, rien à copier)."],
     ["Đang tắt: app không chép nhạc vào máy, nên mở lại app thì phải chọn lại.", "Off: the app doesn't copy music to this device, so after reopening you pick again.", "Désactivé : l'app ne copie pas la musique sur l'appareil, donc après réouverture il faut rechoisir."],
+    ["Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. Chọn từng file, hoặc chọn cả thư mục nhạc (app đọc luôn các thư mục con và ảnh bìa). App Mac nhớ những gì ông chọn (không chép nhạc), nên cập nhật hay mở lại app vẫn còn nguyên.", "Music on this device: no Google Drive, no sign-in. Pick single files, or a whole music folder (the app also reads subfolders and cover pictures). The Mac app remembers what you pick (nothing is copied), so it is all still there after an update or reopening the app.", "Musique sur l'appareil : pas de Google Drive, pas de connexion. Choisissez des fichiers, ou tout un dossier de musique (l'app lit aussi les sous-dossiers et les pochettes). L'app Mac retient ce que vous choisissez (rien n'est copié), donc tout est encore là après une mise à jour ou une réouverture."],
+    ["App Mac đã tự nhớ thư mục và file ông chọn (không chép nhạc), nên không cần bật cái này.", "The Mac app already remembers the folders and files you pick (nothing is copied), so there is no need to turn this on.", "L'app Mac retient déjà les dossiers et fichiers choisis (rien n'est copié), inutile d'activer ceci."],
     ["Bật lên thì bài ông chọn được chép vào app, tốn chỗ đúng bằng dung lượng mấy bài đó.", "When on, the songs you pick are copied into the app, taking exactly as much room as those songs.", "Si c'est activé, les morceaux choisis sont copiés dans l'app et prennent exactement la place de ces morceaux."],
     ["Chọn file nhạc", "Choose music files", "Choisir des fichiers"],
     ["Chọn thư mục khác", "Choose another folder", "Choisir un autre dossier"],
@@ -4456,25 +4458,21 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   let seekPid = null;
   const seekFrac = e => { const r = seek.getBoundingClientRect(); return r.width ? Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) : 0; };
   const seekShow = f => { seek.value = Math.round(f * 1000); setRange(seek, f); if (durOk()) $("tCur").textContent = fmt(f * durNow()); };
-  // #73 With a mouse the song moves the moment the button goes down (a click no longer waits for the button to come up,
-  // like a Mac app); a drag then moves it once more where the button is let go. Touch keeps moving it on lift.
-  let seekDownF = -1;
+  // While the bar is held and dragged back and forth, the music plays on where it is (only the bar and the time follow the
+  // pointer); the song moves once, to where the button or finger is let go (the user, 04/12: a seek on mouse-down cut the
+  // music in the middle of a drag). A plain click is a press and a let-go, so it still moves the song at once.
   seekHit.addEventListener("pointerdown", e => {
     if (e.button > 0 || cur < 0 || !durOk()) return;
     e.preventDefault(); seekPid = e.pointerId;
     try { seekHit.setPointerCapture(e.pointerId); } catch(err){}
-    const f = seekFrac(e);
-    seeking = true; seek.classList.add("drag"); seekShow(f);
-    seekDownF = -1;
-    if (e.pointerType === "mouse"){ seekDownF = f; seekTo(f * durNow()); }
+    seeking = true; seek.classList.add("drag"); seekShow(seekFrac(e));
   });
   seekHit.addEventListener("pointermove", e => { if (e.pointerId === seekPid) seekShow(seekFrac(e)); });
   const seekLet = (e, go) => {
     if (e.pointerId !== seekPid) return;
     seekPid = null; seek.classList.remove("drag");
     seeking = false;
-    if (go && durOk()){ const f = seekFrac(e); seekShow(f); if (seekDownF < 0 || Math.abs(f - seekDownF) * durNow() > 0.25) seekTo(f * durNow()); }
-    seekDownF = -1;
+    if (go && durOk()){ const f = seekFrac(e); seekShow(f); seekTo(f * durNow()); }
     if (!go && bigShown() && durOk()) bigTime(Math.min(1, audio.currentTime / durNow()));
   };
   seekHit.addEventListener("pointerup", e => seekLet(e, true));
@@ -4944,6 +4942,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (sel.value === LOCAL_ID){
       if (isLocalLib()) return;
       $("setupErr").textContent = ""; $("setupMsg").textContent = "";
+      if (!localTracks.length) macRefill(); // (before the list shows: "opening…" instead of the "pick music" screen)
       openLocal(); store.set("folder", { id: LOCAL_ID, kind: "local" }); toast("Đang dùng: Local");
       if (!localTracks.length) localRestore();
       linkShow(); return;
@@ -4984,11 +4983,18 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const dirPick = (() => { try { return !onIOS && "webkitdirectory" in document.createElement("input"); } catch(e){ return false; } })();
   // Chrome / Edge on a computer can keep a folder the person picked (the app keeps only the right to read it, no copy)
   const FSA = !onIOS && typeof window.showDirectoryPicker === "function" && window.isSecureContext !== false && (() => { try { return window.self === window.top; } catch(e){ return false; } })();
-  const LOCAL_HINT = onIOS
+  /* The Mac app (from the build that says localKeep) remembers what was picked, only where it sits on the Mac (no copy), and
+     hands the same folders and files to the page again by itself after the page reloads (an update, ⌘R) or the app opens
+     again (the user, 04/12: every update had disconnected the music folder). */
+  const MAC_KEEP = !!(window.MHDNative && window.MHDNative.mac && window.MHDNative.localKeep);
+  const LOCAL_HINT = MAC_KEEP
+    ? "Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. Chọn từng file, hoặc chọn cả thư mục nhạc (app đọc luôn các thư mục con và ảnh bìa). App Mac nhớ những gì ông chọn (không chép nhạc), nên cập nhật hay mở lại app vẫn còn nguyên."
+    : onIOS
     ? "Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. Bấm “Chọn file nhạc” → “Chọn tệp”, vào thư mục nhạc, bấm “Chọn” rồi chọn nhiều bài (chọn kèm ảnh bìa cũng được)."
     : FSA ? "Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. “Chọn cả thư mục” thì app nhớ thư mục đó (không chép nhạc), lần sau mở app chỉ cần bấm “Cho phép”. App đọc luôn các thư mục con và ảnh bìa."
     : "Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. Chọn từng file, hoặc chọn cả thư mục nhạc (app đọc luôn các thư mục con và ảnh bìa).";
-  const SAVE_HINT_OFF = FSA ? "Bật lên thì file chọn lẻ được chép vào app, mở lại app khỏi chọn lại (thư mục thì app đã nhớ sẵn, không cần chép)."
+  const SAVE_HINT_OFF = MAC_KEEP ? "App Mac đã tự nhớ thư mục và file ông chọn (không chép nhạc), nên không cần bật cái này."
+    : FSA ? "Bật lên thì file chọn lẻ được chép vào app, mở lại app khỏi chọn lại (thư mục thì app đã nhớ sẵn, không cần chép)."
     : "Đang tắt: app không chép nhạc vào máy, nên mở lại app thì phải chọn lại. Bật lên thì bài ông chọn được chép vào app, tốn chỗ đúng bằng dung lượng mấy bài đó.";
   const ICON_NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>';
   const ICON_DIR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>';
@@ -5040,7 +5046,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   function localEmpty(){
     const box = $("libBox"); box.replaceChildren();
-    if (localLoading){ showEmpty("Đang mở nhạc trong máy…", "Chờ chút xíu nha."); return; }
+    if (localLoading || macWait){ showEmpty("Đang mở nhạc trong máy…", "Chờ chút xíu nha."); return; }
     const last = store.get("last", null), again = !!(last && last.folder === LOCAL_ID);
     const d = document.createElement("div"); d.className = "empty";
     const s = document.createElement("strong");
@@ -5069,10 +5075,51 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function onLocalPick(e){
     const inp = e.target, files = Array.from(inp.files || []);
     inp.value = "";
-    if (!files.length) return;
+    const back = inp.id === "localDir" && refillAt && Date.now() - refillAt < 90000; // the Mac app handing back what was picked
+    if (back) refillAt = 0;
     const pairs = files.map(f => [f, f.webkitRelativePath || ""]);
+    if (back){
+      clearTimeout(macWaitT); macWaitT = 0; macWait = false;
+      logp("Local (app Mac): mở lại " + pairs.length + " file đã chọn trước đó");
+      for (const pr of pairs) localPicked.push(pr);
+      if (pairs.length) localBack(pairs, "app Mac mở lại:");
+      else if (isLocalLib() && !localTracks.length) openLocal();
+      return;
+    }
+    if (!files.length) return;
     if (localTake(pairs, "chọn")){ for (const pr of pairs) localPicked.push(pr); localSaveFiles(pairs); }
   }
+  // songs found again (saved copies, remembered folders): into the Local list, which opens if it is the library in use
+  function localBack(pairs, how){
+    if (isLocalLib()) return localTake(pairs, how, true);
+    const rels = new Map(pairs); localAdd(pairs.map(x => x[0]), f => rels.get(f)); // another library was chosen meanwhile
+    return null;
+  }
+  // Mac app: ask for what was picked before. It answers with how many folders/files it still finds (0: nothing), then
+  // opens the folder picker, which it fills in itself with them (no window shows) and the page gets them as a normal pick.
+  let macWait = false, macWaitT = 0, refillAt = 0;
+  function macRefill(){
+    if (!MAC_KEEP || macWait || refillAt) return;
+    macWait = true; clearTimeout(macWaitT);
+    macWaitT = setTimeout(() => macWaitEnd("app Mac không trả lời"), 5000);
+    try { window.webkit.messageHandlers.mhd.postMessage({ type: "localRefill" }); } catch(e){ macWaitEnd("không hỏi được app Mac"); }
+  }
+  function macWaitEnd(why){
+    clearTimeout(macWaitT); macWaitT = 0;
+    if (!macWait) return;
+    macWait = false;
+    if (why) logp("Local (app Mac): " + why);
+    if (isLocalLib() && !localTracks.length) openLocal(); // the usual screen to pick music
+  }
+  window.__mhdLocalRefill = n => {
+    if (!macWait) return 0;
+    if (!(n > 0)){ macWaitEnd(""); return 0; }
+    clearTimeout(macWaitT); macWaitT = setTimeout(() => { refillAt = 0; macWaitEnd("đọc thư mục lâu quá"); }, 60000); // a very big folder
+    refillAt = Date.now();
+    $("localDir").click();
+    return 1;
+  };
+  window.__mhdLocalRefillGone = () => { if (refillAt){ refillAt = 0; macWaitEnd("app Mac không mở lại được thư mục"); } };
   // files with their folder path ("MUSIC/Album/01.flac") -> songs in the Local list
   function localTake(pairs, how, quiet){
     const rels = new Map(pairs), r = localAdd(pairs.map(x => x[0]), f => rels.get(f));
@@ -5168,6 +5215,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   // at start (and when Local is chosen): songs saved in the app, and remembered folders the browser still lets us read
   function localRestore(){
+    macRefill();
     if (!localRestoreJob) localRestoreJob = (async () => {
       const k = kept();
       if (!k.n && !(FSA && k.dirs && k.dirs.length)) return;
@@ -5190,9 +5238,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       } catch(e){ logp("Local: đọc thư mục đã nhớ lỗi (" + e.message + ")"); }
       localLoading = false;
       logp("Local: mở lại " + saved + " bài đã lưu" + (FSA ? ", " + localNeed.length + " thư mục chờ cho phép" : ""));
-      if (pairs.length && isLocalLib()) localTake(pairs, "mở lại", true);
-      else if (pairs.length){ const rels = new Map(pairs); localAdd(pairs.map(x => x[0]), f => rels.get(f)); } // another library was chosen meanwhile
-      else if (isLocalLib()) openLocal();
+      if (pairs.length) localBack(pairs, "mở lại");
+      else if (isLocalLib() && !localTracks.length) openLocal();
       keptCount();
       if (!$("pgLink").hidden) linkShow();
     })().catch(e => { localLoading = false; logp("Local: mở lại lỗi (" + e.message + ")"); if (isLocalLib() && !localTracks.length) localEmpty(); });
@@ -5273,6 +5320,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     localTracks = []; localPicked = []; localNeed = [];
     try { await keep.clear("files"); } catch(e){}
     try { await keep.clear("dirs"); } catch(e){}
+    if (MAC_KEEP) try { window.webkit.messageHandlers.mhd.postMessage({ type: "localForget" }); } catch(e){}
     keptKeys = new Set(); keptFiles = new WeakSet();
     await keptCount();
     if (isLocalLib()) openLocal();
@@ -7692,8 +7740,9 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   $("lyrBtn").addEventListener("click", lyrOpen);
 
   // AirPlay: only where Safari offers it. One tap opens the system list of speakers (AirPlay, Bluetooth, this phone).
-  const apBtn = $("apBtn");
-  if (apOk){
+  // Not on a Mac computer (the user, 04/12: the sound goes where macOS's own menu bar says; iPad keeps it)
+  const apBtn = $("apBtn"), macDesk = /Mac/.test(navigator.platform || "") && !(navigator.maxTouchPoints > 1);
+  if (apOk && !macDesk){
     apBtn.hidden = false;
     audio.addEventListener("webkitplaybacktargetavailabilitychanged", e => { apAvail = e.availability; });
     audio.addEventListener("webkitcurrentplaybacktargetiswirelesschanged", () => {
@@ -7851,8 +7900,9 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (ver === APP_VERSION){ logp("Kiểm tra cập nhật: đã là bản mới nhất (" + ver + ")"); updLabel("Đã là bản mới nhất"); updT = setTimeout(() => updLabel("Kiểm tra cập nhật"), 4000); return; }
     logp("Kiểm tra cập nhật: có bản " + ver); verNew = true;
     b.dataset.ver = ver;
-    if ((audio.paused || isSilent()) && !localTracks.length){ updGo(ver); return; }
-    updLabel("Có bản " + ver + " · bấm để cập nhật" + (localTracks.length ? " (phải chọn lại nhạc Local)" : ""), true);
+    const pickAgain = localTracks.length && !MAC_KEEP; // (the Mac app hands the Local music back by itself)
+    if ((audio.paused || isSilent()) && !pickAgain){ updGo(ver); return; }
+    updLabel("Có bản " + ver + " · bấm để cập nhật" + (pickAgain ? " (phải chọn lại nhạc Local)" : ""), true);
   }
   $("updBtn").addEventListener("click", updCheck);
   // the Android app says what it found (its own box does the rest); kept in "Chi tiết kỹ thuật"
@@ -8033,7 +8083,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   // song lists saved for folders no longer used (e.g. an old default) only take room on the phone
   try { for (const k of Object.keys(localStorage)) if (k.startsWith("lib:")){ const id = k.slice(4); if (!LIBS.some(x => x.id === id) && !(start && start.id === id)) localStorage.removeItem(k); } } catch(e){}
   if (!start){ showEmpty("Chưa có nhạc", "Mở tab Link ở dưới cùng, dán link thư mục Google Drive để bắt đầu."); linkPanel(true); return; }
-  if (bootLocal){ const k = kept(); localLoading = !!(k.n || (FSA && k.dirs && k.dirs.length)); openLocal(); localRestore(); restoreView(LOCAL_ID, null); return; }
+  if (bootLocal){ const k = kept(); localLoading = !!(k.n || (FSA && k.dirs && k.dirs.length)); macRefill(); openLocal(); localRestore(); restoreView(LOCAL_ID, null); return; }
   openLink(start, false).then(ok => {
     if (!ok){ linkPanel(true); return; }
     landOnLast(start.id, resume);
