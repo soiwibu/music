@@ -1,1 +1,1 @@
-Bản đầu tiên của MyFLAC cho Mac: đăng nhập Google một lần là xong, đóng cửa sổ nhạc vẫn chạy, app tự cập nhật.
+Sửa lỗi: tua bài FLAC giờ đúng chỗ (trước đây tua lệch vài giây nên số giờ chạy sai, lời bài hát lệch, cuối bài bị quay lại một đoạn). Bấm chuột lên thanh tiến trình là nhạc nhảy ngay. Esc đóng mọi khung đang mở. Trang không còn bị kéo giãn khi cuộn. Mỗi bản mới đều có hộp hỏi "Cập nhật / Để sau".

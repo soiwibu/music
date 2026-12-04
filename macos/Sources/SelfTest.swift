@@ -375,6 +375,10 @@ final class SelfTest {
         }
     }
     private func exploreEnd() {
+        // the page's "new version" message reaches the app's own box (in a test run the box only notes it)
+        js("window.webkit.messageHandlers.mhd.postMessage({ type: 'webUpdate', ver: 'CI' }); return 1") { _ in self.after(1) { self.exploreFinish() } }
+    }
+    private func exploreFinish() {
         js("clearInterval(window.__tr); return { trace: window.__trace, ev: window.__ev, log: JSON.parse(localStorage.getItem('plog') || '[]') }") { v in
             self.note("explore", v ?? "nil")
             self.flush()
