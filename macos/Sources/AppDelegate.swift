@@ -62,6 +62,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
           checkUpdate: function(){ try { window.webkit.messageHandlers.mhd.postMessage({ type: "checkUpdate" }); } catch(e){} } };
         """
         cfg.userContentController.addUserScript(WKUserScript(source: shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // the page's "add to Home Screen" tip means nothing inside the app
+        let style = "(function(){ var s = document.createElement('style'); s.textContent = '.tip{display:none!important}'; (document.head || document.documentElement).appendChild(s); })();"
+        cfg.userContentController.addUserScript(WKUserScript(source: style, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         cfg.userContentController.add(self, name: "mhd")
         web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1180, height: 780), configuration: cfg)
         web.navigationDelegate = self

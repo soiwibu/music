@@ -52,7 +52,8 @@ final class SelfTest {
           mediaSession: "mediaSession" in navigator, worklet: typeof AudioWorkletNode !== "undefined",
           native: !!(window.MHDNative && window.MHDNative.mac), ua: navigator.userAgent, played,
           signInScreen: !!document.querySelector(".signin"), localStorage: (() => { try { localStorage.setItem("t", "1"); return true; } catch(e){ return false; } })(),
-          fullscreen: !!document.fullscreenEnabled
+          fullscreen: !!document.fullscreenEnabled,
+          tipHidden: [...document.querySelectorAll(".tip")].every(e => getComputedStyle(e).display === "none")
         };
         """
         js(code) { v in

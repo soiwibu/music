@@ -110,7 +110,7 @@ final class Updater: NSObject, URLSessionTaskDelegate {
                 try Updater.run("/usr/bin/ditto", ["-x", "-k", zip.path, dir.path])
                 let app = dir.appendingPathComponent("MyFLAC.app")
                 guard let b = Bundle(url: app), b.bundleIdentifier == Bundle.main.bundleIdentifier, b.build == info.build else { throw NSError(domain: "bundle", code: 4) }
-                try? Updater.run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", app.path])
+                _ = try? Updater.run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", app.path])
                 newApp = app
             } catch let e as NSError { problem = "\(e.domain) \(e.code)"; _ = err }
             DispatchQueue.main.async {

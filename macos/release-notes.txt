@@ -1,1 +1,1 @@
-Bản đầu tiên của MyFLAC cho Mac.
+Bản đầu tiên của MyFLAC cho Mac: đăng nhập Google một lần là xong, đóng cửa sổ nhạc vẫn chạy, app tự cập nhật.

@@ -31,6 +31,7 @@ checks = {
   "media keys (mediaSession)": p.get("mediaSession") is True,
   "sound starts without a click": p.get("played") == "yes",
   "storage kept": p.get("localStorage") is True,
+  "Home Screen tip hidden": p.get("tipHidden") is True,
   "service worker registered": p.get("swReg") is True,
   "quiet renewal w/o key -> login_required": j.get("quietNoKey") == "error=login_required",
   "quiet renewal with key -> new pass": str(j.get("quietWithKey", "")).startswith("access_token="),
