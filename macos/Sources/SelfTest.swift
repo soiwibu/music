@@ -137,6 +137,16 @@ final class SelfTest {
         if let x2 = x2 { for i in 1...10 { ev(.leftMouseDragged, pt(x + (x2 - x) * Double(i) / 10, y)) } }
         ev(.leftMouseUp, pt(x2 ?? x, y))
     }
+    /// a real Esc key press, through the app like a keyboard's
+    func esc() {
+        if let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                    windowNumber: app.window.windowNumber, context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53) {
+            NSApp.sendEvent(e)
+        }
+    }
+    private func openSheets(_ done: @escaping (Any?) -> Void) {
+        js("return ['lyrSheet','qSheet','eqSheet','actSheet'].filter(id => !document.getElementById(id).hidden).join(',') || 'none'", done)
+    }
     private func rect(_ sel: String, _ done: @escaping ([Double]) -> Void) {
         js("const e = document.querySelector(\(jsString(sel))); if (!e) return []; const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height];") { v in
             done((v as? [NSNumber])?.map { $0.doubleValue } ?? [])
@@ -195,20 +205,30 @@ final class SelfTest {
                 self.js("document.getElementById('lyrBtn').click(); await new Promise(r => setTimeout(r, 1500)); return document.getElementById('lyrLines').children.length") { n in
                     self.note("lyricsSheetLines", n ?? "nil")
                     self.shot("4-lyrics-sheet") {
-                        self.js("document.getElementById('lyrDone').click(); document.getElementById('eqBtn').click(); await new Promise(r => setTimeout(r, 1200)); return 1") { _ in
-                            self.shot("5-peq") {
-                                self.js("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); document.querySelectorAll('.sheet:not([hidden]) .done, #eqDone').forEach(b => b.click()); document.getElementById('qBtn').click(); await new Promise(r => setTimeout(r, 1200)); return 1") { _ in
-                                    self.shot("6-queue") {
-                                        self.js("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); document.querySelectorAll('.sheet:not([hidden]) .done, #qDone').forEach(b => b.click()); const r = [...document.querySelectorAll('.row')]; const o = r.find(x => /Opus/.test(x.textContent)); if (o) o.click(); await new Promise(r => setTimeout(r, 8000)); return getComputedStyle(document.documentElement).overscrollBehaviorY + '/' + getComputedStyle(document.body).overscrollBehaviorY") { ob in
-                                            self.note("overscroll", ob ?? "nil")
-                                            self.shot("7-opus") {
-                                                self.localSeek()
+                        self.esc()
+                        self.after(0.8) { self.openSheets { o in
+                            self.note("escLyrics", o ?? "nil")
+                            self.js("document.getElementById('eqBtn').click(); await new Promise(r => setTimeout(r, 1200)); return 1") { _ in
+                                self.shot("5-peq") {
+                                    self.esc()
+                                    self.after(0.8) { self.openSheets { o in
+                                        self.note("escPeq", o ?? "nil")
+                                        self.js("document.getElementById('qBtn').click(); await new Promise(r => setTimeout(r, 1200)); return 1") { _ in
+                                            self.shot("6-queue") {
+                                                self.esc()
+                                                self.after(0.8) { self.openSheets { o in
+                                                    self.note("escQueue", o ?? "nil")
+                                                    self.js("const r = [...document.querySelectorAll('.row')]; const o = r.find(x => /Opus/.test(x.textContent)); if (o) o.click(); await new Promise(r => setTimeout(r, 8000)); return getComputedStyle(document.documentElement).overscrollBehaviorY + '/' + getComputedStyle(document.body).overscrollBehaviorY") { ob in
+                                                        self.note("overscroll", ob ?? "nil")
+                                                        self.shot("7-opus") { self.localSeek() }
+                                                    }
+                                                } }
                                             }
                                         }
-                                    }
+                                    } }
                                 }
                             }
-                        }
+                        } }
                     }
                 }
             }

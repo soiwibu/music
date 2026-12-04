@@ -4182,13 +4182,23 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   seekHit.addEventListener("pointerup", e => seekLet(e, true));
   seekHit.addEventListener("pointercancel", e => seekLet(e, false));
   audio.addEventListener("durationchange", () => { if (!isSilent() && durOk()) $("tDur").textContent = fmt(audio.duration); });
+  // Esc closes what is on top, one layer per press: song menu, PEQ, queue, lyrics, then the full screen / open player.
+  // (The Mac app sends its Esc here too, through window.__mhdEsc.)
+  function escClose(){
+    const open = id => !$(id).hidden;
+    if (open("actSheet")) actClose();
+    else if (open("eqSheet")) eqClose();
+    else if (open("qSheet")) qClose();
+    else if (open("lyrSheet")) lyrClose();
+    else { const o = document.querySelector(".sheet2:not([hidden])"); if (o){ o.hidden = true; return true; }
+      if (deskMQ.matches && document.body.classList.contains("np-full")) npFull(false); else if ($("now").classList.contains("open")) sheet(false); else return false; }
+    return true;
+  }
+  window.__mhdEsc = escClose;
   document.addEventListener("keydown", e => {
+    if (e.key === "Escape"){ escClose(); return; }
     if (e.target.tagName === "INPUT") return;
     if (e.code === "Space"){ e.preventDefault(); togglePlay(); }
-    if (e.key === "Escape"){
-      if (document.querySelector(".sheet2:not([hidden])")) return; // that sheet closes first
-      if (deskMQ.matches && document.body.classList.contains("np-full")) npFull(false); else sheet(false);
-    }
   });
 
   /* ---------- Music folder (Link tab) ---------- */
@@ -6679,7 +6689,6 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       if ($("actSheet").hidden) actOpen(Number(row.dataset.i));
     });
   }
-  document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (!$("actSheet").hidden) actClose(); else if (!$("qSheet").hidden) qClose(); });
 
   /* Swipe a song sideways (either way) = play it next. The song follows the finger with "Phát tiếp theo" underneath;
      past the line it lights up, letting go adds the song to the front of the queue, and the song springs back.
@@ -7056,7 +7065,6 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   }
   $("lyrDone").addEventListener("click", lyrClose);
   lyrSheetEl.addEventListener("click", e => { if (e.target === lyrSheetEl) lyrClose(); });
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !lyrSheetEl.hidden) lyrClose(); });
 
   $("appVer").textContent = "Bản app " + APP_VERSION;
   $("diagOpen").addEventListener("click", () => { $("diagText").textContent = diagText(); $("diag").hidden = false; });

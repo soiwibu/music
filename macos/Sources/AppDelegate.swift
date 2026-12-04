@@ -41,6 +41,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         if let out = ENV["MYFLAC_SELFTEST"], !out.isEmpty { selfTest = SelfTest(app: self, out: out) }
         web.load(URLRequest(url: startURL))
         updater.start()
+        // Esc closes the open panel (lyrics, queue, PEQ, song menu), then the full screen player: the page decides what is on top
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
+            guard let self = self, e.keyCode == 53, e.window === self.window, self.window.attachedSheet == nil else { return e }
+            self.web.evaluateJavaScript("window.__mhdEsc ? !!window.__mhdEsc() : false") { r, _ in
+                if (r as? Bool) != true && self.window.styleMask.contains(.fullScreen) { self.window.toggleFullScreen(nil) }
+            }
+            return nil
+        }
     }
 
     // Closing the window only hides it: the music plays on. Clicking the Dock icon brings it back; Quit (⌘Q) stops all.
@@ -83,6 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         if !window.setFrameUsingName("MyFLACMain") { window.center() }
         window.setFrameAutosaveName("MyFLACMain")
         window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(web) // keys (Space, Esc) go to the page from the start
         NSApp.activate(ignoringOtherApps: true)
     }
 
