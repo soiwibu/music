@@ -6,7 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-concurrency: { group: macos-${{ github.ref }}, cancel-in-progress: false }
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   build-test:
     runs-on: macos-14
@@ -24,7 +26,8 @@ jobs:
         run: bash macos/ci/test.sh ${{ github.run_number }} $(( ${{ github.run_number }} + 100000 ))
       - name: Keep the build and test results (pre-release named after the branch)
         if: always()
-        env: { GH_TOKEN: '${{ github.token }}' }
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           TAG=$(echo "build-mac-${{ github.ref_name }}" | tr '/' '-')
           gh release delete "$TAG" -y --cleanup-tag || true
@@ -34,7 +37,8 @@ jobs:
       # main only, tests green: this becomes what everyone's app updates to (and the .dmg to download)
       - name: Release
         if: success() && github.ref == 'refs/heads/main'
-        env: { GH_TOKEN: '${{ github.token }}' }
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           SIZE=$(stat -f %z out/MyFLAC.zip); SHA=$(shasum -a 256 out/MyFLAC.zip | cut -d' ' -f1)
           NOTES=$(cat macos/release-notes.txt 2>/dev/null || echo "")
