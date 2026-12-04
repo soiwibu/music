@@ -136,6 +136,9 @@
     ready: function(){ return !!meta && typeof handlers.play === "function"; },
     act: function(a, arg){
       var btn = document.querySelector(".js-play");
+      // a press of Play from outside the page (notification, lock screen, headset): the page's "only when the user
+      // presses Play" guard counts it as the user's own
+      if (a === "play") try { window.__mhdUserPlay = Date.now(); } catch(e){}
       if (a === "play" || a === "pause"){
         // The web app may use two players (the next song waits in the second one). "Loaded" = any has a real song.
         var els = Array.prototype.slice.call(document.querySelectorAll("audio"));
