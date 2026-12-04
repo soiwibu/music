@@ -3244,8 +3244,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // Same song through sw.js, which relabels it (e.g. audio/flac) so Safari and iPhone accept it.
   // box "caf" / "webm": Opus handed over in another box (sw.js converts it), see wantsWebm
   function streamUrl(t, box){
-    const qs = new URLSearchParams({ k: KEY, n: String(t.size || 0), t: box === "caf" ? "audio/x-caf" : box === "webm" ? "audio/webm" : mimeFor(t) });
-    if (box) qs.set("w", box === "caf" ? "caf" : "1");
+    const qs = new URLSearchParams({ k: KEY, n: String(t.size || 0), t: box === "caf" || box === "fcaf" ? "audio/x-caf" : box === "webm" ? "audio/webm" : mimeFor(t) });
+    if (box) qs.set("w", box === "caf" || box === "fcaf" ? box : "1");
+    if (wantsFcaf(t)) qs.set("ap", "1"); // sw.js: once the whole song is in memory, make the CAF and say so
+    if (MAC_BIG) qs.set("mm", "1");
     const rk = rkPairs(t.id); if (rk) qs.set("rk", rk);
     if (NEED_SIGNIN) qs.set("au", "1"); // sw.js: download with the sign-in pass
     if (t.ext === "flac"){ qs.set("f", "1"); const at = t.meta && t.meta.fmt && t.meta.fmt.audioAt; if (at) qs.set("a", String(at)); }
@@ -3288,12 +3290,22 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   })();
   let noCaf = !!store.get("noCaf", false); // this browser refused Opus in CAF once
   const wantsWebm = t => oggBug && !!t && !t.demo && (t.ext === "opus" || (/^(ogg|oga)$/.test(t.ext) && !!(t.meta && t.meta.fmt && t.meta.fmt.codec === "opus")));
+  // #74 FLAC on Apple's player: played in Apple's CAF box once the whole file is at hand (see flacToCaf), so seeks land
+  // exactly (as FLAC they land seconds off, while the time shows the spot asked for: lyrics off, odd ends)
+  const MAC_BIG = !!(window.MHDNative && window.MHDNative.mac); // the Mac app: sw.js may keep big songs whole in memory
+  const wantsFcaf = t => oggBug && !!t && !t.demo && !BRIDGE && t.ext === "flac";
+  const fcafFits = t => t.size > 0 && t.size <= (MAC_BIG ? 300 : 60) * 1048576;
+  const fcafOk = new Set(); // songs sw.js has whole and ready as CAF (it says so)
+  try { if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { const d = e.data || {}; if (d.type === "fcaf" && d.id) fcafOk.add(d.id); else if (d.type === "fcafGone" && d.id) fcafOk.delete(d.id); }); } catch(e){}
   function planFor(t){
     if (t.demo || BRIDGE) return ["plain"];
-    if (t.local) return wantsWebm(t) ? (noCaf ? ["lwebm", "local"] : ["lcaf", "lwebm", "local"]) : ["local"];
+    if (t.local) return wantsWebm(t) ? (noCaf ? ["lwebm", "local"] : ["lcaf", "lwebm", "local"]) : wantsFcaf(t) ? ["lfcaf", "local"] : ["local"];
     const p = [];
-    if (offHas(t)) return swOn() && !swBroken ? ["proxy", "offline", "direct", "memory"] : ["offline", "direct", "memory"];
+    if (offHas(t)) return swOn() && !swBroken ? (wantsFcaf(t) ? ["fcaf", "proxy", "offline", "direct", "memory"] : ["proxy", "offline", "direct", "memory"]) : ["offline", "direct", "memory"];
     if (swOn() && !swBroken && wantsWebm(t)){ if (!noCaf) p.push("caf"); p.push("webm"); }
+    // FLAC on Apple: as CAF at once when sw.js has it whole, or when going on from a saved spot (a seek right at the start:
+    // worth the wait for the download); otherwise as FLAC, which starts at once, and CAF from the first seek once ready
+    if (swOn() && !swBroken && wantsFcaf(t) && fcafFits(t) && (fcafOk.has(t.id) || (seekOnPlay && seekOnPlay.id === t.id && seekOnPlay.pos > 3))) p.push("fcaf");
     if (swOn() && !swBroken) p.push("proxy");
     if (!badDirect.has(t.ext)) p.push("direct");
     p.push("memory");
@@ -3423,6 +3435,94 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     return out;
   }
   // ===== OGG2WEBM END =====
+  // ===== FLAC2CAF START (same code in index.html and sw.js) =====
+  /* #74 Apple's player (Safari, iPhone, the Mac app) seeks a FLAC file by guessing from its size: it lands seconds off
+     (5 s at the 18 s mark in tests) while the time shows where it was asked to go, so lyrics run off, and the song
+     "ends early" by its own clock. Its SEEKTABLE does not help (tested). The same FLAC sound in Apple's CAF box, with a table
+     of where each frame starts, seeks exactly (tested, like a WAV). This finds every frame (each one says which sample it
+     starts at, so a stray 0xFFF8 inside the music never counts) and writes that box's header; the music bytes stay as they are.
+     b: the whole file. Returns { head, audio, end }: play head + b[audio..end), or null (left as FLAC). */
+  const FLAC_CRC8 = (() => { const t = new Uint8Array(256); for (let i = 0; i < 256; i++){ let c = i; for (let k = 0; k < 8; k++) c = c & 0x80 ? ((c << 1) ^ 7) & 255 : (c << 1) & 255; t[i] = c; } return t; })();
+  function flacToCaf(b){
+    if (!b || b.length < 64 || b[0] !== 0x66 || b[1] !== 0x4C || b[2] !== 0x61 || b[3] !== 0x43) return null; // "fLaC"
+    let p = 4, si = null;
+    for (let g = 0; g < 1024 && p + 4 <= b.length; g++){
+      const type = b[p] & 0x7f, last = b[p] & 0x80, len = (b[p + 1] << 16) | (b[p + 2] << 8) | b[p + 3];
+      if (type === 0 && len === 34) si = b.subarray(p + 4, p + 4 + 34);
+      p += 4 + len;
+      if (last) break;
+    }
+    if (!si || p >= b.length) return null;
+    const audio = p;
+    let end = b.length; // without an ID3v1 or APE tag at the very end
+    if (end - 128 > audio && b[end - 128] === 0x54 && b[end - 127] === 0x41 && b[end - 126] === 0x47) end -= 128;
+    if (end - 32 > audio && String.fromCharCode(...b.subarray(end - 32, end - 24)) === "APETAGEX"){
+      const n = b[end - 20] | (b[end - 19] << 8) | (b[end - 18] << 16) | (b[end - 17] << 24), hdr = b[end - 9] & 0x80;
+      if (n > 0 && end - n - (hdr ? 32 : 0) > audio) end -= n + (hdr ? 32 : 0);
+    }
+    const minBs = (si[0] << 8) | si[1], maxBs = (si[2] << 8) | si[3], minFr = (si[4] << 16) | (si[5] << 8) | si[6];
+    const rate = (si[10] << 12) | (si[11] << 4) | (si[12] >> 4), ch = ((si[12] >> 1) & 7) + 1, bits = (((si[12] & 1) << 4) | (si[13] >> 4)) + 1;
+    const total = (si[13] & 15) * 4294967296 + ((si[14] << 24) >>> 0) + (si[15] << 16) + (si[16] << 8) + si[17];
+    const flag = { 16: 1, 20: 2, 24: 3, 32: 4 }[bits];
+    if (!rate || !total || !flag || ch > 2) return null;
+    const RATES = [0, 88200, 176400, 192000, 8000, 16000, 22050, 24000, 32000, 44100, 48000, 96000], BITS = [0, 8, 12, 0, 16, 20, 24, 32];
+    function frame(i){ // a frame header at i: { s: its first sample, bs: samples in it } or null
+      if (b[i] !== 0xFF || i + 6 > end || (b[i + 1] & 0xFE) !== 0xF8) return null;
+      const vary = b[i + 1] & 1, bc = b[i + 2] >> 4, rc = b[i + 2] & 15, ca = b[i + 3] >> 4, sc = (b[i + 3] >> 1) & 7;
+      if (!bc || rc === 15 || ca > 10 || b[i + 3] & 1 || sc === 3 || (ca < 8 ? ca + 1 : 2) !== ch) return null;
+      if ((rc && rc < 12 && RATES[rc] !== rate) || (sc && BITS[sc] !== bits)) return null;
+      let q = i + 4, c = b[q++], num, more;
+      if (c < 0x80){ num = c; more = 0; } else if (c >= 0xC0 && c < 0xE0){ num = c & 0x1F; more = 1; }
+      else if (c >= 0xE0 && c < 0xF0){ num = c & 0x0F; more = 2; } else if (c >= 0xF0 && c < 0xF8){ num = c & 0x07; more = 3; }
+      else if (c >= 0xF8 && c < 0xFC){ num = c & 0x03; more = 4; } else if (c >= 0xFC && c < 0xFE){ num = c & 0x01; more = 5; }
+      else if (c === 0xFE && vary){ num = 0; more = 6; } else return null;
+      for (let k = 0; k < more; k++){ const x = b[q++]; if ((x & 0xC0) !== 0x80) return null; num = num * 64 + (x & 0x3F); }
+      let bs;
+      if (bc === 1) bs = 192; else if (bc <= 5) bs = 576 << (bc - 2); else if (bc === 6) bs = b[q++] + 1;
+      else if (bc === 7){ bs = ((b[q] << 8) | b[q + 1]) + 1; q += 2; } else bs = 256 << (bc - 8);
+      if (rc === 12) q++; else if (rc === 13 || rc === 14) q += 2;
+      if (q >= end) return null;
+      let crc = 0; for (let k = i; k < q; k++) crc = FLAC_CRC8[crc ^ b[k]];
+      return crc === b[q] ? { s: vary ? num : num * (minBs === maxBs ? maxBs : (minBs || bs)), bs } : null;
+    }
+    // every frame, one after the other
+    const offs = [], fr = [];
+    let f = frame(audio), at = audio;
+    if (!f || f.s !== 0) return null;
+    const skip = Math.max(8, minFr || 0);
+    for (;;){
+      offs.push(at); fr.push(f.bs);
+      const s = f.s + f.bs;
+      if (s >= total) break;
+      let i = at + skip, g = null;
+      for (; i + 6 <= end; i++){ if (b[i] === 0xFF && (g = frame(i)) && g.s === s) break; g = null; }
+      if (!g) return null; // something odd in the file: it plays as FLAC, as before
+      at = i; f = g;
+    }
+    const n = offs.length, sum = fr.reduce((x, y) => x + y, 0);
+    if (sum < total || sum - fr[n - 1] >= total) return null;
+    // the CAF header, as Apple's own converter writes it for FLAC (desc, chan, kuki = dfLa box, pakt, data)
+    const same = fr.every((x, k) => x === fr[0] || (k === n - 1 && x <= fr[0])), fpp = same ? fr[0] : 0;
+    const vlq = (v, o) => { const t = [v & 127]; v = Math.floor(v / 128); while (v > 0){ t.unshift((v & 127) | 128); v = Math.floor(v / 128); } for (const x of t) o.push(x); };
+    const table = [];
+    for (let k = 0; k < n; k++){ vlq((k + 1 < n ? offs[k + 1] : end) - offs[k], table); if (!same) vlq(fr[k], table); }
+    const chunk = (type, len) => { const h = new Uint8Array(12), v = new DataView(h.buffer); for (let k = 0; k < 4; k++) h[k] = type.charCodeAt(k); v.setUint32(4, Math.floor(len / 4294967296)); v.setUint32(8, len >>> 0); return h; };
+    const desc = new Uint8Array(32), dv = new DataView(desc.buffer);
+    dv.setFloat64(0, rate); dv.setUint32(8, 0x666C6163); dv.setUint32(12, flag); dv.setUint32(16, 0); dv.setUint32(20, fpp); dv.setUint32(24, ch); dv.setUint32(28, 0);
+    const chan = new Uint8Array(12); new DataView(chan.buffer).setUint32(0, ch === 2 ? (101 << 16) | 2 : (100 << 16) | 1);
+    const kuki = new Uint8Array(50); new DataView(kuki.buffer).setUint32(0, 50); kuki.set([0x64, 0x66, 0x4C, 0x61], 4); kuki.set([0x80, 0, 0, 34], 12); kuki.set(si, 16);
+    const pakt = new Uint8Array(24 + table.length), pv = new DataView(pakt.buffer);
+    pv.setUint32(0, Math.floor(n / 4294967296)); pv.setUint32(4, n >>> 0);
+    pv.setUint32(8, Math.floor(total / 4294967296)); pv.setUint32(12, total >>> 0);
+    pv.setInt32(16, 0); pv.setInt32(20, same ? n * fpp - total : 0);
+    pakt.set(table, 24);
+    const parts = [Uint8Array.from([0x63, 0x61, 0x66, 0x66, 0, 1, 0, 0]), chunk("desc", 32), desc, chunk("chan", 12), chan, chunk("kuki", 50), kuki,
+      chunk("pakt", pakt.length), pakt, chunk("data", 4 + end - audio), new Uint8Array(4)];
+    const head = new Uint8Array(parts.reduce((x, y) => x + y.length, 0));
+    let k = 0; for (const x of parts){ head.set(x, k); k += x.length; }
+    return { head, audio, end, len: total / rate };
+  }
+  // ===== FLAC2CAF END =====
   // A picked file plays from the device. Opus on iPhone/Safari: the same sound put in a CAF (or WebM) box here first,
   // for the right length, seeking and the PEQ (like sw.js does for Opus from Drive).
   const LOCAL_MIME = { aif: "audio/aiff", aiff: "audio/aiff", caf: "audio/x-caf", alac: "audio/mp4" };
@@ -3437,6 +3537,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     memUrls.set(k, u);
     while (memUrls.size > 2){ const [k2, old] = memUrls.entries().next().value; memUrls.delete(k2); URL.revokeObjectURL(old); }
     return u;
+  }
+  // a picked FLAC in Apple's CAF box (#74): only a new header in front, the music is the file's own bytes (nothing copied)
+  async function localFcaf(t){
+    if (t.fcafUrl) return t.fcafUrl;
+    const c = flacToCaf(new Uint8Array(await t.local.arrayBuffer()));
+    if (!c) throw new Error("FLAC này giữ nguyên");
+    t.fcafUrl = URL.createObjectURL(new Blob([c.head, t.local.slice(c.audio, c.end)], { type: "audio/x-caf" }));
+    return t.fcafUrl;
   }
   const memUrls = new Map(); // song id -> blob URL, at most 2 kept, only used when streaming fails
   async function memUrl(t, my){
@@ -3529,7 +3637,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       setPlaying(false); setState(failText(a.t, why), true); return;
     }
     a.via = via;
-    logp("Thử phát " + ({ caf: "qua trợ lý, đổi sang CAF", webm: "qua trợ lý, đổi sang WebM", proxy: "qua trợ lý", direct: "thẳng từ Drive", offline: "từ bản đã tải về máy", memory: "sau khi tải hết bài", plain: "thường", local: "từ file trong máy", lcaf: "từ file trong máy, đổi sang CAF", lwebm: "từ file trong máy, đổi sang WebM" })[via] + ": " + (a.t.title || ""));
+    logp("Thử phát " + ({ caf: "qua trợ lý, đổi sang CAF", fcaf: "qua trợ lý, FLAC trong hộp CAF (tua đúng chỗ)", lfcaf: "từ file trong máy, FLAC trong hộp CAF (tua đúng chỗ)", webm: "qua trợ lý, đổi sang WebM", proxy: "qua trợ lý", direct: "thẳng từ Drive", offline: "từ bản đã tải về máy", memory: "sau khi tải hết bài", plain: "thường", local: "từ file trong máy", lcaf: "từ file trong máy, đổi sang CAF", lwebm: "từ file trong máy, đổi sang WebM" })[via] + ": " + (a.t.title || ""));
     let url;
     if (via === "memory"){
       try { url = await memUrl(a.t, a.my); }
@@ -3540,17 +3648,23 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       try { url = await localBox(a.t, via === "lcaf" ? "caf" : "webm"); }
       catch(e){ logp("Đổi file: lỗi " + ((e && e.message) || e)); if (a === attempt && a.my === playToken) nextStep(a); return; }
       if (a !== attempt || a.my !== playToken) return;
+    } else if (via === "lfcaf"){
+      unlockAudio();
+      try { url = await localFcaf(a.t); }
+      catch(e){ logp("Đổi file: lỗi " + ((e && e.message) || e)); if (a === attempt && a.my === playToken) nextStep(a); return; }
+      if (a !== attempt || a.my !== playToken) return;
     } else if (via === "offline"){
       try { url = await offUrl(a.t); }
       catch(e){ logp("Bản đã tải: lỗi " + ((e && e.message) || e)); if (a === attempt && a.my === playToken) nextStep(a); return; }
       if (a !== attempt || a.my !== playToken) return;
     } else if (via === "local") url = localUrl(a.t);
-    else url = via === "caf" || via === "webm" ? streamUrl(a.t, via) : via === "proxy" ? streamUrl(a.t) : via === "direct" ? mediaUrl(a.t) : playUrl(a.t);
+    else url = via === "caf" || via === "webm" || via === "fcaf" ? streamUrl(a.t, via) : via === "proxy" ? streamUrl(a.t) : via === "direct" ? mediaUrl(a.t) : playUrl(a.t);
     a.url = new URL(url, location.href).href;
     // a stream that never starts counts as a failure too
     if (via === "proxy" || via === "direct") a.timer = setTimeout(() => { if (audio.readyState < 1){ logp("Chờ 20 giây chưa thấy nhạc, đổi cách"); nextStep(a); } }, 20000);
     // WebM: the whole song (a few MB) comes down first
-    if (via === "lcaf" || via === "lwebm") a.timer = setTimeout(() => { if (audio.readyState < 1){ logp("Chờ 15 giây chưa thấy nhạc, đổi cách"); nextStep(a); } }, 15000);
+    if (via === "fcaf") a.timer = setTimeout(() => { if (audio.readyState < 1){ logp("Chờ 12 giây chưa có bản CAF, phát dạng FLAC"); nextStep(a); } }, 12000);
+    if (via === "lcaf" || via === "lwebm" || via === "lfcaf") a.timer = setTimeout(() => { if (audio.readyState < 1){ logp("Chờ 15 giây chưa thấy nhạc, đổi cách"); nextStep(a); } }, 15000);
     if (via === "caf" || via === "webm") a.timer = setTimeout(() => { if (audio.readyState < 1){ logp("Chờ 35 giây chưa thấy nhạc, đổi cách"); nextStep(a); } }, 35000);
     audio.src = url;
     if (seekOnPlay && seekOnPlay.id === a.t.id){
@@ -3759,9 +3873,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (cur >= 0 && !audio.src){ seekOnPlay = { id: tracks[cur].id, pos }; return; }
     try { if (navigator.mediaSession.setPositionState && durOk()) navigator.mediaSession.setPositionState({ duration: durNow(), position: Math.min(pos, durNow()), playbackRate: audio.playbackRate || 1 }); } catch(e){}
     const now = Date.now(), quick = now - lsAt < 350; lsAt = now;
-    if (!quick && !lsT){ audio.currentTime = pos; return; }
+    if (!quick && !lsT){ seekAudio(pos); return; }
     lsWant = pos;
-    if (!lsT) lsT = setTimeout(() => { lsT = 0; const p = lsWant; lsWant = null; if (p !== null) audio.currentTime = p; }, 300);
+    if (!lsT) lsT = setTimeout(() => { lsT = 0; const p = lsWant; lsWant = null; if (p !== null) seekAudio(p); }, 300);
   }
   function togglePlay(){
     meant(); // (also when the Android app presses this button for its notification's Play)
@@ -3977,7 +4091,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     // (#73: against the length written in the file when known, not the player's guess; and never after a seek the player
     // may have placed wrong, or for a file on this device: those can't break off)
     const a = attempt, at = audio.currentTime, L = a ? lenOf(a.t) || a.dur : 0;
-    if (a && a.my === playToken && L && gapExact(a) && !a.vague && !/^(local|lcaf|lwebm|offline)$/.test(a.via) && at > 0 && at < L - 3 && navigator.onLine !== false){
+    if (a && a.my === playToken && L && gapExact(a) && !a.vague && !/^(local|lcaf|lwebm|lfcaf|offline|fcaf)$/.test(a.via) && at > 0 && at < L - 3 && navigator.onLine !== false){
       if (reloadOk(a)){ reloadHere("Bài dừng sớm ở " + fmt(at) + "/" + fmt(L)); return; }
       logp("Bài cứ dừng sớm ở " + fmt(at) + ", đổi cách"); seekOnPlay = { id: a.t.id, pos: at }; setPlaying(false); nextStep(a); return;
     }
@@ -4035,7 +4149,15 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // Songs follow each other with no gap: ~25 s before the end the next song loads in the second player, and it starts right
   // as this one runs out (a moment early, as long as starting takes on this device). If anything is off, the next song simply
   // loads the usual way. Pressing Next uses the waiting song too.
-  const GAP_VIA = new Set(["proxy", "caf", "webm", "local", "lcaf", "lwebm", "offline"]);
+  const GAP_VIA = new Set(["proxy", "caf", "webm", "local", "lcaf", "lwebm", "offline", "fcaf", "lfcaf"]);
+  // the way the next song waits: a FLAC on Apple's player waits as CAF (sw.js first downloads all of it, so it starts
+  // waiting earlier: 75 s before the end instead of 25 s)
+  function gapVia(t){
+    const p = planFor(t);
+    if (wantsFcaf(t)){ if (t.local) return "lfcaf"; if (p[0] === "proxy" && fcafFits(t)) return "fcaf"; }
+    return p[0];
+  }
+  const gapEarly = () => { const n = peekNext(), t = n >= 0 ? tracks[n] : null; return !!t && wantsFcaf(t) && !t.local && n !== cur; };
   const gapOther = () => plays[1 - playOn];
   const gapBad = () => { const b = Number(store.get("gapBad", 0)) || 0; return Date.now() - b < 86400000; };
   try { const l = Number(store.get("gapLead", 0.03)); if (isFinite(l)) gap.lead = Math.max(0.005, Math.min(0.25, l)); } catch(e){}
@@ -4046,21 +4168,22 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const o = gapOther(); try { o.pause(); o.removeAttribute("src"); o.load(); } catch(e){}
   }
   // end times that can be trusted to the split second (MP3/AAC lengths are often a guess: those wait for the real end)
-  const gapExact = a => !!a && (/^(caf|webm|lcaf|lwebm)$/.test(a.via) || /^(flac|wav|aif|aiff|caf|m4a|mp4|alac)$/.test(a.t.ext) || (/^(opus|ogg|oga)$/.test(a.t.ext) && !oggBug));
+  const gapExact = a => !!a && (/^(caf|webm|lcaf|lwebm|fcaf|lfcaf)$/.test(a.via) || /^(flac|wav|aif|aiff|caf|m4a|mp4|alac)$/.test(a.t.ext) || (/^(opus|ogg|oga)$/.test(a.t.ext) && !oggBug));
   async function gapArm(){
     if (BRIDGE || gapBad() || cur < 0 || isSilent()) return;
     if (audio.webkitCurrentPlaybackTargetIsWireless) return; // AirPlay belongs to one player
     const n = peekNext(), t = n >= 0 ? tracks[n] : null;
     if (!t || n === cur || t.demo || (offlineNow() && !offPlayable(t))){ if (gap.t) gapFree(); return; }
-    const via = planFor(t)[0];
+    const via = gapVia(t);
     if (gap.t === t && gap.via === via) return;
     gapFree();
-    if (!GAP_VIA.has(via) || (via !== "local" && via !== "lcaf" && via !== "lwebm" && via !== "offline" && (!swOn() || swBroken))) return;
+    if (!GAP_VIA.has(via) || (via !== "local" && via !== "lcaf" && via !== "lwebm" && via !== "lfcaf" && via !== "offline" && (!swOn() || swBroken))) return;
     const my = gap.seq; gap.t = t; gap.via = via;
     let url;
     try {
       if (via === "local") url = localUrl(t);
       else if (via === "lcaf" || via === "lwebm") url = await localBox(t, via === "lcaf" ? "caf" : "webm");
+      else if (via === "lfcaf") url = await localFcaf(t);
       else if (via === "offline") url = await offUrl(t);
       else url = via === "proxy" ? streamUrl(t) : streamUrl(t, via);
     } catch(e){ return; } // stays marked for this song (no new try every tick); the song then loads the usual way
@@ -4107,7 +4230,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function gapTick(){
     if (isSilent() || cur < 0 || !durOk()) return;
     const rem = durNow() - audio.currentTime;
-    if (rem < 25) gapArm();
+    if (rem < 25 || (rem < 75 && gapEarly())) gapArm();
     if (rem < 1.5 && !gap.timer && !audio.paused) gap.timer = setTimeout(gapEnd, 0);
   }
   // iPhone and Safari let a player make sound only after a tap on it: the second player plays a silent clip on the first tap
@@ -4142,8 +4265,27 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (audio.seeking || (Date.now() < seekHoldTo && Math.abs(audio.currentTime - seekGoal) > 1)) return seekGoal;
     seekGoal = null; return audio.currentTime;
   }
-  function seekTo(t){ seekGoal = t; seekHoldTo = Date.now() + 4000; seekEl = plays[playOn]; audio.currentTime = t; progPaint(); }
-  for (const p of plays) p.addEventListener("loadstart", () => { if (p === seekEl) seekGoal = null; }); // a new song in that player
+  function seekTo(t){ seekGoal = t; seekHoldTo = Date.now() + 4000; seekEl = plays[playOn]; seekAudio(t); progPaint(); }
+  let seekKeep = false; // the same song loads again in CAF for this seek: the bar keeps showing where it goes
+  for (const p of plays) p.addEventListener("loadstart", () => { if (p === seekEl){ if (!seekKeep) seekGoal = null; seekKeep = false; } }); // a new song in that player
+  /* #74 Every seek comes here. A FLAC that Apple's player plays as FLAC: once sw.js has the whole song as CAF, the song moves
+     to that, at the spot asked for (exact from then on). Until then the player's own guess is all there is, and the app
+     stops trusting its clock for that song (no "ended early" reload, the next song starts when this one really ends). */
+  function seekAudio(t){
+    const a = attempt;
+    if (a && a.my === playToken && a.via === "proxy" && wantsFcaf(a.t) && fcafOk.has(a.t.id) && !isSilent() && a.url){ fcafSwitch(a, t); return; }
+    audio.currentTime = t;
+  }
+  function fcafSwitch(a, t){
+    const playing = !audio.paused;
+    logp("Tua tới " + fmt(t) + ": bài chuyển sang hộp CAF (tua đúng chỗ)");
+    a.via = "fcaf"; a.url = new URL(streamUrl(a.t, "fcaf"), location.href).href; a.vague = false;
+    holdPos = t; holdFor = a; seekKeep = true;
+    audio.src = a.url;
+    audio.addEventListener("loadedmetadata", () => { if (attempt === a) try { audio.currentTime = t; } catch(e){} }, { once: true });
+    if (playing) audio.play().catch(() => {});
+  }
+  audio.addEventListener("seeking", () => { const a = attempt; if (a && a.my === playToken && wantsFcaf(a.t) && !/^(fcaf|lfcaf)$/.test(a.via) && audio.currentTime > 0.5) a.vague = true; });
   function progPaint(){
     const f = durOk() ? Math.min(1, shownTime() / durNow()) : 0;
     // the big player's time and bar only while it can be seen (a closed one sat off screen being redrawn 4 times a second)
@@ -4727,7 +4869,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       for (let k = path.length; k > 0; k--) dirOf(batch + ":" + path.slice(0, k - 1).join("/")).kids.add(batch + ":" + path.slice(0, k).join("/"));
       if (isLocalAudio(f)){
         const t = localTrack(f, path.join(" / ")), old = known.get(t.id);
-        if (old){ old.local = f; if (old.burl){ URL.revokeObjectURL(old.burl); old.burl = ""; } if (!old.meta || old.meta.failed) old.meta = null; again++; dirOf(key).songs.push(old); continue; }
+        if (old){ old.local = f; if (old.burl){ URL.revokeObjectURL(old.burl); old.burl = ""; } if (old.fcafUrl){ URL.revokeObjectURL(old.fcafUrl); old.fcafUrl = ""; } if (!old.meta || old.meta.failed) old.meta = null; again++; dirOf(key).songs.push(old); continue; }
         known.set(t.id, t); localTracks.push(t); dirOf(key).songs.push(t); added++;
       } else if (/^image\//.test(f.type || "") || /\.(jpe?g|png|webp|gif)$/i.test(f.name || "")){
         dirOf(key).images.push({ id: "limg:" + hash(key + "/" + f.name + "|" + f.size).toString(36), name: f.name, size: f.size, local: f });
@@ -6929,7 +7071,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (!ln) return;
     lyrHoldUntil = 0;
     // (a hair before the line, but late enough that this line, not the one above, is the one lit right away)
-    audio.currentTime = Math.max(0, ln.t - 0.1);
+    seekAudio(Math.max(0, ln.t - 0.1));
     lyrSetLine(L, Number(p.dataset.k));
     if (audio.paused) togglePlay();
     lyrKick();
@@ -7075,7 +7217,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const ln = L.lines[Number(p.dataset.k)];
     if (!ln) return;
     lcHoldUntil = 0; L.followed = false;
-    audio.currentTime = Math.max(0, ln.t - 0.1);
+    seekAudio(Math.max(0, ln.t - 0.1));
     lcSetLine(L, Number(p.dataset.k));
     if (audio.paused) togglePlay();
     lcKick();

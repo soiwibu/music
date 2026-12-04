@@ -9,7 +9,8 @@
    after the worker restarts it asks the page again). Without a pass it uses the API key, as before.
    Opus songs on iPhone (?w=caf or ?w=1 for WebM): the worker downloads the whole song (a few MB), puts the same Opus sound
    into Apple's CAF box (or WebM) and keeps the last 3 songs in memory (nothing is stored on the phone).
-   iPhone shows the wrong length for Ogg Opus and seeks wrong, and its Ogg/WebM player can't be reached by the EQ. */
+   iPhone shows the wrong length for Ogg Opus and seeks wrong, and its Ogg/WebM player can't be reached by the EQ.
+   FLAC for Apple's player (?w=fcaf, #74): the same FLAC sound in Apple's CAF box, which it seeks exactly. */
 const API = "https://www.googleapis.com/drive/v3/files/";
 const maps = new Map(); // FLAC file id -> { pics: offsets of picture block headers, end: where the music starts }
 const PIECE = 16 * 1024 * 1024;
@@ -237,6 +238,7 @@ async function stream(id, p, req){
   const range = req.headers.get("range");
   const w = p.get("w");
   if (w === "1" || w === "caf") return boxStream(id, key, rk, tk, range, w === "caf" ? "caf" : "webm");
+  if (w === "fcaf") return fcafStream(id, key, rk, tk, range, size, p);
   if (req.headers.get("x-mhd-warm") === "1"){ warmUp(id, key, rk, tk, size); return new Response(null, { status: 204 }); }
   const m = range && /^bytes=(\d*)-(\d*)$/.exec(range.trim());
   let start = 0, end = size - 1, partial = false;
@@ -447,6 +449,7 @@ function keepOn(first, from, to, ask, ahead = AHEAD){
    is asked from Drive directly, as before, while the download goes on. */
 const SAFARI = /AppleWebKit/.test(self.navigator.userAgent) && !/Chrome|Chromium|Android|CriOS|FxiOS/.test(self.navigator.userAgent);
 const MEM_MAX = (SAFARI ? 60 : 100) * 1024 * 1024, MEM_KEEP = 2, MEM_NEAR = 3 * 1024 * 1024;
+const MEM_BIG = 300 * 1024 * 1024; // the Mac app (?mm=1): plenty of memory, and hi-res songs are big (KILLA: 65 MB)
 const mems = new Map(); // song id -> { size, buf, got (bytes here, from the start), done, failed, stop, wake }
 function memFor(id, size, key, rk, p, head, make){
   let m = mems.get(id);
@@ -455,17 +458,17 @@ function memFor(id, size, key, rk, p, head, make){
     if (m.failed){ m.failed = false; memRun(m, key, rk, p); } // gave up earlier: go on from where it stopped
     return m;
   }
-  if (!make || !(size > 0) || size > MEM_MAX) return null;
+  if (!make || !(size > 0) || size > (p && p.get("mm") === "1" ? MEM_BIG : MEM_MAX)) return null;
   m = { id, size, buf: null, got: 0, done: false, failed: false, stop: false, wake: [] };
   try { m.buf = new Uint8Array(size); } catch (e){ return null; }
   if (head && head.length){ const n = Math.min(head.length, size); m.buf.set(head.subarray(0, n)); m.got = n; }
   mems.set(id, m); warms.delete(id);
-  while (mems.size > MEM_KEEP){ const [k, old] = mems.entries().next().value; mems.delete(k); old.stop = true; old.buf = null; memPing(old); }
+  while (mems.size > MEM_KEEP){ const [k, old] = mems.entries().next().value; mems.delete(k); old.stop = true; old.buf = null; memPing(old); if (fcafSaid.delete(k)) fcafTell("fcafGone", k); }
   memRun(m, key, rk, p);
   return m;
 }
 async function memRun(m, key, rk, p){
-  if (m.got >= m.size){ m.done = true; memPing(m); return; }
+  if (m.got >= m.size){ m.done = true; memPing(m); if (p && p.get("ap") === "1") fcafReady(m.id, m.size, p); return; }
   const ask = again(m.id, key, rk, p), rd = keepOn(ask(m.got, m.size - 1), m.got, m.size - 1, ask, 0).getReader();
   try {
     for (;;){
@@ -478,6 +481,7 @@ async function memRun(m, key, rk, p){
     m.done = true;
   } catch (e){ m.failed = true; }
   memPing(m);
+  if (m.done && p && p.get("ap") === "1") fcafReady(m.id, m.size, p);
 }
 function memPing(m){ const w = m.wake; m.wake = []; for (const f of w) f(); }
 function memStream(m, start, end){ // bytes start..end from memory, waiting for the download where they have not arrived yet
@@ -532,6 +536,155 @@ async function boxStream(id, key, rk, tk, range, kind){
   return new Response(w.slice(start, end + 1), { status: 206, headers: h });
 }
 
+/* #74 FLAC for Apple's player (?w=fcaf): the same song in Apple's CAF box, which it seeks exactly (see flacToCaf).
+   That needs the whole file: the copy downloaded to the device, or the song memory once all of it is there. The page
+   starts a song as FLAC (at once) and moves to this on a seek once told it is ready ("fcaf"); the next song waits in
+   this box from the start. */
+const fcafs = new Map(); // song id -> { size, head, audio, end, m (song memory) or blob (downloaded copy) }, last 3
+const fcafSaid = new Set(); // songs the pages were told about
+function fcafTell(type, id){
+  self.clients.matchAll({ type: "window" }).then(ws => { for (const w of ws) w.postMessage({ type, id }); }).catch(() => {});
+}
+async function fcafFor(id, key, rk, tk, size, p){
+  const had = fcafs.get(id);
+  if (had && had.bad) throw new Error("not a plain FLAC");
+  if (had && (had.blob || (had.m && had.m.buf && mems.get(id) === had.m))) return lru(fcafs, id, had);
+  const off = await offFile("off/" + id);
+  if (off){
+    const blob = await off.blob(), c = flacToCaf(new Uint8Array(await blob.arrayBuffer()));
+    if (!c){ lru(fcafs, id, { bad: true }); throw new Error("not a plain FLAC"); }
+    return lru(fcafs, id, { size: blob.size, head: c.head, audio: c.audio, end: c.end, blob });
+  }
+  const m = memFor(id, size, key, rk, p, null, true);
+  if (!m) throw new Error("too big to keep");
+  while (!m.done){ if (m.failed || !m.buf) throw new TypeError("download"); await new Promise(r => m.wake.push(r)); }
+  if (!m.buf) throw new TypeError("download");
+  const c = flacToCaf(m.buf);
+  if (!c){ lru(fcafs, id, { bad: true }); throw new Error("not a plain FLAC"); }
+  fcafSaid.add(id); fcafTell("fcaf", id);
+  return lru(fcafs, id, { size, head: c.head, audio: c.audio, end: c.end, m });
+}
+function fcafReady(id, size, p){ fcafFor(id, p.get("k") || "", p.get("rk") || "", "", size, p).catch(() => {}); }
+async function fcafStream(id, key, rk, tk, range, size, p){
+  let x;
+  try { x = await fcafFor(id, key, rk, tk, size, p); }
+  catch (e){ return new Response(String((e && e.message) || "fcaf"), { status: e instanceof TypeError ? 503 : 415, headers: { "Content-Type": "text/plain" } }); }
+  if (x.m){ mems.delete(id); mems.set(id, x.m); } // the playing song stays in memory
+  const H = x.head.length, total = H + x.end - x.audio;
+  const h = new Headers({ "Content-Type": "audio/x-caf", "Accept-Ranges": "bytes", "Cache-Control": "no-store" });
+  const m = range && /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+  let start = 0, end = total - 1;
+  if (m){
+    if (m[1] === "" && m[2] !== "") start = Math.max(0, total - Number(m[2]));
+    else { start = Number(m[1] || 0); if (m[2] !== "") end = Math.min(Number(m[2]), total - 1); }
+    if (start >= total || start > end) return new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + total } });
+  }
+  // the header, then the music bytes straight from memory / the downloaded copy
+  const a = x.audio + Math.max(0, start - H), b = x.audio + end - H;
+  const rest = b >= a ? (x.blob ? x.blob.slice(a, b + 1).stream() : memStream(x.m, a, b)) : null;
+  const rd = rest ? rest.getReader() : null;
+  let first = start < H ? x.head.slice(start, Math.min(end + 1, H)) : null;
+  const body = new ReadableStream({
+    async pull(ctl){
+      if (first){ ctl.enqueue(first); first = null; if (!rd) ctl.close(); return; }
+      if (!rd){ ctl.close(); return; }
+      try { const { done, value } = await rd.read(); if (done) ctl.close(); else ctl.enqueue(value); } catch (e){ ctl.error(e); }
+    },
+    cancel(){ if (rd) rd.cancel().catch(() => {}); }
+  });
+  h.set("Content-Length", String(end - start + 1));
+  if (!m) return new Response(body, { status: 200, headers: h });
+  h.set("Content-Range", "bytes " + start + "-" + end + "/" + total);
+  return new Response(body, { status: 206, headers: h });
+}
+// ===== FLAC2CAF START (same code in index.html and sw.js) =====
+/* #74 Apple's player (Safari, iPhone, the Mac app) seeks a FLAC file by guessing from its size: it lands seconds off
+   (5 s at the 18 s mark in tests) while the time shows where it was asked to go, so lyrics run off, and the song
+   "ends early" by its own clock. Its SEEKTABLE does not help (tested). The same FLAC sound in Apple's CAF box, with a table
+   of where each frame starts, seeks exactly (tested, like a WAV). This finds every frame (each one says which sample it
+   starts at, so a stray 0xFFF8 inside the music never counts) and writes that box's header; the music bytes stay as they are.
+   b: the whole file. Returns { head, audio, end }: play head + b[audio..end), or null (left as FLAC). */
+const FLAC_CRC8 = (() => { const t = new Uint8Array(256); for (let i = 0; i < 256; i++){ let c = i; for (let k = 0; k < 8; k++) c = c & 0x80 ? ((c << 1) ^ 7) & 255 : (c << 1) & 255; t[i] = c; } return t; })();
+function flacToCaf(b){
+  if (!b || b.length < 64 || b[0] !== 0x66 || b[1] !== 0x4C || b[2] !== 0x61 || b[3] !== 0x43) return null; // "fLaC"
+  let p = 4, si = null;
+  for (let g = 0; g < 1024 && p + 4 <= b.length; g++){
+    const type = b[p] & 0x7f, last = b[p] & 0x80, len = (b[p + 1] << 16) | (b[p + 2] << 8) | b[p + 3];
+    if (type === 0 && len === 34) si = b.subarray(p + 4, p + 4 + 34);
+    p += 4 + len;
+    if (last) break;
+  }
+  if (!si || p >= b.length) return null;
+  const audio = p;
+  let end = b.length; // without an ID3v1 or APE tag at the very end
+  if (end - 128 > audio && b[end - 128] === 0x54 && b[end - 127] === 0x41 && b[end - 126] === 0x47) end -= 128;
+  if (end - 32 > audio && String.fromCharCode(...b.subarray(end - 32, end - 24)) === "APETAGEX"){
+    const n = b[end - 20] | (b[end - 19] << 8) | (b[end - 18] << 16) | (b[end - 17] << 24), hdr = b[end - 9] & 0x80;
+    if (n > 0 && end - n - (hdr ? 32 : 0) > audio) end -= n + (hdr ? 32 : 0);
+  }
+  const minBs = (si[0] << 8) | si[1], maxBs = (si[2] << 8) | si[3], minFr = (si[4] << 16) | (si[5] << 8) | si[6];
+  const rate = (si[10] << 12) | (si[11] << 4) | (si[12] >> 4), ch = ((si[12] >> 1) & 7) + 1, bits = (((si[12] & 1) << 4) | (si[13] >> 4)) + 1;
+  const total = (si[13] & 15) * 4294967296 + ((si[14] << 24) >>> 0) + (si[15] << 16) + (si[16] << 8) + si[17];
+  const flag = { 16: 1, 20: 2, 24: 3, 32: 4 }[bits];
+  if (!rate || !total || !flag || ch > 2) return null;
+  const RATES = [0, 88200, 176400, 192000, 8000, 16000, 22050, 24000, 32000, 44100, 48000, 96000], BITS = [0, 8, 12, 0, 16, 20, 24, 32];
+  function frame(i){ // a frame header at i: { s: its first sample, bs: samples in it } or null
+    if (b[i] !== 0xFF || i + 6 > end || (b[i + 1] & 0xFE) !== 0xF8) return null;
+    const vary = b[i + 1] & 1, bc = b[i + 2] >> 4, rc = b[i + 2] & 15, ca = b[i + 3] >> 4, sc = (b[i + 3] >> 1) & 7;
+    if (!bc || rc === 15 || ca > 10 || b[i + 3] & 1 || sc === 3 || (ca < 8 ? ca + 1 : 2) !== ch) return null;
+    if ((rc && rc < 12 && RATES[rc] !== rate) || (sc && BITS[sc] !== bits)) return null;
+    let q = i + 4, c = b[q++], num, more;
+    if (c < 0x80){ num = c; more = 0; } else if (c >= 0xC0 && c < 0xE0){ num = c & 0x1F; more = 1; }
+    else if (c >= 0xE0 && c < 0xF0){ num = c & 0x0F; more = 2; } else if (c >= 0xF0 && c < 0xF8){ num = c & 0x07; more = 3; }
+    else if (c >= 0xF8 && c < 0xFC){ num = c & 0x03; more = 4; } else if (c >= 0xFC && c < 0xFE){ num = c & 0x01; more = 5; }
+    else if (c === 0xFE && vary){ num = 0; more = 6; } else return null;
+    for (let k = 0; k < more; k++){ const x = b[q++]; if ((x & 0xC0) !== 0x80) return null; num = num * 64 + (x & 0x3F); }
+    let bs;
+    if (bc === 1) bs = 192; else if (bc <= 5) bs = 576 << (bc - 2); else if (bc === 6) bs = b[q++] + 1;
+    else if (bc === 7){ bs = ((b[q] << 8) | b[q + 1]) + 1; q += 2; } else bs = 256 << (bc - 8);
+    if (rc === 12) q++; else if (rc === 13 || rc === 14) q += 2;
+    if (q >= end) return null;
+    let crc = 0; for (let k = i; k < q; k++) crc = FLAC_CRC8[crc ^ b[k]];
+    return crc === b[q] ? { s: vary ? num : num * (minBs === maxBs ? maxBs : (minBs || bs)), bs } : null;
+  }
+  // every frame, one after the other
+  const offs = [], fr = [];
+  let f = frame(audio), at = audio;
+  if (!f || f.s !== 0) return null;
+  const skip = Math.max(8, minFr || 0);
+  for (;;){
+    offs.push(at); fr.push(f.bs);
+    const s = f.s + f.bs;
+    if (s >= total) break;
+    let i = at + skip, g = null;
+    for (; i + 6 <= end; i++){ if (b[i] === 0xFF && (g = frame(i)) && g.s === s) break; g = null; }
+    if (!g) return null; // something odd in the file: it plays as FLAC, as before
+    at = i; f = g;
+  }
+  const n = offs.length, sum = fr.reduce((x, y) => x + y, 0);
+  if (sum < total || sum - fr[n - 1] >= total) return null;
+  // the CAF header, as Apple's own converter writes it for FLAC (desc, chan, kuki = dfLa box, pakt, data)
+  const same = fr.every((x, k) => x === fr[0] || (k === n - 1 && x <= fr[0])), fpp = same ? fr[0] : 0;
+  const vlq = (v, o) => { const t = [v & 127]; v = Math.floor(v / 128); while (v > 0){ t.unshift((v & 127) | 128); v = Math.floor(v / 128); } for (const x of t) o.push(x); };
+  const table = [];
+  for (let k = 0; k < n; k++){ vlq((k + 1 < n ? offs[k + 1] : end) - offs[k], table); if (!same) vlq(fr[k], table); }
+  const chunk = (type, len) => { const h = new Uint8Array(12), v = new DataView(h.buffer); for (let k = 0; k < 4; k++) h[k] = type.charCodeAt(k); v.setUint32(4, Math.floor(len / 4294967296)); v.setUint32(8, len >>> 0); return h; };
+  const desc = new Uint8Array(32), dv = new DataView(desc.buffer);
+  dv.setFloat64(0, rate); dv.setUint32(8, 0x666C6163); dv.setUint32(12, flag); dv.setUint32(16, 0); dv.setUint32(20, fpp); dv.setUint32(24, ch); dv.setUint32(28, 0);
+  const chan = new Uint8Array(12); new DataView(chan.buffer).setUint32(0, ch === 2 ? (101 << 16) | 2 : (100 << 16) | 1);
+  const kuki = new Uint8Array(50); new DataView(kuki.buffer).setUint32(0, 50); kuki.set([0x64, 0x66, 0x4C, 0x61], 4); kuki.set([0x80, 0, 0, 34], 12); kuki.set(si, 16);
+  const pakt = new Uint8Array(24 + table.length), pv = new DataView(pakt.buffer);
+  pv.setUint32(0, Math.floor(n / 4294967296)); pv.setUint32(4, n >>> 0);
+  pv.setUint32(8, Math.floor(total / 4294967296)); pv.setUint32(12, total >>> 0);
+  pv.setInt32(16, 0); pv.setInt32(20, same ? n * fpp - total : 0);
+  pakt.set(table, 24);
+  const parts = [Uint8Array.from([0x63, 0x61, 0x66, 0x66, 0, 1, 0, 0]), chunk("desc", 32), desc, chunk("chan", 12), chan, chunk("kuki", 50), kuki,
+    chunk("pakt", pakt.length), pakt, chunk("data", 4 + end - audio), new Uint8Array(4)];
+  const head = new Uint8Array(parts.reduce((x, y) => x + y.length, 0));
+  let k = 0; for (const x of parts){ head.set(x, k); k += x.length; }
+  return { head, audio, end, len: total / rate };
+}
+// ===== FLAC2CAF END =====
 // ===== OGG2WEBM START =====
 /* Ogg Opus -> WebM, same sound (the Opus packets are copied as they are, only the box around them changes).
    iPhone guesses the length of an Ogg Opus song from its size, so the time shown is wrong and seeking lands

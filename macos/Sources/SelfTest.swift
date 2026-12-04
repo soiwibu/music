@@ -285,6 +285,29 @@ final class SelfTest {
     async function blobUrl(id){ const b = await (await fetch(url(id))).blob(); return URL.createObjectURL(b); }
     async function batch(list){ return Promise.all(list.map(([n, u, at]) => lab(n, u, at, 24))); }
     """
+    /// JS: play the song whose row matches, click the seek bar at `frac` like a mouse, then time until it really ends
+    static let appSeekJS = """
+    const playingEl = () => [...document.querySelectorAll("audio")].find(x => !x.paused && x.currentTime > 0.3);
+    async function appSeek(match, frac, len){
+      const row = [...document.querySelectorAll(".row")].find(x => match.test(x.textContent)); if (!row) return "no row";
+      row.click(); await S(600);
+      for (let i = 0; i < 50 && !playingEl(); i++) await S(200);
+      await S(3500); // by now the whole song is in the worker's memory and the CAF is ready
+      const hit = document.querySelector(".seek-hit"), rc = document.getElementById("seek").getBoundingClientRect();
+      const x = rc.left + rc.width * frac, y = rc.top + rc.height / 2, want = frac * len, t0 = performance.now();
+      for (const type of ["pointerdown", "pointerup"]) hit.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 7, pointerType: "mouse", button: 0, buttons: type === "pointerdown" ? 1 : 0, bubbles: true }));
+      let a = null;
+      for (let i = 0; i < 200; i++){ await S(25); a = playingEl(); if (a && !a.seeking && Math.abs(a.currentTime - want) < 1.5) break; a = null; }
+      if (!a) return { song: match.source, err: "not playing at the spot" };
+      const tPlay = performance.now(), c = a.currentTime;
+      const r = { song: match.source, want: Math.round(want * 100) / 100, readyMs: Math.round(tPlay - t0), box: (a.currentSrc.match(/[?&]w=(\\w+)/) || [, a.currentSrc.startsWith("blob:") ? "blob" : "flac"])[1], cur: Math.round(c * 100) / 100 };
+      const tEnd = await new Promise(res => { a.addEventListener("ended", () => res(performance.now()), { once: true }); setTimeout(() => res(0), (len - want) * 1000 + 8000); });
+      r.realAt = tEnd ? Math.round((len - (tEnd - tPlay) / 1000) * 100) / 100 : null; // where the sound really was when cur was read
+      r.off = r.realAt === null ? null : Math.round((c - r.realAt) * 100) / 100;
+      r.dur = document.getElementById("tDur").textContent;
+      return r;
+    }
+    """
     /// Songs shaped like big real FLACs (loudness changes a lot): what length the player shows, what the app does when one
     /// runs out by itself, and where a seek really lands, with no SEEKTABLE / a full one / a thin one
     private func flacCheck() {
@@ -297,20 +320,17 @@ final class SelfTest {
         """
         js(natural) { v in
             self.note("k1Natural", v ?? "nil")
-            let labRun = """
-            document.querySelector("audio") && [...document.querySelectorAll("audio")].forEach(a => a.pause());
-            const ids = [["K0wav", "songK0000000"], ["K1none", "songK1000000"], ["K2dense", "songK2000000"], ["K3sparse", "songK3000000"], ["K5caf", "songK5000000"], ["K6apple", "songK6000000"], ["K7mp4", "songK7000000"]];
-            const out = [];
-            out.push(...await batch(ids.slice(0, 4).map(([n, id]) => [n, url(id), 12])));
-            out.push(...await batch(ids.slice(4).concat([["K0wav", "songK0000000"]]).map(([n, id]) => [n, url(id), 12])));
-            const bl = [];
-            for (const [n, id] of ids) bl.push(["blob-" + n, await blobUrl(id), 12]);
-            out.push(...await batch(bl.slice(0, 4)));
-            out.push(...await batch(bl.slice(4)));
-            out.push(...await batch([["K1none", url("songK1000000"), 18], ["K5caf", url("songK5000000"), 18], ["K7mp4", url("songK7000000"), 18], ["K0wav", url("songK0000000"), 18]]));
+            // the app's own seek (a mouse click on the bar) on a FLAC: once the song is whole in the worker's memory it moves to
+            // the CAF box; how far from the asked spot the sound really is shows in when it ends (no gapless start meanwhile)
+            let appRun = """
+            localStorage.setItem("gapBad", String(Date.now())); window.__ev.push([Math.round(performance.now()), "K-APPSEEK"]);
+            const out = [await appSeek(/K1/, 0.5, 24), await appSeek(/K3/, 0.75, 24)];
+            const sz = (await (await fetch("/drive/v3/files/songK1000000")).json()).size;
+            out.push(...await batch([["K0wav", url("songK0000000"), 12], ["K1-sw-fcaf", "stream/songK1000000?k=test-key&n=" + sz + "&t=audio%2Fx-caf&w=fcaf&ap=1", 12]]));
+            localStorage.removeItem("gapBad");
             return out;
             """
-            self.js(SelfTest.seekLabJS + labRun) { m in
+            self.js(SelfTest.seekLabJS + SelfTest.appSeekJS + appRun) { m in
                 self.note("kSeeks", m ?? "nil")
                 self.localSeek()
             }
@@ -345,7 +365,7 @@ final class SelfTest {
                             self.shot("8-local") {
                                 self.app.window.setContentSize(NSSize(width: 640, height: 820))
                                 self.after(2) { self.shot("9-narrow") {
-                                    self.exploreEnd()
+                                    self.js(SelfTest.seekLabJS + SelfTest.appSeekJS + "localStorage.setItem('gapBad', String(Date.now())); const r = await appSeek(/K1/, 0.5, 24); localStorage.removeItem('gapBad'); return r;") { m in self.note("kLocalSeek", m ?? "nil"); self.exploreEnd() }
                                 } }
                             }
                         }
