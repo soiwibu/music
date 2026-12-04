@@ -1775,7 +1775,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "02/12 #70";
+  const APP_VERSION = "04/12 #71";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -3655,6 +3655,37 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     store.set("last", v);
   }
   audio.addEventListener("timeupdate", () => { if (!isSilent() && !audio.paused && Date.now() - lastSaveAt > 5000) saveLast(); });
+  /* #71: the music starts only when the listener asks for it (the user: "chừng nào tui mở play mới play"). A Mac that wakes
+     up (lid opened) has Safari carry on whatever was playing when it went to sleep, and iPhone does the same after a call:
+     no one pressed Play. So: when the song starts again after a long quiet (30 s and more without the song moving) and
+     nobody touched the app, a key, or a Play button (lock screen, headphones, notification) in the last 8 s, it is stopped
+     again at once, on the same spot. The app's own steps (next song, a song loaded again) are not affected. */
+  let meantAt = 0, tick = null;
+  function meant(){ meantAt = Date.now(); }
+  for (const ev of ["pointerdown", "keydown", "touchend"]) window.addEventListener(ev, meant, { passive: true, capture: true });
+  const asked = () => Date.now() - Math.max(meantAt, Number(window.__mhdUserPlay) || 0) < 8000; // (__mhdUserPlay: the Android app's own Play)
+  const tickNow = () => { tick = { wall: Date.now(), media: audio.currentTime || 0, el: plays[playOn] }; };
+  function selfStart(why){
+    logp("Nhạc tự phát lại khi không ai bấm (" + why + "): dừng lại");
+    tick = null; audio.pause();
+  }
+  audio.addEventListener("play", () => {
+    if (isSilent() || asked() || !tick || tick.el !== plays[playOn]) return;
+    const quiet = Date.now() - tick.wall;
+    if (quiet > 30000) selfStart("im " + Math.round(quiet / 1000) + " s, máy vừa mở lại?");
+  });
+  // still playing, but the song stood still a long time while the clock ran on: the machine slept and woke up playing.
+  // (A song held up by the network says so first, "waiting": that is left alone.)
+  function slept(){
+    if (!tick || tick.el !== plays[playOn] || tick.waited || asked()) return false;
+    const gap = Date.now() - tick.wall, moved = (audio.currentTime || 0) - tick.media;
+    if (gap > 30000 && moved >= 0 && moved < gap / 4000){ selfStart("máy ngủ " + Math.round(gap / 1000) + " s rồi phát tiếp"); return true; }
+    return false;
+  }
+  audio.addEventListener("timeupdate", () => { if (isSilent() || audio.paused) return; if (!slept()) tickNow(); });
+  audio.addEventListener("playing", () => { if (isSilent()) return; if (!slept()) tickNow(); });
+  for (const ev of ["waiting", "stalled"]) audio.addEventListener(ev, () => { if (tick) tick.waited = true; });
+  for (const ev of ["loadstart", "seeked"]) audio.addEventListener(ev, () => { if (!isSilent()) tickNow(); });
   audio.addEventListener("pause", () => { if (!isSilent()) saveLast(); });
   audio.addEventListener("seeked", () => { if (!isSilent()) saveLast(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden && cur >= 0 && !isSilent()) saveLast(); });
@@ -3708,12 +3739,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       const artwork = c ? [{ src: c, sizes: "512x512" }] : ICON_ART;
       const [sa, sb] = subOf(t).split(" - ");
       navigator.mediaSession.metadata = new MediaMetadata({ title: nameOf(t), artist: m.artist || sa || "", album: m.album || sb || "", artwork });
-      navigator.mediaSession.setActionHandler("play", () => { kaStop(); eqKick(); audio.play(); });
-      // (while the silent clip keeps the player there, iPhone may show a pause button: any tap on it then means "play")
-      navigator.mediaSession.setActionHandler("pause", () => { if (ka.on && audio.paused){ kaStop(); eqKick(); audio.play(); return; } audio.pause(); kaStart(); });
-      navigator.mediaSession.setActionHandler("nexttrack", goNext);
-      navigator.mediaSession.setActionHandler("previoustrack", goPrev);
-      navigator.mediaSession.setActionHandler("seekto", lockSeek);
+      navigator.mediaSession.setActionHandler("play", () => { meant(); kaStop(); eqKick(); audio.play(); });
+      // (while the silent clip keeps the player there, iPhone may show a pause button. Until #71 a tap on it meant "play",
+      // but iPhone sends the same "pause" when AirPods come out of the ears: the music then started by itself. Now it only
+      // tells iPhone again that the music is paused, so the button turns into Play.)
+      navigator.mediaSession.setActionHandler("pause", () => { meant(); if (ka.on && audio.paused){ mediaPos(); return; } audio.pause(); kaStart(); });
+      navigator.mediaSession.setActionHandler("nexttrack", () => { meant(); goNext(); });
+      navigator.mediaSession.setActionHandler("previoustrack", () => { meant(); goPrev(); });
+      navigator.mediaSession.setActionHandler("seekto", d => { meant(); lockSeek(d); });
     } catch(e){}
   }
 
@@ -3732,6 +3765,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!lsT) lsT = setTimeout(() => { lsT = 0; const p = lsWant; lsWant = null; if (p !== null) audio.currentTime = p; }, 300);
   }
   function togglePlay(){
+    meant(); // (also when the Android app presses this button for its notification's Play)
     eqOnTap(); kaBless();
     if (cur < 0 || !audio.src){ const s = cur >= 0 ? cur : takeNext(); if (s !== undefined && s >= 0) playIndex(s); return; }
     if (audio.paused){ kaStop(); audio.play().catch(()=>{}); } else { audio.pause(); kaStart(); }
