@@ -32,7 +32,8 @@ window.APP_CONFIG = {
   // Các thư viện chọn nhanh trong tab Link (cái đầu là mặc định). Thêm dòng { name: "...", link: "..." } nếu có thư mục khác.
   LIBRARIES: [
     { name: "MUSIC (FLAC)", link: "https://drive.google.com/drive/folders/1F9qxmhqOJ2t0LB0zU37pTcRWF96P8JwL" },
-    { name: "MUSIC (OPUS)", link: "https://drive.google.com/drive/folders/1MoGBc5I72nZx8k01zZSiL0OV73OX1NvY" }
+    // lyrics: false = thư viện này không hiện lời bài hát (chủ app chọn cho thư viện OPUS, 04/12)
+    { name: "MUSIC (OPUS)", link: "https://drive.google.com/drive/folders/1MoGBc5I72nZx8k01zZSiL0OV73OX1NvY", lyrics: false }
   ]
 };
 /* ======================================================================= */
@@ -1376,6 +1377,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Đang đọc lời…", "Reading the lyrics…", "Lecture des paroles…"],
     ["Chưa tải được lời: mạng yếu hoặc Google đang tạm chặn. Thử lại sau nha.", "Couldn't load the lyrics: weak connection, or Google is blocking for now. Try again later.", "Impossible de charger les paroles : connexion faible, ou Google bloque pour l'instant. Réessayez plus tard."],
     ["Không đọc được lời của bài này.", "Couldn't read this song's lyrics.", "Impossible de lire les paroles de ce morceau."],
+    ["Thư viện này không hiện lời bài hát.", "This library doesn't show lyrics.", "Cette bibliothèque n'affiche pas les paroles."],
     ["Bài này chưa có lời trong file nhạc.", "This song's file has no lyrics.", "Le fichier de ce morceau n'a pas de paroles."],
     ["Lời trong file không có mốc thời gian nên không chạy theo nhạc được.", "The lyrics in the file have no time stamps, so they can't follow the music.", "Les paroles du fichier n'ont pas de repères de temps, elles ne peuvent donc pas suivre la musique."],
     ["Mở Trung tâm điều khiển để chọn loa AirPlay", "Open Control Center to choose an AirPlay speaker", "Ouvrez le Centre de contrôle pour choisir une enceinte AirPlay"],
@@ -1773,7 +1775,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "04/12 #71";
+  const APP_VERSION = "04/12 #74";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -4785,7 +4787,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
 
   const defaultFolder = parseLink(CFG.DEFAULT_FOLDER || "");
   // Libraries to switch between (APP_CONFIG.LIBRARIES, e.g. the FLAC and the Opus copy); each keeps its own saved song list.
-  const LIBS = (Array.isArray(CFG.LIBRARIES) ? CFG.LIBRARIES : []).map(x => { const f = parseLink((x && x.link) || ""); return f ? Object.assign(f, { name: x.name || "" }) : null; }).filter(Boolean);
+  const LIBS = (Array.isArray(CFG.LIBRARIES) ? CFG.LIBRARIES : []).map(x => { const f = parseLink((x && x.link) || ""); return f ? Object.assign(f, { name: x.name || "", noLyr: x.lyrics === false }) : null; }).filter(Boolean);
   const isLib = f => !!f && LIBS.some(x => x.id === f.id);
   function libPaint(){
     const row = $("libRow"), sel = $("libPick");
@@ -6951,6 +6953,19 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       .map(l => l.replace(time, "").replace(/<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>/g, "").replace(/\s+$/, ""))
       .join("\n").replace(/^\n+|\n+$/g, "").replace(/\n{3,}/g, "\n\n");
   }
+  // Libraries set to lyrics: false (the OPUS one) show no lyrics at all: no card, and the sheet says so (nothing is read for them)
+  function lyrOff(t){
+    const i = tracks.indexOf(t), lib = i >= 0 ? offLibOf(i) : "";
+    return !!lib && LIBS.some(x => x.id === lib && x.noLyr);
+  }
+  // Where the song is for the ear. With the sound engine on (PEQ, volume), the sound still has the engine's own delay and the
+  // speakers' (Bluetooth: 0.1-0.3 s) to go after the player's clock, so the lyrics wait for it. A hair early, so a line is lit as it starts.
+  function lyrNow(){
+    const c = eqAudio.ctx;
+    let lag = 0;
+    if (c && c.state === "running"){ lag = (Number(c.baseLatency) || 0) + (Number(c.outputLatency) || 0); if (!(lag > 0 && lag < 0.6)) lag = 0; }
+    return audio.currentTime - lag + 0.15;
+  }
   const lrcSec = (m, s, f) => Number(m) * 60 + Number(s) + (f ? Number(f) / Math.pow(10, f.length) : 0);
   // LRC text -> { lines: [{ t, text, sub, words, wend, gap }] }, or null when the lyrics are not timed
   function parseSynced(src){
@@ -7015,6 +7030,13 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     box = box || lyrLinesEl;
     box.textContent = ""; box.append(frag); box.hidden = false;
   }
+  // The line to light: the last one that has started. A line just tapped stays lit while the sound gets there
+  // (the ear is a little behind the player's clock, see lyrNow), instead of the line before it flashing back.
+  function lyrLineFor(L, now){
+    const k = lyrLineAt(L.lines, now);
+    if (L.pin){ const a = audio.currentTime - L.pin.at; if (k < L.pin.k && Date.now() < L.pin.until && a > -0.3 && a < 1) return L.pin.k; L.pin = null; }
+    return k;
+  }
   function lyrLineAt(lines, now){ // the last line that has started, or -1
     let lo = 0, hi = lines.length - 1, k = -1;
     while (lo <= hi){ const mid = (lo + hi) >> 1; if (lines[mid].t <= now){ k = mid; lo = mid + 1; } else hi = mid - 1; }
@@ -7049,8 +7071,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     lyrRaf = 0;
     const L = lyrSync, t = tracks[cur];
     if (!L || lyrSheetEl.hidden || !t || t.id !== L.id || isSilent()) return;
-    const now = audio.currentTime + 0.15; // a hair early, so a line is lit as it starts
-    const k = lyrLineAt(L.lines, now);
+    const now = lyrNow();
+    const k = lyrLineFor(L, now);
     if (k !== L.k) lyrSetLine(L, k);
     else if (!L.followed && Date.now() >= lyrHoldUntil) lyrFollow(L);
     if (k >= 0 && L.lines[k].wEls) lyrWords(L.lines[k], L.lines[k + 1], now);
@@ -7072,6 +7094,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     lyrHoldUntil = 0;
     // (a hair before the line, but late enough that this line, not the one above, is the one lit right away)
     seekAudio(Math.max(0, ln.t - 0.1));
+    L.pin = { k: Number(p.dataset.k), at: Math.max(0, ln.t - 0.1), until: Date.now() + 1500 };
     lyrSetLine(L, Number(p.dataset.k));
     if (audio.paused) togglePlay();
     lyrKick();
@@ -7084,6 +7107,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     lyrBodyEl.scrollTop = 0;
     if (!t){ say("Chưa chọn bài nào."); return; }
     lyrFor = t.id;
+    if (lyrOff(t)){ say("Thư viện này không hiện lời bài hát."); return; }
     let text = lyrCache.get(t.id);
     // FLAC/Opus songs whose tags were read already know whether they have lyrics (2 = none)
     if (text === undefined && t.meta && t.meta.lyr === 2 && /^(flac|ogg|oga|opus)$/.test(t.ext)) text = "";
@@ -7158,6 +7182,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (!t || BRIDGE){ lcFor = null; lcState = 0; lcStop(); lcShow(false); return; }
     if (lcFor !== t.id){ lcFor = t.id; lcState = 0; lcStop(); lcShow(false); }
     if (lcState) return; // already decided for this song
+    if (lyrOff(t)){ lcState = 2; return; }
     let text = lyrCache.get(t.id);
     if (text === undefined){
       if (!t.meta) return; // its tags are being read; this runs again when they are in
@@ -7194,8 +7219,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     lcRaf = 0;
     const L = lcSync, t = tracks[cur];
     if (!L || !lcSeen || !t || t.id !== L.id || isSilent()) return;
-    const now = audio.currentTime + 0.15;
-    const k = lyrLineAt(L.lines, now);
+    const now = lyrNow();
+    const k = lyrLineFor(L, now);
     if (k !== L.k) lcSetLine(L, k);
     else if (!L.followed && Date.now() >= lcHoldUntil) lcFollow(L);
     if (k >= 0 && L.lines[k].wEls) lyrWords(L.lines[k], L.lines[k + 1], now);
@@ -7218,6 +7243,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (!ln) return;
     lcHoldUntil = 0; L.followed = false;
     seekAudio(Math.max(0, ln.t - 0.1));
+    L.pin = { k: Number(p.dataset.k), at: Math.max(0, ln.t - 0.1), until: Date.now() + 1500 };
     lcSetLine(L, Number(p.dataset.k));
     if (audio.paused) togglePlay();
     lcKick();
