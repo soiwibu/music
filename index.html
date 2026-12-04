@@ -32,8 +32,8 @@ window.APP_CONFIG = {
   // Các thư viện chọn nhanh trong tab Link (cái đầu là mặc định). Thêm dòng { name: "...", link: "..." } nếu có thư mục khác.
   LIBRARIES: [
     { name: "MUSIC (FLAC)", link: "https://drive.google.com/drive/folders/1F9qxmhqOJ2t0LB0zU37pTcRWF96P8JwL" },
-    // lyricsSync: false = lời bài hát chỉ hiện chữ, không chạy theo nhạc (chủ app chọn cho thư viện OPUS, 04/12)
-    { name: "MUSIC (OPUS)", link: "https://drive.google.com/drive/folders/1MoGBc5I72nZx8k01zZSiL0OV73OX1NvY", lyricsSync: false }
+    // lyrics: false = thư viện này không hiện lời bài hát (chủ app chọn cho thư viện OPUS, 04/12)
+    { name: "MUSIC (OPUS)", link: "https://drive.google.com/drive/folders/1MoGBc5I72nZx8k01zZSiL0OV73OX1NvY", lyrics: false }
   ]
 };
 /* ======================================================================= */
@@ -1377,6 +1377,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Đang đọc lời…", "Reading the lyrics…", "Lecture des paroles…"],
     ["Chưa tải được lời: mạng yếu hoặc Google đang tạm chặn. Thử lại sau nha.", "Couldn't load the lyrics: weak connection, or Google is blocking for now. Try again later.", "Impossible de charger les paroles : connexion faible, ou Google bloque pour l'instant. Réessayez plus tard."],
     ["Không đọc được lời của bài này.", "Couldn't read this song's lyrics.", "Impossible de lire les paroles de ce morceau."],
+    ["Thư viện này không hiện lời bài hát.", "This library doesn't show lyrics.", "Cette bibliothèque n'affiche pas les paroles."],
     ["Bài này chưa có lời trong file nhạc.", "This song's file has no lyrics.", "Le fichier de ce morceau n'a pas de paroles."],
     ["Lời trong file không có mốc thời gian nên không chạy theo nhạc được.", "The lyrics in the file have no time stamps, so they can't follow the music.", "Les paroles du fichier n'ont pas de repères de temps, elles ne peuvent donc pas suivre la musique."],
     ["Mở Trung tâm điều khiển để chọn loa AirPlay", "Open Control Center to choose an AirPlay speaker", "Ouvrez le Centre de contrôle pour choisir une enceinte AirPlay"],
@@ -1774,7 +1775,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "04/12 #72";
+  const APP_VERSION = "04/12 #73";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -4598,7 +4599,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
 
   const defaultFolder = parseLink(CFG.DEFAULT_FOLDER || "");
   // Libraries to switch between (APP_CONFIG.LIBRARIES, e.g. the FLAC and the Opus copy); each keeps its own saved song list.
-  const LIBS = (Array.isArray(CFG.LIBRARIES) ? CFG.LIBRARIES : []).map(x => { const f = parseLink((x && x.link) || ""); return f ? Object.assign(f, { name: x.name || "", noSync: x.lyricsSync === false }) : null; }).filter(Boolean);
+  const LIBS = (Array.isArray(CFG.LIBRARIES) ? CFG.LIBRARIES : []).map(x => { const f = parseLink((x && x.link) || ""); return f ? Object.assign(f, { name: x.name || "", noLyr: x.lyrics === false }) : null; }).filter(Boolean);
   const isLib = f => !!f && LIBS.some(x => x.id === f.id);
   function libPaint(){
     const row = $("libRow"), sel = $("libPick");
@@ -6765,11 +6766,10 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       .map(l => l.replace(time, "").replace(/<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>/g, "").replace(/\s+$/, ""))
       .join("\n").replace(/^\n+|\n+$/g, "").replace(/\n{3,}/g, "\n\n");
   }
-  // Libraries set to lyricsSync: false (the OPUS one) show their lyrics as plain text: no following, no lit line, no tap to go there
-  function lyrTimed(t, text){
+  // Libraries set to lyrics: false (the OPUS one) show no lyrics at all: no card, and the sheet says so (nothing is read for them)
+  function lyrOff(t){
     const i = tracks.indexOf(t), lib = i >= 0 ? offLibOf(i) : "";
-    if (lib && LIBS.some(x => x.id === lib && x.noSync)) return null;
-    return parseSynced(text);
+    return !!lib && LIBS.some(x => x.id === lib && x.noLyr);
   }
   // Where the song is for the ear. With the sound engine on (PEQ, volume), the sound still has the engine's own delay and the
   // speakers' (Bluetooth: 0.1-0.3 s) to go after the player's clock, so the lyrics wait for it. A hair early, so a line is lit as it starts.
@@ -6920,6 +6920,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     lyrBodyEl.scrollTop = 0;
     if (!t){ say("Chưa chọn bài nào."); return; }
     lyrFor = t.id;
+    if (lyrOff(t)){ say("Thư viện này không hiện lời bài hát."); return; }
     let text = lyrCache.get(t.id);
     // FLAC/Opus songs whose tags were read already know whether they have lyrics (2 = none)
     if (text === undefined && t.meta && t.meta.lyr === 2 && /^(flac|ogg|oga|opus)$/.test(t.ext)) text = "";
@@ -6940,7 +6941,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     }
     if (!text){ say("Bài này chưa có lời trong file nhạc."); return; }
     clear(); none.hidden = true;
-    const L = lyrTimed(t, text);
+    const L = parseSynced(text);
     if (L){
       L.id = t.id; L.k = -2; L.jump = true; lyrSync = L; lyrHoldUntil = 0;
       lyrPaint(L);
@@ -6948,7 +6949,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       lyrTick();
     } else {
       box.textContent = plainLyrics(text);
-      if (!parseSynced(text)){ hint.textContent = "Lời trong file không có mốc thời gian nên không chạy theo nhạc được."; hint.hidden = false; }
+      hint.textContent = "Lời trong file không có mốc thời gian nên không chạy theo nhạc được."; hint.hidden = false;
     }
   }
   function lyrOpen(){ lyrSheetEl.hidden = false; lyrShow(); }
@@ -6984,7 +6985,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function lcStop(){ if (lcRaf){ cancelAnimationFrame(lcRaf); lcRaf = 0; } lcSync = null; }
   function lcRender(t, text){
     lcStop(); lcLines.textContent = ""; lcLines.hidden = true; lcPlain.textContent = "";
-    const L = lyrTimed(t, text);
+    const L = parseSynced(text);
     if (L){ L.id = t.id; L.k = -2; L.jump = true; lcSync = L; lcHoldUntil = 0; lyrPaint(L, lcLines); }
     else lcPlain.textContent = plainLyrics(text);
     lcShow(true); lcBody.scrollTop = 0;
@@ -6994,6 +6995,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (!t || BRIDGE){ lcFor = null; lcState = 0; lcStop(); lcShow(false); return; }
     if (lcFor !== t.id){ lcFor = t.id; lcState = 0; lcStop(); lcShow(false); }
     if (lcState) return; // already decided for this song
+    if (lyrOff(t)){ lcState = 2; return; }
     let text = lyrCache.get(t.id);
     if (text === undefined){
       if (!t.meta) return; // its tags are being read; this runs again when they are in
