@@ -259,6 +259,32 @@ final class SelfTest {
                landing: tend && tsk ? r2(len - (tend - tsk) / 1000) : null, curEnd: r2(curEnd), durEnd: r2(durEnd) };
     }
     """
+    /// JS: plain players (not the app's), muted, each put at `at` seconds; the time from "seeked" to the real end says
+    /// where the sound truly went (the WAV, which seeks exactly everywhere, is the yardstick)
+    static let seekLabJS = """
+    const S = ms => new Promise(r => setTimeout(r, ms));
+    async function lab(name, url, at, len){
+      const a = new Audio(); a.muted = true; a.preload = "auto"; a.src = url;
+      const r = { name, at };
+      try { await a.play(); } catch(e){ return { name, at, err: "play " + e.name + " " + (a.error ? a.error.code : "") }; }
+      await S(1500);
+      r.d0 = Math.round(a.duration * 100) / 100;
+      let tsk = 0, tend = 0;
+      const p = new Promise(res => {
+        a.addEventListener("seeked", () => { if (!tsk){ tsk = performance.now(); r.curSk = Math.round(a.currentTime * 100) / 100; } }, { once: true });
+        a.addEventListener("ended", () => { tend = performance.now(); r.curEnd = Math.round(a.currentTime * 100) / 100; r.durEnd = Math.round(a.duration * 100) / 100; res(); }, { once: true });
+        setTimeout(res, (len - at) * 1000 + 10000);
+      });
+      const t0 = performance.now(); a.currentTime = at; await p;
+      r.seekMs = tsk ? Math.round(tsk - t0) : -1;
+      r.landing = tend && tsk ? Math.round((len - (tend - tsk) / 1000) * 100) / 100 : null;
+      a.pause(); a.removeAttribute("src"); a.load();
+      return r;
+    }
+    const url = id => "/drive/v3/files/" + id + "?alt=media";
+    async function blobUrl(id){ const b = await (await fetch(url(id))).blob(); return URL.createObjectURL(b); }
+    async function batch(list){ return Promise.all(list.map(([n, u, at]) => lab(n, u, at, 24))); }
+    """
     /// Songs shaped like big real FLACs (loudness changes a lot): what length the player shows, what the app does when one
     /// runs out by itself, and where a seek really lands, with no SEEKTABLE / a full one / a thin one
     private func flacCheck() {
@@ -271,8 +297,20 @@ final class SelfTest {
         """
         js(natural) { v in
             self.note("k1Natural", v ?? "nil")
-            // (next song only when this one has really run out: no gapless start, which would cut the end off and hide it)
-            self.js(SelfTest.seekMeasureJS + "localStorage.setItem('gapBad', String(Date.now())); window.__ev.push([Math.round(performance.now()), 'K-SEEKS']); const out = [await seekMeasure(/K1/, 12, 24), await seekMeasure(/K1/, 4, 24), await seekMeasure(/K1/, 18, 24), await seekMeasure(/K2/, 12, 24), await seekMeasure(/K2/, 4, 24), await seekMeasure(/K3/, 12, 24)]; localStorage.removeItem('gapBad'); return out;") { m in
+            let labRun = """
+            document.querySelector("audio") && [...document.querySelectorAll("audio")].forEach(a => a.pause());
+            const ids = [["K0wav", "songK0000000"], ["K1none", "songK1000000"], ["K2dense", "songK2000000"], ["K3sparse", "songK3000000"], ["K5caf", "songK5000000"], ["K6apple", "songK6000000"], ["K7mp4", "songK7000000"]];
+            const out = [];
+            out.push(...await batch(ids.slice(0, 4).map(([n, id]) => [n, url(id), 12])));
+            out.push(...await batch(ids.slice(4).concat([["K0wav", "songK0000000"]]).map(([n, id]) => [n, url(id), 12])));
+            const bl = [];
+            for (const [n, id] of ids) bl.push(["blob-" + n, await blobUrl(id), 12]);
+            out.push(...await batch(bl.slice(0, 4)));
+            out.push(...await batch(bl.slice(4)));
+            out.push(...await batch([["K1none", url("songK1000000"), 18], ["K5caf", url("songK5000000"), 18], ["K7mp4", url("songK7000000"), 18], ["K0wav", url("songK0000000"), 18]]));
+            return out;
+            """
+            self.js(SelfTest.seekLabJS + labRun) { m in
                 self.note("kSeeks", m ?? "nil")
                 self.localSeek()
             }
@@ -307,7 +345,7 @@ final class SelfTest {
                             self.shot("8-local") {
                                 self.app.window.setContentSize(NSSize(width: 640, height: 820))
                                 self.after(2) { self.shot("9-narrow") {
-                                    self.js(SelfTest.seekMeasureJS + "localStorage.setItem('gapBad', String(Date.now())); const r = [await seekMeasure(/K1/, 12, 24), await seekMeasure(/K1/, 18, 24)]; localStorage.removeItem('gapBad'); return r;") { m in self.note("kLocalSeek", m ?? "nil"); self.exploreEnd() }
+                                    self.exploreEnd()
                                 } }
                             }
                         }

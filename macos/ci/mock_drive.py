@@ -34,6 +34,60 @@ for k, v in TREE.items():
     elif "file" in v: v["path"] = os.path.join(MEDIA, v["file"])
     if "path" in v: v["size"] = os.path.getsize(v["path"])
 
+# On a Mac: the same K1 sound made by Apple's own tools (WAV, FLAC in CAF, Apple's FLAC, FLAC in MP4), to see which
+# of these Apple's player seeks exactly; what Apple writes inside is printed to the log
+import shutil, subprocess
+if shutil.which("afconvert"):
+    k1 = TREE["songK1000000"]["path"]
+    wav = os.path.join(GEN, "k0.wav")
+    made = {}
+    try:
+        subprocess.run(["afconvert", "-f", "WAVE", "-d", "LEI16", k1, wav], check=True)
+        made["songK0000000"] = ("00 Bai K0.wav", "audio/wav", wav)
+        for sid, name, mime, args in (("songK5000000", "05 Bai K5.caf", "audio/x-caf", ["-f", "caff", "-d", "flac"]),
+                                      ("songK6000000", "06 Bai K6.flac", "audio/flac", ["-f", "flac", "-d", "flac"]),
+                                      ("songK7000000", "07 Bai K7.m4a", "audio/mp4", ["-f", "m4af", "-d", "flac"])):
+            out = os.path.join(GEN, name.split()[-1].lower())
+            r = subprocess.run(["afconvert"] + args + [wav, out], capture_output=True, text=True)
+            sys.stderr.write("afconvert %s -> %s: %s %s\n" % (args, out, r.returncode, r.stderr.strip()[:300]))
+            if r.returncode == 0 and os.path.exists(out): made[sid] = (name, mime, out)
+    except Exception as e:
+        sys.stderr.write("afconvert failed: %r\n" % e)
+    for sid, (name, mime, path) in made.items():
+        TREE[sid] = {"name": name, "mimeType": mime, "parent": "ALBUMK000000", "path": path, "size": os.path.getsize(path)}
+    def dump(path):
+        d = open(path, "rb").read()
+        out = ["%s %d bytes" % (os.path.basename(path), len(d))]
+        if d[:4] == b"fLaC":
+            p = 4
+            while p + 4 <= len(d):
+                h = d[p]; n = int.from_bytes(d[p + 1:p + 4], "big")
+                out.append("  flac block type %d len %d%s" % (h & 0x7f, n, (" first18 " + d[p + 4:p + 4 + 54].hex()) if (h & 0x7f) == 3 else ""))
+                p += 4 + n
+                if h & 0x80: break
+            out.append("  audio at %d" % p)
+        elif d[:4] == b"caff":
+            p = 8
+            while p + 12 <= len(d):
+                t = d[p:p + 4].decode("latin1"); n = int.from_bytes(d[p + 4:p + 12], "big", signed=True)
+                body = d[p + 12:p + 12 + (n if n >= 0 else 64)]
+                out.append("  caf chunk %s len %d: %s" % (t, n, body[:96].hex()))
+                if n < 0: break
+                p += 12 + n
+        else:
+            def boxes(a, b, depth):
+                while a + 8 <= b:
+                    n = int.from_bytes(d[a:a + 4], "big"); t = d[a + 4:a + 8].decode("latin1")
+                    if n < 8: break
+                    out.append("  " + "  " * depth + "box %s len %d %s" % (t, n, d[a + 8:a + 8 + 64].hex() if t in ("stsd", "dfLa", "fLaC", "stts", "stsz", "stco", "mdhd", "sgpd", "sbgp") else ""))
+                    if t in ("moov", "trak", "mdia", "minf", "stbl", "udta"): boxes(a + 8, a + n, depth + 1)
+                    a += n
+            boxes(0, len(d), 0)
+        sys.stderr.write("\n".join(out) + "\n")
+    for sid, (name, mime, path) in made.items():
+        try: dump(path)
+        except Exception as e: sys.stderr.write("dump %s: %r\n" % (path, e))
+
 def site_file(name, variant):
     p = os.path.join(SITE, name)
     data = open(p, "rb").read()

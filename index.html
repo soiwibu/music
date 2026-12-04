@@ -3618,6 +3618,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       // what the rest of the app waits for when a song loads (its length, its format) already happened in the other player
       const el = plays[playOn];
       try { if (el.readyState >= 1){ el.dispatchEvent(new Event("durationchange")); el.dispatchEvent(new Event("loadedmetadata")); } } catch(e){}
+      progPaint(); // the time and bar start from the new song's 0:00 at once (they showed the old song's end for a moment)
       const fallback = why => {
         if (a !== attempt || a.my !== playToken || a.started) return;
         logp("Chuyển liền mạch không được (" + why + "), nạp bài như thường");
@@ -4191,18 +4192,25 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   let seekPid = null;
   const seekFrac = e => { const r = seek.getBoundingClientRect(); return r.width ? Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) : 0; };
   const seekShow = f => { seek.value = Math.round(f * 1000); setRange(seek, f); if (durOk()) $("tCur").textContent = fmt(f * durNow()); };
+  // #73 With a mouse the song moves the moment the button goes down (a click no longer waits for the button to come up,
+  // like a Mac app); a drag then moves it once more where the button is let go. Touch keeps moving it on lift.
+  let seekDownF = -1;
   seekHit.addEventListener("pointerdown", e => {
     if (e.button > 0 || cur < 0 || !durOk()) return;
     e.preventDefault(); seekPid = e.pointerId;
     try { seekHit.setPointerCapture(e.pointerId); } catch(err){}
-    seeking = true; seek.classList.add("drag"); seekShow(seekFrac(e));
+    const f = seekFrac(e);
+    seeking = true; seek.classList.add("drag"); seekShow(f);
+    seekDownF = -1;
+    if (e.pointerType === "mouse"){ seekDownF = f; seekTo(f * durNow()); }
   });
   seekHit.addEventListener("pointermove", e => { if (e.pointerId === seekPid) seekShow(seekFrac(e)); });
   const seekLet = (e, go) => {
     if (e.pointerId !== seekPid) return;
     seekPid = null; seek.classList.remove("drag");
     seeking = false;
-    if (go && durOk()){ const f = seekFrac(e); seekShow(f); seekTo(f * durNow()); }
+    if (go && durOk()){ const f = seekFrac(e); seekShow(f); if (seekDownF < 0 || Math.abs(f - seekDownF) * durNow() > 0.25) seekTo(f * durNow()); }
+    seekDownF = -1;
     if (!go && bigShown() && durOk()) bigTime(Math.min(1, audio.currentTime / durNow()));
   };
   seekHit.addEventListener("pointerup", e => seekLet(e, true));
