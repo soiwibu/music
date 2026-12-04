@@ -4949,7 +4949,38 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       folders.set(key, { images: d.images, kids: Array.from(d.kids), bare: pic ? null : d.songs.filter(t => !t.folderCover) });
     }
     coversFromSubfolders(folders);
+    localPicSizes(dirs, folders);
     return { added, again, songs: added + again };
+  }
+  /* Pictures picked from the computer carry no size (Drive tells it), so a wide scan named first ("cover (1).jpg": the disc
+     beside the front) could beat the square front. Read each picture's size from its first bytes, then choose again:
+     far-from-square pictures go last, like on Drive. Only a few KB per picture, after the songs are already listed. */
+  async function localPicSizes(dirs, folders){
+    const todo = [];
+    for (const d of dirs.values()) for (const im of d.images) if (im.local && !im.imageMediaMetadata) todo.push(im);
+    if (!todo.length) return;
+    const size = async im => {
+      let s = null;
+      for (const n of [131072, 1048576]){
+        try { s = imgDims(new Uint8Array(await im.local.slice(0, n).arrayBuffer())); } catch(e){ break; }
+        if (s || im.local.size <= n) break;
+      }
+      im.imageMediaMetadata = s && s.w > 0 && s.h > 0 ? { width: s.w, height: s.h } : {};
+    };
+    for (let i = 0; i < todo.length; i += 4) await Promise.all(todo.slice(i, i + 4).map(size));
+    let changed = false;
+    for (const d of dirs.values()){
+      if (d.images.length < 2) continue;
+      const was = d.images[0];
+      sortImages(d.images);
+      if (d.images[0] === was) continue;
+      const pic = picOf(d.images[0]);
+      for (const t of d.songs) if (t.folderCover && t.folderCover.id === was.id){ t.folderCover = pic; changed = true; }
+    }
+    const before = new Map(); for (const f of folders.values()) if (f.bare) for (const t of f.bare) before.set(t, t.folderCover);
+    coversFromSubfolders(folders);
+    for (const [t, c] of before) if (t.folderCover !== c && (!c || !t.folderCover || c.id !== t.folderCover.id)) changed = true;
+    if (changed) repaintCovers(null);
   }
   function localButtons(big){
     const w = document.createElement("div"); w.className = "local-btns";
