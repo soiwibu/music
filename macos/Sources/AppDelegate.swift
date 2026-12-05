@@ -87,7 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
           checkUpdate: function(){ try { window.webkit.messageHandlers.mhd.postMessage({ type: "checkUpdate" }); } catch(e){} } };
         """
         cfg.userContentController.addUserScript(WKUserScript(source: shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        let room = "(function(){ var f = function(){ document.documentElement.style.setProperty('--sat','\(Int(barH))px'); }; if (document.documentElement) f(); else document.addEventListener('DOMContentLoaded', f); })();"
+        let room = "(function(){ var f = function(){ var h = document.documentElement; h.style.setProperty('--sat','\(Int(barH))px'); h.classList.add('macbar'); }; if (document.documentElement) f(); else document.addEventListener('DOMContentLoaded', f); })();"
         cfg.userContentController.addUserScript(WKUserScript(source: room, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         // the page's "add to Home Screen" tip means nothing inside the app; and the page must not stretch past its ends like a web page
         let style = "(function(){ var s = document.createElement('style'); s.textContent = '.tip{display:none!important} html,body{overscroll-behavior:none}'; (document.head || document.documentElement).appendChild(s); })();"
