@@ -17,6 +17,8 @@ final class SelfTest {
     func pageReady() {
         note("build", Bundle.main.build)
         if ENV["MYFLAC_SCENARIO"] == "explore" { after(6) { self.explore() }; return }
+        if ENV["MYFLAC_SCENARIO"] == "local" { after(6) { self.localKeep() }; return }
+        if ENV["MYFLAC_SCENARIO"] == "dac" { after(5) { self.dacCheck(0) }; return }
         // give the page and its helper (service worker) time to start
         after(8) { self.pageChecks() }
     }
@@ -54,11 +56,17 @@ final class SelfTest {
           native: !!(window.MHDNative && window.MHDNative.mac), ua: navigator.userAgent, played,
           signInScreen: !!document.querySelector(".signin"), localStorage: (() => { try { localStorage.setItem("t", "1"); return true; } catch(e){ return false; } })(),
           fullscreen: !!document.fullscreenEnabled,
-          tipHidden: [...document.querySelectorAll(".tip")].every(e => getComputedStyle(e).display === "none")
+          tipHidden: [...document.querySelectorAll(".tip")].every(e => getComputedStyle(e).display === "none"),
+          sat: document.documentElement.style.getPropertyValue("--sat")
         };
         """
         js(code) { v in
             self.note("page", v ?? "nil")
+            let w = self.app.window!, box = w.contentView!.bounds, st = self.app.strip.frame
+            self.note("titleBar", ["transparent": w.titlebarAppearsTransparent, "titleHidden": w.titleVisibility == .hidden,
+                                   "fullSize": w.styleMask.contains(.fullSizeContentView), "bar": Int(self.app.barH),
+                                   "strip": [Int(st.minX), Int(box.height - st.maxY), Int(st.width), Int(st.height)], "box": [Int(box.width), Int(box.height)],
+                                   "web": [Int(self.app.web.frame.width), Int(self.app.web.frame.height)], "stripOnTop": w.contentView!.subviews.last === self.app.strip])
             self.signInChecks()
         }
     }
@@ -374,6 +382,114 @@ final class SelfTest {
             }
         }
     }
+    // MARK: local (CI): a music folder picked in the app stays after the web update, ⌘R and a new start, on the same song
+    // and second, paused; "Bỏ danh sách Local" forgets it
+
+    private func localState(_ done: @escaping (Any?) -> Void) {
+        js("""
+        const S = ms => new Promise(r => setTimeout(r, ms)), $ = id => document.getElementById(id);
+        for (let i = 0; i < 48 && !document.querySelector(".row"); i++) await S(250);
+        await S(1000);
+        return { folder: localStorage.getItem("folder"), rows: document.querySelectorAll(".row").length, title: $("npTitle").textContent,
+                 tCur: $("tCur").textContent, playing: [...document.querySelectorAll("audio")].some(a => !a.paused && a.currentTime > 0),
+                 last: JSON.parse(localStorage.getItem("last") || "null"), empty: (document.querySelector(".empty strong") || {}).textContent || "",
+                 log: JSON.parse(localStorage.getItem("plog") || "[]").slice(-14) };
+        """, done)
+    }
+    func localKeep() {
+        let play = """
+        const S = ms => new Promise(r => setTimeout(r, ms)), $ = id => document.getElementById(id);
+        for (let i = 0; i < 40 && !document.querySelector(".row"); i++) await S(250);
+        const rows = [...document.querySelectorAll(".row")];
+        const r = rows.find(x => /Hai/.test(x.textContent)) || rows[0];
+        if (!r) return { rows: 0, empty: (document.querySelector(".empty strong") || {}).textContent || "", log: JSON.parse(localStorage.getItem("plog") || "[]").slice(-14) };
+        r.click(); await S(3000);
+        const a = [...document.querySelectorAll("audio")].find(x => !x.paused);
+        if (a) a.currentTime = 12;
+        await S(1500);
+        document.querySelectorAll("audio").forEach(x => x.pause()); await S(800);
+        return { rows: rows.length, title: $("npTitle").textContent, tCur: $("tCur").textContent, played: !!a,
+                 folder: localStorage.getItem("folder"), last: JSON.parse(localStorage.getItem("last") || "null") };
+        """
+        app.window.setContentSize(NSSize(width: 1180, height: 780)) // the big player shows its time (the explore run left it narrow)
+        // 1. the person picks the folder ("Chọn cả thư mục"); the click comes through the app, like a real one
+        app.web.evaluateJavaScript("document.getElementById('localDir').click(); 1") { _, _ in
+            self.after(5) { self.js(play) { v in
+                self.note("localPlayed", v ?? "nil")
+                // 2. "Cập nhật" in the app's update box
+                self.app.web.evaluateJavaScript("window.__mhdWebUpdateGo && window.__mhdWebUpdateGo(); 1") { _, _ in
+                    self.after(8) { self.localState { v in
+                        self.note("localAfterUpdate", v ?? "nil")
+                        self.shot("L1-after-update") {
+                            // 3. ⌘R (Xem > Tải lại)
+                            self.app.reload()
+                            self.after(8) { self.localState { v in
+                                self.note("localAfterReload", v ?? "nil")
+                                // 4. "Bỏ danh sách Local": forgotten, so the next start shows the screen to pick music
+                                self.js("const b = document.getElementById('localClear'); b.click(); await new Promise(r => setTimeout(r, 400)); if (b.dataset.sure) b.click(); await new Promise(r => setTimeout(r, 1500)); return 1") { _ in
+                                    self.app.reload()
+                                    self.after(8) { self.localState { v in
+                                        self.note("localAfterForget", v ?? "nil")
+                                        self.note("localPicksLeft", (UserDefaults.standard.array(forKey: AppDelegate.picksKey) ?? []).count)
+                                        self.note("dacLog", self.app.dac.log)
+                                        self.shot("L2-after-forget") { self.flush(); NSApp.terminate(nil) }
+                                    } }
+                                }
+                            } }
+                        }
+                    } }
+                }
+            } }
+        }
+    }
+
+    // MARK: dac (CI): when the output device changes its sample rate, music keeps its speed (no pitch change): plain players
+    // at 44.1k and 96k, a player through an AudioContext made before the change (the PEQ case), and the contexts' own clocks
+
+    static let speedJS = """
+    const S = ms => new Promise(r => setTimeout(r, ms));
+    function wav(sr, sec){ const n = sr * sec, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+      w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
+      for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(Math.sin(i * 440 * 2 * Math.PI / sr) * 1500), true);
+      return b; }
+    const r3 = x => Math.round(x * 1000) / 1000;
+    async function elSpeed(sr, ctx){
+      const a = new Audio(URL.createObjectURL(new Blob([wav(sr, 8)], { type: "audio/wav" }))); a.volume = 0.2;
+      if (ctx){ try { ctx.createMediaElementSource(a).connect(ctx.destination); } catch(e){ return "route " + e.name; } }
+      try { await a.play(); } catch(e){ return "play " + e.name; }
+      await S(1000); const m0 = a.currentTime, w0 = performance.now(); await S(4000);
+      const r = (a.currentTime - m0) / ((performance.now() - w0) / 1000); a.pause(); a.removeAttribute("src"); a.load(); return r3(r);
+    }
+    async function ctxSpeed(ctx){ const c0 = ctx.currentTime, w0 = performance.now(); await S(3000); return r3((ctx.currentTime - c0) / ((performance.now() - w0) / 1000)); }
+    async function newCtx(){ const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(); g.gain.value = 0.001; o.connect(g).connect(c.destination); o.start(); try { await c.resume(); } catch(e){} await S(400); return c; }
+    async function speeds(){
+      if (!window.__ctx0) window.__ctx0 = await newCtx();
+      const c1 = await newCtx();
+      const out = { el44: await elSpeed(44100), el96: await elSpeed(96000), peq44: await elSpeed(44100, window.__ctx0), oldCtx: await ctxSpeed(window.__ctx0),
+                    oldRate: window.__ctx0.sampleRate, oldState: window.__ctx0.state, newCtx: await ctxSpeed(c1), newRate: c1.sampleRate };
+      c1.close(); return out;
+    }
+    """
+    private var dacRes: [[String: Any]] = []
+    func dacCheck(_ k: Int) {
+        let rates: [Double] = [0, 96000, 48000, 44100, 192000, 48000]
+        guard k < rates.count else { note("dacSpeeds", dacRes); note("dacLog", app.dac.log); flush(); NSApp.terminate(nil); return }
+        let r = rates[k]
+        DispatchQueue.global().async {
+            let msg = r > 0 ? DacRate.apply(r) : "start"
+            let d = DacRate.outputDevice()
+            let nominal = d.map { DacRate.nominal($0) } ?? 0
+            let avail = d.map { DacRate.available($0).map { [$0.mMinimum, $0.mMaximum] } } ?? []
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                self.js(SelfTest.speedJS + "return await speeds();") { v in
+                    self.dacRes.append(["asked": r, "msg": msg, "nominal": nominal, "available": avail, "speeds": v ?? "nil"])
+                    self.dacCheck(k + 1)
+                }
+            }
+        }
+    }
+
     private func exploreEnd() {
         // the page's "new version" message reaches the app's own box (in a test run the box only notes it)
         js("window.webkit.messageHandlers.mhd.postMessage({ type: 'webUpdate', ver: 'CI' }); return 1") { _ in self.after(1) { self.exploreFinish() } }
@@ -381,6 +497,7 @@ final class SelfTest {
     private func exploreFinish() {
         js("clearInterval(window.__tr); return { trace: window.__trace, ev: window.__ev, log: JSON.parse(localStorage.getItem('plog') || '[]') }") { v in
             self.note("explore", v ?? "nil")
+            self.note("dacLog", self.app.dac.log)
             self.flush()
             NSApp.terminate(nil)
         }

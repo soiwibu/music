@@ -32,6 +32,10 @@ checks = {
   "sound starts without a click": p.get("played") == "yes",
   "storage kept": p.get("localStorage") is True,
   "Home Screen tip hidden": p.get("tipHidden") is True,
+  # no grey title bar: page runs up to the top, a strip where the bar was moves the window, the page keeps that room free
+  "no title bar, window still drags": (lambda t: t.get("transparent") is True and t.get("titleHidden") is True and t.get("fullSize") is True and t.get("stripOnTop") is True
+      and 20 <= (t.get("bar") or 0) <= 60 and t.get("strip") == [0, 0, t["box"][0], t["bar"]] and t.get("web") == t.get("box"))(j.get("titleBar") or {}),
+  "page keeps room under the window buttons": p.get("sat") == "%spx" % (j.get("titleBar") or {}).get("bar"),
   "service worker registered": p.get("swReg") is True,
   "quiet renewal w/o key -> login_required": j.get("quietNoKey") == "error=login_required",
   "quiet renewal with key -> new pass": str(j.get("quietWithKey", "")).startswith("access_token="),
@@ -43,7 +47,8 @@ checks = {
   "updater installed next build": str(j.get("updated")) == nxt and newb == nxt,
   "updated app opened again": bool(running),
 }
-info = {k: p.get(k) for k in ("swControl", "flac", "opus", "caf", "worklet", "fullscreen", "appVer", "ua", "signInScreen")}
+info = {k: p.get(k) for k in ("swControl", "flac", "opus", "caf", "worklet", "fullscreen", "appVer", "ua", "signInScreen", "sat")}
+info["titleBar"] = j.get("titleBar")
 print("info:", json.dumps(info, ensure_ascii=False))
 bad = [k for k, v in checks.items() if not v]
 for k, v in checks.items(): print(("PASS " if v else "FAIL ") + k)

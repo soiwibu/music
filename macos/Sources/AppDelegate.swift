@@ -16,8 +16,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     var web: WKWebView!
     let auth = Auth()
     let updater = Updater()
+    let dac = DacRate()
     var selfTest: SelfTest?
     var firstLoad = true
+    /// No grey title bar: the page's own background runs up to the top edge, the three window buttons sit on it,
+    /// and this strip where the bar was still moves the window (the page keeps that much room free: --sat)
+    var strip: DragStrip!
+    let barH: CGFloat = {
+        let r = NSRect(x: 0, y: 0, width: 600, height: 400), h = NSWindow.frameRect(forContentRect: r, styleMask: [.titled]).height - r.height
+        return h >= 20 && h <= 60 ? h : 28
+    }()
 
     var startURL: URL {
         if SELFTEST, let s = ENV["MYFLAC_START_URL"], let u = URL(string: s) { return u }
@@ -38,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         makeWindow()
         auth.host = self
         updater.host = self
+        dac.host = self
         if let out = ENV["MYFLAC_SELFTEST"], !out.isEmpty { selfTest = SelfTest(app: self, out: out) }
         web.load(URLRequest(url: startURL))
         updater.start()
@@ -57,6 +66,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     func windowShouldClose(_ w: NSWindow) -> Bool { w.orderOut(nil); return false }
     @objc func showWindow() { window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
 
+    // Full screen has no window buttons at the top (they slide in with the menu bar): no room kept, no strip
+    func windowWillEnterFullScreen(_ n: Notification) { topRoom(false) }
+    func windowWillExitFullScreen(_ n: Notification) { topRoom(true) }
+    func topRoom(_ on: Bool) {
+        strip.isHidden = !on
+        web.evaluateJavaScript("document.documentElement.style.setProperty('--sat','\(on ? Int(barH) : 0)px')", completionHandler: nil)
+    }
+
     private func makeWindow() {
         let cfg = WKWebViewConfiguration()
         cfg.websiteDataStore = .default() // songs list, settings, PEQ, sign-in: kept between openings
@@ -66,10 +83,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         cfg.applicationNameForUserAgent = "Version/17.4 Safari/605.1.15 MyFLACMac/\(Bundle.main.build)"
         if #available(macOS 12.3, *) { cfg.preferences.isElementFullscreenEnabled = true }
         let shim = """
-        window.MHDNative = { mac: true, build: \(Bundle.main.build),
+        window.MHDNative = { mac: true, build: \(Bundle.main.build), localKeep: true, dacRate: true,
           checkUpdate: function(){ try { window.webkit.messageHandlers.mhd.postMessage({ type: "checkUpdate" }); } catch(e){} } };
         """
         cfg.userContentController.addUserScript(WKUserScript(source: shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        let room = "(function(){ var f = function(){ var h = document.documentElement; h.style.setProperty('--sat','\(Int(barH))px'); h.classList.add('macbar'); }; if (document.documentElement) f(); else document.addEventListener('DOMContentLoaded', f); })();"
+        cfg.userContentController.addUserScript(WKUserScript(source: room, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         // the page's "add to Home Screen" tip means nothing inside the app; and the page must not stretch past its ends like a web page
         let style = "(function(){ var s = document.createElement('style'); s.textContent = '.tip{display:none!important} html,body{overscroll-behavior:none}'; (document.head || document.documentElement).appendChild(s); })();"
         cfg.userContentController.addUserScript(WKUserScript(source: style, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
@@ -81,11 +100,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         web.setValue(false, forKey: "drawsBackground") // no white flash before the page paints (it follows light/dark itself)
 
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 780),
-                          styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        window.title = "MyFLAC"
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.title = "MyFLAC" // (still named in the Window menu, Mission Control and the Dock)
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.titlebarSeparatorStyle = .none
         window.minSize = NSSize(width: 420, height: 560)
         window.isReleasedWhenClosed = false
-        window.contentView = web
+        let box = NSView(frame: NSRect(x: 0, y: 0, width: 1180, height: 780))
+        web.frame = box.bounds; web.autoresizingMask = [.width, .height]
+        box.addSubview(web)
+        strip = DragStrip(frame: NSRect(x: 0, y: box.bounds.height - barH, width: box.bounds.width, height: barH))
+        strip.autoresizingMask = [.width, .minYMargin]
+        box.addSubview(strip)
+        window.contentView = box
         window.delegate = self
         window.collectionBehavior = [.fullScreenPrimary]
         if !window.setFrameUsingName("MyFLACMain") { window.center() }
@@ -153,6 +181,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         guard let d = m.body as? [String: Any], let t = d["type"] as? String else { return }
         if t == "checkUpdate" { updater.check(manual: true, fromPage: true) }
         if t == "webUpdate" { askWebUpdate(d["ver"] as? String ?? "") }
+        if t == "localRefill" { localRefill() }
+        if t == "localForget" { localForget() }
+        if t == "rate", let hz = (d["hz"] as? NSNumber)?.doubleValue, hz >= 8000, hz <= 768000 { dac.set(hz) }
     }
 
     /// a new version of the music part (the web app) is out: the person decides when (the user wants a box for every update)
@@ -192,6 +223,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     }
 
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+        if window.styleMask.contains(.fullScreen) { topRoom(false) }
         if firstLoad { firstLoad = false; selfTest?.pageReady() }
     }
 
@@ -205,13 +237,102 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         return nil
     }
 
-    // "Local" library: picking songs or a whole folder
+    // MARK: "Local" library: picking songs or a whole folder
+
+    /* What was picked is remembered (only where it sits on this Mac, as a bookmark: nothing is copied), so the page gets
+       the same folders and files back by itself after it reloads (an update, ⌘R) or when the app opens again (the user,
+       04/12: every update had disconnected the music folder). The page asks ("localRefill"); the app says how many it still
+       finds and the page opens its folder picker, which this answers at once with them, no window: to the page it is a
+       normal pick. "Bỏ danh sách Local" in the page forgets them ("localForget"). */
+    static let picksKey = "localPicks"
+    /// the next open panel gets these instead of showing (for 2 seconds after the page was told)
+    private var refill: [URL]? = nil
+    private var refillSeq = 0
+    /// folders and files being read now (their bookmarks' access stays open while the app runs)
+    private var opened: [URL] = []
+
+    private func bookmark(_ u: URL) -> Data? {
+        (try? u.bookmarkData(options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess], includingResourceValuesForKeys: nil, relativeTo: nil))
+            ?? (try? u.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil))
+    }
+    func localRemember(_ urls: [URL]) {
+        var all = UserDefaults.standard.array(forKey: AppDelegate.picksKey) as? [[String: Any]] ?? []
+        for u in urls where u.isFileURL {
+            let p = u.standardizedFileURL.path
+            all.removeAll { ($0["p"] as? String) == p }
+            var e: [String: Any] = ["p": p]
+            if let b = bookmark(u) { e["b"] = b }
+            all.append(e)
+        }
+        if all.count > 3000 { all = Array(all.suffix(3000)) }
+        UserDefaults.standard.set(all, forKey: AppDelegate.picksKey)
+    }
+    /// the remembered folders and files that are still there (followed if moved or renamed)
+    func localFind() -> [URL] {
+        let all = UserDefaults.standard.array(forKey: AppDelegate.picksKey) as? [[String: Any]] ?? []
+        var out: [URL] = [], keep: [[String: Any]] = [], changed = false
+        for e in all {
+            guard let p = e["p"] as? String else { changed = true; continue }
+            var u: URL? = nil
+            if let b = e["b"] as? Data {
+                var stale = false
+                if let v = try? URL(resolvingBookmarkData: b, options: [.withSecurityScope, .withoutUI], relativeTo: nil, bookmarkDataIsStale: &stale) { u = v }
+                else if let v = try? URL(resolvingBookmarkData: b, options: [.withoutUI], relativeTo: nil, bookmarkDataIsStale: &stale) { u = v }
+                if let v = u, stale || v.standardizedFileURL.path != p {
+                    var n: [String: Any] = ["p": v.standardizedFileURL.path]; if let nb = bookmark(v) { n["b"] = nb }
+                    keep.append(n); out.append(v); changed = true; continue
+                }
+            } else if FileManager.default.fileExists(atPath: p) { u = URL(fileURLWithPath: p) }
+            guard let v = u else { keep.append(e); continue } // gone for now (an unplugged drive?): kept for later
+            keep.append(e); out.append(v)
+        }
+        if changed { UserDefaults.standard.set(keep, forKey: AppDelegate.picksKey) }
+        for u in out where !opened.contains(u) { if u.startAccessingSecurityScopedResource() { opened.append(u) } }
+        return out
+    }
+    func localRefill() {
+        let urls = localFind()
+        refillSeq += 1; let seq = refillSeq
+        refill = urls.isEmpty ? nil : urls
+        if SELFTEST { selfTest?.note("localRefillCount", urls.count) }
+        web.evaluateJavaScript("window.__mhdLocalRefill ? window.__mhdLocalRefill(\(urls.count)) : 0") { r, _ in
+            if (r as? NSNumber)?.intValue != 1 { if self.refillSeq == seq { self.refill = nil }; return }
+            // the page opened its picker in that same moment: if it somehow did not, a later pick must still show the window,
+            // and the page stops waiting
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                guard self.refillSeq == seq else { return }
+                self.refill = nil
+                if SELFTEST { self.selfTest?.note("localRefillNoPanel", true) }
+                self.web.evaluateJavaScript("window.__mhdLocalRefillGone && window.__mhdLocalRefillGone()", completionHandler: nil)
+            }
+        }
+    }
+    func localForget() {
+        UserDefaults.standard.removeObject(forKey: AppDelegate.picksKey)
+        refill = nil
+        for u in opened { u.stopAccessingSecurityScopedResource() }
+        opened = []
+    }
+
     func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+        if let urls = refill, p.allowsDirectories {
+            refill = nil; refillSeq += 1
+            if SELFTEST { selfTest?.note("localRefilled", urls.map { $0.lastPathComponent }) }
+            completionHandler(urls); return
+        }
+        // CI: a test folder stands for the person's pick (no window can be clicked there)
+        if SELFTEST, let d = ENV["MYFLAC_LOCAL_DIR"], !d.isEmpty {
+            let u = [URL(fileURLWithPath: d, isDirectory: true)]
+            localRemember(u); completionHandler(u); return
+        }
         let panel = NSOpenPanel()
         panel.canChooseFiles = true
         panel.canChooseDirectories = p.allowsDirectories
         panel.allowsMultipleSelection = p.allowsMultipleSelection
-        panel.beginSheetModal(for: window) { r in completionHandler(r == .OK ? panel.urls : nil) }
+        panel.beginSheetModal(for: window) { r in
+            if r == .OK { self.localRemember(panel.urls) }
+            completionHandler(r == .OK ? panel.urls : nil)
+        }
     }
 
     func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping () -> Void) {
@@ -241,4 +362,22 @@ func jsString(_ s: String) -> String {
     let d = try? JSONSerialization.data(withJSONObject: [s], options: [])
     let a = d.flatMap { String(data: $0, encoding: .utf8) } ?? "[\"\"]"
     return String(a.dropFirst().dropLast())
+}
+
+/// Where the title bar was: dragging it moves the window, a double-click does what the Mac is set to do (zoom or minimise)
+final class DragStrip: NSView {
+    override var mouseDownCanMoveWindow: Bool { true }
+    override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true }
+    override func mouseDown(with e: NSEvent) {
+        guard let w = window else { return }
+        if e.clickCount == 2 {
+            switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") ?? "Maximize" {
+            case "Minimize": w.performMiniaturize(nil)
+            case "None": break
+            default: w.performZoom(nil)
+            }
+            return
+        }
+        w.performDrag(with: e)
+    }
 }
