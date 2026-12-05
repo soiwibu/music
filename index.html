@@ -1917,7 +1917,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "05/12 #80";
+  const APP_VERSION = "05/12 #81";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2904,7 +2904,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // the list pictures, so the player's picture came from Drive at each opening, and not at all once its link was old);
   // sw.js keeps only the last 80 big ones. The lock screen picture (512) stays a plain link: the phone fetches it outside the app.
   function keptCover(ref, px, u){
-    if (px === 512 || !swCovers || !swOn() || swBroken) return "";
+    if (px === 512 || px === 1024 || !swCovers || !swOn() || swBroken) return ""; // (512, 1024: the lock screen's)
     let memo = keptMemo.get(ref); if (!memo) keptMemo.set(ref, memo = new Map()); // (asked for every row drawn: worked out once)
     const had = memo.get(px);
     if (had && had[0] === u) return had[1];
@@ -4031,14 +4031,31 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     } catch(e){}
   }
   for (const ev of ["play", "pause", "loadedmetadata", "durationchange", "seeked", "ratechange"]) audio.addEventListener(ev, mediaPos);
+  /* Lock screen / Control Center picture (#81): a big one (iPhone shows it full size when the cover there is tapped)
+     and the 512 one as a spare, each with its real size. A plain link: the phone fetches it outside the app. */
+  let lockMetaKey = "";
+  function lockArt(t){
+    const out = [], seen = new Set();
+    const add = (src, px) => { if (src && !seen.has(src) && !badArt.has(src)){ seen.add(src); out.push({ src, sizes: px + "x" + px }); } };
+    const ref = t.folderCover;
+    let big = coverOf(t, 1024), bigPx = 1024;
+    if (big && ref && !ref.local && OFF_OK && offCov.has(ref.id) && big.indexOf("offcover/") >= 0) bigPx = 1200; // (kept for offline: 1200 px)
+    else if (big && (ref && ref.local || big === (t.meta && t.meta.cover) || /^(data|blob):/.test(big))) bigPx = 600; // made in the app at 600 px
+    if (big && /mzstatic\.com\/.*\/600x600bb/.test(big)){ add(big.replace(/600x600bb/, "1200x1200bb"), 1200); bigPx = 600; }
+    add(big, bigPx);
+    add(coverOf(t, 512), 512);
+    return out.length ? out : ICON_ART;
+  }
   function updateMediaSession(t){
     if (!("mediaSession" in navigator)) return;
     try {
       const m = t.meta || {};
-      const c = coverOf(t, 512);
-      const artwork = c ? [{ src: c, sizes: "512x512" }] : ICON_ART;
       const [sa, sb] = subOf(t).split(" - ");
-      navigator.mediaSession.metadata = new MediaMetadata({ title: nameOf(t), artist: m.artist || sa || "", album: m.album || sb || "", artwork });
+      const md = { title: nameOf(t), artist: m.artist || sa || "", album: m.album || sb || "", artwork: lockArt(t) };
+      // Only when something shown there changed (#81): a new MediaMetadata, even an identical one, makes iPhone redraw
+      // the lock screen player, which closed the big cover the listener had opened by tapping it.
+      const key = JSON.stringify(md);
+      if (key !== lockMetaKey || !navigator.mediaSession.metadata){ lockMetaKey = key; navigator.mediaSession.metadata = new MediaMetadata(md); }
       navigator.mediaSession.setActionHandler("play", () => { meant(); kaStop(); eqKick(); audio.play(); });
       // (while the silent clip keeps the player there, iPhone may show a pause button. Until #71 a tap on it meant "play",
       // but iPhone sends the same "pause" when AirPods come out of the ears: the music then started by itself. Now it only
