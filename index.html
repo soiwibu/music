@@ -100,9 +100,9 @@ svg{display:block}
 /* ---------- Navigation bar ---------- */
 body::before{content:"";position:fixed;inset:0 0 auto;height:var(--sat);z-index:41;background-color:var(--bg)}
 body{padding-top:var(--sat)}
-/* Mac app (no title bar): that strip is see-through, blurred, so it is always the colour of whatever background is behind it
-   (seamless at the top, a soft blur when the list scrolls under the window buttons) */
-.macbar body::before{background-color:transparent;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+/* Mac app (no title bar): no strip at all there (the person asked twice): the background shows at the top and the list
+   scrolls on up under the window buttons, as in Apple's own apps */
+.macbar body::before{display:none}
 /* The whole app takes the colours of the song's cover: two layers behind everything, the new one fades in over the old
    (opacity only: no repaint while it fades). The top stays one plain colour, so the iPhone status bar strip matches it.
    The colours sit on the layers themselves (not on body), so a new song restyles two small elements, not the whole page. */
