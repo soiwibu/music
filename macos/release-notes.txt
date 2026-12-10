@@ -1,0 +1,1 @@
+Bỏ thanh tiêu đề xám trên cùng: màu nền của app chạy liền tới mép trên cửa sổ, ba nút đỏ vàng xanh vẫn ở đó, kéo mép trên để di chuyển cửa sổ như cũ (bấm đúp để phóng to). Ô PEQ trong player cũng có kiểu "Đơn giản" giống tab PEQ. Đang nghe Local thì không hiện ô đăng nhập Google nữa.

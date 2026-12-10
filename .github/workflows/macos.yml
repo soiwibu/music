@@ -1,0 +1,86 @@
+name: macOS
+on:
+  push:
+    branches: ['claude/**', 'main']
+    paths: ['macos/**', '.github/workflows/macos.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build-test:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          echo "BUILD=${{ github.run_number }}" >> $GITHUB_ENV
+          V=$(TZ=America/Vancouver date +%Y-%m-%d-%Hh%M); echo "VERSION=$V" >> $GITHUB_ENV
+          BUILD=${{ github.run_number }} VERSION=$V OUT=$PWD/out macos/build.sh
+          # a newer build, for checking the app's own update (it must replace the first one and open again)
+          BUILD=$(( ${{ github.run_number }} + 100000 )) VERSION=test OUT=$PWD/out-next macos/build.sh
+      - name: Check on this Mac
+        run: bash macos/ci/test.sh ${{ github.run_number }} $(( ${{ github.run_number }} + 100000 ))
+      - name: Explore (plays the fake Drive library, pictures + timeline)
+        if: always()
+        run: |
+          mkdir -p ci-out/explore
+          python3 macos/ci/mock_drive.py 8080 2> ci-out/explore/mock.log & M=$!
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:8080/ && break; sleep 0.5; done
+          MYFLAC_SELFTEST=$PWD/ci-out/explore/explore.json MYFLAC_SCENARIO=explore MYFLAC_START_URL=http://127.0.0.1:8080/ \
+            out/MyFLAC.app/Contents/MacOS/MyFLAC > ci-out/explore/app.log 2>&1 & A=$!
+          for i in $(seq 1 420); do kill -0 $A 2>/dev/null || break; sleep 1; done
+          kill $A 2>/dev/null || true; kill $M 2>/dev/null || true
+          (cd ci-out && zip -q -r explore.zip explore)
+          python3 -c "import json; j=json.load(open('ci-out/explore/explore.json')); print(json.dumps({k: v for k, v in j.items() if k != 'explore'}, ensure_ascii=False)[:3000])" || true
+      - name: Local music folder kept (web update, reload, forget)
+        if: always()
+        run: |
+          mkdir -p ci-out/local
+          L="$RUNNER_TEMP/LocalMusic"; mkdir -p "$L/Album A" "$L/Album B"
+          cp macos/ci/media/a1.flac "$L/Album A/01 Bai Mot.flac"; cp macos/ci/media/a2.flac "$L/Album A/02 Bai Hai.flac"
+          cp macos/ci/media/a3.flac "$L/Album A/03 Bai Ba.flac"; cp macos/ci/media/ca.jpg "$L/Album A/cover.jpg"
+          cp macos/ci/media/b1.opus "$L/Album B/01 Bai Opus.opus"; cp macos/ci/media/cb.jpg "$L/Album B/cover.jpg"
+          python3 macos/ci/mock_drive.py 8080 2> ci-out/local/mock.log & M=$!
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:8080/ && break; sleep 0.5; done
+          MYFLAC_SELFTEST=$PWD/ci-out/local/local.json MYFLAC_SCENARIO=local MYFLAC_LOCAL_DIR="$L" MYFLAC_START_URL=http://127.0.0.1:8080/ \
+            out/MyFLAC.app/Contents/MacOS/MyFLAC > ci-out/local/app.log 2>&1 & A=$!
+          for i in $(seq 1 200); do kill -0 $A 2>/dev/null || break; sleep 1; done
+          kill $A 2>/dev/null || true
+          # the output device changing its sample rate (a song of another rate) must not change any player's speed
+          MYFLAC_SELFTEST=$PWD/ci-out/local/dac.json MYFLAC_SCENARIO=dac MYFLAC_START_URL=http://127.0.0.1:8080/ \
+            out/MyFLAC.app/Contents/MacOS/MyFLAC > ci-out/local/app-dac.log 2>&1 & A=$!
+          for i in $(seq 1 240); do kill -0 $A 2>/dev/null || break; sleep 1; done
+          kill $A 2>/dev/null || true; kill $M 2>/dev/null || true
+          (cd ci-out && zip -q -r local.zip local)
+          R=0
+          python3 macos/ci/check_local.py ci-out/local/local.json || R=1
+          python3 macos/ci/check_dac.py ci-out/local/dac.json || R=1
+          exit $R
+      - name: Keep the build and test results (pre-release named after the branch)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(echo "build-mac-${{ github.ref_name }}" | tr '/' '-')
+          gh release delete "$TAG" -y --cleanup-tag || true
+          F=""; for x in out/MyFLAC.dmg out/MyFLAC.zip ci-out/selftest.json ci-out/screen.png ci-out/app.log ci-out/explore.zip ci-out/local.zip; do [ -f "$x" ] && F="$F $x"; done
+          gh release create "$TAG" --prerelease --target "$GITHUB_SHA" -t "Mac build ${{ github.ref_name }} #${{ github.run_number }}" \
+            -n "Test build of $GITHUB_SHA. Results: selftest.json, screen.png." $F
+      # main only, tests green: this becomes what everyone's app updates to (and the .dmg to download)
+      - name: Release
+        if: success() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SIZE=$(stat -f %z out/MyFLAC.zip); SHA=$(shasum -a 256 out/MyFLAC.zip | cut -d' ' -f1)
+          NOTES=$(cat macos/release-notes.txt 2>/dev/null || echo "")
+          python3 -c 'import json,sys; print(json.dumps({"build": int(sys.argv[1]), "version": sys.argv[2], "notes": sys.argv[3], "url": "https://github.com/soiwibu/music/releases/download/mac-latest/MyFLAC.zip", "size": int(sys.argv[4]), "sha256": sys.argv[5]}, ensure_ascii=False))' \
+            "$BUILD" "$VERSION" "$NOTES" "$SIZE" "$SHA" > latest.json
+          cat latest.json
+          gh release view mac-latest >/dev/null 2>&1 || gh release create mac-latest --latest=false -t "MyFLAC cho Mac" -n "Tải MyFLAC.dmg, mở ra, kéo MyFLAC vào Applications."
+          gh release upload mac-latest out/MyFLAC.dmg out/MyFLAC.zip --clobber
+          gh release upload mac-latest latest.json --clobber

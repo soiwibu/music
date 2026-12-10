@@ -30,9 +30,13 @@ window.APP_CONFIG = {
   // Link thư mục Drive mặc định ("Anyone with the link"). Để trống nếu muốn mỗi người tự dán.
   DEFAULT_FOLDER: "https://drive.google.com/drive/folders/1F9qxmhqOJ2t0LB0zU37pTcRWF96P8JwL",
   // Các thư viện chọn nhanh trong tab Link (cái đầu là mặc định). Thêm dòng { name: "...", link: "..." } nếu có thư mục khác.
+  // world: khu nhạc của thư viện (nút chuyển J-pop / US-UK ở tab Song và Artist; hai khu không bao giờ trộn). Không ghi = khu đầu tiên.
+  // Các khu nhạc, theo thứ tự trên nút chuyển. Khu chưa có thư viện nào vẫn hiện, với lời nhắn "chưa có nhạc".
+  WORLDS: ["J-pop", "US-UK"],
   LIBRARIES: [
-    { name: "MUSIC (FLAC)", link: "https://drive.google.com/drive/folders/1F9qxmhqOJ2t0LB0zU37pTcRWF96P8JwL" },
-    { name: "MUSIC (OPUS)", link: "https://drive.google.com/drive/folders/1MoGBc5I72nZx8k01zZSiL0OV73OX1NvY" }
+    { name: "MUSIC (FLAC)", world: "J-pop", link: "https://drive.google.com/drive/folders/1F9qxmhqOJ2t0LB0zU37pTcRWF96P8JwL" },
+    // lyrics: false = thư viện này không hiện lời bài hát (chủ app chọn cho thư viện OPUS, 04/12)
+    { name: "MUSIC (OPUS)", world: "J-pop", link: "https://drive.google.com/drive/folders/1MoGBc5I72nZx8k01zZSiL0OV73OX1NvY", lyrics: false }
   ]
 };
 /* ======================================================================= */
@@ -64,7 +68,7 @@ window.APP_CONFIG = {
 <style>
 /* Layout: iOS app shell — translucent nav bar with large title, inset-grouped list, floating mini player, full-screen player sheet (phone) / sidebar (desktop) */
 :root{
-  --bg:#f2f2f7; --card:#ffffff; --label:#000000; --label2:rgba(60,60,67,.6); --label3:rgba(60,60,67,.3);
+  --bg:#f2f2f7; --card:#ffffff; --card-t:rgba(255,255,255,.82); --label:#000000; --label2:rgba(60,60,67,.6); --label3:rgba(60,60,67,.3);
   --sep:rgba(60,60,67,.18); --fill:rgba(118,118,128,.12); --fill2:rgba(118,118,128,.2); --press:rgba(0,0,0,.06);
   --material:rgba(249,249,249,.78); --tint:#ff5f2e; --tint-ink:#ffffff; --danger:#ff3b30; --glow:#ff5f2e;
   --gold:#8f5300; --gold-bg:rgba(255,184,60,.24); --gold-ring:rgba(205,135,20,.38);
@@ -75,17 +79,20 @@ window.APP_CONFIG = {
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#000000; --card:#1c1c1e; --label:#ffffff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.3);
+  --bg:#000000; --card:#1c1c1e; --card-t:rgba(30,30,32,.74); --label:#ffffff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.3);
   --sep:rgba(84,84,88,.6); --fill:rgba(118,118,128,.24); --fill2:rgba(118,118,128,.32); --press:rgba(255,255,255,.08);
   --material:rgba(30,30,30,.72); --tint:#ff7043; --tint-ink:#ffffff; --danger:#ff453a; --gold:#ffd06e; --gold-bg:rgba(255,190,70,.2); --gold-ring:rgba(255,208,110,.4); --blue:#80bfff; --blue-bg:rgba(10,132,255,.2); --blue-ring:rgba(110,175,255,.32); --seg-on:#636366; --lyr-dim:rgba(255,255,255,.3); color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#000000; --card:#1c1c1e; --label:#ffffff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.3);
+  --bg:#000000; --card:#1c1c1e; --card-t:rgba(30,30,32,.74); --label:#ffffff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.3);
   --sep:rgba(84,84,88,.6); --fill:rgba(118,118,128,.24); --fill2:rgba(118,118,128,.32); --press:rgba(255,255,255,.08);
   --material:rgba(30,30,30,.72); --tint:#ff7043; --tint-ink:#ffffff; --danger:#ff453a; --gold:#ffd06e; --gold-bg:rgba(255,190,70,.2); --gold-ring:rgba(255,208,110,.4); --blue:#80bfff; --blue-bg:rgba(10,132,255,.2); --blue-ring:rgba(110,175,255,.32); --seg-on:#636366; --lyr-dim:rgba(255,255,255,.3); color-scheme:dark}
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%;min-height:calc(100% + env(safe-area-inset-top,0px))}
-body{margin:0;background:var(--bg);color:var(--label);font-family:var(--font);font-size:17px;line-height:1.3;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
+/* room at the top: the iPhone status bar, or the Mac app's window buttons once its title bar is gone (the app sets --sat) */
+:root{--sat:env(safe-area-inset-top,0px)}
+html{background:var(--bg)}
+body{margin:0;background:transparent;color:var(--label);font-family:var(--font);font-size:17px;line-height:1.3;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
 button{font:inherit;color:inherit;cursor:pointer;background:none;border:none;padding:0;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 button:focus-visible,input:focus-visible{outline:2px solid var(--tint);outline-offset:2px;border-radius:10px}
@@ -94,8 +101,26 @@ svg{display:block}
 .press:active{transform:scale(.94);opacity:.75}
 
 /* ---------- Navigation bar ---------- */
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:41;background-color:var(--bg);transition:background-color .2s}
-body{padding-top:env(safe-area-inset-top,0px)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:var(--sat);z-index:41;background-color:var(--bg)}
+body{padding-top:var(--sat)}
+/* Mac app (no title bar): no strip at all there (the person asked twice): the background shows at the top and the list
+   scrolls on up under the window buttons, as in Apple's own apps */
+.macbar body::before{display:none}
+/* The whole app takes the colours of the song's cover: two layers behind everything, the new one fades in over the old
+   (opacity only: no repaint while it fades). The top stays one plain colour, so the iPhone status bar strip matches it.
+   The colours sit on the layers themselves (not on body), so a new song restyles two small elements, not the whole page. */
+#appTone{position:fixed;inset:0;z-index:-1;pointer-events:none;contain:strict}
+#appTop{position:fixed;inset:0 0 auto;height:var(--sat);z-index:41;pointer-events:none;contain:strict}
+#appTone i,#appTop i{position:absolute;inset:0;opacity:0;transition:opacity 1.2s ease;background:var(--tl)}
+/* drawn at a quarter size and stretched: soft colours look the same, and a new song costs 1/16 of the drawing */
+#appTone i{inset:auto;left:0;top:0;width:25%;height:25%;transform:scale(4);transform-origin:0 0}
+#appTop i{background:var(--tlt)}
+#appTone i.on,#appTop i.on{opacity:1}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) #appTone i{background:var(--td)}:root:not([data-theme="light"]) #appTop i{background:var(--tdt)}}
+:root[data-theme="dark"] #appTone i{background:var(--td)}
+:root[data-theme="dark"] #appTop i{background:var(--tdt)}
+.macbar #appTop{display:none} /* the Mac app's top strip is see-through already: the tint shows through it */
+@media (prefers-reduced-motion:reduce){#appTone i,#appTop i{transition:none}}
 .navbar{position:relative;z-index:40;height:var(--nav-h);
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
   display:grid;grid-template-columns:1fr auto 1fr;align-items:center;border-bottom:.5px solid transparent;transition:background .2s,border-color .2s}
@@ -152,8 +177,10 @@ body{padding-top:env(safe-area-inset-top,0px)}
 .pill svg{width:18px;height:18px;fill:currentColor}
 
 /* ---------- Song list: inset grouped ---------- */
-.tracks{list-style:none;margin:0;padding:0;background:var(--card);border-radius:12px;overflow:hidden}
-.group{font-size:13px;text-transform:uppercase;letter-spacing:.02em;color:var(--label2);padding:18px 16px 6px;background:var(--bg)}
+.tracks{list-style:none;margin:0;padding:0;border-radius:12px;overflow:hidden}
+/* rows sit on the card; the folder names between them sit on the page's own (tinted) background */
+.tracks>li:not(.group):not(.chunk),.tracks .chunk-in>li:not(.group){background:var(--card-t)}
+.group{font-size:13px;text-transform:uppercase;letter-spacing:.02em;color:var(--label2);padding:18px 16px 6px}
 .group.has-off{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
 .group .goff{flex:none;display:inline-flex;align-items:center;gap:4px;margin:-6px -6px -4px 0;padding:5px 8px;border-radius:8px;font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--accent);background:none}
 .group .goff svg{width:15px;height:15px;fill:currentColor}
@@ -283,10 +310,10 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
 .now-bg.on{opacity:1}
 .np-min-btn,.mini .js-prev{display:none}
 .now-bg::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(0,0,0,0) 40%,rgba(0,0,0,.32) 100%)}
-@media (min-width:900px){.now{position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px);overflow:hidden}}
+@media (min-width:900px){.now{position:sticky;top:calc(var(--sat) + 16px);overflow:hidden}}
 @media (max-width:899px){
   .now{position:fixed;inset:0;z-index:50;border-radius:12px 12px 0 0;overflow-y:auto;overscroll-behavior:contain;
-    padding:calc(env(safe-area-inset-top,0px) + 8px) max(28px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(28px,env(safe-area-inset-left,0px));
+    padding:calc(var(--sat) + 8px) max(28px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(28px,env(safe-area-inset-left,0px));
     transform:translateY(105%);transition:transform .42s cubic-bezier(.32,.72,0,1);visibility:hidden;will-change:transform}
   .now.open{transform:none;visibility:visible}
   .now.parked{content-visibility:hidden} /* closed and slid away: nothing inside is drawn (it kept being redrawn while music played) */
@@ -335,6 +362,14 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
   padding-bottom:env(safe-area-inset-bottom,0px);box-shadow:0 -8px 40px rgba(0,0,0,.3);animation:sheetUp .32s cubic-bezier(.32,.72,0,1)}
 @media (min-width:700px){.sheet2{align-items:center}.sheet2-card{border-radius:14px;max-height:88dvh}}
 @keyframes sheetUp{from{transform:translateY(48px);opacity:.3}to{transform:none;opacity:1}}
+/* every panel opens and closes smoothly (04/12, the user asked): the dim fades in and out, the card slides up and back down
+   (Esc, Xong, a tap outside: all the same). Only opacity and transform move, so the phone's graphics chip does the work. */
+.sheet2,.diag{animation:ovIn .24s ease-out}
+.sheet2.closing,.diag.closing{animation:ovOut .2s ease-in forwards;pointer-events:none}
+.sheet2.closing .sheet2-card{animation:sheetDown .2s cubic-bezier(.4,0,1,1) forwards}
+@keyframes ovIn{from{opacity:0}}
+@keyframes ovOut{to{opacity:0}}
+@keyframes sheetDown{from{transform:none}to{transform:translateY(48px)}}
 .sheet2-head{display:flex;align-items:center;gap:12px;padding:14px 16px 12px;border-bottom:.5px solid var(--sep)}
 .sheet2-head h2{margin:0;font-size:17px;font-weight:600;flex:1}
 .sheet2-done{color:var(--tint);font-weight:600;font-size:17px;padding:6px 2px}
@@ -405,6 +440,8 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
 .peq-pre .mini-btn,.peq-tools .mini-btn,.peq-actions .mini-btn{background:var(--fill)}
 .seg{display:grid;grid-template-columns:1fr 1fr;padding:2px;border-radius:9px;background:var(--fill)}
 .seg.seg3{grid-template-columns:1fr 1fr 1fr}
+.world-seg{width:min(100%,240px);margin-top:10px}
+.world-seg[hidden]{display:none}
 .seg button{height:32px;border-radius:7px;font-size:14px;font-weight:600;color:var(--label);transition:background-color .2s,box-shadow .2s}
 .seg button[aria-selected="true"]{background:var(--seg-on);box-shadow:0 2px 6px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
 .peq-table{display:flex;flex-direction:column;gap:10px}
@@ -454,6 +491,47 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
 .peq-actions .mini-btn{flex:1 1 auto;min-width:0;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #peqBack{height:auto;min-height:44px;padding:10px 14px;line-height:1.3;text-align:center}
 .peq-actions .mini-btn:disabled{opacity:.4}
+/* PEQ page header: the title, "Đơn giản | Chi tiết" and the on/off switch (wraps on narrow screens) */
+.peq-head{flex-wrap:wrap;row-gap:8px}
+.peq-head h1{flex:none}
+.peq-hr{display:flex;align-items:center;gap:12px;margin-left:auto}
+.pq-style{grid-template-columns:auto auto;flex:none}
+.pq-style button{height:28px;padding:0 12px;font-size:13px}
+/* Simple view (04/12, the user: the #76 look was too hard for someone new): what plays now as one big curve, then every
+   profile as a card with its own small curve, one tap to hear it. "Chi tiết" is the old look, untouched, for editing. */
+.peqp:not(.pq3on) .pq3-only,.peqp.pq3on .pq-detail{display:none!important}
+.pq3{display:flex;flex-direction:column;gap:14px}
+.pq3-now{background:var(--card);border-radius:18px;padding:14px 14px 10px;display:flex;flex-direction:column;gap:8px}
+.pq3-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.pq3-top>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pq3-lbl{font-size:13px;color:var(--label2)}
+.pq3-top b{font-size:19px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+#pq3Cv{display:block;width:100%;height:clamp(150px,24vw,210px)}
+.pq3-off{margin:0;font-size:13px;color:var(--label2);text-align:center}
+.pq3-h{margin:6px 2px 0;font-size:20px;font-weight:700}
+.pq3-sub{margin:-8px 2px 0;font-size:13px;color:var(--label2)}
+.pq3-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pq3-card{position:relative;display:flex;flex-direction:column;gap:8px;min-width:0;padding:12px;border-radius:16px;background:var(--card);color:var(--label);text-align:left;box-shadow:inset 0 0 0 1.5px transparent;transition:box-shadow .15s,background-color .15s,transform .12s}
+.pq3-card:active{transform:scale(.97)}
+.pq3-card svg{display:block;width:100%;height:46px;overflow:visible}
+.pq3-card .z{stroke:var(--sep);stroke-width:1;stroke-dasharray:2 3;fill:none}
+.pq3-card .c{stroke:var(--label2);stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.pq3-card .a{fill:var(--label2);opacity:.1}
+.pq3-card .nm{font-size:14px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;padding-right:22px}
+.pq3-card .ck{position:absolute;bottom:12px;right:10px;width:20px;height:20px;border-radius:50%;background:var(--tint);display:none;place-items:center}
+.pq3-card .ck svg{width:12px;height:12px;fill:none;stroke:var(--tint-ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.pq3-card.cur{box-shadow:inset 0 0 0 2px var(--tint);background:color-mix(in srgb,var(--tint) 10%,var(--card))}
+.pq3-card.cur .ck{display:grid}
+.pq3-card.cur .c{stroke:var(--tint)}
+.pq3-card.cur .a{fill:var(--tint);opacity:.14}
+.eq-off .pq3-card.cur .c{stroke:var(--label2)}
+.eq-off .pq3-card.cur .a{fill:var(--label2)}
+.pq3-act{display:flex;gap:10px;flex-wrap:wrap}
+/* the same simple view in the player's PEQ panel (one choice for both places) */
+.eqs:not(.pq3on) .pq3-only,.eqs.pq3on .eq-detail{display:none!important}
+#eqSCv{display:block;width:100%;height:clamp(140px,34vw,180px)}
+.eqs .pq3-h{font-size:17px;margin-top:2px}
+.pq3-act .pop-btn{flex:1 1 150px;margin:0}
 .tool{position:relative}
 .tool-n{position:absolute;top:0;right:4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--ink);color:#000;font-size:11px;font-weight:700;font-style:normal;line-height:18px;text-align:center}
 .row{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
@@ -551,6 +629,11 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
 .note{color:var(--danger);font-size:13px;line-height:1.35;margin:6px 0 0}
 .diag{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px}
 .diag-card{width:100%;max-width:560px;max-height:calc(100dvh - 32px);overflow:auto;background:var(--card);color:var(--label);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.diag-card{animation:cardIn .3s cubic-bezier(.32,.72,0,1)}
+.diag.closing .diag-card{animation:cardOut .2s ease-in forwards}
+@keyframes cardIn{from{transform:scale(.95);opacity:0}}
+@keyframes cardOut{from{transform:none}to{transform:scale(.95)}}
+@media (prefers-reduced-motion:reduce){.sheet2,.diag,.sheet2-card,.diag-card,.sheet2.closing .sheet2-card,.diag.closing .diag-card{animation:none}}
 .diag-card h2{margin:0;font-size:17px;font-weight:600}
 .diag-hint{margin:0;color:var(--label2);font-size:13px;line-height:1.35}
 .diag-card pre{margin:0;white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--fill);border-radius:8px;padding:10px;max-height:58dvh;overflow:auto}
@@ -683,14 +766,14 @@ body.offline .row:not(.got){opacity:.38}
 body.np-full .np-full-btn .fs-out{display:block}
 .now:hover .np-full-btn,.np-full-btn:focus-visible,body.np-full .np-full-btn{opacity:1}
 .np-full-btn:active{transform:scale(.9)}
-@media (max-width:899px){.np-full-btn{top:calc(env(safe-area-inset-top,0px) + 4px);right:max(16px,env(safe-area-inset-right,0px))}}
+@media (max-width:899px){.np-full-btn{top:calc(var(--sat) + 4px);right:max(16px,env(safe-area-inset-right,0px))}}
 @media (min-width:900px){
   .np-full-btn{top:12px;right:52px}
   body.np-full{overflow:hidden}
   body.np-full .now{--fc:min(44vw,calc(100dvh - 2 * var(--fpy)));--fpy:clamp(28px,7dvh,80px);
     position:fixed;inset:0;z-index:60;max-height:none;border-radius:0;overflow:auto;overscroll-behavior:contain;
     display:grid;grid-template-columns:var(--fc) minmax(0,520px);align-items:center;align-content:center;justify-content:center;column-gap:clamp(40px,6vw,104px);
-    padding:max(var(--fpy),env(safe-area-inset-top,0px)) max(clamp(32px,6vw,96px),env(safe-area-inset-right,0px)) max(var(--fpy),env(safe-area-inset-bottom,0px)) max(clamp(32px,6vw,96px),env(safe-area-inset-left,0px));
+    padding:max(var(--fpy),var(--sat)) max(clamp(32px,6vw,96px),env(safe-area-inset-right,0px)) max(var(--fpy),env(safe-area-inset-bottom,0px)) max(clamp(32px,6vw,96px),env(safe-area-inset-left,0px));
     animation:npFull .36s cubic-bezier(.32,.72,0,1)}
   body.np-full .now>.cover-box{grid-column:1;grid-row:1;width:var(--fc);height:var(--fc);min-height:0;flex:none}
   body.np-full .now>.np-side{grid-column:2;grid-row:1;gap:clamp(16px,3dvh,28px)}
@@ -698,12 +781,12 @@ body.np-full .np-full-btn .fs-out{display:block}
   body.np-full .now-title{font-size:clamp(24px,2.3vw,34px);letter-spacing:-.015em}
   body.np-full .now-sub{font-size:clamp(17px,1.5vw,22px)}
   body.np-full .np-min-btn{display:none}
-  body.np-full .np-full-btn{top:max(18px,env(safe-area-inset-top,0px));right:max(18px,env(safe-area-inset-right,0px));width:38px;height:38px}
+  body.np-full .np-full-btn{top:max(18px,var(--sat));right:max(18px,env(safe-area-inset-right,0px));width:38px;height:38px}
 }
 @media (min-width:900px) and (min-aspect-ratio:1001/1000){ /* wide full screen with lyrics: left column only the cover; the lyrics card
      sits in the right column under the controls and runs down to the bottom of the screen (no scrolling) */
   body.np-full .now.has-lyr{--peek:0px;grid-template-rows:auto minmax(150px,1fr);row-gap:clamp(16px,3dvh,28px);align-content:stretch;
-    padding-top:max(var(--fpy),env(safe-area-inset-top,0px));padding-bottom:max(var(--fpy),env(safe-area-inset-bottom,0px))}
+    padding-top:max(var(--fpy),var(--sat));padding-bottom:max(var(--fpy),env(safe-area-inset-bottom,0px))}
   body.np-full .now.has-lyr>.cover-box{grid-row:1/3;align-self:center;position:sticky;top:0} /* the cover stays put; a short window scrolls only the right side */
   body.np-full .now.has-lyr>.np-side{grid-row:1;align-self:start}
   body.np-full .now.has-lyr .now-bg{bottom:0;height:auto}
@@ -717,7 +800,19 @@ body.np-full .np-full-btn .fs-out{display:block}
 @keyframes npFull{from{opacity:0;transform:scale(.97)}}
 @keyframes npPop{from{opacity:0;transform:translateY(28px) scale(.97)}}
 @keyframes miniIn{from{opacity:0;transform:translateY(14px)}}
-@media (prefers-reduced-motion:reduce){.now.pop,body.np-min .mini,body.np-full .now{animation:none}}
+/* the player shrinks into the small bar at the bottom right and grows back out of that corner; the full screen player
+   shrinks away before the side player comes back; the page beside it settles in with a short fade (04/12, the user asked) */
+@media (min-width:900px){
+  body.np-shrink .now{animation:npShrink .24s cubic-bezier(.4,0,1,1) forwards;transform-origin:100% 100%;pointer-events:none}
+  .now.grow{animation:npGrow .38s cubic-bezier(.32,.72,0,1);transform-origin:100% 100%}
+  body.np-full.np-leave .now{animation:npFullOut .22s cubic-bezier(.4,0,1,1) forwards;pointer-events:none}
+  main.lib.relay{animation:libIn .3s ease-out}
+}
+@keyframes npShrink{from{opacity:1;transform:none}to{opacity:0;transform:translateY(18px) scale(.9)}}
+@keyframes npGrow{from{opacity:0;transform:translateY(18px) scale(.9)}}
+@keyframes npFullOut{from{opacity:1;transform:none}to{opacity:0;transform:scale(.97)}}
+@keyframes libIn{from{opacity:.6}}
+@media (prefers-reduced-motion:reduce){.now.pop,.now.grow,body.np-min .mini,body.np-full .now,body.np-shrink .now,body.np-full.np-leave .now,main.lib.relay{animation:none}}
 @media (max-width:899px) and (min-width:680px) and (min-aspect-ratio:23/20){
   .now{display:grid;grid-template-columns:min(46%,calc(100dvh - 80px)) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:clamp(24px,5vw,56px);row-gap:8px;
     padding-left:max(32px,env(safe-area-inset-left,0px));padding-right:max(32px,env(safe-area-inset-right,0px))}
@@ -726,7 +821,7 @@ body.np-full .np-full-btn .fs-out{display:block}
   .now>.np-side{grid-column:2;grid-row:2;align-self:center;justify-self:center;width:100%;max-width:460px}
 }
 @media (min-width:900px){ /* side player: fits the window height, the cover gives way first */
-  .now{max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - var(--nav-h) - var(--tab-h) - 28px)}
+  .now{max-height:calc(100dvh - var(--sat) - env(safe-area-inset-bottom,0px) - var(--nav-h) - var(--tab-h) - 28px)}
   .now>*{flex:none}
   .now>.cover-box{flex:0 1 320px;min-height:150px;container-type:size;display:grid;place-items:center}
   .cover-box .cover{width:100%;width:min(100cqw,100cqh);max-width:none;margin:0}
@@ -743,6 +838,7 @@ body.np-full .np-full-btn .fs-out{display:block}
 </style>
 </head>
 <body>
+<div id="appTone" aria-hidden="true"><i></i><i></i></div><div id="appTop" aria-hidden="true"><i></i><i></i></div>
 <nav class="navbar" id="navbar">
   <span class="nav-title" id="navTitle">MyFLAC</span>
   <button class="nav-back press" id="navBack" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 4.6 8 12l7.4 7.4-1.4 1.4L5.2 12l8.8-8.8z"/></svg><span>Artist</span></button>
@@ -764,6 +860,7 @@ body.np-full .np-full-btn .fs-out{display:block}
             <select id="songView" aria-label="Hiển thị theo"><option value="song">Song</option><option value="album">Album</option></select></label>
         </div>
         <p class="count" id="count"></p>
+        <div class="seg world-seg" role="tablist" aria-label="Khu nhạc" hidden></div>
         <p class="note" id="libNote" role="status" hidden></p>
       </header>
 
@@ -778,7 +875,7 @@ body.np-full .np-full-btn .fs-out{display:block}
       </section>
 
       <section class="pg" id="pgArtist" hidden>
-        <header class="large"><h1>Artist</h1><p class="count" id="artistsCount"></p></header>
+        <header class="large"><h1>Artist</h1><p class="count" id="artistsCount"></p><div class="seg world-seg" role="tablist" aria-label="Khu nhạc" hidden></div></header>
         <label class="input">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>
           <input id="aq" type="search" enterkeyhint="search" placeholder="Tìm nghệ sĩ" aria-label="Tìm nghệ sĩ" autocomplete="off">
@@ -813,31 +910,51 @@ body.np-full .np-full-btn .fs-out{display:block}
 
       <section class="pg peqp" id="pgPeq" hidden>
         <header class="large peq-head"><h1>PEQ</h1>
-          <label class="switch"><input type="checkbox" id="peqOn" aria-label="Bật EQ"><span></span><b id="peqOnText">Tắt</b></label>
+          <div class="peq-hr">
+            <div class="seg pq-style" role="tablist" aria-label="Kiểu giao diện PEQ">
+              <button type="button" role="tab" id="peqStyleNew" aria-selected="true">Đơn giản</button>
+              <button type="button" role="tab" id="peqStyleOld" aria-selected="false">Chi tiết</button>
+            </div>
+            <label class="switch"><input type="checkbox" id="peqOn" aria-label="Bật EQ"><span></span><b id="peqOnText">Tắt</b></label>
+          </div>
         </header>
-        <div class="peq-profs" id="peqProfs">
+        <div class="pq3 pq3-only" id="pq3">
+          <div class="pq3-now">
+            <div class="pq3-top"><div><span class="pq3-lbl">Đang dùng</span><b id="pq3Name" data-notr></b></div></div>
+            <canvas id="pq3Cv" role="img" aria-label="Đường cong PEQ"></canvas>
+            <p class="pq3-off" id="pq3Off" hidden>PEQ đang tắt: bật công tắc ở trên, hoặc bấm một profile bên dưới.</p>
+          </div>
+          <h2 class="pq3-h">Chọn profile</h2>
+          <p class="pq3-sub">Bấm một profile là nghe ngay.</p>
+          <div class="pq3-grid" id="pq3Grid"></div>
+          <div class="pq3-act">
+            <button class="pop-btn press" id="pq3Edit" type="button">Chỉnh chi tiết</button>
+            <button class="pop-btn press" id="pq3New" type="button">+ Tạo profile mới</button>
+          </div>
+        </div>
+        <div class="peq-profs pq-detail" id="peqProfs">
           <label class="ppick press"><span id="peqProfLbl"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
             <select id="peqProfSel" aria-label="Chọn profile PEQ"></select></label>
           <button class="pchip add" id="peqNewProf" type="button">+ Mới</button>
         </div>
-        <div class="peq-pre">
+        <div class="peq-pre pq-detail">
           <span>Preamp</span>
           <input type="range" id="peqPre" min="-24" max="6" step="0.5" aria-label="Preamp">
           <output id="peqPreV"></output>
           <button class="mini-btn" id="peqAuto" type="button">Tự chỉnh</button>
         </div>
-        <p class="eq-warn" id="peqWarn"></p>
+        <p class="eq-warn pq-detail" id="peqWarn"></p>
         <p class="eq-deaf" id="peqDeaf" hidden>EQ chưa xử lý được bài đang phát: máy đang phát bài này theo cách EQ không với tới, nên kéo band sẽ không nghe khác.</p>
-        <div class="seg" role="tablist" aria-label="Cách sửa">
+        <div class="seg pq-detail" role="tablist" aria-label="Cách sửa">
           <button type="button" role="tab" id="peqModeTable" aria-selected="true">Bảng</button>
           <button type="button" role="tab" id="peqModeText" aria-selected="false">Chữ</button>
         </div>
-        <div class="peq-table" id="peqTable">
+        <div class="peq-table pq-detail" id="peqTable">
           <div class="peq-bands" id="peqBands"></div>
           <p class="peq-none" id="peqNone" hidden>Profile này chưa có dải lọc nào.</p>
           <button class="pop-btn" id="peqAdd" type="button">+ Thêm dải lọc</button>
         </div>
-        <div class="peq-textbox" id="peqTextBox" hidden>
+        <div class="peq-textbox pq-detail" id="peqTextBox" hidden>
           <textarea id="peqText" rows="8" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="EQ viết bằng chữ"></textarea>
           <div class="peq-tools">
             <p class="peq-msg" id="peqMsg" aria-live="polite"></p>
@@ -858,7 +975,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
             <p>Loại giống app Equaliser: <code>Parametric</code>, <code>Low Pass</code>, <code>High Pass</code>, <code>Low Shelf</code>, <code>High Shelf</code>, <code>Band Pass</code>, <code>Notch</code> (viết tắt <code>pk</code>, <code>lp</code>, <code>hp</code>, <code>ls</code>, <code>hs</code>, <code>bp</code> cũng được). Công thức tính giống hệt Equaliser. <code>1k</code> là 1000 Hz. Thêm <code>bypass</code> cuối dòng để tạm tắt dải đó, <code>#</code> để ghi chú. Dán nguyên file AutoEQ, Equalizer APO, REW (<code>Filter 1: ON PK Fc 105 Hz Gain 6 dB Q 0.7</code>) hay file EasyEffects (.json) cũng được.</p>
           </details>
         </div>
-        <section class="linkcard peq-prof">
+        <section class="linkcard peq-prof pq-detail">
           <h2>Profile</h2>
           <label class="peq-namerow">Tên <input id="peqName" type="text" maxlength="40" autocomplete="off" enterkeyhint="done"></label>
           <div class="peq-actions">
@@ -1023,19 +1140,37 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       <button class="sheet2-done" id="eqDone" type="button">Xong</button>
     </header>
     <div class="sheet2-body">
-      <div class="eq-prof">
+      <div class="seg eq-style" role="tablist" aria-label="Kiểu giao diện PEQ">
+        <button type="button" role="tab" id="eqStyleNew" aria-selected="true">Đơn giản</button>
+        <button type="button" role="tab" id="eqStyleOld" aria-selected="false">Chi tiết</button>
+      </div>
+      <div class="pq3 pq3-only" id="eqS">
+        <div class="pq3-now">
+          <div class="pq3-top"><div><span class="pq3-lbl">Đang dùng</span><b id="eqSName" data-notr></b></div></div>
+          <canvas id="eqSCv" role="img" aria-label="Đường cong PEQ"></canvas>
+          <p class="pq3-off" id="eqSOff" hidden>PEQ đang tắt: bật công tắc ở trên, hoặc bấm một profile bên dưới.</p>
+        </div>
+        <h2 class="pq3-h">Chọn profile</h2>
+        <p class="pq3-sub">Bấm một profile là nghe ngay.</p>
+        <div class="pq3-grid" id="eqSGrid"></div>
+        <div class="pq3-act">
+          <button class="pop-btn press" id="eqSEdit" type="button">Chỉnh chi tiết</button>
+          <button class="pop-btn press" id="eqSNew" type="button">+ Tạo profile mới</button>
+        </div>
+      </div>
+      <div class="eq-prof eq-detail">
         <select id="eqProfile" aria-label="Chọn profile"></select>
         <button class="mini-btn" id="eqNew" type="button">Mới</button>
         <button class="mini-btn danger" id="eqDel" type="button">Xoá</button>
       </div>
-      <label class="eq-name">Tên profile <input id="eqName" type="text" maxlength="40" autocomplete="off"></label>
-      <canvas id="eqCurve" aria-label="Đường cong EQ"></canvas>
-      <p class="eq-warn" id="eqWarn"></p>
+      <label class="eq-name eq-detail">Tên profile <input id="eqName" type="text" maxlength="40" autocomplete="off"></label>
+      <canvas id="eqCurve" class="eq-detail" aria-label="Đường cong EQ"></canvas>
+      <p class="eq-warn eq-detail" id="eqWarn"></p>
       <p class="eq-deaf" id="eqDeaf" hidden>EQ chưa xử lý được bài đang phát: máy đang phát bài này theo cách EQ không với tới, nên kéo band sẽ không nghe khác.</p>
-      <div class="ctl"><span>Preamp</span><input type="range" id="eqPre" min="-24" max="6" step="0.5" aria-label="Preamp"><output id="eqPreVal"></output></div>
-      <div id="eqBands" class="eq-bands"></div>
-      <button class="pop-btn" id="eqAdd" type="button">+ Thêm dải lọc</button>
-      <p class="eq-note">Mỗi dải lọc: <b>Peak</b> tăng/giảm quanh một tần số, <b>Low shelf</b>/<b>High shelf</b> tăng/giảm cả vùng trầm/cao, <b>Low pass</b>/<b>High pass</b> cắt bớt vùng cao/trầm, <b>Notch</b> khoét hẳn một tần số. Q càng lớn thì vùng chỉnh càng hẹp. Tăng dB thì nên hạ Preamp để khỏi rè.</p>
+      <div class="ctl eq-detail"><span>Preamp</span><input type="range" id="eqPre" min="-24" max="6" step="0.5" aria-label="Preamp"><output id="eqPreVal"></output></div>
+      <div id="eqBands" class="eq-bands eq-detail"></div>
+      <button class="pop-btn eq-detail" id="eqAdd" type="button">+ Thêm dải lọc</button>
+      <p class="eq-note eq-detail">Mỗi dải lọc: <b>Peak</b> tăng/giảm quanh một tần số, <b>Low shelf</b>/<b>High shelf</b> tăng/giảm cả vùng trầm/cao, <b>Low pass</b>/<b>High pass</b> cắt bớt vùng cao/trầm, <b>Notch</b> khoét hẳn một tần số. Q càng lớn thì vùng chỉnh càng hẹp. Tăng dB thì nên hạ Preamp để khỏi rè.</p>
       <p class="eq-note" id="eqIos" hidden>Trên iPhone: nếu bật EQ rồi khoá màn hình mà nhạc tắt tiếng, tắt EQ và mở lại app để nghe nền như cũ.</p>
     </div>
   </div>
@@ -1134,6 +1269,18 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Chữ", "Text", "Texte"],
     ["Profile này chưa có dải lọc nào.", "This profile has no bands yet.", "Ce profil n'a encore aucune bande."],
     ["+ Thêm dải lọc", "+ Add band", "+ Ajouter une bande"],
+    ["Kiểu giao diện PEQ", "PEQ layout", "Disposition du PEQ"],
+    ["Đơn giản", "Simple", "Simple"],
+    ["Đang dùng", "Now using", "Utilisé"],
+    ["PEQ đang tắt: bật công tắc ở trên, hoặc bấm một profile bên dưới.", "PEQ is off: turn on the switch above, or tap a profile below.", "Le PEQ est désactivé : activez l'interrupteur ci-dessus ou touchez un profil ci-dessous."],
+    ["Chọn profile", "Choose a profile", "Choisir un profil"],
+    ["Bấm một profile là nghe ngay.", "Tap a profile to hear it right away.", "Touchez un profil pour l'écouter tout de suite."],
+    ["Chỉnh chi tiết", "Edit in detail", "Modifier en détail"],
+    ["+ Tạo profile mới", "+ New profile", "+ Nouveau profil"],
+    ["Trầm", "Bass", "Graves"],
+    ["Giữa", "Mid", "Médiums"],
+    ["Cao", "Treble", "Aigus"],
+    ["Đường cong PEQ", "PEQ curve", "Courbe du PEQ"],
     ["Chép", "Copy", "Copier"],
     ["Cách viết", "How to write it", "Comment l'écrire"],
     ["Mỗi dòng một dải lọc:", "One band per line:", "Une bande par ligne :"],
@@ -1194,6 +1341,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Lời", "Lyrics", "Paroles"],
     ["Chi tiết", "Details", "Détails"],
     ["Lời bài hát", "Lyrics", "Paroles"],
+    ["Khu nhạc", "Music world", "Univers musical"],
+    ["Chưa có nhạc ở khu này", "No music here yet", "Pas encore de musique ici"],
+    ["Thêm thư mục nhạc trên Drive cho khu này là bài hát hiện ở đây.", "Add a Drive music folder for this world and its songs show up here.", "Ajoutez un dossier de musique Drive pour cet univers et ses morceaux s'afficheront ici."],
     ["Tên profile", "Profile name", "Nom du profil"],
     ["Mỗi dải lọc:", "Each band:", "Chaque bande :"],
     ["tăng/giảm quanh một tần số,", "raises/lowers around one frequency,", "monte/baisse autour d'une fréquence,"],
@@ -1295,6 +1445,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. Chọn từng file, hoặc chọn cả thư mục nhạc (app đọc luôn các thư mục con và ảnh bìa).", "Music on this device: no Google Drive, no sign-in. Pick single files, or a whole music folder (the app also reads subfolders and cover pictures).", "Musique sur l'appareil : pas de Google Drive, pas de connexion. Choisissez des fichiers, ou tout un dossier de musique (l'app lit aussi les sous-dossiers et les pochettes)."],
     ["Bật lên thì file chọn lẻ được chép vào app, mở lại app khỏi chọn lại (thư mục thì app đã nhớ sẵn, không cần chép).", "When on, single files you pick are copied into the app, so you don't pick them again after reopening (folders are already remembered, nothing to copy).", "Si c'est activé, les fichiers choisis un par un sont copiés dans l'app, plus besoin de les rechoisir après réouverture (les dossiers sont déjà retenus, rien à copier)."],
     ["Đang tắt: app không chép nhạc vào máy, nên mở lại app thì phải chọn lại.", "Off: the app doesn't copy music to this device, so after reopening you pick again.", "Désactivé : l'app ne copie pas la musique sur l'appareil, donc après réouverture il faut rechoisir."],
+    ["Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. Chọn từng file, hoặc chọn cả thư mục nhạc (app đọc luôn các thư mục con và ảnh bìa). App Mac nhớ những gì ông chọn (không chép nhạc), nên cập nhật hay mở lại app vẫn còn nguyên.", "Music on this device: no Google Drive, no sign-in. Pick single files, or a whole music folder (the app also reads subfolders and cover pictures). The Mac app remembers what you pick (nothing is copied), so it is all still there after an update or reopening the app.", "Musique sur l'appareil : pas de Google Drive, pas de connexion. Choisissez des fichiers, ou tout un dossier de musique (l'app lit aussi les sous-dossiers et les pochettes). L'app Mac retient ce que vous choisissez (rien n'est copié), donc tout est encore là après une mise à jour ou une réouverture."],
+    ["App Mac đã tự nhớ thư mục và file ông chọn (không chép nhạc), nên không cần bật cái này.", "The Mac app already remembers the folders and files you pick (nothing is copied), so there is no need to turn this on.", "L'app Mac retient déjà les dossiers et fichiers choisis (rien n'est copié), inutile d'activer ceci."],
     ["Bật lên thì bài ông chọn được chép vào app, tốn chỗ đúng bằng dung lượng mấy bài đó.", "When on, the songs you pick are copied into the app, taking exactly as much room as those songs.", "Si c'est activé, les morceaux choisis sont copiés dans l'app et prennent exactement la place de ces morceaux."],
     ["Chọn file nhạc", "Choose music files", "Choisir des fichiers"],
     ["Chọn thư mục khác", "Choose another folder", "Choisir un autre dossier"],
@@ -1376,12 +1528,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Đang đọc lời…", "Reading the lyrics…", "Lecture des paroles…"],
     ["Chưa tải được lời: mạng yếu hoặc Google đang tạm chặn. Thử lại sau nha.", "Couldn't load the lyrics: weak connection, or Google is blocking for now. Try again later.", "Impossible de charger les paroles : connexion faible, ou Google bloque pour l'instant. Réessayez plus tard."],
     ["Không đọc được lời của bài này.", "Couldn't read this song's lyrics.", "Impossible de lire les paroles de ce morceau."],
+    ["Thư viện này không hiện lời bài hát.", "This library doesn't show lyrics.", "Cette bibliothèque n'affiche pas les paroles."],
     ["Bài này chưa có lời trong file nhạc.", "This song's file has no lyrics.", "Le fichier de ce morceau n'a pas de paroles."],
     ["Lời trong file không có mốc thời gian nên không chạy theo nhạc được.", "The lyrics in the file have no time stamps, so they can't follow the music.", "Les paroles du fichier n'ont pas de repères de temps, elles ne peuvent donc pas suivre la musique."],
     ["Mở Trung tâm điều khiển để chọn loa AirPlay", "Open Control Center to choose an AirPlay speaker", "Ouvrez le Centre de contrôle pour choisir une enceinte AirPlay"],
     ["Đăng nhập Google để nghe nhạc", "Sign in with Google to listen", "Connectez-vous avec Google pour écouter"],
     ["App tải nhạc trên Drive bằng tài khoản Google, nên ít bị Google chặn hơn tải ẩn danh.", "The app downloads music from Drive with your Google account, so Google blocks it less than anonymous downloads.", "L'app télécharge la musique de Drive avec votre compte Google, donc Google la bloque moins qu'un téléchargement anonyme."],
-    ["Chỉ cần khi nghe thư viện trên Google Drive. Local không cần đăng nhập.", "Only needed for libraries on Google Drive. Local needs no sign-in.", "Seulement pour les bibliothèques sur Google Drive. Local n'a pas besoin de connexion."],
     ["Bắt buộc đăng nhập: app tải nhạc trên Drive bằng tài khoản Google, nên ít bị Google chặn hơn tải ẩn danh.", "Sign-in required: the app downloads music from Drive with your Google account, so Google blocks it less than anonymous downloads.", "Connexion obligatoire : l'app télécharge la musique de Drive avec votre compte Google, donc Google la bloque moins qu'un téléchargement anonyme."],
     ["App đang tải nhạc bằng tài khoản này.", "The app downloads music with this account.", "L'app télécharge la musique avec ce compte."],
     ["Phiên Google (1 tiếng) vừa hết. App tự lấy phiên mới khi nhạc dừng, hoặc bấm nút dưới đây.", "Your Google session (1 hour) just ran out. The app gets a new one by itself once the music stops, or tap the button below.", "Votre session Google (1 heure) vient d'expirer. L'app en reprend une toute seule dès que la musique s'arrête, ou touchez le bouton ci-dessous."],
@@ -1415,6 +1567,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     [/^Thư mục (\w+)$/, m => "Folder " + m[1], m => "Dossier " + m[1]],
     [/^Link khác: (.*)$/, m => "Other link: " + m[1], m => "Autre lien : " + m[1]],
     [/^Đang dùng: (.*)$/, m => "Now using: " + m[1], m => "Utilisé : " + m[1]],
+    [/^Đã bật PEQ: (.*)$/, m => "PEQ on: " + m[1], m => "PEQ activé : " + m[1]],
     [/^Mở lại thư mục “(.*)”$/, m => "Reopen folder “" + m[1] + "”", m => "Rouvrir le dossier « " + m[1] + " »"],
     [/^Đã thêm (\d+) bài(?: \((\d+) bài đã có\))?$/, m => "Added " + pl(m[1], "song") + (m[2] ? " (" + m[2] + " already there)" : ""), m => plf(m[1], "morceau", "morceaux") + " ajouté" + (m[1] > 1 ? "s" : "") + (m[2] ? " (" + m[2] + " déjà là)" : "")],
     [/^Đã chọn lại (\d+) bài$/, m => "Picked " + pl(m[1], "song") + " again", m => plf(m[1], "morceau", "morceaux") + " rechoisi" + (m[1] > 1 ? "s" : "")],
@@ -1775,7 +1928,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "04/12 #71";
+  const APP_VERSION = "10/12 #83";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2018,7 +2171,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   async function openLink(f, fromUser, force){
     if (NEED_SIGNIN && !(auth && auth.had)){ showSignIn(""); if (fromUser) $("setupErr").textContent = "Cần đăng nhập Google ở trên trước."; return false; }
     const sameFolder = folder && folder.id === f.id;
-    folder = f;
+    folder = f; worldEmpty = ""; worldPaint();
     if (!sameFolder){ resourceKeys = {}; }
     if (f.resourceKey) resourceKeys[f.id] = f.resourceKey;
     $("setupErr").textContent = "";
@@ -2057,7 +2210,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (refreshing || f.local || (NEED_SIGNIN && !(auth && auth.had))) return false; refreshing = true;
     try {
       const got = await readLink(f, loud ? (n, songs) => setCount("Đang cập nhật… " + songs + " bài") : null);
-      if (!folder || folder.id !== f.id) return false;
+      if (!folder || folder.id !== f.id || worldEmpty) return false;
       const before = libN();
       $("folderName").textContent = got.name;
       useTracks(got.list);
@@ -2306,7 +2459,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const rate = (b[10] << 12) | (b[11] << 4) | (b[12] >> 4);
     const ch = ((b[12] >> 1) & 7) + 1, bits = (((b[12] & 1) << 4) | (b[13] >> 4)) + 1;
     const total = (b[13] & 15) * 4294967296 + ((b[14] << 24) >>> 0) + (b[15] << 16) + (b[16] << 8) + b[17];
-    return { codec: "flac", lossless: 1, rate, bits, ch, dur: rate ? Math.round(total / rate) : 0 };
+    return { codec: "flac", lossless: 1, rate, bits, ch, dur: rate ? Math.round(total / rate) : 0, len: rate ? total / rate : 0 };
   }
   function flacPicture(b){
     let q = 4; const ml = be32(b, q); const mime = str(b, q + 4, q + 4 + ml); q += 4 + ml; const dl = be32(b, q); q += 4 + dl + 16; const len = be32(b, q); q += 4;
@@ -2762,7 +2915,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // the list pictures, so the player's picture came from Drive at each opening, and not at all once its link was old);
   // sw.js keeps only the last 80 big ones. The lock screen picture (512) stays a plain link: the phone fetches it outside the app.
   function keptCover(ref, px, u){
-    if (px === 512 || !swCovers || !swOn() || swBroken) return "";
+    if (px === 512 || px === 1024 || !swCovers || !swOn() || swBroken) return ""; // (512, 1024: the lock screen's)
     let memo = keptMemo.get(ref); if (!memo) keptMemo.set(ref, memo = new Map()); // (asked for every row drawn: worked out once)
     const had = memo.get(px);
     if (had && had[0] === u) return had[1];
@@ -3091,6 +3244,24 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     }
     return (await readTags(t, false)).fmt || null;
   }
+  /* Mac app (the build that says dacRate): the sound card / DAC follows each song's own sample rate (44.1, 48, 88.2, 96,
+     176.4, 192 kHz…) like Apple Music (the user approved 04/12). The app is told when a song plays, or once its rate is
+     known; it picks the device's nearest rate of the same family when the device lacks it, and leaves Bluetooth/AirPlay. */
+  const DAC_OK = !!(window.MHDNative && window.MHDNative.mac && window.MHDNative.dacRate);
+  let dacSent = 0;
+  function dacTell(){
+    if (!DAC_OK || cur < 0 || audio.paused || isSilent()) return;
+    const t = tracks[cur];
+    let r = t && t.meta && t.meta.fmt && t.meta.fmt.rate;
+    // Once the PEQ sound engine exists every song goes through it, at the rate it was made with: the device stays at that
+    // rate (switching under a running engine upsets its clock, and the engine would convert the song once more anyway).
+    try { if (eqAudio.ctx) r = eqAudio.ctx.sampleRate; } catch(e){}
+    if (!(r > 0) || r === dacSent) return;
+    dacSent = r;
+    try { window.webkit.messageHandlers.mhd.postMessage({ type: "rate", hz: r }); } catch(e){}
+  }
+  window.__mhdDac = txt => logp("App Mac, DAC: " + txt);
+  audio.addEventListener("playing", dacTell);
   function saveFmt(t, f, lyr){
     if (!t.meta) return;
     t.meta.fmt = f || { codec: t.ext, none: 1 };
@@ -3098,7 +3269,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     metaCache.set(t, t.meta);
     const i = tracks.indexOf(t);
     if (i >= 0) rowChanged(i);
-    if (tracks[cur] === t) showFmt(t);
+    if (tracks[cur] === t){ showFmt(t); dacTell(); }
   }
 
   // Player: "FLAC 16-bit 44.1kHz", "OPUS", "MP3 320kbps"
@@ -3175,7 +3346,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       glow1: hslCss(ah, grey ? 0.06 : clampN(as * 0.75, 0.3, 0.65), grey ? 0.24 : 0.3),
       glow2: hslCss(other.h, clampN(other.s * 0.7, 0.08, 0.55), 0.22),
       acc: hslCss(ah, as, al),
-      ink: hslLum(ah, as, al) > 0.33 ? "#101012" : "#ffffff"
+      ink: hslLum(ah, as, al) > 0.33 ? "#101012" : "#ffffff",
+      h1: ah, s1: grey ? 0 : as, h2: other.h, s2: other.s < 0.12 ? 0 : clampN(other.s, 0.2, 0.8), hb: main.h, sb: main.s
     };
   }
   function toneOfName(name){ const h = hash(name || "?") % 360; return toneFrom([{ h, s: 0.6, l: 0.45, n: 3 }, { h: (h + 50) % 360, s: 0.5, l: 0.35, n: 1 }]); }
@@ -3216,7 +3388,30 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     }
     paintTone(tone);
   }
+  // The app behind the lists: soft glows of the cover's colours over a plain top, fading to the normal background lower
+  // down. One set for light, one for dark (CSS picks); the lists stay on their own cards, so text keeps its contrast.
+  let appToneOn = 0, appToneKey = "";
+  function appTone(tone){
+    if (!tone || tone.h1 === undefined) return;
+    const k = [tone.h1, tone.s1, tone.h2, tone.s2, tone.hb, tone.sb].map(x => Math.round(x * 100)).join();
+    if (k === appToneKey) return;
+    appToneKey = k;
+    const h1 = tone.h1, h2 = tone.s2 ? tone.h2 : tone.h1, s1 = tone.s1, s2 = tone.s2 || tone.s1, sb = clampN(Math.max(tone.sb, s1 * 0.6), 0, 1);
+    const hs = (h, sat, l, a) => "hsl(" + Math.round(h) + " " + Math.round(sat * 100) + "% " + Math.round(l * 100) + "% / " + a + ")";
+    const lTop = hs(h1, clampN(sb * 0.55, 0.06, 0.45), 0.925, 1), dTop = hs(h1, clampN(sb * 0.5, 0.05, 0.42), 0.115, 1);
+    const grad = (top, g1, g2, bg) => "radial-gradient(85% 42% at 18% 40%, " + g1 + " 0%, transparent 100%), radial-gradient(75% 40% at 92% 62%, " + g2 + " 0%, transparent 100%), "
+      + "linear-gradient(180deg, " + top + " 0%, " + top + " 9%, " + bg + " 88%)";
+    const light = grad(lTop, hs(h1, clampN(s1 * 0.85, 0.08, 0.75), 0.8, 0.7), hs(h2, clampN(s2 * 0.75, 0.08, 0.65), 0.82, 0.55), "var(--bg)");
+    const dark = grad(dTop, hs(h1, clampN(s1 * 0.7, 0.05, 0.6), 0.27, 0.5), hs(h2, clampN(s2 * 0.6, 0.05, 0.5), 0.2, 0.45), "var(--bg)");
+    const ls = $("appTone").children, ts = $("appTop").children;
+    appToneOn ^= 1;
+    const n = appToneOn, o = n ^ 1;
+    ls[n].style.setProperty("--tl", light); ls[n].style.setProperty("--td", dark);
+    ts[n].style.setProperty("--tlt", lTop); ts[n].style.setProperty("--tdt", dTop);
+    ls[n].classList.add("on"); ts[n].classList.add("on"); ls[o].classList.remove("on"); ts[o].classList.remove("on");
+  }
   function paintTone(tone){
+    appTone(tone);
     const box = $("now"), layers = box.querySelectorAll(".now-bg");
     toneLayer ^= 1;
     const next = layers[toneLayer];
@@ -3246,8 +3441,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // Same song through sw.js, which relabels it (e.g. audio/flac) so Safari and iPhone accept it.
   // box "caf" / "webm": Opus handed over in another box (sw.js converts it), see wantsWebm
   function streamUrl(t, box){
-    const qs = new URLSearchParams({ k: KEY, n: String(t.size || 0), t: box === "caf" ? "audio/x-caf" : box === "webm" ? "audio/webm" : mimeFor(t) });
-    if (box) qs.set("w", box === "caf" ? "caf" : "1");
+    const qs = new URLSearchParams({ k: KEY, n: String(t.size || 0), t: box === "caf" || box === "fcaf" ? "audio/x-caf" : box === "webm" ? "audio/webm" : mimeFor(t) });
+    if (box) qs.set("w", box === "caf" || box === "fcaf" ? box : "1");
+    if (wantsFcaf(t)) qs.set("ap", "1"); // sw.js: once the whole song is in memory, make the CAF and say so
+    if (MAC_BIG) qs.set("mm", "1");
     const rk = rkPairs(t.id); if (rk) qs.set("rk", rk);
     if (NEED_SIGNIN) qs.set("au", "1"); // sw.js: download with the sign-in pass
     if (t.ext === "flac"){ qs.set("f", "1"); const at = t.meta && t.meta.fmt && t.meta.fmt.audioAt; if (at) qs.set("a", String(at)); }
@@ -3290,12 +3487,22 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   })();
   let noCaf = !!store.get("noCaf", false); // this browser refused Opus in CAF once
   const wantsWebm = t => oggBug && !!t && !t.demo && (t.ext === "opus" || (/^(ogg|oga)$/.test(t.ext) && !!(t.meta && t.meta.fmt && t.meta.fmt.codec === "opus")));
+  // #74 FLAC on Apple's player: played in Apple's CAF box once the whole file is at hand (see flacToCaf), so seeks land
+  // exactly (as FLAC they land seconds off, while the time shows the spot asked for: lyrics off, odd ends)
+  const MAC_BIG = !!(window.MHDNative && window.MHDNative.mac); // the Mac app: sw.js may keep big songs whole in memory
+  const wantsFcaf = t => oggBug && !!t && !t.demo && !BRIDGE && t.ext === "flac";
+  const fcafFits = t => t.size > 0 && t.size <= (MAC_BIG ? 300 : 60) * 1048576;
+  const fcafOk = new Set(); // songs sw.js has whole and ready as CAF (it says so)
+  try { if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { const d = e.data || {}; if (d.type === "fcaf" && d.id) fcafOk.add(d.id); else if (d.type === "fcafGone" && d.id) fcafOk.delete(d.id); }); } catch(e){}
   function planFor(t){
     if (t.demo || BRIDGE) return ["plain"];
-    if (t.local) return wantsWebm(t) ? (noCaf ? ["lwebm", "local"] : ["lcaf", "lwebm", "local"]) : ["local"];
+    if (t.local) return wantsWebm(t) ? (noCaf ? ["lwebm", "local"] : ["lcaf", "lwebm", "local"]) : wantsFcaf(t) && fcafFits(t) ? ["lfcaf", "local"] : ["local"];
     const p = [];
-    if (offHas(t)) return swOn() && !swBroken ? ["proxy", "offline", "direct", "memory"] : ["offline", "direct", "memory"];
+    if (offHas(t)) return swOn() && !swBroken ? (wantsFcaf(t) && fcafFits(t) ? ["fcaf", "proxy", "offline", "direct", "memory"] : ["proxy", "offline", "direct", "memory"]) : ["offline", "direct", "memory"];
     if (swOn() && !swBroken && wantsWebm(t)){ if (!noCaf) p.push("caf"); p.push("webm"); }
+    // FLAC on Apple: as CAF at once when sw.js has it whole, or when going on from a saved spot (a seek right at the start:
+    // worth the wait for the download); otherwise as FLAC, which starts at once, and CAF from the first seek once ready
+    if (swOn() && !swBroken && wantsFcaf(t) && fcafFits(t) && (fcafOk.has(t.id) || (seekOnPlay && seekOnPlay.id === t.id && seekOnPlay.pos > 3))) p.push("fcaf");
     if (swOn() && !swBroken) p.push("proxy");
     if (!badDirect.has(t.ext)) p.push("direct");
     p.push("memory");
@@ -3425,6 +3632,94 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     return out;
   }
   // ===== OGG2WEBM END =====
+  // ===== FLAC2CAF START (same code in index.html and sw.js) =====
+  /* #74 Apple's player (Safari, iPhone, the Mac app) seeks a FLAC file by guessing from its size: it lands seconds off
+     (5 s at the 18 s mark in tests) while the time shows where it was asked to go, so lyrics run off, and the song
+     "ends early" by its own clock. Its SEEKTABLE does not help (tested). The same FLAC sound in Apple's CAF box, with a table
+     of where each frame starts, seeks exactly (tested, like a WAV). This finds every frame (each one says which sample it
+     starts at, so a stray 0xFFF8 inside the music never counts) and writes that box's header; the music bytes stay as they are.
+     b: the whole file. Returns { head, audio, end }: play head + b[audio..end), or null (left as FLAC). */
+  const FLAC_CRC8 = (() => { const t = new Uint8Array(256); for (let i = 0; i < 256; i++){ let c = i; for (let k = 0; k < 8; k++) c = c & 0x80 ? ((c << 1) ^ 7) & 255 : (c << 1) & 255; t[i] = c; } return t; })();
+  function flacToCaf(b){
+    if (!b || b.length < 64 || b[0] !== 0x66 || b[1] !== 0x4C || b[2] !== 0x61 || b[3] !== 0x43) return null; // "fLaC"
+    let p = 4, si = null;
+    for (let g = 0; g < 1024 && p + 4 <= b.length; g++){
+      const type = b[p] & 0x7f, last = b[p] & 0x80, len = (b[p + 1] << 16) | (b[p + 2] << 8) | b[p + 3];
+      if (type === 0 && len === 34) si = b.subarray(p + 4, p + 4 + 34);
+      p += 4 + len;
+      if (last) break;
+    }
+    if (!si || p >= b.length) return null;
+    const audio = p;
+    let end = b.length; // without an ID3v1 or APE tag at the very end
+    if (end - 128 > audio && b[end - 128] === 0x54 && b[end - 127] === 0x41 && b[end - 126] === 0x47) end -= 128;
+    if (end - 32 > audio && String.fromCharCode(...b.subarray(end - 32, end - 24)) === "APETAGEX"){
+      const n = b[end - 20] | (b[end - 19] << 8) | (b[end - 18] << 16) | (b[end - 17] << 24), hdr = b[end - 9] & 0x80;
+      if (n > 0 && end - n - (hdr ? 32 : 0) > audio) end -= n + (hdr ? 32 : 0);
+    }
+    const minBs = (si[0] << 8) | si[1], maxBs = (si[2] << 8) | si[3], minFr = (si[4] << 16) | (si[5] << 8) | si[6];
+    const rate = (si[10] << 12) | (si[11] << 4) | (si[12] >> 4), ch = ((si[12] >> 1) & 7) + 1, bits = (((si[12] & 1) << 4) | (si[13] >> 4)) + 1;
+    const total = (si[13] & 15) * 4294967296 + ((si[14] << 24) >>> 0) + (si[15] << 16) + (si[16] << 8) + si[17];
+    const flag = { 16: 1, 20: 2, 24: 3, 32: 4 }[bits];
+    if (!rate || !total || !flag || ch > 2) return null;
+    const RATES = [0, 88200, 176400, 192000, 8000, 16000, 22050, 24000, 32000, 44100, 48000, 96000], BITS = [0, 8, 12, 0, 16, 20, 24, 32];
+    function frame(i){ // a frame header at i: { s: its first sample, bs: samples in it } or null
+      if (b[i] !== 0xFF || i + 6 > end || (b[i + 1] & 0xFE) !== 0xF8) return null;
+      const vary = b[i + 1] & 1, bc = b[i + 2] >> 4, rc = b[i + 2] & 15, ca = b[i + 3] >> 4, sc = (b[i + 3] >> 1) & 7;
+      if (!bc || rc === 15 || ca > 10 || b[i + 3] & 1 || sc === 3 || (ca < 8 ? ca + 1 : 2) !== ch) return null;
+      if ((rc && rc < 12 && RATES[rc] !== rate) || (sc && BITS[sc] !== bits)) return null;
+      let q = i + 4, c = b[q++], num, more;
+      if (c < 0x80){ num = c; more = 0; } else if (c >= 0xC0 && c < 0xE0){ num = c & 0x1F; more = 1; }
+      else if (c >= 0xE0 && c < 0xF0){ num = c & 0x0F; more = 2; } else if (c >= 0xF0 && c < 0xF8){ num = c & 0x07; more = 3; }
+      else if (c >= 0xF8 && c < 0xFC){ num = c & 0x03; more = 4; } else if (c >= 0xFC && c < 0xFE){ num = c & 0x01; more = 5; }
+      else if (c === 0xFE && vary){ num = 0; more = 6; } else return null;
+      for (let k = 0; k < more; k++){ const x = b[q++]; if ((x & 0xC0) !== 0x80) return null; num = num * 64 + (x & 0x3F); }
+      let bs;
+      if (bc === 1) bs = 192; else if (bc <= 5) bs = 576 << (bc - 2); else if (bc === 6) bs = b[q++] + 1;
+      else if (bc === 7){ bs = ((b[q] << 8) | b[q + 1]) + 1; q += 2; } else bs = 256 << (bc - 8);
+      if (rc === 12) q++; else if (rc === 13 || rc === 14) q += 2;
+      if (q >= end) return null;
+      let crc = 0; for (let k = i; k < q; k++) crc = FLAC_CRC8[crc ^ b[k]];
+      return crc === b[q] ? { s: vary ? num : num * (minBs === maxBs ? maxBs : (minBs || bs)), bs } : null;
+    }
+    // every frame, one after the other
+    const offs = [], fr = [];
+    let f = frame(audio), at = audio;
+    if (!f || f.s !== 0) return null;
+    const skip = Math.max(8, minFr || 0);
+    for (;;){
+      offs.push(at); fr.push(f.bs);
+      const s = f.s + f.bs;
+      if (s >= total) break;
+      let i = at + skip, g = null;
+      for (; i + 6 <= end; i++){ if (b[i] === 0xFF && (g = frame(i)) && g.s === s) break; g = null; }
+      if (!g) return null; // something odd in the file: it plays as FLAC, as before
+      at = i; f = g;
+    }
+    const n = offs.length, sum = fr.reduce((x, y) => x + y, 0);
+    if (sum < total || sum - fr[n - 1] >= total) return null;
+    // the CAF header, as Apple's own converter writes it for FLAC (desc, chan, kuki = dfLa box, pakt, data)
+    const same = fr.every((x, k) => x === fr[0] || (k === n - 1 && x <= fr[0])), fpp = same ? fr[0] : 0;
+    const vlq = (v, o) => { const t = [v & 127]; v = Math.floor(v / 128); while (v > 0){ t.unshift((v & 127) | 128); v = Math.floor(v / 128); } for (const x of t) o.push(x); };
+    const table = [];
+    for (let k = 0; k < n; k++){ vlq((k + 1 < n ? offs[k + 1] : end) - offs[k], table); if (!same) vlq(fr[k], table); }
+    const chunk = (type, len) => { const h = new Uint8Array(12), v = new DataView(h.buffer); for (let k = 0; k < 4; k++) h[k] = type.charCodeAt(k); v.setUint32(4, Math.floor(len / 4294967296)); v.setUint32(8, len >>> 0); return h; };
+    const desc = new Uint8Array(32), dv = new DataView(desc.buffer);
+    dv.setFloat64(0, rate); dv.setUint32(8, 0x666C6163); dv.setUint32(12, flag); dv.setUint32(16, 0); dv.setUint32(20, fpp); dv.setUint32(24, ch); dv.setUint32(28, 0);
+    const chan = new Uint8Array(12); new DataView(chan.buffer).setUint32(0, ch === 2 ? (101 << 16) | 2 : (100 << 16) | 1);
+    const kuki = new Uint8Array(50); new DataView(kuki.buffer).setUint32(0, 50); kuki.set([0x64, 0x66, 0x4C, 0x61], 4); kuki.set([0x80, 0, 0, 34], 12); kuki.set(si, 16);
+    const pakt = new Uint8Array(24 + table.length), pv = new DataView(pakt.buffer);
+    pv.setUint32(0, Math.floor(n / 4294967296)); pv.setUint32(4, n >>> 0);
+    pv.setUint32(8, Math.floor(total / 4294967296)); pv.setUint32(12, total >>> 0);
+    pv.setInt32(16, 0); pv.setInt32(20, same ? n * fpp - total : 0);
+    pakt.set(table, 24);
+    const parts = [Uint8Array.from([0x63, 0x61, 0x66, 0x66, 0, 1, 0, 0]), chunk("desc", 32), desc, chunk("chan", 12), chan, chunk("kuki", 50), kuki,
+      chunk("pakt", pakt.length), pakt, chunk("data", 4 + end - audio), new Uint8Array(4)];
+    const head = new Uint8Array(parts.reduce((x, y) => x + y.length, 0));
+    let k = 0; for (const x of parts){ head.set(x, k); k += x.length; }
+    return { head, audio, end, len: total / rate };
+  }
+  // ===== FLAC2CAF END =====
   // A picked file plays from the device. Opus on iPhone/Safari: the same sound put in a CAF (or WebM) box here first,
   // for the right length, seeking and the PEQ (like sw.js does for Opus from Drive).
   const LOCAL_MIME = { aif: "audio/aiff", aiff: "audio/aiff", caf: "audio/x-caf", alac: "audio/mp4" };
@@ -3439,6 +3734,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     memUrls.set(k, u);
     while (memUrls.size > 2){ const [k2, old] = memUrls.entries().next().value; memUrls.delete(k2); URL.revokeObjectURL(old); }
     return u;
+  }
+  // a picked FLAC in Apple's CAF box (#74): only a new header in front, the music is the file's own bytes (nothing copied)
+  async function localFcaf(t){
+    if (t.fcafUrl) return t.fcafUrl;
+    const c = flacToCaf(new Uint8Array(await t.local.arrayBuffer()));
+    if (!c) throw new Error("FLAC này giữ nguyên");
+    t.fcafUrl = URL.createObjectURL(new Blob([c.head, t.local.slice(c.audio, c.end)], { type: "audio/x-caf" }));
+    return t.fcafUrl;
   }
   const memUrls = new Map(); // song id -> blob URL, at most 2 kept, only used when streaming fails
   async function memUrl(t, my){
@@ -3531,7 +3834,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       setPlaying(false); setState(failText(a.t, why), true); return;
     }
     a.via = via;
-    logp("Thử phát " + ({ caf: "qua trợ lý, đổi sang CAF", webm: "qua trợ lý, đổi sang WebM", proxy: "qua trợ lý", direct: "thẳng từ Drive", offline: "từ bản đã tải về máy", memory: "sau khi tải hết bài", plain: "thường", local: "từ file trong máy", lcaf: "từ file trong máy, đổi sang CAF", lwebm: "từ file trong máy, đổi sang WebM" })[via] + ": " + (a.t.title || ""));
+    logp("Thử phát " + ({ caf: "qua trợ lý, đổi sang CAF", fcaf: "qua trợ lý, FLAC trong hộp CAF (tua đúng chỗ)", lfcaf: "từ file trong máy, FLAC trong hộp CAF (tua đúng chỗ)", webm: "qua trợ lý, đổi sang WebM", proxy: "qua trợ lý", direct: "thẳng từ Drive", offline: "từ bản đã tải về máy", memory: "sau khi tải hết bài", plain: "thường", local: "từ file trong máy", lcaf: "từ file trong máy, đổi sang CAF", lwebm: "từ file trong máy, đổi sang WebM" })[via] + ": " + (a.t.title || ""));
     let url;
     if (via === "memory"){
       try { url = await memUrl(a.t, a.my); }
@@ -3542,17 +3845,23 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       try { url = await localBox(a.t, via === "lcaf" ? "caf" : "webm"); }
       catch(e){ logp("Đổi file: lỗi " + ((e && e.message) || e)); if (a === attempt && a.my === playToken) nextStep(a); return; }
       if (a !== attempt || a.my !== playToken) return;
+    } else if (via === "lfcaf"){
+      unlockAudio();
+      try { url = await localFcaf(a.t); }
+      catch(e){ logp("Đổi file: lỗi " + ((e && e.message) || e)); if (a === attempt && a.my === playToken) nextStep(a); return; }
+      if (a !== attempt || a.my !== playToken) return;
     } else if (via === "offline"){
       try { url = await offUrl(a.t); }
       catch(e){ logp("Bản đã tải: lỗi " + ((e && e.message) || e)); if (a === attempt && a.my === playToken) nextStep(a); return; }
       if (a !== attempt || a.my !== playToken) return;
     } else if (via === "local") url = localUrl(a.t);
-    else url = via === "caf" || via === "webm" ? streamUrl(a.t, via) : via === "proxy" ? streamUrl(a.t) : via === "direct" ? mediaUrl(a.t) : playUrl(a.t);
+    else url = via === "caf" || via === "webm" || via === "fcaf" ? streamUrl(a.t, via) : via === "proxy" ? streamUrl(a.t) : via === "direct" ? mediaUrl(a.t) : playUrl(a.t);
     a.url = new URL(url, location.href).href;
     // a stream that never starts counts as a failure too
     if (via === "proxy" || via === "direct") a.timer = setTimeout(() => { if (audio.readyState < 1){ logp("Chờ 20 giây chưa thấy nhạc, đổi cách"); nextStep(a); } }, 20000);
     // WebM: the whole song (a few MB) comes down first
-    if (via === "lcaf" || via === "lwebm") a.timer = setTimeout(() => { if (audio.readyState < 1){ logp("Chờ 15 giây chưa thấy nhạc, đổi cách"); nextStep(a); } }, 15000);
+    if (via === "fcaf") a.timer = setTimeout(() => { if (audio.readyState < 1){ logp("Chờ 12 giây chưa có bản CAF, phát dạng FLAC"); nextStep(a); } }, 12000);
+    if (via === "lcaf" || via === "lwebm" || via === "lfcaf") a.timer = setTimeout(() => { if (audio.readyState < 1){ logp("Chờ 15 giây chưa thấy nhạc, đổi cách"); nextStep(a); } }, 15000);
     if (via === "caf" || via === "webm") a.timer = setTimeout(() => { if (audio.readyState < 1){ logp("Chờ 35 giây chưa thấy nhạc, đổi cách"); nextStep(a); } }, 35000);
     audio.src = url;
     if (seekOnPlay && seekOnPlay.id === a.t.id){
@@ -3610,8 +3919,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     }
     saveLast(0);
     markCurrent();
-    if (!$("qSheet").hidden) qRender();
-    if (!$("lyrSheet").hidden) lyrShow();
+    dacTell(); // a gapless change: the next song already plays
+    if (!shut($("qSheet"))) qRender();
+    if (!shut($("lyrSheet"))) lyrShow();
     if (!t.meta) queueMeta(i); else upgradeFmt(t);
     attempt = { t, i, my, plan: planFor(t), step: 0 };
     eqHearNew();
@@ -3620,6 +3930,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       // what the rest of the app waits for when a song loads (its length, its format) already happened in the other player
       const el = plays[playOn];
       try { if (el.readyState >= 1){ el.dispatchEvent(new Event("durationchange")); el.dispatchEvent(new Event("loadedmetadata")); } } catch(e){}
+      progPaint(); // the time and bar start from the new song's 0:00 at once (they showed the old song's end for a moment)
       const fallback = why => {
         if (a !== attempt || a.my !== playToken || a.started) return;
         logp("Chuyển liền mạch không được (" + why + "), nạp bài như thường");
@@ -3726,19 +4037,36 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!("mediaSession" in navigator)) return;
     try {
       navigator.mediaSession.playbackState = (audio.paused || isSilent()) ? "paused" : "playing";
-      if (navigator.mediaSession.setPositionState && !isSilent() && isFinite(audio.duration) && audio.duration > 0)
-        navigator.mediaSession.setPositionState({ duration: audio.duration, position: Math.min(holdPos !== null && holdFor === attempt ? holdPos : audio.currentTime, audio.duration), playbackRate: audio.playbackRate || 1 });
+      if (navigator.mediaSession.setPositionState && !isSilent() && durOk())
+        navigator.mediaSession.setPositionState({ duration: durNow(), position: Math.min(holdPos !== null && holdFor === attempt ? holdPos : audio.currentTime, durNow()), playbackRate: audio.playbackRate || 1 });
     } catch(e){}
   }
   for (const ev of ["play", "pause", "loadedmetadata", "durationchange", "seeked", "ratechange"]) audio.addEventListener(ev, mediaPos);
+  /* Lock screen / Control Center picture (#81): a big one (iPhone shows it full size when the cover there is tapped)
+     and the 512 one as a spare, each with its real size. A plain link: the phone fetches it outside the app. */
+  let lockMetaKey = "";
+  function lockArt(t){
+    const out = [], seen = new Set();
+    const add = (src, px) => { if (src && !seen.has(src) && !badArt.has(src)){ seen.add(src); out.push({ src, sizes: px + "x" + px }); } };
+    const ref = t.folderCover;
+    let big = coverOf(t, 1024), bigPx = 1024;
+    if (big && ref && !ref.local && OFF_OK && offCov.has(ref.id) && big.indexOf("offcover/") >= 0) bigPx = 1200; // (kept for offline: 1200 px)
+    else if (big && (ref && ref.local || big === (t.meta && t.meta.cover) || /^(data|blob):/.test(big))) bigPx = 600; // made in the app at 600 px
+    if (big && /mzstatic\.com\/.*\/600x600bb/.test(big)){ add(big.replace(/600x600bb/, "1200x1200bb"), 1200); bigPx = 600; }
+    add(big, bigPx);
+    add(coverOf(t, 512), 512);
+    return out.length ? out : ICON_ART;
+  }
   function updateMediaSession(t){
     if (!("mediaSession" in navigator)) return;
     try {
       const m = t.meta || {};
-      const c = coverOf(t, 512);
-      const artwork = c ? [{ src: c, sizes: "512x512" }] : ICON_ART;
       const [sa, sb] = subOf(t).split(" - ");
-      navigator.mediaSession.metadata = new MediaMetadata({ title: nameOf(t), artist: m.artist || sa || "", album: m.album || sb || "", artwork });
+      const md = { title: nameOf(t), artist: m.artist || sa || "", album: m.album || sb || "", artwork: lockArt(t) };
+      // Only when something shown there changed (#81): a new MediaMetadata, even an identical one, makes iPhone redraw
+      // the lock screen player, which closed the big cover the listener had opened by tapping it.
+      const key = JSON.stringify(md);
+      if (key !== lockMetaKey || !navigator.mediaSession.metadata){ lockMetaKey = key; navigator.mediaSession.metadata = new MediaMetadata(md); }
       navigator.mediaSession.setActionHandler("play", () => { meant(); kaStop(); eqKick(); audio.play(); });
       // (while the silent clip keeps the player there, iPhone may show a pause button. Until #71 a tap on it meant "play",
       // but iPhone sends the same "pause" when AirPods come out of the ears: the music then started by itself. Now it only
@@ -3758,11 +4086,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     eqKick();
     const pos = Math.max(0, d.seekTime);
     if (cur >= 0 && !audio.src){ seekOnPlay = { id: tracks[cur].id, pos }; return; }
-    try { if (navigator.mediaSession.setPositionState && isFinite(audio.duration) && audio.duration > 0) navigator.mediaSession.setPositionState({ duration: audio.duration, position: Math.min(pos, audio.duration), playbackRate: audio.playbackRate || 1 }); } catch(e){}
+    try { if (navigator.mediaSession.setPositionState && durOk()) navigator.mediaSession.setPositionState({ duration: durNow(), position: Math.min(pos, durNow()), playbackRate: audio.playbackRate || 1 }); } catch(e){}
     const now = Date.now(), quick = now - lsAt < 350; lsAt = now;
-    if (!quick && !lsT){ audio.currentTime = pos; return; }
+    if (!quick && !lsT){ seekAudio(pos); return; }
     lsWant = pos;
-    if (!lsT) lsT = setTimeout(() => { lsT = 0; const p = lsWant; lsWant = null; if (p !== null) audio.currentTime = p; }, 300);
+    if (!lsT) lsT = setTimeout(() => { lsT = 0; const p = lsWant; lsWant = null; if (p !== null) seekAudio(p); }, 300);
   }
   function togglePlay(){
     meant(); // (also when the Android app presses this button for its notification's Play)
@@ -3829,8 +4157,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   $$(".js-next").forEach(b => b.addEventListener("click", goNext));
   $("prev").addEventListener("click", goPrev);
   $("playAll").addEventListener("click", () => { if (!view.length) return; ctx = null; playIndex(shuffle ? shuffleOrder(true, true)[0] : view[0]); });
-  $("shuffle").addEventListener("click", () => { shuffle = !shuffle; store.set("shuffle", shuffle); if (shuffle) shuffleOrder(true); syncToggles(); if (!$("qSheet").hidden) qRender(); });
-  $("repeat").addEventListener("click", () => { repeat = !repeat; store.set("repeat", repeat); syncToggles(); if (!$("qSheet").hidden) qRender(); });
+  $("shuffle").addEventListener("click", () => { shuffle = !shuffle; store.set("shuffle", shuffle); if (shuffle) shuffleOrder(true); syncToggles(); if (!shut($("qSheet"))) qRender(); });
+  $("repeat").addEventListener("click", () => { repeat = !repeat; store.set("repeat", repeat); syncToggles(); if (!shut($("qSheet"))) qRender(); });
   // one listener for all the rows (not one per row)
   $("libBox").addEventListener("click", e => { const b = e.target.closest(".row"); if (!b) return; ctx = null; playIndex(Number(b.dataset.i)); });
   $("artistSongs").addEventListener("click", e => { const b = e.target.closest(".row"), a = b && artistMap.get(artistOpen); if (a) playArtist(a, Number(b.dataset.i)); });
@@ -3853,7 +4181,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!on && !deskMQ.matches && document.body.classList.contains("np-full")) npFull(false);
     if (on){ clearTimeout(wakeNow.t); wakeNow(); }
     if (!on) setTimeout(park, 600); // in case the slide away ends without a transitionend (e.g. the app was hidden)
-    if (on && cur >= 0 && !isSilent() && audio.src) bigTime(isFinite(audio.duration) && audio.duration > 0 ? audio.currentTime / audio.duration : 0); // up to date before it slides in
+    if (on && cur >= 0 && !isSilent() && audio.src) bigTime(durOk() ? Math.min(1, audio.currentTime / durNow()) : 0); // up to date before it slides in
     $("now").classList.toggle("open", on); document.body.classList.toggle("sheet-open", on);
     pageLock(on && !deskMQ.matches);
     viewSoon();
@@ -3888,10 +4216,30 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     soon();
   }
   const deskMin = () => deskMQ.matches && document.body.classList.contains("np-min");
+  // Smaller: the player first shrinks into the bottom right corner, then the small bar slides up; bigger: it grows back out of
+  // that corner. The page beside it fades in again at its new width, so its jump to the new width doesn't show.
+  let npMinT = 0;
   function npMin(on){
-    document.body.classList.toggle("np-min", on); store.set("npMin", on);
-    const n = $("now"); n.classList.toggle("pop", false);
-    if (!on){ void n.offsetWidth; n.classList.add("pop"); }
+    const B = document.body;
+    clearTimeout(npMinT); B.classList.remove("np-shrink"); store.set("npMin", on);
+    if (on && !B.classList.contains("np-min") && deskMQ.matches && moveOK()){
+      B.classList.add("np-shrink");
+      npMinT = setTimeout(() => { B.classList.remove("np-shrink"); npMinSet(true); }, 230);
+      return;
+    }
+    npMinSet(on);
+  }
+  function npMinSet(on){
+    const B = document.body, n = $("now"), was = B.classList.contains("np-min");
+    B.classList.toggle("np-min", on);
+    n.classList.remove("pop", "grow");
+    if (!on && was && moveOK()){ void n.offsetWidth; n.classList.add("grow"); }
+    if (on !== was) libSettle();
+  }
+  function libSettle(){
+    if (!deskMQ.matches || !moveOK()) return;
+    const m = document.querySelector("main.lib"); if (!m) return;
+    m.classList.remove("relay"); void m.offsetWidth; m.classList.add("relay");
   }
   if (store.get("npMin", false)) document.body.classList.add("np-min");
   $("npMinBtn").addEventListener("click", () => npMin(true));
@@ -3903,10 +4251,22 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const fsCan = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !!(de.requestFullscreen || de.webkitRequestFullscreen);
   const npFullBtn = $("npFullBtn");
   function npFullShow(){ npFullBtn.hidden = !(deskMQ.matches || fsCan); }
+  // Leaving the full screen player on a wide screen: it shrinks away first, then the side player comes back in (04/12).
+  let npLeaveT = 0;
   function npFull(on){
-    if (on === document.body.classList.contains("np-full")) return;
-    document.body.classList.toggle("np-full", on);
-    if (!on && deskMQ.matches && $("now").classList.contains("open")) sheet(false); // opened upright, shrunk sideways: let the page go again
+    const B = document.body;
+    if (B.classList.contains("np-leave")){ // still shrinking away
+      if (!on) return;
+      clearTimeout(npLeaveT); B.classList.remove("np-leave"); // back in: the full screen player comes up again
+    }
+    else if (on === B.classList.contains("np-full")) return;
+    const done = () => {
+      B.classList.toggle("np-full", on);
+      if (!on && deskMQ.matches && $("now").classList.contains("open")) sheet(false); // opened upright, shrunk sideways: let the page go again
+      if (!on && deskMQ.matches && moveOK()){ const n = $("now"); n.classList.remove("pop", "grow"); void n.offsetWidth; n.classList.add("pop"); }
+    };
+    if (!on && deskMQ.matches && moveOK()){ B.classList.add("np-leave"); npLeaveT = setTimeout(() => { B.classList.remove("np-leave"); done(); }, 220); }
+    else done();
     npFullBtn.setAttribute("aria-pressed", on ? "true" : "false");
     npFullBtn.setAttribute("aria-label", on ? "Thu nhỏ lại" : "Phóng to toàn màn hình"); npFullBtn.title = on ? "Thu nhỏ" : "Phóng to";
     try {
@@ -3923,11 +4283,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!fsEl()) npFull(false);
     if (cur >= 0) sheet(true);
   });
-  npFullBtn.addEventListener("click", () => npFull(!document.body.classList.contains("np-full")));
+  npFullBtn.addEventListener("click", () => { const B = document.body; npFull(!B.classList.contains("np-full") || B.classList.contains("np-leave")); });
   // the browser's own way out (Esc, the system's exit gesture) also shrinks the player back
   const fsChange = () => { if (!fsEl() && document.body.classList.contains("np-full")) npFull(false); };
   document.addEventListener("fullscreenchange", fsChange); document.addEventListener("webkitfullscreenchange", fsChange);
-  $("now").addEventListener("animationend", e => { if (e.target === $("now")) $("now").classList.toggle("pop", false); });
+  $("now").addEventListener("animationend", e => { if (e.target === $("now")) $("now").classList.remove("pop", "grow"); });
   $$(".js-prev").forEach(b => b.addEventListener("click", goPrev));
   $("closeNow").addEventListener("click", () => sheet(false));
   // Volume: the slider's place (0..1) is kept; how it reaches the sound is set up with the EQ below
@@ -3975,9 +4335,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   audio.addEventListener("ended", () => {
     if (isSilent()) return;
     // ended well before its length (the download broke off): load it again at that second instead of going to the next song
-    const a = attempt, at = audio.currentTime;
-    if (a && a.my === playToken && a.dur && gapExact(a) && at > 0 && at < a.dur - 3 && navigator.onLine !== false){
-      if (reloadOk(a)){ reloadHere("Bài dừng sớm ở " + fmt(at) + "/" + fmt(a.dur)); return; }
+    // (#73: against the length written in the file when known, not the player's guess; and never after a seek the player
+    // may have placed wrong, or for a file on this device: those can't break off)
+    const a = attempt, at = audio.currentTime, L = a ? lenOf(a.t) || a.dur : 0;
+    if (a && a.my === playToken && L && gapExact(a) && !a.vague && !/^(local|lcaf|lwebm|lfcaf|offline|fcaf)$/.test(a.via) && at > 0 && at < L - 3 && navigator.onLine !== false){
+      if (reloadOk(a)){ reloadHere("Bài dừng sớm ở " + fmt(at) + "/" + fmt(L)); return; }
       logp("Bài cứ dừng sớm ở " + fmt(at) + ", đổi cách"); seekOnPlay = { id: a.t.id, pos: at }; setPlaying(false); nextStep(a); return;
     }
     if (OFF_OK) offPlayed(cur); const n = takeNext(); if (n >= 0) playIndex(n, false, "end"); else { setPlaying(false); setState("Hết danh sách"); } });
@@ -3994,7 +4356,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     }
     if (!a){ setPlaying(false); setState("Không phát được bài này.", true); }
   });
-  audio.addEventListener("loadedmetadata", () => { $("tDur").textContent = fmt(audio.duration); if (!isSilent() && tracks[cur]) showFmt(tracks[cur]); });
+  audio.addEventListener("loadedmetadata", () => { $("tDur").textContent = fmt(durNow()); if (!isSilent() && tracks[cur]){ showFmt(tracks[cur]); lenFill(tracks[cur]); } });
   let seeking = false;
   const seek = $("seek");
   let warmed = "";
@@ -4007,11 +4369,42 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     // other songs: sw.js keeps the first 1.5 MB in memory, so the song starts at once when its turn comes
     if (planFor(t)[0] === "proxy") fetch(streamUrl(t), { headers: { Range: "bytes=0-0", "X-Mhd-Warm": "1" } }).then(r => r.body && r.body.cancel && r.body.cancel()).catch(() => {});
   }
+  /* #73 How long the playing song really is. Apple's player (Safari, iPhone, the Mac app) guesses a FLAC's length from
+     its size while it downloads and keeps changing the guess: the end time jumped around, the bar too, and a song that
+     "ended early" by that guess was loaded again (the bit just heard played a second time before the next song).
+     A FLAC writes its exact length in its first bytes (read with the tags, or here when the song starts): that wins. */
+  const lenOf = t => { const f = t && t.meta && t.meta.fmt; return f && f.codec === "flac" && f.len > 0 ? f.len : 0; };
+  function durNow(){ return (cur >= 0 && !isSilent() && lenOf(tracks[cur])) || audio.duration; }
+  // a song whose tags were read before this: its exact length from the same first bytes (from memory: the player has them)
+  const lenAsked = new Set();
+  async function lenFill(t){
+    if (!t || t.ext !== "flac" || lenOf(t) || lenAsked.has(t.id) || !t.meta || (t.meta.fmt && t.meta.fmt.codec && t.meta.fmt.codec !== "flac")) return;
+    lenAsked.add(t.id);
+    try {
+      let b;
+      if (t.local) b = new Uint8Array(await t.local.slice(0, 42).arrayBuffer());
+      else if (swOn() && !swBroken && !t.demo && !BRIDGE){ const r = await fetch(streamUrl(t), { headers: { Range: "bytes=0-41" } }); b = new Uint8Array(await r.arrayBuffer()); }
+      if (!b || b.length < 42 || b[0] !== 0x66 || b[1] !== 0x4C || b[2] !== 0x61 || b[3] !== 0x43 || (b[4] & 0x7f) !== 0) return;
+      const f = flacInfo(b.subarray(8, 42));
+      if (!(f.len > 0)) return;
+      t.meta.fmt = Object.assign({}, t.meta.fmt || {}, { codec: "flac", len: f.len });
+      if (!t.local) metaCache.set(t, t.meta);
+      if (tracks[cur] === t){ $("tDur").textContent = fmt(durNow()); progPaint(); mediaPos(); }
+    } catch(e){}
+  }
   // ===== GAPLESS START =====
   // Songs follow each other with no gap: ~25 s before the end the next song loads in the second player, and it starts right
   // as this one runs out (a moment early, as long as starting takes on this device). If anything is off, the next song simply
   // loads the usual way. Pressing Next uses the waiting song too.
-  const GAP_VIA = new Set(["proxy", "caf", "webm", "local", "lcaf", "lwebm", "offline"]);
+  const GAP_VIA = new Set(["proxy", "caf", "webm", "local", "lcaf", "lwebm", "offline", "fcaf", "lfcaf"]);
+  // the way the next song waits: a FLAC on Apple's player waits as CAF (sw.js first downloads all of it, so it starts
+  // waiting earlier: 75 s before the end instead of 25 s)
+  function gapVia(t){
+    const p = planFor(t);
+    if (wantsFcaf(t) && fcafFits(t)){ if (t.local) return "lfcaf"; if (p[0] === "proxy") return "fcaf"; }
+    return p[0];
+  }
+  const gapEarly = () => { const n = peekNext(), t = n >= 0 ? tracks[n] : null; return !!t && wantsFcaf(t) && fcafFits(t) && !t.local && n !== cur; };
   const gapOther = () => plays[1 - playOn];
   const gapBad = () => { const b = Number(store.get("gapBad", 0)) || 0; return Date.now() - b < 86400000; };
   try { const l = Number(store.get("gapLead", 0.03)); if (isFinite(l)) gap.lead = Math.max(0.005, Math.min(0.25, l)); } catch(e){}
@@ -4022,21 +4415,22 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const o = gapOther(); try { o.pause(); o.removeAttribute("src"); o.load(); } catch(e){}
   }
   // end times that can be trusted to the split second (MP3/AAC lengths are often a guess: those wait for the real end)
-  const gapExact = a => !!a && (/^(caf|webm|lcaf|lwebm)$/.test(a.via) || /^(flac|wav|aif|aiff|caf|m4a|mp4|alac)$/.test(a.t.ext) || (/^(opus|ogg|oga)$/.test(a.t.ext) && !oggBug));
+  const gapExact = a => !!a && (/^(caf|webm|lcaf|lwebm|fcaf|lfcaf)$/.test(a.via) || /^(flac|wav|aif|aiff|caf|m4a|mp4|alac)$/.test(a.t.ext) || (/^(opus|ogg|oga)$/.test(a.t.ext) && !oggBug));
   async function gapArm(){
     if (BRIDGE || gapBad() || cur < 0 || isSilent()) return;
     if (audio.webkitCurrentPlaybackTargetIsWireless) return; // AirPlay belongs to one player
     const n = peekNext(), t = n >= 0 ? tracks[n] : null;
     if (!t || n === cur || t.demo || (offlineNow() && !offPlayable(t))){ if (gap.t) gapFree(); return; }
-    const via = planFor(t)[0];
+    const via = gapVia(t);
     if (gap.t === t && gap.via === via) return;
     gapFree();
-    if (!GAP_VIA.has(via) || (via !== "local" && via !== "lcaf" && via !== "lwebm" && via !== "offline" && (!swOn() || swBroken))) return;
+    if (!GAP_VIA.has(via) || (via !== "local" && via !== "lcaf" && via !== "lwebm" && via !== "lfcaf" && via !== "offline" && (!swOn() || swBroken))) return;
     const my = gap.seq; gap.t = t; gap.via = via;
     let url;
     try {
       if (via === "local") url = localUrl(t);
       else if (via === "lcaf" || via === "lwebm") url = await localBox(t, via === "lcaf" ? "caf" : "webm");
+      else if (via === "lfcaf") url = await localFcaf(t);
       else if (via === "offline") url = await offUrl(t);
       else url = via === "proxy" ? streamUrl(t) : streamUrl(t, via);
     } catch(e){ return; } // stays marked for this song (no new try every tick); the song then loads the usual way
@@ -4068,9 +4462,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function gapEnd(){ // starting the next song a moment before this one ends
     gap.timer = 0;
     const a = attempt;
-    if (!a || a.my !== playToken || audio.paused || !durOk() || !gapExact(a)) return;
-    if (a.dur && audio.duration < a.dur - 3) return; // the length shrank: the song broke off, it is not really ending
-    const rem = (audio.duration - audio.currentTime) / (audio.playbackRate || 1);
+    if (!a || a.my !== playToken || audio.paused || !durOk() || !gapExact(a) || a.vague) return;
+    const L = lenOf(a.t);
+    if (!L && a.dur && audio.duration < a.dur - 3) return; // the length shrank: the song broke off, it is not really ending
+    const rem = ((L || audio.duration) - audio.currentTime) / (audio.playbackRate || 1);
     const n = peekNext();
     if (n < 0 || !gapReady(tracks[n])) return;
     const wait = (rem - gap.lead) * 1000;
@@ -4081,8 +4476,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   function gapTick(){
     if (isSilent() || cur < 0 || !durOk()) return;
-    const rem = audio.duration - audio.currentTime;
-    if (rem < 25) gapArm();
+    const rem = durNow() - audio.currentTime;
+    if (rem < 25 || (rem < 75 && gapEarly())) gapArm();
     if (rem < 1.5 && !gap.timer && !audio.paused) gap.timer = setTimeout(gapEnd, 0);
   }
   // iPhone and Safari let a player make sound only after a tap on it: the second player plays a silent clip on the first tap
@@ -4101,7 +4496,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // the small player's bar (a transform: no layout) and the time, written only when they change
   function miniProg(f){ const el = $("miniProg"), v = Math.round(Math.max(0, Math.min(1, f || 0)) * 1000) / 1000; if (el._f !== v){ el._f = v; el.style.transform = "scaleX(" + v + ")"; } }
   audio.addEventListener("timeupdate", () => {
-    if (!isSilent() && cur >= 0 && isFinite(audio.duration) && audio.duration - audio.currentTime < 40) warmNext();
+    if (!isSilent() && cur >= 0 && durOk() && durNow() - audio.currentTime < 40) warmNext();
     gapTick();
     if (eq.on) eqListen();
     eqWatch(); eqClock();
@@ -4117,10 +4512,29 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (audio.seeking || (Date.now() < seekHoldTo && Math.abs(audio.currentTime - seekGoal) > 1)) return seekGoal;
     seekGoal = null; return audio.currentTime;
   }
-  function seekTo(t){ seekGoal = t; seekHoldTo = Date.now() + 4000; seekEl = plays[playOn]; audio.currentTime = t; progPaint(); }
-  for (const p of plays) p.addEventListener("loadstart", () => { if (p === seekEl) seekGoal = null; }); // a new song in that player
+  function seekTo(t){ seekGoal = t; seekHoldTo = Date.now() + 4000; seekEl = plays[playOn]; seekAudio(t); progPaint(); }
+  let seekKeep = false; // the same song loads again in CAF for this seek: the bar keeps showing where it goes
+  for (const p of plays) p.addEventListener("loadstart", () => { if (p === seekEl){ if (!seekKeep) seekGoal = null; seekKeep = false; } }); // a new song in that player
+  /* #74 Every seek comes here. A FLAC that Apple's player plays as FLAC: once sw.js has the whole song as CAF, the song moves
+     to that, at the spot asked for (exact from then on). Until then the player's own guess is all there is, and the app
+     stops trusting its clock for that song (no "ended early" reload, the next song starts when this one really ends). */
+  function seekAudio(t){
+    const a = attempt;
+    if (a && a.my === playToken && a.via === "proxy" && wantsFcaf(a.t) && fcafOk.has(a.t.id) && !isSilent() && a.url){ fcafSwitch(a, t); return; }
+    audio.currentTime = t;
+  }
+  function fcafSwitch(a, t){
+    const playing = !audio.paused;
+    logp("Tua tới " + fmt(t) + ": bài chuyển sang hộp CAF (tua đúng chỗ)");
+    a.via = "fcaf"; a.url = new URL(streamUrl(a.t, "fcaf"), location.href).href; a.vague = false;
+    holdPos = t; holdFor = a; seekKeep = true;
+    audio.src = a.url;
+    audio.addEventListener("loadedmetadata", () => { if (attempt === a) try { audio.currentTime = t; } catch(e){} }, { once: true });
+    if (playing) audio.play().catch(() => {});
+  }
+  audio.addEventListener("seeking", () => { const a = attempt; if (a && a.my === playToken && wantsFcaf(a.t) && !/^(fcaf|lfcaf)$/.test(a.via) && audio.currentTime > 0.5) a.vague = true; });
   function progPaint(){
-    const f = durOk() ? shownTime() / audio.duration : 0;
+    const f = durOk() ? Math.min(1, shownTime() / durNow()) : 0;
     // the big player's time and bar only while it can be seen (a closed one sat off screen being redrawn 4 times a second)
     if (bigShown()) bigTime(f);
     miniProg(f);
@@ -4155,9 +4569,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
 
   const bigShown = () => $("now").classList.contains("open") || deskMQ.matches;
-  const durOk = () => isFinite(audio.duration) && audio.duration > 0;
-  seek.addEventListener("input", () => { seeking = true; setRange(seek, seek.value/1000); if (durOk()) $("tCur").textContent = fmt(seek.value/1000*audio.duration); });
-  seek.addEventListener("change", () => { seeking = false; if (durOk()) seekTo(seek.value/1000*audio.duration); });
+  const durOk = () => { const d = durNow(); return isFinite(d) && d > 0; };
+  seek.addEventListener("input", () => { seeking = true; setRange(seek, seek.value/1000); if (durOk()) $("tCur").textContent = fmt(seek.value/1000*durNow()); });
+  seek.addEventListener("change", () => { seeking = false; if (durOk()) seekTo(seek.value/1000*durNow()); });
   // The seek bar takes the finger anywhere on it (#63), a bit above and below too: touch to jump there, drag to move, the
   // song moves when the finger lifts. (The slider's own knob is tiny: on iPhone it only moved when that knob was caught.)
   // The slider stays underneath for the keyboard and screen readers.
@@ -4166,7 +4580,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   seek.after(seekHit);
   let seekPid = null;
   const seekFrac = e => { const r = seek.getBoundingClientRect(); return r.width ? Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) : 0; };
-  const seekShow = f => { seek.value = Math.round(f * 1000); setRange(seek, f); if (durOk()) $("tCur").textContent = fmt(f * audio.duration); };
+  const seekShow = f => { seek.value = Math.round(f * 1000); setRange(seek, f); if (durOk()) $("tCur").textContent = fmt(f * durNow()); };
+  // While the bar is held and dragged back and forth, the music plays on where it is (only the bar and the time follow the
+  // pointer); the song moves once, to where the button or finger is let go (the user, 04/12: a seek on mouse-down cut the
+  // music in the middle of a drag). A plain click is a press and a let-go, so it still moves the song at once.
   seekHit.addEventListener("pointerdown", e => {
     if (e.button > 0 || cur < 0 || !durOk()) return;
     e.preventDefault(); seekPid = e.pointerId;
@@ -4178,19 +4595,51 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (e.pointerId !== seekPid) return;
     seekPid = null; seek.classList.remove("drag");
     seeking = false;
-    if (go && durOk()){ const f = seekFrac(e); seekShow(f); seekTo(f * audio.duration); }
-    if (!go && bigShown() && durOk()) bigTime(audio.currentTime / audio.duration);
+    if (go && durOk()){ const f = seekFrac(e); seekShow(f); seekTo(f * durNow()); }
+    if (!go && bigShown() && durOk()) bigTime(Math.min(1, audio.currentTime / durNow()));
   };
   seekHit.addEventListener("pointerup", e => seekLet(e, true));
   seekHit.addEventListener("pointercancel", e => seekLet(e, false));
-  audio.addEventListener("durationchange", () => { if (!isSilent() && durOk()) $("tDur").textContent = fmt(audio.duration); });
+  audio.addEventListener("durationchange", () => { if (!isSilent() && durOk()) $("tDur").textContent = fmt(durNow()); });
+  // Esc closes what is on top, one layer per press (user: every panel that opens closes with Esc): technical details,
+  // song menu, PEQ, queue, lyrics, then the full screen / open player.
+  // (The Mac app sends its Esc here too, through window.__mhdEsc.)
+  // Panels open and close with a short slide (the user asked 04/12). A panel sliding away is still in the page for a moment
+  // but already counts as closed (Esc goes on to the next one; nothing redraws it); opening it again stops the slide.
+  function moveOK(){ return !document.hidden && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); }
+  function shut(el){ return el.hidden || el.classList.contains("closing"); }
+  function ovShow(el){ clearTimeout(el._ovT); el.classList.remove("closing"); el.hidden = false; }
+  function ovHide(el){
+    if (shut(el)) return;
+    if (!moveOK()){ el.hidden = true; return; }
+    el.classList.add("closing");
+    el._ovT = setTimeout(() => { if (el.classList.contains("closing")){ el.classList.remove("closing"); el.hidden = true; } }, 200);
+  }
+  function escClose(){
+    const open = id => !shut($(id));
+    if (open("diag")) ovHide($("diag"));
+    else if (open("actSheet")) actClose();
+    else if (open("eqSheet")) eqClose();
+    else if (open("qSheet")) qClose();
+    else if (open("lyrSheet")) lyrClose();
+    else { const o = document.querySelector(".sheet2:not([hidden]):not(.closing)"); if (o){ ovHide(o); return true; }
+      if (deskMQ.matches && document.body.classList.contains("np-full")) npFull(false); else if ($("now").classList.contains("open")) sheet(false); else return false; }
+    return true;
+  }
+  window.__mhdEsc = escClose;
+  // No browser right-click / long-press menu anywhere (the user, 04/12: "đây là 1 cái app", the Mac app showed the web's
+  // "Mở hình ảnh trong cửa sổ mới / Tải về hình ảnh…" menu on covers). Typing boxes and selected text keep theirs (copy, paste).
+  // The song list's own right-click (the song menu) still opens: it runs before this one.
+  document.addEventListener("contextmenu", e => {
+    const t = e.target;
+    if (t && t.closest && t.closest("input, textarea, select, [contenteditable]")) return;
+    if (window.getSelection && String(getSelection()).trim()) return;
+    e.preventDefault();
+  });
   document.addEventListener("keydown", e => {
+    if (e.key === "Escape"){ escClose(); return; }
     if (e.target.tagName === "INPUT") return;
     if (e.code === "Space"){ e.preventDefault(); togglePlay(); }
-    if (e.key === "Escape"){
-      if (document.querySelector(".sheet2:not([hidden])")) return; // that sheet closes first
-      if (deskMQ.matches && document.body.classList.contains("np-full")) npFull(false); else sheet(false);
-    }
   });
 
   /* ---------- Music folder (Link tab) ---------- */
@@ -4337,7 +4786,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     let shown = 0;
     for (const b of box.querySelectorAll(".atile")){ const on = !q || b.dataset.k.includes(q); if (b.hidden === on) b.hidden = !on; if (on) shown++; }
     const old = box.querySelector(".empty"); if (old) old.remove();
-    if (!libN()) box.append(emptyNote("Chưa có nhạc", "Mở tab Link, dán link thư mục Google Drive để bắt đầu."));
+    if (!libN()) box.append(worldEmpty ? emptyNote("Chưa có nhạc ở khu này", "Thêm thư mục nhạc trên Drive cho khu này là bài hát hiện ở đây.") : emptyNote("Chưa có nhạc", "Mở tab Link, dán link thư mục Google Drive để bắt đầu."));
     else if (!shown) box.append(emptyNote("Không có nghệ sĩ nào khớp", "Thử gõ chữ khác xem."));
     $("artistsCount").textContent = artistList.length && libN() ? (q ? shown + " / " : "") + artistList.length + " nghệ sĩ" : "";
   }
@@ -4599,23 +5048,62 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
 
   const defaultFolder = parseLink(CFG.DEFAULT_FOLDER || "");
   // Libraries to switch between (APP_CONFIG.LIBRARIES, e.g. the FLAC and the Opus copy); each keeps its own saved song list.
-  const LIBS = (Array.isArray(CFG.LIBRARIES) ? CFG.LIBRARIES : []).map(x => { const f = parseLink((x && x.link) || ""); return f ? Object.assign(f, { name: x.name || "" }) : null; }).filter(Boolean);
+  const LIBS = (Array.isArray(CFG.LIBRARIES) ? CFG.LIBRARIES : []).map(x => { const f = parseLink((x && x.link) || ""); return f ? Object.assign(f, { name: x.name || "", noLyr: x.lyrics === false, world: String(x.world || "").trim() }) : null; }).filter(Boolean);
+  // Music worlds (#83): J-pop and US-UK never mix. Each library belongs to one; Local and other links go with the first.
+  // One choice for the Song and Artist tabs; each world remembers the library last open in it.
+  const WORLDS = (Array.isArray(CFG.WORLDS) ? CFG.WORLDS : []).map(x => String(x).trim()).filter(Boolean); for (const f of LIBS){ if (!f.world) f.world = (LIBS.find(x => x.world) || {}).world || "J-pop"; if (!WORLDS.includes(f.world)) WORLDS.push(f.world); }
+  const worldOf = f => (f && LIBS.find(x => x.id === f.id) || {}).world || WORLDS[0] || "";
+  let worldWant = "", worldEmpty = ""; // worldEmpty: a world with no library yet is on screen (no songs)
+  const worldNow = () => worldEmpty || worldOf(folder);
+  function worldPaint(){
+    const segs = document.querySelectorAll(".world-seg");
+    if (WORLDS.length < 2 || BRIDGE){ for (const g of segs) g.hidden = true; return; }
+    const w = worldWant || worldNow();
+    for (const g of segs){
+      if (g.childElementCount !== WORLDS.length) g.replaceChildren(...WORLDS.map(x => { const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "tab"); b.dataset.world = x; b.dataset.notr = "1"; b.textContent = x; b.addEventListener("click", () => worldGo(x)); return b; }));
+      g.hidden = false; g.style.gridTemplateColumns = "repeat(" + WORLDS.length + ",1fr)";
+      for (const b of g.children) b.setAttribute("aria-selected", b.dataset.world === w ? "true" : "false");
+    }
+    if (folder && !worldWant && !worldEmpty){ const m = store.get("worldLib", {}); if (m[w] !== folder.id){ m[w] = folder.id; store.set("worldLib", m); } }
+  }
+  async function worldGo(w){
+    if (worldWant || w === worldNow()) return;
+    const m = store.get("worldLib", {}), want = m[w];
+    const id = (want && (LIBS.some(x => x.id === want && x.world === w) || (want === LOCAL_ID && w === WORLDS[0]))) ? want : (LIBS.find(x => x.world === w) || {}).id;
+    if (!id){ // nothing in this world yet: an empty page, the other world's songs out of sight (a song playing plays on)
+      worldEmpty = w;
+      $("folderName").textContent = w;
+      const none = []; none.sc = 1; useTracks(none);
+      showEmpty("Chưa có nhạc ở khu này", "Thêm thư mục nhạc trên Drive cho khu này là bài hát hiện ở đây.");
+      worldPaint(); if (tab === "link") linkShow();
+      return;
+    }
+    worldWant = w; worldPaint(); // the switch moves at once; the list follows when it is read
+    try {
+      if (worldEmpty && folder && folder.id === id){ worldEmpty = ""; if (folder.local) openLocal(); else await openLink(folder, false); }
+      else { worldEmpty = ""; await libGo(id); }
+    } finally { worldWant = ""; worldPaint(); }
+  }
   const isLib = f => !!f && LIBS.some(x => x.id === f.id);
   function libPaint(){
     const row = $("libRow"), sel = $("libPick");
     row.hidden = !!BRIDGE;
     if (row.hidden) return;
-    const opts = LIBS.map(f => [f.id, f.name || "Thư mục " + f.id.slice(0, 6)]);
-    opts.push([LOCAL_ID, "Local"]);
+    const w = worldWant || worldNow(), mine = WORLDS.length > 1 ? LIBS.filter(f => f.world === w) : LIBS;
+    const opts = mine.map(f => [f.id, f.name || "Thư mục " + f.id.slice(0, 6)]);
+    if (w === WORLDS[0] || !WORLDS.length) opts.push([LOCAL_ID, "Local"]);
     if (folder && !isLib(folder) && !folder.local) opts.push([folder.id, "Link khác: " + ($("folderName").textContent || "Google Drive")]);
     sel.replaceChildren(...opts.map(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; return o; }));
     sel.value = folder ? folder.id : LIBS.length ? LIBS[0].id : LOCAL_ID;
   }
-  $("libPick").addEventListener("change", async () => {
+  $("libPick").addEventListener("change", () => libGo($("libPick").value));
+  async function libGo(id){
     const sel = $("libPick");
+    if (sel.value !== id){ libPaint(); sel.value = id; }
     if (sel.value === LOCAL_ID){
       if (isLocalLib()) return;
       $("setupErr").textContent = ""; $("setupMsg").textContent = "";
+      if (!localTracks.length) macRefill(); // (before the list shows: "opening…" instead of the "pick music" screen)
       openLocal(); store.set("folder", { id: LOCAL_ID, kind: "local" }); toast("Đang dùng: Local");
       if (!localTracks.length) localRestore();
       linkShow(); return;
@@ -4635,7 +5123,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (ok){ store.set("folder", { id: f.id, resourceKey: f.resourceKey || null, kind: "folder" }); toast("Đang dùng: " + (f.name || $("folderName").textContent)); }
     else $("setupErr").textContent = "Không mở được thư viện này. Kiểm tra thư mục đó có share “Anyone with the link” chưa.";
     linkShow();
-  });
+  }
   $("useDefault").addEventListener("click", async () => { store.del("folder"); $("folderInput").value = ""; if (await openLink(defaultFolder, true)) linkPanel(false); });
   $("folderForm").addEventListener("submit", async e => {
     e.preventDefault();
@@ -4656,11 +5144,18 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const dirPick = (() => { try { return !onIOS && "webkitdirectory" in document.createElement("input"); } catch(e){ return false; } })();
   // Chrome / Edge on a computer can keep a folder the person picked (the app keeps only the right to read it, no copy)
   const FSA = !onIOS && typeof window.showDirectoryPicker === "function" && window.isSecureContext !== false && (() => { try { return window.self === window.top; } catch(e){ return false; } })();
-  const LOCAL_HINT = onIOS
+  /* The Mac app (from the build that says localKeep) remembers what was picked, only where it sits on the Mac (no copy), and
+     hands the same folders and files to the page again by itself after the page reloads (an update, ⌘R) or the app opens
+     again (the user, 04/12: every update had disconnected the music folder). */
+  const MAC_KEEP = !!(window.MHDNative && window.MHDNative.mac && window.MHDNative.localKeep);
+  const LOCAL_HINT = MAC_KEEP
+    ? "Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. Chọn từng file, hoặc chọn cả thư mục nhạc (app đọc luôn các thư mục con và ảnh bìa). App Mac nhớ những gì ông chọn (không chép nhạc), nên cập nhật hay mở lại app vẫn còn nguyên."
+    : onIOS
     ? "Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. Bấm “Chọn file nhạc” → “Chọn tệp”, vào thư mục nhạc, bấm “Chọn” rồi chọn nhiều bài (chọn kèm ảnh bìa cũng được)."
     : FSA ? "Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. “Chọn cả thư mục” thì app nhớ thư mục đó (không chép nhạc), lần sau mở app chỉ cần bấm “Cho phép”. App đọc luôn các thư mục con và ảnh bìa."
     : "Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. Chọn từng file, hoặc chọn cả thư mục nhạc (app đọc luôn các thư mục con và ảnh bìa).";
-  const SAVE_HINT_OFF = FSA ? "Bật lên thì file chọn lẻ được chép vào app, mở lại app khỏi chọn lại (thư mục thì app đã nhớ sẵn, không cần chép)."
+  const SAVE_HINT_OFF = MAC_KEEP ? "App Mac đã tự nhớ thư mục và file ông chọn (không chép nhạc), nên không cần bật cái này."
+    : FSA ? "Bật lên thì file chọn lẻ được chép vào app, mở lại app khỏi chọn lại (thư mục thì app đã nhớ sẵn, không cần chép)."
     : "Đang tắt: app không chép nhạc vào máy, nên mở lại app thì phải chọn lại. Bật lên thì bài ông chọn được chép vào app, tốn chỗ đúng bằng dung lượng mấy bài đó.";
   const ICON_NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>';
   const ICON_DIR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>';
@@ -4683,7 +5178,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       for (let k = path.length; k > 0; k--) dirOf(batch + ":" + path.slice(0, k - 1).join("/")).kids.add(batch + ":" + path.slice(0, k).join("/"));
       if (isLocalAudio(f)){
         const t = localTrack(f, path.join(" / ")), old = known.get(t.id);
-        if (old){ old.local = f; if (old.burl){ URL.revokeObjectURL(old.burl); old.burl = ""; } if (!old.meta || old.meta.failed) old.meta = null; again++; dirOf(key).songs.push(old); continue; }
+        if (old){ old.local = f; if (old.burl){ URL.revokeObjectURL(old.burl); old.burl = ""; } if (old.fcafUrl){ URL.revokeObjectURL(old.fcafUrl); old.fcafUrl = ""; } if (!old.meta || old.meta.failed) old.meta = null; again++; dirOf(key).songs.push(old); continue; }
         known.set(t.id, t); localTracks.push(t); dirOf(key).songs.push(t); added++;
       } else if (/^image\//.test(f.type || "") || /\.(jpe?g|png|webp|gif)$/i.test(f.name || "")){
         dirOf(key).images.push({ id: "limg:" + hash(key + "/" + f.name + "|" + f.size).toString(36), name: f.name, size: f.size, local: f });
@@ -4698,7 +5193,38 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       folders.set(key, { images: d.images, kids: Array.from(d.kids), bare: pic ? null : d.songs.filter(t => !t.folderCover) });
     }
     coversFromSubfolders(folders);
+    localPicSizes(dirs, folders);
     return { added, again, songs: added + again };
+  }
+  /* Pictures picked from the computer carry no size (Drive tells it), so a wide scan named first ("cover (1).jpg": the disc
+     beside the front) could beat the square front. Read each picture's size from its first bytes, then choose again:
+     far-from-square pictures go last, like on Drive. Only a few KB per picture, after the songs are already listed. */
+  async function localPicSizes(dirs, folders){
+    const todo = [];
+    for (const d of dirs.values()) for (const im of d.images) if (im.local && !im.imageMediaMetadata) todo.push(im);
+    if (!todo.length) return;
+    const size = async im => {
+      let s = null;
+      for (const n of [131072, 1048576]){
+        try { s = imgDims(new Uint8Array(await im.local.slice(0, n).arrayBuffer())); } catch(e){ break; }
+        if (s || im.local.size <= n) break;
+      }
+      im.imageMediaMetadata = s && s.w > 0 && s.h > 0 ? { width: s.w, height: s.h } : {};
+    };
+    for (let i = 0; i < todo.length; i += 4) await Promise.all(todo.slice(i, i + 4).map(size));
+    let changed = false;
+    for (const d of dirs.values()){
+      if (d.images.length < 2) continue;
+      const was = d.images[0];
+      sortImages(d.images);
+      if (d.images[0] === was) continue;
+      const pic = picOf(d.images[0]);
+      for (const t of d.songs) if (t.folderCover && t.folderCover.id === was.id){ t.folderCover = pic; changed = true; }
+    }
+    const before = new Map(); for (const f of folders.values()) if (f.bare) for (const t of f.bare) before.set(t, t.folderCover);
+    coversFromSubfolders(folders);
+    for (const [t, c] of before) if (t.folderCover !== c && (!c || !t.folderCover || c.id !== t.folderCover.id)) changed = true;
+    if (changed) repaintCovers(null);
   }
   function localButtons(big){
     const w = document.createElement("div"); w.className = "local-btns";
@@ -4712,7 +5238,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   function localEmpty(){
     const box = $("libBox"); box.replaceChildren();
-    if (localLoading){ showEmpty("Đang mở nhạc trong máy…", "Chờ chút xíu nha."); return; }
+    if (localLoading || macWait){ showEmpty("Đang mở nhạc trong máy…", "Chờ chút xíu nha."); return; }
     const last = store.get("last", null), again = !!(last && last.folder === LOCAL_ID);
     const d = document.createElement("div"); d.className = "empty";
     const s = document.createElement("strong");
@@ -4730,7 +5256,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     $("count").textContent = "";
   }
   function openLocal(){
-    folder = LOCAL; resourceKeys = {};
+    folder = LOCAL; resourceKeys = {}; worldEmpty = ""; worldPaint();
     $("setupErr").textContent = ""; $("useDefault").hidden = true;
     $("folderName").textContent = "Local";
     const list = localTracks.slice(); list.sc = 1;
@@ -4741,10 +5267,51 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function onLocalPick(e){
     const inp = e.target, files = Array.from(inp.files || []);
     inp.value = "";
-    if (!files.length) return;
+    const back = inp.id === "localDir" && refillAt && Date.now() - refillAt < 90000; // the Mac app handing back what was picked
+    if (back) refillAt = 0;
     const pairs = files.map(f => [f, f.webkitRelativePath || ""]);
+    if (back){
+      clearTimeout(macWaitT); macWaitT = 0; macWait = false;
+      logp("Local (app Mac): mở lại " + pairs.length + " file đã chọn trước đó");
+      for (const pr of pairs) localPicked.push(pr);
+      if (pairs.length) localBack(pairs, "app Mac mở lại:");
+      else if (isLocalLib() && !localTracks.length) openLocal();
+      return;
+    }
+    if (!files.length) return;
     if (localTake(pairs, "chọn")){ for (const pr of pairs) localPicked.push(pr); localSaveFiles(pairs); }
   }
+  // songs found again (saved copies, remembered folders): into the Local list, which opens if it is the library in use
+  function localBack(pairs, how){
+    if (isLocalLib()) return localTake(pairs, how, true);
+    const rels = new Map(pairs); localAdd(pairs.map(x => x[0]), f => rels.get(f)); // another library was chosen meanwhile
+    return null;
+  }
+  // Mac app: ask for what was picked before. It answers with how many folders/files it still finds (0: nothing), then
+  // opens the folder picker, which it fills in itself with them (no window shows) and the page gets them as a normal pick.
+  let macWait = false, macWaitT = 0, refillAt = 0;
+  function macRefill(){
+    if (!MAC_KEEP || macWait || refillAt) return;
+    macWait = true; clearTimeout(macWaitT);
+    macWaitT = setTimeout(() => macWaitEnd("app Mac không trả lời"), 5000);
+    try { window.webkit.messageHandlers.mhd.postMessage({ type: "localRefill" }); } catch(e){ macWaitEnd("không hỏi được app Mac"); }
+  }
+  function macWaitEnd(why){
+    clearTimeout(macWaitT); macWaitT = 0;
+    if (!macWait) return;
+    macWait = false;
+    if (why) logp("Local (app Mac): " + why);
+    if (isLocalLib() && !localTracks.length) openLocal(); // the usual screen to pick music
+  }
+  window.__mhdLocalRefill = n => {
+    if (!macWait) return 0;
+    if (!(n > 0)){ macWaitEnd(""); return 0; }
+    clearTimeout(macWaitT); macWaitT = setTimeout(() => { refillAt = 0; macWaitEnd("đọc thư mục lâu quá"); }, 60000); // a very big folder
+    refillAt = Date.now();
+    $("localDir").click();
+    return 1;
+  };
+  window.__mhdLocalRefillGone = () => { if (refillAt){ refillAt = 0; macWaitEnd("app Mac không mở lại được thư mục"); } };
   // files with their folder path ("MUSIC/Album/01.flac") -> songs in the Local list
   function localTake(pairs, how, quiet){
     const rels = new Map(pairs), r = localAdd(pairs.map(x => x[0]), f => rels.get(f));
@@ -4840,6 +5407,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   // at start (and when Local is chosen): songs saved in the app, and remembered folders the browser still lets us read
   function localRestore(){
+    macRefill();
     if (!localRestoreJob) localRestoreJob = (async () => {
       const k = kept();
       if (!k.n && !(FSA && k.dirs && k.dirs.length)) return;
@@ -4862,9 +5430,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       } catch(e){ logp("Local: đọc thư mục đã nhớ lỗi (" + e.message + ")"); }
       localLoading = false;
       logp("Local: mở lại " + saved + " bài đã lưu" + (FSA ? ", " + localNeed.length + " thư mục chờ cho phép" : ""));
-      if (pairs.length && isLocalLib()) localTake(pairs, "mở lại", true);
-      else if (pairs.length){ const rels = new Map(pairs); localAdd(pairs.map(x => x[0]), f => rels.get(f)); } // another library was chosen meanwhile
-      else if (isLocalLib()) openLocal();
+      if (pairs.length) localBack(pairs, "mở lại");
+      else if (isLocalLib() && !localTracks.length) openLocal();
       keptCount();
       if (!$("pgLink").hidden) linkShow();
     })().catch(e => { localLoading = false; logp("Local: mở lại lỗi (" + e.message + ")"); if (isLocalLib() && !localTracks.length) localEmpty(); });
@@ -4945,6 +5512,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     localTracks = []; localPicked = []; localNeed = [];
     try { await keep.clear("files"); } catch(e){}
     try { await keep.clear("dirs"); } catch(e){}
+    if (MAC_KEEP) try { window.webkit.messageHandlers.mhd.postMessage({ type: "localForget" }); } catch(e){}
     keptKeys = new Set(); keptFiles = new WeakSet();
     await keptCount();
     if (isLocalLib()) openLocal();
@@ -5191,7 +5759,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!$("pgLink").hidden) offCardPaint(full);
     if (albumOpen && !$("pgAlbumOne").hidden) offAlbumPaint();
     if (artistOpen && !$("pgArtistOne").hidden) offArtistPaint();
-    if (!$("actSheet").hidden) offActPaint();
+    if (!shut($("actSheet"))) offActPaint();
   }
   const offBytes = () => { let n = 0; for (const [, v] of offIds) n += v[0] || 0; return n; };
   function offCardPaint(full){
@@ -5829,6 +6397,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       // a song already loaded straight from Drive must load again with permission to be processed, or it would go silent
       if (wasRemote){ const at = audio.currentTime, playing = !audio.paused; audio.src = src0; audio.currentTime = at; if (playing) audio.play().catch(() => {}); }
       logp("EQ: bật bộ xử lý âm thanh (" + ctx.sampleRate + " Hz)");
+      dacTell();
       return true;
     } catch(e){ logp("EQ: không bật được (" + e.message + ")"); return false; }
   }
@@ -6036,10 +6605,11 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     clearTimeout($("eqDel").t); delete $("eqDel").dataset.sure; $("eqDel").textContent = "Xoá"; $("eqDel").disabled = eq.profiles.length < 2;
     $("eqPre").value = P.preamp || 0; $("eqPreVal").textContent = dbText(P.preamp || 0);
     const box = $("eqBands"); box.replaceChildren();
-    P.bands.forEach((b, i) => box.append(bandRow(b, i)));
+    if (!pq3.on) P.bands.forEach((b, i) => box.append(bandRow(b, i))); // (the simple view has no band list: lighter to open)
     $("eqAdd").hidden = P.bands.length >= EQ_MAX;
     if (!noDraw) eqDraw();
     $("eqBtn").setAttribute("aria-pressed", eq.on ? "true" : "false");
+    pq3Soon();
   }
   function ctlRow(label, input, out){ const r = document.createElement("div"); r.className = "ctl"; const l = document.createElement("span"); l.textContent = label; r.append(l, input, out); return r; }
   function rangeEl(min, max, step, value, aria){ const r = document.createElement("input"); r.type = "range"; r.min = min; r.max = max; r.step = step; r.value = value; r.setAttribute("aria-label", aria); return r; }
@@ -6072,8 +6642,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     row.append(top, fRow, gRow, qRow);
     return row;
   }
-  function eqOpen(){ eqCols = null; $("eqIos").hidden = !isIOS; $("eqSheet").hidden = false; eqFill(true); eqDrawSoon(); }
-  function eqClose(){ $("eqSheet").hidden = true; if (tab === "peq") peqFill(); }
+  function eqOpen(){ eqCols = null; $("eqIos").hidden = !isIOS; ovShow($("eqSheet")); eqFill(true); eqDrawSoon(); }
+  function eqClose(){ ovHide($("eqSheet")); if (tab === "peq") peqFill(); }
   $("eqBtn").addEventListener("click", eqOpen);
   $("eqDone").addEventListener("click", eqClose);
   $("eqSheet").addEventListener("click", e => { if (e.target === $("eqSheet")) eqClose(); });
@@ -6103,7 +6673,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   });
   $("eqPre").addEventListener("input", () => { const P = eqProf(); P.preamp = Number($("eqPre").value); $("eqPreVal").textContent = dbText(P.preamp); eqSave(); eqDrawSoon(); eqLive(-1); });
   $("eqAdd").addEventListener("click", () => { const P = eqProf(); if (P.bands.length >= EQ_MAX) return; P.bands.push({ type: "peaking", f: 1000, g: 0, q: 1.41 }); eqSave(); eqWire(); eqFill(); });
-  window.addEventListener("resize", () => { if (!$("eqSheet").hidden) eqDraw(); });
+  window.addEventListener("resize", () => { if (!shut($("eqSheet"))) eqDraw(); });
   $("eqBtn").setAttribute("aria-pressed", eq.on ? "true" : "false");
   // EQ was left on: the sound path is built on the first tap that plays (browsers only allow it then)
   function eqOnTap(){
@@ -6211,13 +6781,15 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function peqSync(){
     $("eqBtn").setAttribute("aria-pressed", eq.on ? "true" : "false");
     if (tab === "peq") peqResetPaint();
-    if (!$("eqSheet").hidden) eqFill();
+    if (!shut($("eqSheet"))) eqFill();
     if (peq.mode === "text" && document.activeElement !== $("peqText")) peqTextFill();
+    pq3Soon();
   }
 
   function peqHead(){
     $("peqOn").checked = !!eq.on; $("peqOnText").textContent = eq.on ? "Bật" : "Tắt";
     $("pgPeq").classList.toggle("eq-off", !eq.on);
+    pq3Soon();
   }
   function peqChips(){
     eqOpts($("peqProfSel"));
@@ -6290,6 +6862,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     return c;
   }
   function peqBandsFill(){
+    if (pq3.on) return; // (the simple view has no band list; "Chi tiết" fills it when shown)
     const P = eqProf(), frag = document.createDocumentFragment();
     P.bands.forEach((b, i) => frag.append(peqCard(b, i)));
     $("peqBands").replaceChildren(frag);
@@ -6444,8 +7017,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (changed){
       P.name = name; P.preamp = r.preamp; P.bands = r.bands;
       if (sameShape){ for (let i = 0; i < P.bands.length; i++) peqLive(i); peqLive(-1); } else eqWire();
-      peqSaveSoon(); peqChips(); $("peqName").value = P.name || ""; peqPreFill(); peqWarnSoon(); peqResetPaint();
-      if (!$("eqSheet").hidden) eqFill();
+      peqSaveSoon(); peqChips(); $("peqName").value = P.name || ""; peqPreFill(); peqWarnSoon(); peqResetPaint(); pq3Soon();
+      if (!shut($("eqSheet"))) eqFill();
     }
     if (/^\s*\{/.test(ta.value)) peqTextFill(); // an EasyEffects file: shown as lines once it is in
     msg.className = "peq-msg ok";
@@ -6481,7 +7054,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     peqMode(peq.mode);
     peq.warnWas = null; peqWarnSoon();
   }
-  function peqShow(){ $("peqIos").hidden = !isIOS; peqFill(); }
+  function peqShow(){ $("peqIos").hidden = !isIOS; pq3.cols = null; pq3Style(pq3.on); peqFill(); pq3Soon(); }
   // A built-in profile can go back to how it came; built-in profiles that were deleted can be added again.
   function peqResetPaint(){
     const P = eqProf(), B = builtinOf(P), r = $("peqReset");
@@ -6550,6 +7123,145 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     eqSave(); eqWire(); peqFill(); peqSync(); toast("Đã xoá: " + (gone || "profile"));
   });
 
+  /* ---------- PEQ, simple view (04/12: the #76 look with handles to drag was too hard for someone new, the user asked for
+     a simpler one). "Đang dùng": the profile in use as one big curve (bass on the left, treble on the right); under it every
+     profile as a card with its own small curve: one tap and it plays (PEQ turns on if it was off). Editing stays in
+     "Chi tiết", the old look, untouched. Same profiles, same sound, same maths. ---------- */
+  // (stored under a new name: a choice of "Cũ" made against the #76 look must not hide this simple view, so it shows once for all)
+  const pq3 = { on: store.get("peqLook", "simple") !== "old", raf: 0, cols: null, mini: new Map() };
+  // two places show it: the PEQ tab and the player's PEQ panel; one choice of look for both
+  const PQ3_VIEWS = [
+    { page: true, name: "pq3Name", cv: "pq3Cv", off: "pq3Off", grid: "pq3Grid", key: "", trig: null },
+    { page: false, name: "eqSName", cv: "eqSCv", off: "eqSOff", grid: "eqSGrid", key: "", trig: null }
+  ];
+  const pq3Shown = v => v.page ? tab === "peq" : !shut($("eqSheet"));
+  const PQ_LO = 20, PQ_DEC = Math.log10(20000 / PQ_LO); // 20 Hz .. 20 kHz
+  function pqTrig(n, fs, lo){
+    const dec = Math.log10(20000 / lo), f = new Float64Array(n), cs = new Float64Array(n), sn = new Float64Array(n), c2 = new Float64Array(n), s2 = new Float64Array(n);
+    for (let k = 0; k < n; k++){ f[k] = lo * Math.pow(10, dec * k / (n - 1)); const w = 2 * Math.PI * f[k] / fs; cs[k] = Math.cos(w); sn[k] = Math.sin(w); c2[k] = Math.cos(2 * w); s2[k] = Math.sin(2 * w); }
+    return { n, fs, f, cs, sn, c2, s2 };
+  }
+  // one band's response in dB at the points of T (Equaliser's formulas, the same that make the sound)
+  function pqDb(b, T){
+    const k = bandCoef(b, T.fs); if (!k) return null;
+    const [b0, b1, b2, a1, a2] = k, d = new Float64Array(T.n);
+    for (let i = 0; i < T.n; i++){
+      const nr = b0 + b1 * T.cs[i] + b2 * T.c2[i], ni = b1 * T.sn[i] + b2 * T.s2[i], dr = 1 + a1 * T.cs[i] + a2 * T.c2[i], di = a1 * T.sn[i] + a2 * T.s2[i];
+      d[i] = 10 * Math.log10(Math.max(1e-12, (nr * nr + ni * ni) / Math.max(1e-24, dr * dr + di * di)));
+    }
+    return d;
+  }
+  function pqSum(P, T){ const sum = new Float64Array(T.n); for (const b of P.bands){ const d = pqDb(b, T); if (d) for (let k = 0; k < T.n; k++) sum[k] += d[k]; } return sum; }
+  function pq3Style(on){
+    pq3.on = on; store.set("peqLook", on ? "simple" : "old");
+    for (const [a, b] of [["peqStyleNew", "peqStyleOld"], ["eqStyleNew", "eqStyleOld"]]){ $(a).setAttribute("aria-selected", on ? "true" : "false"); $(b).setAttribute("aria-selected", on ? "false" : "true"); }
+    $("pgPeq").classList.toggle("pq3on", on);
+    $("eqSheet").firstElementChild.classList.toggle("pq3on", on);
+  }
+  function pq3Switch(on){
+    if (pq3.on === on) return;
+    pq3Style(on);
+    if (tab === "peq") peqFill();
+    if (!shut($("eqSheet"))){ eqFill(true); eqDrawSoon(); }
+    pq3Soon();
+  }
+  $("peqStyleNew").addEventListener("click", () => pq3Switch(true));
+  $("peqStyleOld").addEventListener("click", () => pq3Switch(false));
+  $("eqStyleNew").addEventListener("click", () => pq3Switch(true));
+  $("eqStyleOld").addEventListener("click", () => pq3Switch(false));
+  const pq3Soon = () => { if (pq3.on && !pq3.raf && PQ3_VIEWS.some(pq3Shown)) pq3.raf = requestAnimationFrame(pq3Paint); };
+  if (window.matchMedia) try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { pq3.cols = null; pq3Soon(); }); } catch(e){}
+  function pq3Paint(){
+    pq3.raf = 0;
+    if (!pq3.on) return;
+    const nm = eqProf().name || "Profile " + (eq.cur + 1);
+    $("eqSheet").firstElementChild.classList.toggle("eq-off", !eq.on);
+    for (const v of PQ3_VIEWS){
+      if (!pq3Shown(v)) continue;
+      $(v.name).textContent = nm; $(v.off).hidden = !!eq.on;
+      pq3Grid(v); pq3Draw(v);
+    }
+  }
+  // a profile's shape as a small picture (the preamp only moves it up or down, so it is left out)
+  function pq3Mini(P){
+    const key = JSON.stringify(P.bands);
+    let d = pq3.mini.get(key);
+    if (!d){
+      const T = pq3.trigMini || (pq3.trigMini = pqTrig(64, 48000, PQ_LO)), sum = pqSum(P, T), W = 100, H = 46, M = 3;
+      let m = 6; for (let k = 0; k < T.n; k++) m = Math.max(m, Math.abs(sum[k]));
+      m = Math.min(24, m);
+      const pts = []; for (let k = 0; k < T.n; k++) pts.push((k / (T.n - 1) * W).toFixed(1) + " " + (M + (m - Math.max(-m, Math.min(m, sum[k]))) / (2 * m) * (H - 2 * M)).toFixed(1));
+      const mid = (H / 2).toFixed(1);
+      d = { line: "M" + pts.join("L"), area: "M0 " + mid + "L" + pts.join("L") + "L" + W + " " + mid + "Z", mid };
+      if (pq3.mini.size > 200) pq3.mini.clear();
+      pq3.mini.set(key, d);
+    }
+    return d;
+  }
+  function pq3Grid(v){
+    const key = eq.cur + "|" + eq.profiles.map(P => (P.name || "") + "\u0001" + JSON.stringify(P.bands)).join("\u0002");
+    const box = $(v.grid);
+    if (key === v.key && box.children.length){ [...box.children].forEach((c, i) => { c.classList.toggle("cur", i === eq.cur); c.setAttribute("aria-pressed", i === eq.cur ? "true" : "false"); }); return; }
+    v.key = key;
+    const frag = document.createDocumentFragment();
+    eq.profiles.forEach((P, i) => {
+      const m = pq3Mini(P), c = document.createElement("button");
+      c.type = "button"; c.className = "pq3-card" + (i === eq.cur ? " cur" : ""); c.setAttribute("aria-pressed", i === eq.cur ? "true" : "false");
+      c.innerHTML = '<svg viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"><path class="z" d="M0 ' + m.mid + 'H100"/><path class="a" d="' + m.area + '"/><path class="c" d="' + m.line + '"/></svg>'
+        + '<span class="nm" data-notr></span><span class="ck" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.4 2.4 4.6-5"/></svg></span>';
+      c.querySelector(".nm").textContent = P.name || "Profile " + (i + 1);
+      c.addEventListener("click", () => pq3Use(i));
+      frag.append(c);
+    });
+    box.replaceChildren(frag);
+  }
+  function pq3Use(i){
+    const changed = eqPick(i);
+    let on = false;
+    if (!eq.on){ if (eqGraph()){ eq.on = true; on = true; } else toast("Trình duyệt này không hỗ trợ EQ."); }
+    if (!changed && !on) return;
+    eqSave(); eqWire(); if (tab === "peq") peqFill(); peqSync();
+    const nm = eqProf().name || "Profile " + (eq.cur + 1);
+    toast(on ? "Đã bật PEQ: " + nm : "Đang dùng: " + nm);
+  }
+  $("pq3Edit").addEventListener("click", () => { pq3Switch(false); pageTo(0); });
+  $("pq3New").addEventListener("click", () => { pq3Switch(false); $("peqNewProf").click(); pageTo(0); });
+  const eqTop = () => { $("eqSheet").querySelector(".sheet2-body").scrollTop = 0; };
+  $("eqSEdit").addEventListener("click", () => { pq3Switch(false); eqTop(); });
+  $("eqSNew").addEventListener("click", () => { pq3Switch(false); eqTop(); $("eqNew").click(); });
+  function pq3Draw(v){
+    const cv = $(v.cv), W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+    const dpr = Math.min(3, window.devicePixelRatio || 1), cw = Math.round(W * dpr), chh = Math.round(H * dpr);
+    if (cv.width !== cw || cv.height !== chh){ cv.width = cw; cv.height = chh; }
+    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    if (!pq3.cols){ const css = getComputedStyle(document.documentElement), v = k => css.getPropertyValue(k).trim(); pq3.cols = { sep: v("--sep") || "#888", lab: v("--label2") || "#888", lab3: v("--label3") || "#666", tint: v("--tint") || "#f60", fill: v("--fill") || "rgba(128,128,128,.12)" }; }
+    const C = pq3.cols, P = eqProf(), fs = eqAudio.ctx ? eqAudio.ctx.sampleRate : 48000;
+    const n = Math.max(120, Math.min(480, Math.round(W)));
+    const T = v.trig && v.trig.n === n && v.trig.fs === fs ? v.trig : (v.trig = pqTrig(n, fs, PQ_LO));
+    const sum = pqSum(P, T);
+    let m = 0; for (let k = 0; k < n; k++) m = Math.max(m, Math.abs(sum[k]));
+    const span = Math.max(6, Math.min(30, Math.ceil((m + 0.5) / 3) * 3));
+    const L = 30, R = 6, Tp = 8, B = 22, pw = W - L - R, ph = H - Tp - B;
+    const x = f => L + Math.log10(f / PQ_LO) / PQ_DEC * pw, y = db => Tp + (span - db) / (2 * span) * ph;
+    // bass / middle / treble, as plain words under three soft bands
+    const tr = w => window.MHD_LANG.tr(w);
+    g.globalAlpha = .45; g.fillStyle = C.fill; g.fillRect(x(250), Tp, x(4000) - x(250), ph); g.globalAlpha = 1;
+    g.font = "12px -apple-system, system-ui, sans-serif"; g.textAlign = "center"; g.fillStyle = C.lab;
+    g.fillText(tr("Trầm"), (x(PQ_LO) + x(250)) / 2, H - 6); g.fillText(tr("Giữa"), (x(250) + x(4000)) / 2, H - 6); g.fillText(tr("Cao"), (x(4000) + x(20000)) / 2, H - 6);
+    // 0 dB and the scale
+    g.lineWidth = 1; g.strokeStyle = C.sep; g.fillStyle = C.lab3; g.textAlign = "right"; g.font = "10.5px -apple-system, system-ui, sans-serif";
+    const step = span <= 12 ? 6 : 12;
+    for (let k = -Math.floor(span / step); k <= Math.floor(span / step); k++){ const db = k * step, yy = Math.round(y(db)) + .5; g.globalAlpha = db === 0 ? 1 : .4; g.beginPath(); g.moveTo(L, yy); g.lineTo(L + pw, yy); g.stroke(); g.globalAlpha = 1; g.fillText((db > 0 ? "+" : db < 0 ? "−" : "") + Math.abs(db), L - 5, yy + 3.5); }
+    const col = eq.on ? C.tint : C.lab;
+    const line = () => { g.beginPath(); for (let k = 0; k < n; k++){ const px = x(T.f[k]), py = y(sum[k]); if (k) g.lineTo(px, py); else g.moveTo(px, py); } };
+    g.save(); g.beginPath(); g.rect(L, Tp - 3, pw, ph + 6); g.clip();
+    line(); g.lineTo(x(T.f[n - 1]), y(0)); g.lineTo(x(T.f[0]), y(0)); g.closePath(); g.globalAlpha = .15; g.fillStyle = col; g.fill(); g.globalAlpha = 1;
+    line(); g.strokeStyle = col; g.lineWidth = 3; g.lineJoin = "round"; g.lineCap = "round"; g.stroke();
+    g.restore();
+  }
+  try { const ro = new ResizeObserver(() => pq3Soon()); ro.observe($("pq3Cv")); ro.observe($("eqSCv")); } catch(e){ window.addEventListener("resize", pq3Soon); }
+  pq3Style(pq3.on);
+
 
   /* ---------- Hàng chờ (queue): songs picked to play next come first, then the list (or the shuffle order) ---------- */
   let upNext = (store.get("upNext", []) || []).filter(x => typeof x === "string"); // song ids, kept on this device
@@ -6559,7 +7271,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     store.set("upNext", upNext);
     const c = $("qCount"), n = upNext.length;
     c.textContent = n > 99 ? "99+" : String(n); c.hidden = !n;
-    if (!$("qSheet").hidden) qRender();
+    if (!shut($("qSheet"))) qRender();
   }
   function takeNext(){
     if (!upNext.length) return nextIndex(1);
@@ -6628,8 +7340,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     $("qAutoH").textContent = (shuffle ? "Tiếp theo (trộn bài)" : "Tiếp theo trong danh sách") + (ctx ? ": " + ctx.name : "");
     $("qAutoH").hidden = !out.length;
   }
-  function qOpen(){ qRender(); $("qSheet").hidden = false; $("qBody").scrollTop = 0; }
-  function qClose(){ $("qSheet").hidden = true; }
+  function qOpen(){ qRender(); ovShow($("qSheet")); $("qBody").scrollTop = 0; }
+  function qClose(){ ovHide($("qSheet")); }
   $("qBtn").addEventListener("click", qOpen);
   $("qDone").addEventListener("click", qClose);
   $("qSheet").addEventListener("click", e => {
@@ -6652,9 +7364,9 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     setArt($("actThumb"), t, $("actIni"), 144);
     $("actTitle").textContent = nameOf(t); $("actSub").textContent = subOf(t);
     if (OFF_OK) offActPaint();
-    $("actSheet").hidden = false;
+    ovShow($("actSheet"));
   }
-  function actClose(){ $("actSheet").hidden = true; actI = -1; }
+  function actClose(){ ovHide($("actSheet")); actI = -1; }
   $("actNext").addEventListener("click", () => { const i = actI; actClose(); enqueue(i, true); });
   $("actLast").addEventListener("click", () => { const i = actI; actClose(); enqueue(i, false); });
   $("actCancel").addEventListener("click", actClose);
@@ -6678,10 +7390,9 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     lib.addEventListener("contextmenu", e => {
       const row = e.target.closest(".row"); if (!row) return;
       e.preventDefault(); lpStop();
-      if ($("actSheet").hidden) actOpen(Number(row.dataset.i));
+      if (shut($("actSheet"))) actOpen(Number(row.dataset.i));
     });
   }
-  document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (!$("actSheet").hidden) actClose(); else if (!$("qSheet").hidden) qClose(); });
 
   /* Swipe a song sideways (either way) = play it next. The song follows the finger with "Phát tiếp theo" underneath;
      past the line it lights up, letting go adds the song to the front of the queue, and the song springs back.
@@ -6766,6 +7477,19 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       .map(l => l.replace(time, "").replace(/<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>/g, "").replace(/\s+$/, ""))
       .join("\n").replace(/^\n+|\n+$/g, "").replace(/\n{3,}/g, "\n\n");
   }
+  // Libraries set to lyrics: false (the OPUS one) show no lyrics at all: no card, and the sheet says so (nothing is read for them)
+  function lyrOff(t){
+    const i = tracks.indexOf(t), lib = i >= 0 ? offLibOf(i) : "";
+    return !!lib && LIBS.some(x => x.id === lib && x.noLyr);
+  }
+  // Where the song is for the ear. With the sound engine on (PEQ, volume), the sound still has the engine's own delay and the
+  // speakers' (Bluetooth: 0.1-0.3 s) to go after the player's clock, so the lyrics wait for it. A hair early, so a line is lit as it starts.
+  function lyrNow(){
+    const c = eqAudio.ctx;
+    let lag = 0;
+    if (c && c.state === "running"){ lag = (Number(c.baseLatency) || 0) + (Number(c.outputLatency) || 0); if (!(lag > 0 && lag < 0.6)) lag = 0; }
+    return audio.currentTime - lag + 0.15;
+  }
   const lrcSec = (m, s, f) => Number(m) * 60 + Number(s) + (f ? Number(f) / Math.pow(10, f.length) : 0);
   // LRC text -> { lines: [{ t, text, sub, words, wend, gap }] }, or null when the lyrics are not timed
   function parseSynced(src){
@@ -6830,6 +7554,13 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     box = box || lyrLinesEl;
     box.textContent = ""; box.append(frag); box.hidden = false;
   }
+  // The line to light: the last one that has started. A line just tapped stays lit while the sound gets there
+  // (the ear is a little behind the player's clock, see lyrNow), instead of the line before it flashing back.
+  function lyrLineFor(L, now){
+    const k = lyrLineAt(L.lines, now);
+    if (L.pin){ const a = audio.currentTime - L.pin.at; if (k < L.pin.k && Date.now() < L.pin.until && a > -0.3 && a < 1) return L.pin.k; L.pin = null; }
+    return k;
+  }
   function lyrLineAt(lines, now){ // the last line that has started, or -1
     let lo = 0, hi = lines.length - 1, k = -1;
     while (lo <= hi){ const mid = (lo + hi) >> 1; if (lines[mid].t <= now){ k = mid; lo = mid + 1; } else hi = mid - 1; }
@@ -6863,15 +7594,15 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function lyrTick(){
     lyrRaf = 0;
     const L = lyrSync, t = tracks[cur];
-    if (!L || lyrSheetEl.hidden || !t || t.id !== L.id || isSilent()) return;
-    const now = audio.currentTime + 0.15; // a hair early, so a line is lit as it starts
-    const k = lyrLineAt(L.lines, now);
+    if (!L || shut(lyrSheetEl) || !t || t.id !== L.id || isSilent()) return;
+    const now = lyrNow();
+    const k = lyrLineFor(L, now);
     if (k !== L.k) lyrSetLine(L, k);
     else if (!L.followed && Date.now() >= lyrHoldUntil) lyrFollow(L);
     if (k >= 0 && L.lines[k].wEls) lyrWords(L.lines[k], L.lines[k + 1], now);
     if (!audio.paused && !document.hidden) lyrRaf = requestAnimationFrame(lyrTick);
   }
-  function lyrKick(){ if (!lyrRaf && lyrSync && !lyrSheetEl.hidden) lyrRaf = requestAnimationFrame(lyrTick); }
+  function lyrKick(){ if (!lyrRaf && lyrSync && !shut(lyrSheetEl)) lyrRaf = requestAnimationFrame(lyrTick); }
   function lyrStop(){ if (lyrRaf){ cancelAnimationFrame(lyrRaf); lyrRaf = 0; } lyrSync = null; }
   for (const ev of ["play", "playing", "pause", "seeked", "timeupdate"]) audio.addEventListener(ev, lyrKick);
   document.addEventListener("visibilitychange", lyrKick);
@@ -6886,7 +7617,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (!ln) return;
     lyrHoldUntil = 0;
     // (a hair before the line, but late enough that this line, not the one above, is the one lit right away)
-    audio.currentTime = Math.max(0, ln.t - 0.1);
+    seekAudio(Math.max(0, ln.t - 0.1));
+    L.pin = { k: Number(p.dataset.k), at: Math.max(0, ln.t - 0.1), until: Date.now() + 1500 };
     lyrSetLine(L, Number(p.dataset.k));
     if (audio.paused) togglePlay();
     lyrKick();
@@ -6899,6 +7631,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     lyrBodyEl.scrollTop = 0;
     if (!t){ say("Chưa chọn bài nào."); return; }
     lyrFor = t.id;
+    if (lyrOff(t)){ say("Thư viện này không hiện lời bài hát."); return; }
     let text = lyrCache.get(t.id);
     // FLAC/Opus songs whose tags were read already know whether they have lyrics (2 = none)
     if (text === undefined && t.meta && t.meta.lyr === 2 && /^(flac|ogg|oga|opus)$/.test(t.ext)) text = "";
@@ -6930,7 +7663,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       hint.textContent = "Lời trong file không có mốc thời gian nên không chạy theo nhạc được."; hint.hidden = false;
     }
   }
-  function lyrOpen(){ lyrSheetEl.hidden = false; lyrShow(); }
+  function lyrOpen(){ ovShow(lyrSheetEl); lyrShow(); }
 
   /* The lyrics card under the player. Shown only for songs whose file has lyrics; hidden otherwise.
      Whether a song has lyrics is known from its tags (read anyway for the song list), so songs without lyrics cost nothing.
@@ -6973,6 +7706,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (!t || BRIDGE){ lcFor = null; lcState = 0; lcStop(); lcShow(false); return; }
     if (lcFor !== t.id){ lcFor = t.id; lcState = 0; lcStop(); lcShow(false); }
     if (lcState) return; // already decided for this song
+    if (lyrOff(t)){ lcState = 2; return; }
     let text = lyrCache.get(t.id);
     if (text === undefined){
       if (!t.meta) return; // its tags are being read; this runs again when they are in
@@ -7009,8 +7743,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     lcRaf = 0;
     const L = lcSync, t = tracks[cur];
     if (!L || !lcSeen || !t || t.id !== L.id || isSilent()) return;
-    const now = audio.currentTime + 0.15;
-    const k = lyrLineAt(L.lines, now);
+    const now = lyrNow();
+    const k = lyrLineFor(L, now);
     if (k !== L.k) lcSetLine(L, k);
     else if (!L.followed && Date.now() >= lcHoldUntil) lcFollow(L);
     if (k >= 0 && L.lines[k].wEls) lyrWords(L.lines[k], L.lines[k + 1], now);
@@ -7032,19 +7766,21 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const ln = L.lines[Number(p.dataset.k)];
     if (!ln) return;
     lcHoldUntil = 0; L.followed = false;
-    audio.currentTime = Math.max(0, ln.t - 0.1);
+    seekAudio(Math.max(0, ln.t - 0.1));
+    L.pin = { k: Number(p.dataset.k), at: Math.max(0, ln.t - 0.1), until: Date.now() + 1500 };
     lcSetLine(L, Number(p.dataset.k));
     if (audio.paused) togglePlay();
     lcKick();
   });
   $("lcOpen").addEventListener("click", lyrOpen);
   if (cur >= 0 && tracks[cur]) lcUpdate(tracks[cur]);
-  function lyrClose(){ lyrSheetEl.hidden = true; lyrFor = null; lyrStop(); }
+  function lyrClose(){ ovHide(lyrSheetEl); lyrFor = null; lyrStop(); }
   $("lyrBtn").addEventListener("click", lyrOpen);
 
   // AirPlay: only where Safari offers it. One tap opens the system list of speakers (AirPlay, Bluetooth, this phone).
-  const apBtn = $("apBtn");
-  if (apOk){
+  // Not on a Mac computer (the user, 04/12: the sound goes where macOS's own menu bar says; iPad keeps it)
+  const apBtn = $("apBtn"), macDesk = /Mac/.test(navigator.platform || "") && !(navigator.maxTouchPoints > 1);
+  if (apOk && !macDesk){
     apBtn.hidden = false;
     audio.addEventListener("webkitplaybacktargetavailabilitychanged", e => { apAvail = e.availability; });
     audio.addEventListener("webkitcurrentplaybacktargetiswirelesschanged", () => {
@@ -7058,10 +7794,9 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   }
   $("lyrDone").addEventListener("click", lyrClose);
   lyrSheetEl.addEventListener("click", e => { if (e.target === lyrSheetEl) lyrClose(); });
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !lyrSheetEl.hidden) lyrClose(); });
 
   $("appVer").textContent = "Bản app " + APP_VERSION;
-  $("diagOpen").addEventListener("click", () => { $("diagText").textContent = diagText(); $("diag").hidden = false; });
+  $("diagOpen").addEventListener("click", () => { $("diagText").textContent = diagText(); ovShow($("diag")); });
   // Notes for "Chi tiết kỹ thuật": what got touched on the PEQ page, whether it scrolled, and any moment the app stopped answering
   let lastTouch = "", touchLogAt = 0, scrollLogAt = 0, peqBeatAt = 0;
   const elName = d => !d || !d.tagName ? "?" : d.id ? "#" + d.id : d.tagName.toLowerCase() + (typeof d.className === "string" && d.className ? "." + d.className.trim().split(/\s+/)[0] : "");
@@ -7099,10 +7834,42 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       if (verNew) verApply(first); // right after opening: reload at once if nothing plays, like before
     } catch(e){}
   }
+  // The Mac app (MyFLAC.dmg) asks before every update (the user's wish): its own box, "Cập nhật" / "Để sau", shown once
+  // the music has stopped (or right away when nothing plays). "Để sau" asks again 30 minutes later.
+  const MAC_APP = !!(window.MHDNative && window.MHDNative.mac);
+  async function macAsk(){
+    let at = 0; try { at = Number(sessionStorage.getItem("macAskAt")) || 0; } catch(e){}
+    if (Date.now() - at < 30 * 60000){ clearTimeout(verT); verT = setTimeout(verApply, at + 30 * 60000 - Date.now() + 1000); return; }
+    try { sessionStorage.setItem("macAskAt", String(Date.now())); } catch(e){}
+    clearTimeout(verT); verT = setTimeout(verApply, 30 * 60000 + 1000); // "Để sau": asked again in 30 minutes
+    let ver = "";
+    try {
+      let reg = null; try { reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); } catch(e){}
+      const home = (reg && reg.scope) || new URL(".", location.href).href;
+      const r = await fetch(home, { cache: "reload", credentials: "same-origin" });
+      if (r.ok && !r.redirected){
+        const keep = r.clone(), m = (await r.text()).match(/const APP_VERSION = "([^"]+)"/);
+        if (m) ver = m[1];
+        if (ver && ver !== APP_VERSION){ try { if (reg && typeof caches !== "undefined") await (await caches.open("shell-v1")).put(home, keep); } catch(e){} }
+      }
+    } catch(e){}
+    if (ver === APP_VERSION){ verNew = false; return; } // nothing new after all
+    logp("Có bản mới " + (ver || "") + ": hỏi trong app Mac");
+    try { window.webkit.messageHandlers.mhd.postMessage({ type: "webUpdate", ver: ver || "" }); } catch(e){}
+  }
+  window.__mhdWebUpdateGo = () => {
+    try { sessionStorage.setItem("verReloadAt", String(Date.now())); sessionStorage.removeItem("macAskAt"); } catch(e){}
+    if (cur >= 0 && !isSilent()) saveLast();
+    location.reload();
+  };
   function verApply(back){ // back: the app just came back on screen
     clearTimeout(verT); verT = 0;
     if (!verNew) return;
     const label = () => { $("appVer").textContent = "Bản app " + APP_VERSION + " · có bản mới, dừng nhạc rồi mở lại app là cập nhật"; };
+    if (MAC_APP){
+      if (!(audio.paused || isSilent()) || document.hidden){ label(); return; } // asked at the next pause / when back on screen
+      macAsk(); return;
+    }
     if (!(audio.paused || isSilent()) || localTracks.length || document.hidden){ label(); return; } // the pause / back on screen call again
     let last = 0; try { last = Number(sessionStorage.getItem("verReloadAt")) || 0; } catch(e){}
     if (Date.now() - last < 3 * 60000){ label(); return; } // just reloaded for this: never loop
@@ -7113,12 +7880,12 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     location.reload();
   }
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden){ if (verNew && (audio.paused || isSilent()) && !localTracks.length && !ka.on) location.reload(); return; }
+    if (document.hidden){ if (verNew && !MAC_APP && (audio.paused || isSilent()) && !localTracks.length && !ka.on) location.reload(); return; }
     if (verNew) verApply(true); else if (Date.now() - verAt > 60000) verCheck();
   });
   window.addEventListener("focus", () => { if (!verNew && Date.now() - verAt > 10 * 60000) verCheck(); });
   window.addEventListener("blur", () => { if (verNew){ clearTimeout(verT); verT = setTimeout(verApply, 1500); } });
-  audio.addEventListener("pause", () => { if (verNew){ clearTimeout(verT); verT = setTimeout(verApply, 21000); } });
+  audio.addEventListener("pause", () => { if (verNew){ clearTimeout(verT); verT = setTimeout(verApply, MAC_APP ? 3000 : 21000); } });
   setInterval(() => { if (!document.hidden && !verNew && Date.now() - verAt > 30 * 60000) verCheck(); }, 60000);
   setTimeout(verCheck, 3000);
   // The app opens from the copy kept on this device (instant); sw.js fetches the newest one meanwhile
@@ -7171,8 +7938,9 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (ver === APP_VERSION){ logp("Kiểm tra cập nhật: đã là bản mới nhất (" + ver + ")"); updLabel("Đã là bản mới nhất"); updT = setTimeout(() => updLabel("Kiểm tra cập nhật"), 4000); return; }
     logp("Kiểm tra cập nhật: có bản " + ver); verNew = true;
     b.dataset.ver = ver;
-    if ((audio.paused || isSilent()) && !localTracks.length){ updGo(ver); return; }
-    updLabel("Có bản " + ver + " · bấm để cập nhật" + (localTracks.length ? " (phải chọn lại nhạc Local)" : ""), true);
+    const pickAgain = localTracks.length && !MAC_KEEP; // (the Mac app hands the Local music back by itself)
+    if ((audio.paused || isSilent()) && !pickAgain){ updGo(ver); return; }
+    updLabel("Có bản " + ver + " · bấm để cập nhật" + (pickAgain ? " (phải chọn lại nhạc Local)" : ""), true);
   }
   $("updBtn").addEventListener("click", updCheck);
   // the Android app says what it found (its own box does the rest); kept in "Chi tiết kỹ thuật"
@@ -7218,9 +7986,9 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     await step("Trình duyệt đọc", async () => { const x = document.createElement("audio"); return "FLAC " + (x.canPlayType("audio/flac") || "không") + ", Opus " + (x.canPlayType('audio/ogg; codecs="opus"') || "không") + ", WebM Opus " + (x.canPlayType('audio/webm; codecs="opus"') || "không") + ", CAF " + (x.canPlayType("audio/x-caf") || "không") + (oggBug ? " (Opus sẽ phát dạng " + (noCaf ? "WebM" : "CAF") + ")" : ""); });
     $("diagRun").disabled = false;
   }
-  $("npDiag").addEventListener("click", () => { $("diagText").textContent = diagText(); $("diag").hidden = false; });
-  $("diagClose").addEventListener("click", () => { $("diag").hidden = true; });
-  $("diag").addEventListener("click", e => { if (e.target === $("diag")) $("diag").hidden = true; });
+  $("npDiag").addEventListener("click", () => { $("diagText").textContent = diagText(); ovShow($("diag")); });
+  $("diagClose").addEventListener("click", () => ovHide($("diag")));
+  $("diag").addEventListener("click", e => { if (e.target === $("diag")) ovHide($("diag")); });
   $("diagRun").addEventListener("click", diagRun);
 
   /* ---------- Sign-in screens ---------- */
@@ -7244,8 +8012,9 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     accountPaint(msg || "");
   }
   function accountPaint(msg){
-    const box = $("acct"); box.hidden = !NEED_SIGNIN;
-    if (!NEED_SIGNIN) return;
+    // Local plays files from this device: no Google account card there (the person asked, 12/2026)
+    const box = $("acct"); box.hidden = !NEED_SIGNIN || !!(folder && folder.local);
+    if (box.hidden) return;
     const had = !!(auth && auth.had), ok = tokOk();
     $("acctIn").hidden = !had;
     if (had){
@@ -7263,8 +8032,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     }
     $("acctGo").hidden = had && ok;
     $("acctGoText").textContent = had ? "Đăng nhập lại" : "Đăng nhập bằng Google";
-    $("acctHint").textContent = !had && isLocalLib() ? "Chỉ cần khi nghe thư viện trên Google Drive. Local không cần đăng nhập."
-      : !had ? "Bắt buộc đăng nhập: app tải nhạc trên Drive bằng tài khoản Google, nên ít bị Google chặn hơn tải ẩn danh."
+    $("acctHint").textContent = !had ? "Bắt buộc đăng nhập: app tải nhạc trên Drive bằng tài khoản Google, nên ít bị Google chặn hơn tải ẩn danh."
       : ok ? "App đang tải nhạc bằng tài khoản này."
       : "Phiên Google (1 tiếng) vừa hết. App tự lấy phiên mới khi nhạc dừng, hoặc bấm nút dưới đây.";
     if (msg !== undefined) $("acctErr").textContent = msg || "";
@@ -7353,7 +8121,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   // song lists saved for folders no longer used (e.g. an old default) only take room on the phone
   try { for (const k of Object.keys(localStorage)) if (k.startsWith("lib:")){ const id = k.slice(4); if (!LIBS.some(x => x.id === id) && !(start && start.id === id)) localStorage.removeItem(k); } } catch(e){}
   if (!start){ showEmpty("Chưa có nhạc", "Mở tab Link ở dưới cùng, dán link thư mục Google Drive để bắt đầu."); linkPanel(true); return; }
-  if (bootLocal){ const k = kept(); localLoading = !!(k.n || (FSA && k.dirs && k.dirs.length)); openLocal(); localRestore(); restoreView(LOCAL_ID, null); return; }
+  if (bootLocal){ const k = kept(); localLoading = !!(k.n || (FSA && k.dirs && k.dirs.length)); macRefill(); openLocal(); localRestore(); restoreView(LOCAL_ID, null); return; }
   openLink(start, false).then(ok => {
     if (!ok){ linkPanel(true); return; }
     landOnLast(start.id, resume);

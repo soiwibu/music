@@ -3,3 +3,4 @@ android/ci/next.apk
 *.jks
 *.keystore
 keystore.properties
+__pycache__/
