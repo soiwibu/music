@@ -31,6 +31,8 @@ window.APP_CONFIG = {
   DEFAULT_FOLDER: "https://drive.google.com/drive/folders/1F9qxmhqOJ2t0LB0zU37pTcRWF96P8JwL",
   // Các thư viện chọn nhanh trong tab Link (cái đầu là mặc định). Thêm dòng { name: "...", link: "..." } nếu có thư mục khác.
   // world: khu nhạc của thư viện (nút chuyển J-pop / US-UK ở tab Song và Artist; hai khu không bao giờ trộn). Không ghi = khu đầu tiên.
+  // Các khu nhạc, theo thứ tự trên nút chuyển. Khu chưa có thư viện nào vẫn hiện, với lời nhắn "chưa có nhạc".
+  WORLDS: ["J-pop", "US-UK"],
   LIBRARIES: [
     { name: "MUSIC (FLAC)", world: "J-pop", link: "https://drive.google.com/drive/folders/1F9qxmhqOJ2t0LB0zU37pTcRWF96P8JwL" },
     // lyrics: false = thư viện này không hiện lời bài hát (chủ app chọn cho thư viện OPUS, 04/12)
@@ -1340,6 +1342,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Chi tiết", "Details", "Détails"],
     ["Lời bài hát", "Lyrics", "Paroles"],
     ["Khu nhạc", "Music world", "Univers musical"],
+    ["Chưa có nhạc ở khu này", "No music here yet", "Pas encore de musique ici"],
+    ["Thêm thư mục nhạc trên Drive cho khu này là bài hát hiện ở đây.", "Add a Drive music folder for this world and its songs show up here.", "Ajoutez un dossier de musique Drive pour cet univers et ses morceaux s'afficheront ici."],
     ["Tên profile", "Profile name", "Nom du profil"],
     ["Mỗi dải lọc:", "Each band:", "Chaque bande :"],
     ["tăng/giảm quanh một tần số,", "raises/lowers around one frequency,", "monte/baisse autour d'une fréquence,"],
@@ -2165,7 +2169,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   async function openLink(f, fromUser, force){
     if (NEED_SIGNIN && !(auth && auth.had)){ showSignIn(""); if (fromUser) $("setupErr").textContent = "Cần đăng nhập Google ở trên trước."; return false; }
     const sameFolder = folder && folder.id === f.id;
-    folder = f; worldPaint();
+    folder = f; worldEmpty = ""; worldPaint();
     if (!sameFolder){ resourceKeys = {}; }
     if (f.resourceKey) resourceKeys[f.id] = f.resourceKey;
     $("setupErr").textContent = "";
@@ -2204,7 +2208,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (refreshing || f.local || (NEED_SIGNIN && !(auth && auth.had))) return false; refreshing = true;
     try {
       const got = await readLink(f, loud ? (n, songs) => setCount("Đang cập nhật… " + songs + " bài") : null);
-      if (!folder || folder.id !== f.id) return false;
+      if (!folder || folder.id !== f.id || worldEmpty) return false;
       const before = libN();
       $("folderName").textContent = got.name;
       useTracks(got.list);
@@ -4780,7 +4784,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     let shown = 0;
     for (const b of box.querySelectorAll(".atile")){ const on = !q || b.dataset.k.includes(q); if (b.hidden === on) b.hidden = !on; if (on) shown++; }
     const old = box.querySelector(".empty"); if (old) old.remove();
-    if (!libN()) box.append(emptyNote("Chưa có nhạc", "Mở tab Link, dán link thư mục Google Drive để bắt đầu."));
+    if (!libN()) box.append(worldEmpty ? emptyNote("Chưa có nhạc ở khu này", "Thêm thư mục nhạc trên Drive cho khu này là bài hát hiện ở đây.") : emptyNote("Chưa có nhạc", "Mở tab Link, dán link thư mục Google Drive để bắt đầu."));
     else if (!shown) box.append(emptyNote("Không có nghệ sĩ nào khớp", "Thử gõ chữ khác xem."));
     $("artistsCount").textContent = artistList.length && libN() ? (q ? shown + " / " : "") + artistList.length + " nghệ sĩ" : "";
   }
@@ -5045,34 +5049,45 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const LIBS = (Array.isArray(CFG.LIBRARIES) ? CFG.LIBRARIES : []).map(x => { const f = parseLink((x && x.link) || ""); return f ? Object.assign(f, { name: x.name || "", noLyr: x.lyrics === false, world: String(x.world || "").trim() }) : null; }).filter(Boolean);
   // Music worlds (#83): J-pop and US-UK never mix. Each library belongs to one; Local and other links go with the first.
   // One choice for the Song and Artist tabs; each world remembers the library last open in it.
-  const WORLDS = []; for (const f of LIBS){ if (!f.world) f.world = (LIBS.find(x => x.world) || {}).world || "J-pop"; if (!WORLDS.includes(f.world)) WORLDS.push(f.world); }
+  const WORLDS = (Array.isArray(CFG.WORLDS) ? CFG.WORLDS : []).map(x => String(x).trim()).filter(Boolean); for (const f of LIBS){ if (!f.world) f.world = (LIBS.find(x => x.world) || {}).world || "J-pop"; if (!WORLDS.includes(f.world)) WORLDS.push(f.world); }
   const worldOf = f => (f && LIBS.find(x => x.id === f.id) || {}).world || WORLDS[0] || "";
-  let worldWant = "";
+  let worldWant = "", worldEmpty = ""; // worldEmpty: a world with no library yet is on screen (no songs)
+  const worldNow = () => worldEmpty || worldOf(folder);
   function worldPaint(){
     const segs = document.querySelectorAll(".world-seg");
     if (WORLDS.length < 2 || BRIDGE){ for (const g of segs) g.hidden = true; return; }
-    const w = worldWant || worldOf(folder);
+    const w = worldWant || worldNow();
     for (const g of segs){
       if (g.childElementCount !== WORLDS.length) g.replaceChildren(...WORLDS.map(x => { const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "tab"); b.dataset.world = x; b.dataset.notr = "1"; b.textContent = x; b.addEventListener("click", () => worldGo(x)); return b; }));
       g.hidden = false; g.style.gridTemplateColumns = "repeat(" + WORLDS.length + ",1fr)";
       for (const b of g.children) b.setAttribute("aria-selected", b.dataset.world === w ? "true" : "false");
     }
-    if (folder && !worldWant){ const m = store.get("worldLib", {}); if (m[w] !== folder.id){ m[w] = folder.id; store.set("worldLib", m); } }
+    if (folder && !worldWant && !worldEmpty){ const m = store.get("worldLib", {}); if (m[w] !== folder.id){ m[w] = folder.id; store.set("worldLib", m); } }
   }
   async function worldGo(w){
-    if (worldWant || w === worldOf(folder)) return;
+    if (worldWant || w === worldNow()) return;
     const m = store.get("worldLib", {}), want = m[w];
     const id = (want && (LIBS.some(x => x.id === want && x.world === w) || (want === LOCAL_ID && w === WORLDS[0]))) ? want : (LIBS.find(x => x.world === w) || {}).id;
-    if (!id) return;
+    if (!id){ // nothing in this world yet: an empty page, the other world's songs out of sight (a song playing plays on)
+      worldEmpty = w;
+      $("folderName").textContent = w;
+      const none = []; none.sc = 1; useTracks(none);
+      showEmpty("Chưa có nhạc ở khu này", "Thêm thư mục nhạc trên Drive cho khu này là bài hát hiện ở đây.");
+      worldPaint(); if (tab === "link") linkShow();
+      return;
+    }
     worldWant = w; worldPaint(); // the switch moves at once; the list follows when it is read
-    try { await libGo(id); } finally { worldWant = ""; worldPaint(); }
+    try {
+      if (worldEmpty && folder && folder.id === id){ worldEmpty = ""; if (folder.local) openLocal(); else await openLink(folder, false); }
+      else { worldEmpty = ""; await libGo(id); }
+    } finally { worldWant = ""; worldPaint(); }
   }
   const isLib = f => !!f && LIBS.some(x => x.id === f.id);
   function libPaint(){
     const row = $("libRow"), sel = $("libPick");
     row.hidden = !!BRIDGE;
     if (row.hidden) return;
-    const w = worldWant || worldOf(folder), mine = WORLDS.length > 1 ? LIBS.filter(f => f.world === w) : LIBS;
+    const w = worldWant || worldNow(), mine = WORLDS.length > 1 ? LIBS.filter(f => f.world === w) : LIBS;
     const opts = mine.map(f => [f.id, f.name || "Thư mục " + f.id.slice(0, 6)]);
     if (w === WORLDS[0] || !WORLDS.length) opts.push([LOCAL_ID, "Local"]);
     if (folder && !isLib(folder) && !folder.local) opts.push([folder.id, "Link khác: " + ($("folderName").textContent || "Google Drive")]);
@@ -5239,7 +5254,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     $("count").textContent = "";
   }
   function openLocal(){
-    folder = LOCAL; resourceKeys = {}; worldPaint();
+    folder = LOCAL; resourceKeys = {}; worldEmpty = ""; worldPaint();
     $("setupErr").textContent = ""; $("useDefault").hidden = true;
     $("folderName").textContent = "Local";
     const list = localTracks.slice(); list.sc = 1;
