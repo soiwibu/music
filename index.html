@@ -501,14 +501,16 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
    profile as a card with its own small curve, one tap to hear it. "Chi tiết" is the old look, untouched, for editing. */
 .peqp:not(.pq3on) .pq3-only,.peqp.pq3on .pq-detail{display:none!important}
 .pq3{display:flex;flex-direction:column;gap:14px}
-/* PEQ for the whole phone (Android app only) */
+/* PEQ for the whole phone (Android app) and the whole Mac (Mac app: one mode only, and macOS's permission button) */
 .sysq{background:var(--card);border-radius:18px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
 .sysq[hidden]{display:none}
 .sysq-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .sysq-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
 .sysq-txt b{font-size:16px;font-weight:600;color:var(--label)}
 .sysq-st{font-size:13px;line-height:1.35;color:var(--label2)}
-.sysq:not(.on) .sysq-mode{display:none}
+.sysq:not(.on) .sysq-mode,.sysq.mac .sysq-mode{display:none}
+.sysq-set{align-self:flex-start;background:var(--fill)}
+.sysq-set[hidden]{display:none}
 .pq3-now{background:var(--card);border-radius:18px;padding:14px 14px 10px;display:flex;flex-direction:column;gap:8px}
 .pq3-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .pq3-top>div{display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -931,6 +933,7 @@ body.np-full .np-full-btn .fs-out{display:block}
             <div class="sysq-txt"><b>Áp dụng cho cả máy</b><span class="sysq-st" aria-live="polite"></span></div>
             <label class="switch"><input type="checkbox" class="sysq-on" aria-label="Áp dụng PEQ cho cả máy"><span></span></label>
           </div>
+          <button type="button" class="mini-btn sysq-set" hidden>Mở Cài đặt</button>
           <div class="seg sysq-mode" role="tablist" aria-label="PEQ cả máy chạy cho">
             <button type="button" role="tab" data-m="global" aria-selected="true">Cả máy</button>
             <button type="button" role="tab" data-m="apps" aria-selected="false">Từng app</button>
@@ -1163,6 +1166,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           <div class="sysq-txt"><b>Áp dụng cho cả máy</b><span class="sysq-st" aria-live="polite"></span></div>
           <label class="switch"><input type="checkbox" class="sysq-on" aria-label="Áp dụng PEQ cho cả máy"><span></span></label>
         </div>
+        <button type="button" class="mini-btn sysq-set" hidden>Mở Cài đặt</button>
         <div class="seg sysq-mode" role="tablist" aria-label="PEQ cả máy chạy cho">
           <button type="button" role="tab" data-m="global" aria-selected="true">Cả máy</button>
           <button type="button" role="tab" data-m="apps" aria-selected="false">Từng app</button>
@@ -1589,11 +1593,23 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Có app chỉnh âm khác đang giành quyền, tắt app đó đi nha.", "Another sound app has taken control: please turn that app off.", "Une autre app de réglage du son a pris la main : désactivez-la."],
     ["Máy này không cho chỉnh dưới 220 Hz nên phần bass không khớp hẳn.", "This phone doesn't allow changes under 220 Hz, so the bass won't match exactly.", "Ce téléphone ne permet pas de régler sous 220 Hz, les basses ne correspondront pas tout à fait."],
     ["PEQ áp dụng cho cả máy", "PEQ applied to the whole phone", "PEQ appliqué à tout le téléphone"],
-    ["PEQ chỉ chỉnh nhạc trong MyFLAC", "PEQ only shapes music in MyFLAC", "Le PEQ ne règle que la musique de MyFLAC"]
+    ["PEQ chỉ chỉnh nhạc trong MyFLAC", "PEQ only shapes music in MyFLAC", "Le PEQ ne règle que la musique de MyFLAC"],
+    // PEQ for the whole Mac (Mac app)
+    ["Áp dụng cho cả máy Mac", "Apply to the whole Mac", "Appliquer à tout le Mac"],
+    ["Áp dụng PEQ cho cả máy Mac", "Apply the PEQ to the whole Mac", "Appliquer le PEQ à tout le Mac"],
+    ["PEQ áp dụng cho cả máy Mac", "PEQ applied to the whole Mac", "PEQ appliqué à tout le Mac"],
+    ["Cần macOS 14.2 trở lên để chỉnh âm thanh cả máy Mac.", "The whole Mac's sound needs macOS 14.2 or later.", "Régler le son de tout le Mac demande macOS 14.2 ou plus récent."],
+    ["macOS chưa cho MyFLAC lấy âm thanh của máy.", "macOS hasn't let MyFLAC take the Mac's sound yet.", "macOS n'a pas encore autorisé MyFLAC à prendre le son du Mac."],
+    ["Bấm Mở Cài đặt rồi bật MyFLAC ở mục ghi âm thanh hệ thống.", "Click Open Settings, then turn on MyFLAC under system audio recording.", "Cliquez sur Ouvrir les Réglages, puis activez MyFLAC dans l'enregistrement audio du système."],
+    ["Bấm Cho phép trong hộp của macOS để PEQ chạy cho cả máy Mac.", "Click Allow in macOS's box so the PEQ works on the whole Mac.", "Cliquez sur Autoriser dans la fenêtre de macOS pour appliquer le PEQ à tout le Mac."],
+    ["Đang chạy cho mọi âm thanh trên Mac.", "Working on every sound on the Mac.", "Appliqué à tous les sons du Mac."],
+    ["Mở Cài đặt", "Open Settings", "Ouvrir les Réglages"]
   ];
   const t0 = x => tr(x) || x;
   // sentences with numbers or names in them: [pattern, English, French]
   const P = [
+    [/^Phát ra: (.*)\.$/, m => "Playing on: " + m[1] + ".", m => "Sortie : " + m[1] + "."],
+    [/^Chưa chạy được với thiết bị phát này(?: \((.*)\))?\.$/, m => "Can't work with this output yet" + (m[1] ? " (" + m[1] + ")" : "") + ".", m => "Pas encore possible avec cette sortie" + (m[1] ? " (" + m[1] + ")" : "") + "."],
     [/^Đang chạy cho (\d+) app đang phát nhạc\.$/, m => "Working on " + pl(m[1], "app") + " playing music.", m => "Appliqué à " + plf(m[1], "app") + " qui joue" + (m[1] > 1 ? "nt" : "") + " de la musique."],
     [/^Google báo lỗi khi đăng nhập \((.*)\)\.$/, m => "Google reported an error while signing in (" + m[1] + ").", m => "Google a signalé une erreur pendant la connexion (" + m[1] + ")."],
     [/^Google báo lỗi \((.*)\)\.$/, m => "Google reported an error (" + m[1] + ").", m => "Google a signalé une erreur (" + m[1] + ")."],
@@ -6215,10 +6231,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
      which shapes every app's sound. In "Cả máy" mode MyFLAC's sound goes through it too, so the page's own engine stands
      aside (no PEQ twice); in "Từng app" mode only players that tell Android they play get it, so MyFLAC keeps its own. */
   const SYS_OK = !!(window.MHDNative && typeof window.MHDNative.sysPeq === "function");
+  // The Mac app (10/12): the same switch for the whole Mac. One mode only (every sound on the Mac, MyFLAC's too), and
+  // macOS asks its own permission first (status perm: asking / denied, with a button to its Settings).
+  const SYS_MAC = SYS_OK && !!window.MHDNative.mac;
   let sysSt = null;
-  const sysMode = () => eq.sysMode === "apps" ? "apps" : "global";
-  // the phone's effect does MyFLAC's sound now (taken as so until the app says it could not)
-  const sysCovers = () => SYS_OK && !!eq.sys && sysMode() === "global" && !(sysSt && sysSt.mode === "global" && sysSt.active === false);
+  const sysMode = () => !SYS_MAC && eq.sysMode === "apps" ? "apps" : "global";
+  // the phone's (Mac's) effect does MyFLAC's sound now (taken as so until the app says it could not)
+  const sysCovers = () => SYS_OK && !!eq.sys && sysMode() === "global" && !(sysSt && (sysSt.covers === false || (sysSt.mode === "global" && sysSt.active === false)));
   const eqWebOn = () => !!eq.on && !sysCovers();
   function sysPush(){
     if (!SYS_OK) return;
@@ -6256,12 +6275,26 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (o.active && o.minCut > 0) t += " Máy này không cho chỉnh dưới 220 Hz nên phần bass không khớp hẳn.";
     return t;
   }
+  function sysTextMac(){
+    const o = sysSt || {};
+    if (o.unsupported) return "Cần macOS 14.2 trở lên để chỉnh âm thanh cả máy Mac.";
+    if (!eq.sys) return "Đang tắt: PEQ chỉ chỉnh nhạc trong MyFLAC.";
+    if (!eq.on) return "PEQ đang tắt: bật công tắc PEQ để chạy cho cả máy.";
+    if (o.perm === "denied") return "macOS chưa cho MyFLAC lấy âm thanh của máy. Bấm Mở Cài đặt rồi bật MyFLAC ở mục ghi âm thanh hệ thống.";
+    if (o.perm === "asking") return "Bấm Cho phép trong hộp của macOS để PEQ chạy cho cả máy Mac.";
+    if (o.active) return "Đang chạy cho mọi âm thanh trên Mac." + (o.device ? " Phát ra: " + o.device + "." : "");
+    if (o.error) return "Chưa chạy được với thiết bị phát này" + (o.device ? " (" + o.device + ")" : "") + ". Nhạc trong MyFLAC vẫn dùng PEQ riêng.";
+    return "Đang bật…";
+  }
   function sysPaint(){
     if (!SYS_OK) return;
-    const txt = sysText(), m = sysMode();
+    const txt = SYS_MAC ? sysTextMac() : sysText(), m = sysMode();
+    const setOn = SYS_MAC && !!eq.sys && !!eq.on && !!sysSt && sysSt.perm === "denied";
     for (const box of document.querySelectorAll(".sysq")){
       box.hidden = false;
       box.classList.toggle("on", !!eq.sys);
+      box.classList.toggle("mac", SYS_MAC);
+      const sb = box.querySelector(".sysq-set"); if (sb) sb.hidden = !setOn;
       const cb = box.querySelector(".sysq-on"); if (cb) cb.checked = !!eq.sys;
       const st = box.querySelector(".sysq-st"); if (st && st.textContent !== txt) st.textContent = txt;
       for (const b of box.querySelectorAll(".sysq-mode button")) b.setAttribute("aria-selected", b.dataset.m === m ? "true" : "false");
@@ -6762,11 +6795,17 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   // the whole-phone PEQ switch and its mode, in the PEQ tab and in the player's PEQ panel (one shared setting)
   if (SYS_OK){
     for (const box of document.querySelectorAll(".sysq")){
+      if (SYS_MAC){ // (the Mac's own words; the phone's stay in the page as they are)
+        const b = box.querySelector(".sysq-txt b"); if (b) b.textContent = "Áp dụng cho cả máy Mac";
+        box.querySelector(".sysq-on").setAttribute("aria-label", "Áp dụng PEQ cho cả máy Mac");
+        const sb = box.querySelector(".sysq-set");
+        if (sb) sb.addEventListener("click", () => { try { window.MHDNative.sysPeqSettings(); } catch(e){} });
+      }
       box.querySelector(".sysq-on").addEventListener("change", e => {
         eq.sys = !!e.target.checked; eqSave();
         if (eqWebOn() && !eqAudio.ctx){ if (eqGraph()) eqWire(); } else eqWire();
         sysPaint();
-        toast(eq.sys ? "PEQ áp dụng cho cả máy" : "PEQ chỉ chỉnh nhạc trong MyFLAC");
+        toast(eq.sys ? (SYS_MAC ? "PEQ áp dụng cho cả máy Mac" : "PEQ áp dụng cho cả máy") : "PEQ chỉ chỉnh nhạc trong MyFLAC");
       });
       for (const b of box.querySelectorAll(".sysq-mode button")) b.addEventListener("click", () => {
         if (sysMode() === b.dataset.m) return;
