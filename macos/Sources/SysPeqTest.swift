@@ -81,7 +81,8 @@ final class SysPeqTest {
 
     private func next(_ i: Int) {
         guard i < steps.count else { finish(); return }
-        steps[i] { DispatchQueue.main.async { self.next(i + 1) } }
+        let step = steps[i]
+        step { DispatchQueue.main.async { self.next(i + 1) } }
     }
 
     private func finish() {
