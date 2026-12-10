@@ -219,8 +219,8 @@ final class SysPeqTest {
         if let d = DacRate.outputDevice() { res["origRate"] = DacRate.nominal(d) }
         let b = Self.ciCfg.bands.map { "{type:\(jsString($0.type)),f:\($0.f),g:\($0.g),q:\($0.q)\($0.off ? ",off:true" : "")}" }.joined(separator: ",")
         let code = """
-        const e = JSON.parse(localStorage.getItem("peq") || "null");
-        if (!e || !Array.isArray(e.profiles)) return "no peq";
+        // (a fresh page keeps its PEQ list in memory only until something changes: then the built-in profiles join this one)
+        const e = JSON.parse(localStorage.getItem("peq") || "null") || { v: 3, on: false, cur: 0, profiles: [] };
         e.profiles.push({ name: "CI test", preamp: \(Self.ciPre), bands: [\(b)] });
         e.cur = e.profiles.length - 1; e.on = true; e.sys = true;
         localStorage.setItem("peq", JSON.stringify(e));
@@ -322,24 +322,66 @@ final class SysPeqTest {
         one(0)
     }
 
+    /// the processes playing sound right now (which app the page's sound comes from)
+    @available(macOS 14.2, *)
+    static func playing() -> [[String: Any]] {
+        CA.objects(CA.system, kAudioHardwarePropertyProcessObjectList).compactMap { id -> [String: Any]? in
+            guard (CA.get(id, kAudioProcessPropertyIsRunningOutput, kAudioObjectPropertyScopeGlobal, UInt32(0)) ?? 0) != 0 else { return nil }
+            return ["id": id, "pid": CA.get(id, kAudioProcessPropertyPID, kAudioObjectPropertyScopeGlobal, pid_t(0)) ?? -1,
+                    "bundle": CA.string(id, kAudioProcessPropertyBundleID) ?? ""]
+        }
+    }
+
+    /// a 1 kHz tone from the page itself, both ways the page plays: an <audio> element (the songs) and Web Audio
     @available(macOS 14.2, *)
     private func webTone(global: Bool, key: String, _ done: @escaping () -> Void) {
-        let meter: TapMeter
-        do { meter = try TapMeter(global: global) } catch { note(key, ["error": "meter"]); done(); return }
-        let start = """
+        let el = """
+        const fs = 48000, n = fs * 3, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+        w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+        v.setUint32(24, fs, true); v.setUint32(28, fs * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
+        for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(0.125 * Math.min(1, i / 960, (n - 1 - i) / 960) * Math.sin(2 * Math.PI * 1000 * i / fs) * 32767), true);
+        const a = new Audio(URL.createObjectURL(new Blob([b], { type: "audio/wav" })));
+        a.volume = 1; let r = "played";
+        try { await a.play(); } catch(e){ r = "error " + e.name; }
+        window.__ciTone = () => { a.pause(); a.removeAttribute("src"); a.load(); };
+        return [r, a.muted, a.volume];
+        """
+        let osc = """
         const c = new AudioContext(), o = c.createOscillator(), g = c.createGain();
         o.frequency.value = 1000; g.gain.value = 0.125; o.connect(g); g.connect(c.destination); o.start();
         try { await c.resume(); } catch(e){}
-        window.__ciTone = [c, o]; return [c.state, c.sampleRate];
+        window.__ciTone = () => { o.stop(); c.close(); };
+        return [c.state, c.sampleRate];
         """
-        t.js(start) { st in
-            meter.record(after: 0.9, for: 0.7) { s in
-                let db = Self.level(s, 1000, meter.io.rate)
-                self.t.js("try { window.__ciTone[1].stop(); await window.__ciTone[0].close(); } catch(e){} return 1") { _ in
-                    meter.stop()
-                    self.note(key, ["db": db, "n": s.count, "ctx": st ?? "nil", "global": global])
-                    self.t.after(0.3, done)
+        var out: [String: Any] = ["global": global]
+        func one(_ kind: String, _ code: String, _ next: @escaping () -> Void) {
+            let meter: TapMeter
+            do { meter = try TapMeter(global: global) } catch { out[kind] = ["error": "meter"]; next(); return }
+            // and one listening only to WebKit's sound process (where the page's sound should come from)
+            let gpu = Self.playing().isEmpty ? CA.objects(CA.system, kAudioHardwarePropertyProcessObjectList).filter { (CA.string($0, kAudioProcessPropertyBundleID) ?? "").hasPrefix("com.apple.WebKit") } : []
+            let gm = gpu.isEmpty ? nil : try? TapMeter(processes: gpu)
+            t.js(code) { st in
+                self.t.after(0.4) {
+                    let now = Self.playing()
+                    gm?.record(after: 0.5, for: 0.7) { s in out[kind + "Gpu"] = ["db": Self.level(s, 1000, gm!.io.rate), "n": s.count, "peak": Double(s.map { abs($0) }.max() ?? 0)] as [String: Any] }
+                    meter.record(after: 0.5, for: 0.7) { s in
+                        let db = Self.level(s, 1000, meter.io.rate)
+                        self.t.js("try { window.__ciTone(); } catch(e){} return 1") { _ in
+                            meter.stop(); gm?.stop()
+                            out[kind] = ["db": db, "n": s.count, "peak": Double(s.map { abs($0) }.max() ?? 0), "page": st ?? "nil", "playing": now] as [String: Any]
+                            self.t.after(0.5, next)
+                        }
+                    }
                 }
+            }
+        }
+        one("el", el) {
+            one("osc", osc) {
+                // the songs play from <audio> elements: that one is the check; Web Audio is noted too
+                var o = out
+                if let e = out["el"] as? [String: Any] { o["db"] = e["db"] }
+                self.note(key, o)
+                done()
             }
         }
     }
@@ -370,9 +412,10 @@ final class TapMeter {
     private let buf: UnsafeMutablePointer<Float>, cap: Int
     private let state: UnsafeMutablePointer<Int> // [0] recording, [1] samples so far
 
-    init(global: Bool) throws {
+    convenience init(global: Bool) throws { try self.init(processes: global ? [] : [TapIO.ownProcess()], exclusive: global) }
+    init(processes: [AudioObjectID], exclusive: Bool = false) throws {
         guard let out = DacRate.outputDevice() else { throw TapIO.Fail(code: "nodev", st: 0) }
-        io = try TapIO(name: "MyFLAC CI meter", processes: global ? [] : [TapIO.ownProcess()], exclusive: global, mute: false, out: out)
+        io = try TapIO(name: "MyFLAC CI meter", processes: processes, exclusive: exclusive, mute: false, out: out)
         cap = Int(max(io.rate, 8000) * 3)
         buf = .allocate(capacity: cap); buf.initialize(repeating: 0, count: cap)
         state = .allocate(capacity: 2); state.initialize(repeating: 0, count: 2)

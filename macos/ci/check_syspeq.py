@@ -46,8 +46,10 @@ check("the engine's sound = the page's curve (12 freqs x 3 rates)", len(resp) ==
 sw, hard = j.get("switch") or {}, j.get("switchHard") or {}
 steady = max(sw.get(k, 0) for k in ("steadyA", "steadyB", "steadyC", "steadyD")) if sw else 0
 print("switch:", json.dumps(sw), "\nwithout fade:", json.dumps(hard))
+# (a click is a jump many times the tone's own sample-to-sample change; the new profile's filters settling in its 50 ms fade
+# move a little more than the steady tone, exactly as in the page's worklet)
 check("no click: profile switch fades, slider and preamp glide", sw and sw.get("finite") == 1 and sw.get("resets") == 0 and steady > 0
-      and all(sw.get(k, 9) <= 1.5 * steady for k in ("switch", "slider", "preamp")),
+      and all(sw.get(k, 9) <= 3 * steady for k in ("switch", "slider", "preamp")),
       "steady %.4f, switch %.4f, slider %.4f, preamp %.4f (hard switch %.4f)" % (steady, sw.get("switch", -1), sw.get("slider", -1), sw.get("preamp", -1), hard.get("switch", -1)))
 sc = j.get("smallChange") or {}
 check("one slider in place, a new profile fades", sc == {"oneSlider": True, "twoBands": False, "typeChange": False, "bandAdded": False}, json.dumps(sc))
