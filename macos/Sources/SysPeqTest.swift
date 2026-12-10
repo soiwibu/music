@@ -249,10 +249,12 @@ final class SysPeqTest {
     private func denied(_ done: @escaping () -> Void) {
         let s = app.sysPeq
         s.testPerm = "denied"; s.refresh(recheck: true)
-        let taps: Int
-        if #available(macOS 14.2, *) { taps = CA.objects(CA.system, kAudioHardwarePropertyTapList).count } else { taps = -1 }
-        let a: [String: Any] = ["running": s.running, "status": s.status, "taps": taps]
+        let r0 = s.running, st0 = s.status
         t.after(0.6) {
+            // (macOS lists a tap that was just taken apart for a moment longer)
+            let taps: Int
+            if #available(macOS 14.2, *) { taps = CA.objects(CA.system, kAudioHardwarePropertyTapList).count } else { taps = -1 }
+            let a: [String: Any] = ["running": r0, "status": st0, "taps": taps]
             self.t.js(Self.boxesJS) { v in
                 self.note("denied", a.merging(["boxes": v ?? "nil"]) { x, _ in x })
                 s.testPerm = nil; s.refresh(recheck: true)
