@@ -496,6 +496,14 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
    profile as a card with its own small curve, one tap to hear it. "Chi tiết" is the old look, untouched, for editing. */
 .peqp:not(.pq3on) .pq3-only,.peqp.pq3on .pq-detail{display:none!important}
 .pq3{display:flex;flex-direction:column;gap:14px}
+/* PEQ for the whole phone (Android app only) */
+.sysq{background:var(--card);border-radius:18px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.sysq[hidden]{display:none}
+.sysq-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sysq-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.sysq-txt b{font-size:16px;font-weight:600;color:var(--label)}
+.sysq-st{font-size:13px;line-height:1.35;color:var(--label2)}
+.sysq:not(.on) .sysq-mode{display:none}
 .pq3-now{background:var(--card);border-radius:18px;padding:14px 14px 10px;display:flex;flex-direction:column;gap:8px}
 .pq3-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .pq3-top>div{display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -912,6 +920,16 @@ body.np-full .np-full-btn .fs-out{display:block}
             <label class="switch"><input type="checkbox" id="peqOn" aria-label="Bật EQ"><span></span><b id="peqOnText">Tắt</b></label>
           </div>
         </header>
+        <div class="sysq" id="peqSys" hidden>
+          <div class="sysq-row">
+            <div class="sysq-txt"><b>Áp dụng cho cả máy</b><span class="sysq-st" aria-live="polite"></span></div>
+            <label class="switch"><input type="checkbox" class="sysq-on" aria-label="Áp dụng PEQ cho cả máy"><span></span></label>
+          </div>
+          <div class="seg sysq-mode" role="tablist" aria-label="PEQ cả máy chạy cho">
+            <button type="button" role="tab" data-m="global" aria-selected="true">Cả máy</button>
+            <button type="button" role="tab" data-m="apps" aria-selected="false">Từng app</button>
+          </div>
+        </div>
         <div class="pq3 pq3-only" id="pq3">
           <div class="pq3-now">
             <div class="pq3-top"><div><span class="pq3-lbl">Đang dùng</span><b id="pq3Name" data-notr></b></div></div>
@@ -1134,6 +1152,16 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       <button class="sheet2-done" id="eqDone" type="button">Xong</button>
     </header>
     <div class="sheet2-body">
+      <div class="sysq" id="eqSys" hidden>
+        <div class="sysq-row">
+          <div class="sysq-txt"><b>Áp dụng cho cả máy</b><span class="sysq-st" aria-live="polite"></span></div>
+          <label class="switch"><input type="checkbox" class="sysq-on" aria-label="Áp dụng PEQ cho cả máy"><span></span></label>
+        </div>
+        <div class="seg sysq-mode" role="tablist" aria-label="PEQ cả máy chạy cho">
+          <button type="button" role="tab" data-m="global" aria-selected="true">Cả máy</button>
+          <button type="button" role="tab" data-m="apps" aria-selected="false">Từng app</button>
+        </div>
+      </div>
       <div class="seg eq-style" role="tablist" aria-label="Kiểu giao diện PEQ">
         <button type="button" role="tab" id="eqStyleNew" aria-selected="true">Đơn giản</button>
         <button type="button" role="tab" id="eqStyleOld" aria-selected="false">Chi tiết</button>
@@ -1531,11 +1559,33 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Bản xài thử trong Claude: nhạc lấy qua kết nối Google Drive của ông. Dán link thư mục nhạc rồi bấm Mở.", "Trial version in Claude: music comes through your Google Drive connection. Paste a music folder link and tap Open.", "Version d'essai dans Claude : la musique passe par votre connexion Google Drive. Collez le lien d'un dossier de musique et touchez Ouvrir."],
     ["Đang đăng nhập Google…", "Signing in to Google…", "Connexion à Google…"],
     ["Mở tab Link ở dưới cùng, dán link thư mục Google Drive để bắt đầu.", "Open the Link tab at the bottom and paste a Google Drive folder link to start.", "Ouvrez l'onglet Link en bas et collez le lien d'un dossier Google Drive pour commencer."],
-    ["Đã mở lại app. Bấm Phát để nghe tiếp.", "The app was reopened. Press Play to go on.", "L'app a été rouverte. Touchez Lecture pour continuer."]
+    ["Đã mở lại app. Bấm Phát để nghe tiếp.", "The app was reopened. Press Play to go on.", "L'app a été rouverte. Touchez Lecture pour continuer."],
+    // PEQ for the whole phone (Android app)
+    ["Áp dụng cho cả máy", "Apply to the whole phone", "Appliquer à tout le téléphone"],
+    ["Áp dụng PEQ cho cả máy", "Apply the PEQ to the whole phone", "Appliquer le PEQ à tout le téléphone"],
+    ["PEQ cả máy chạy cho", "Whole-phone PEQ works on", "PEQ du téléphone appliqué à"],
+    ["Cả máy", "Whole phone", "Tout le téléphone"],
+    ["Từng app", "Each app", "Chaque app"],
+    ["Đang tắt: PEQ chỉ chỉnh nhạc trong MyFLAC.", "Off: the PEQ only shapes music in MyFLAC.", "Désactivé : le PEQ ne règle que la musique de MyFLAC."],
+    ["PEQ đang tắt: bật công tắc PEQ để chạy cho cả máy.", "The PEQ is off: turn on the PEQ switch to run it for the whole phone.", "Le PEQ est désactivé : activez l'interrupteur PEQ pour l'appliquer à tout le téléphone."],
+    ["Máy này chạy Android cũ (dưới 9), không chỉnh được âm thanh cả máy.", "This phone runs an old Android (below 9), the whole phone's sound can't be shaped.", "Ce téléphone a un Android trop ancien (avant 9), le son de tout le téléphone ne peut pas être réglé."],
+    ["Đang bật…", "Turning on…", "Activation…"],
+    ["Đang chạy cho mọi âm thanh của máy.", "Working on every sound on the phone.", "Appliqué à tous les sons du téléphone."],
+    ["Máy này không cho chỉnh âm thanh cả máy. Thử chọn Từng app nha.", "This phone doesn't allow shaping the whole phone's sound. Try Each app.", "Ce téléphone ne permet pas de régler tout le son. Essayez Chaque app."],
+    ["Máy này không cho chỉnh âm thanh cả máy.", "This phone doesn't allow shaping the whole phone's sound.", "Ce téléphone ne permet pas de régler tout le son."],
+    ["Thử chọn Từng app nha.", "Try Each app.", "Essayez Chaque app."],
+    ["Nhạc trong MyFLAC vẫn dùng PEQ riêng.", "Music in MyFLAC keeps its own PEQ.", "La musique de MyFLAC garde son propre PEQ."],
+    ["Chưa có app nào báo là đang phát nhạc.", "No app has said it is playing music yet.", "Aucune app n'a encore signalé qu'elle joue de la musique."],
+    ["Mở Spotify hay YouTube Music rồi phát thử.", "Open Spotify or YouTube Music and play something.", "Ouvrez Spotify ou YouTube Music et lancez un morceau."],
+    ["Có app chỉnh âm khác đang giành quyền, tắt app đó đi nha.", "Another sound app has taken control: please turn that app off.", "Une autre app de réglage du son a pris la main : désactivez-la."],
+    ["Máy này không cho chỉnh dưới 220 Hz nên phần bass không khớp hẳn.", "This phone doesn't allow changes under 220 Hz, so the bass won't match exactly.", "Ce téléphone ne permet pas de régler sous 220 Hz, les basses ne correspondront pas tout à fait."],
+    ["PEQ áp dụng cho cả máy", "PEQ applied to the whole phone", "PEQ appliqué à tout le téléphone"],
+    ["PEQ chỉ chỉnh nhạc trong MyFLAC", "PEQ only shapes music in MyFLAC", "Le PEQ ne règle que la musique de MyFLAC"]
   ];
   const t0 = x => tr(x) || x;
   // sentences with numbers or names in them: [pattern, English, French]
   const P = [
+    [/^Đang chạy cho (\d+) app đang phát nhạc\.$/, m => "Working on " + pl(m[1], "app") + " playing music.", m => "Appliqué à " + plf(m[1], "app") + " qui joue" + (m[1] > 1 ? "nt" : "") + " de la musique."],
     [/^Google báo lỗi khi đăng nhập \((.*)\)\.$/, m => "Google reported an error while signing in (" + m[1] + ").", m => "Google a signalé une erreur pendant la connexion (" + m[1] + ")."],
     [/^Google báo lỗi \((.*)\)\.$/, m => "Google reported an error (" + m[1] + ").", m => "Google a signalé une erreur (" + m[1] + ")."],
     [/^Đã xem (\d+) thư mục, thấy (\d+) bài\.$/, m => "Looked through " + pl(m[1], "folder") + ", found " + pl(m[2], "song") + ".", m => plf(m[1], "dossier") + " parcouru" + (m[1] > 1 ? "s" : "") + ", " + plf(m[2], "morceau", "morceaux") + " trouvé" + (m[2] > 1 ? "s" : "") + "."],
@@ -4487,7 +4537,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   audio.addEventListener("timeupdate", () => {
     if (!isSilent() && cur >= 0 && durOk() && durNow() - audio.currentTime < 40) warmNext();
     gapTick();
-    if (eq.on) eqListen();
+    if (eqWebOn()) eqListen();
     eqWatch(); eqClock();
     progPaint();
   });
@@ -6112,7 +6162,63 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       store.set("peq", eq);
     }
   }
-  const eqSave = () => store.set("peq", eq);
+  const eqSave = () => { store.set("peq", eq); sysPush(); };
+  /* ---------- PEQ for the whole phone (Android app only) ----------
+     "Áp dụng cho cả máy": the app hands the PEQ (on/off, the profile's preamp and bands) to Android's own sound effect,
+     which shapes every app's sound. In "Cả máy" mode MyFLAC's sound goes through it too, so the page's own engine stands
+     aside (no PEQ twice); in "Từng app" mode only players that tell Android they play get it, so MyFLAC keeps its own. */
+  const SYS_OK = !!(window.MHDNative && typeof window.MHDNative.sysPeq === "function");
+  let sysSt = null;
+  const sysMode = () => eq.sysMode === "apps" ? "apps" : "global";
+  // the phone's effect does MyFLAC's sound now (taken as so until the app says it could not)
+  const sysCovers = () => SYS_OK && !!eq.sys && sysMode() === "global" && !(sysSt && sysSt.mode === "global" && sysSt.active === false);
+  const eqWebOn = () => !!eq.on && !sysCovers();
+  function sysPush(){
+    if (!SYS_OK) return;
+    clearTimeout(sysPush.t);
+    sysPush.t = setTimeout(() => {
+      const P = eqProf();
+      const cfg = { on: !!(eq.on && eq.sys), mode: sysMode(), preamp: +P.preamp || 0,
+        bands: (P.bands || []).map(b => ({ type: b.type, f: +b.f, g: +b.g || 0, q: +b.q || 0, off: !!b.off })) };
+      let st = ""; try { st = window.MHDNative.sysPeq(JSON.stringify(cfg)); } catch(e){}
+      sysGot(st);
+    }, 25);
+  }
+  function sysGot(st){
+    let o = st; if (typeof o === "string"){ try { o = JSON.parse(o); } catch(e){ o = null; } }
+    if (!o || typeof o !== "object") return;
+    const was = sysCovers(); sysSt = o;
+    if (was !== sysCovers()){ if (eqWebOn() && !eqAudio.ctx){ if (eqGraph()) eqWire(); } else eqWire(); }
+    sysPaint();
+  }
+  window.__mhdSysPeq = sysGot;
+  function sysText(){
+    if (!eq.sys) return "Đang tắt: PEQ chỉ chỉnh nhạc trong MyFLAC.";
+    if (!eq.on) return "PEQ đang tắt: bật công tắc PEQ để chạy cho cả máy.";
+    const o = sysSt || {};
+    if (o.unsupported) return "Máy này chạy Android cũ (dưới 9), không chỉnh được âm thanh cả máy.";
+    if (o.mode !== sysMode()) return "Đang bật…";
+    let t;
+    if (sysMode() === "global") t = o.active ? "Đang chạy cho mọi âm thanh của máy." : "Máy này không cho chỉnh âm thanh cả máy. Thử chọn Từng app nha.";
+    else {
+      const n = (o.apps || []).length;
+      t = n ? "Đang chạy cho " + n + " app đang phát nhạc. Nhạc trong MyFLAC vẫn dùng PEQ riêng." : "Chưa có app nào báo là đang phát nhạc. Mở Spotify hay YouTube Music rồi phát thử. Nhạc trong MyFLAC vẫn dùng PEQ riêng.";
+    }
+    if (o.active && o.control === false) t += " Có app chỉnh âm khác đang giành quyền, tắt app đó đi nha.";
+    if (o.active && o.minCut > 0) t += " Máy này không cho chỉnh dưới 220 Hz nên phần bass không khớp hẳn.";
+    return t;
+  }
+  function sysPaint(){
+    if (!SYS_OK) return;
+    const txt = sysText(), m = sysMode();
+    for (const box of document.querySelectorAll(".sysq")){
+      box.hidden = false;
+      box.classList.toggle("on", !!eq.sys);
+      const cb = box.querySelector(".sysq-on"); if (cb) cb.checked = !!eq.sys;
+      const st = box.querySelector(".sysq-st"); if (st && st.textContent !== txt) st.textContent = txt;
+      for (const b of box.querySelectorAll(".sysq-mode button")) b.setAttribute("aria-selected", b.dataset.m === m ? "true" : "false");
+    }
+  }
   const myProf = () => ({ en: "My profile ", fr: "Mon profil " })[window.MHD_LANG.get()] || "Profile của tui "; // name of a new profile, + a number
   const eqProf = () => eq.profiles[Math.max(0, Math.min(eq.cur, eq.profiles.length - 1))];
   // Picking a profile in a dropdown (29/11, the user asked): a built-in profile always comes back exactly as it came, so taps
@@ -6356,7 +6462,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function eqDeafShow(on){ $("peqDeaf").hidden = !on; $("eqDeaf").hidden = !on; }
   function eqListen(){
     const g = eqAudio;
-    if (!g.ear || !eq.on || audio.paused || isSilent() || audio.currentTime < 3 || g.ctx.state !== "running") return;
+    if (!g.ear || !eqWebOn() || audio.paused || isSilent() || audio.currentTime < 3 || g.ctx.state !== "running") return;
     const now = Date.now(); if (now - g.checkAt < 2000) return; g.checkAt = now;
     g.ear.getFloatTimeDomainData(g.buf);
     let peak = 0; for (let i = 0; i < g.buf.length; i++){ const v = Math.abs(g.buf[i]); if (v > peak) peak = v; }
@@ -6466,7 +6572,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const g = eqAudio; if (!g.ctx) return;
     // Another profile (or bands added / removed) while the EQ is on and running: no new wiring, only new numbers
     // (the AudioWorklet fades over from the old set in 50 ms, #65; the browser's filters glide there, #68)
-    if (!hard && eq.on && g.ctx.state === "running" && ((g.wn && g.via === "wn") || (!g.wn && g.slots && g.via === "bq"))){
+    if (!hard && eqWebOn() && g.ctx.state === "running" && ((g.wn && g.via === "wn") || (!g.wn && g.slots && g.via === "bq"))){
       const t = g.ctx.currentTime, pg = g.pre.gain;
       pg.cancelScheduledValues(t); pg.setValueAtTime(pg.value, t); pg.setTargetAtTime(preLin(eqProf()), t, 0.012);
       if (g.via === "bq") eqSlotsSet(g, 0.008); else eqPost(true);
@@ -6475,7 +6581,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     g.via = "";
     try { g.pre.disconnect(); } catch(e){}
     const pg = g.pre.gain; pg.cancelScheduledValues(0);
-    if (!eq.on){ pg.value = 1; g.pre.connect(g.out); eqDeafShow(false); g.quiet = 0; return; }
+    if (!eqWebOn()){ pg.value = 1; g.pre.connect(g.out); eqDeafShow(false); g.quiet = 0; return; }
     const P = eqProf();
     pg.value = preLin(P);
     if (g.wn){ eqPost(); g.pre.connect(g.wn); g.via = "wn"; return; }
@@ -6483,7 +6589,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     g.pre.connect(slotNode(g.slots[0])); g.via = "bq";
   }
   function eqLive(i){ // a slider moved: change that filter in place (no clicks)
-    const g = eqAudio; if (!g.ctx || !eq.on) return;
+    sysPush(); // (the whole-phone PEQ follows the slider too)
+    const g = eqAudio; if (!g.ctx || !eqWebOn()) return;
     if (g.ctx.state !== "running"){ g.stale = true; return; }
     const P = eqProf(), t = g.ctx.currentTime;
     if (i < 0){ g.pre.gain.setTargetAtTime(preLin(P), t, 0.02); return; }
@@ -6560,6 +6667,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     $("eqAdd").hidden = P.bands.length >= EQ_MAX;
     if (!noDraw) eqDraw();
     $("eqBtn").setAttribute("aria-pressed", eq.on ? "true" : "false");
+    sysPaint();
     pq3Soon();
   }
   function ctlRow(label, input, out){ const r = document.createElement("div"); r.className = "ctl"; const l = document.createElement("span"); l.textContent = label; r.append(l, input, out); return r; }
@@ -6600,9 +6708,28 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   $("eqSheet").addEventListener("click", e => { if (e.target === $("eqSheet")) eqClose(); });
   $("eqOn").addEventListener("change", () => {
     eq.on = $("eqOn").checked;
-    if (eq.on && !eqGraph()){ eq.on = false; $("eqWarn").textContent = "Trình duyệt này không hỗ trợ EQ."; }
+    if (eqWebOn() && !eqGraph()){ eq.on = false; $("eqWarn").textContent = "Trình duyệt này không hỗ trợ EQ."; }
     eqSave(); eqWire(); eqFill();
   });
+  // the whole-phone PEQ switch and its mode, in the PEQ tab and in the player's PEQ panel (one shared setting)
+  if (SYS_OK){
+    for (const box of document.querySelectorAll(".sysq")){
+      box.querySelector(".sysq-on").addEventListener("change", e => {
+        eq.sys = !!e.target.checked; eqSave();
+        if (eqWebOn() && !eqAudio.ctx){ if (eqGraph()) eqWire(); } else eqWire();
+        sysPaint();
+        toast(eq.sys ? "PEQ áp dụng cho cả máy" : "PEQ chỉ chỉnh nhạc trong MyFLAC");
+      });
+      for (const b of box.querySelectorAll(".sysq-mode button")) b.addEventListener("click", () => {
+        if (sysMode() === b.dataset.m) return;
+        eq.sysMode = b.dataset.m === "apps" ? "apps" : "global"; eqSave();
+        if (eqWebOn() && !eqAudio.ctx){ if (eqGraph()) eqWire(); } else eqWire();
+        sysPaint();
+      });
+    }
+    try { sysGot(window.MHDNative.sysPeqStatus()); } catch(e){}
+    sysPush(); sysPaint();
+  }
   $("eqProfile").addEventListener("change", () => {
     const v = $("eqProfile").value;
     if (v === "" || !eqPick(Number(v))){ $("eqProfile").selectedIndex = 0; return; }
@@ -6629,7 +6756,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   // EQ was left on: the sound path is built on the first tap that plays (browsers only allow it then)
   function eqOnTap(){
     try { if (eqAudio.ctx && navigator.audioSession && navigator.audioSession.type !== "playback") navigator.audioSession.type = "playback"; } catch(e){}
-    if ((eq.on || volNeedsEngine()) && !eqAudio.ctx){ if (eqGraph()) eqWire(); } else if (eqAudio.ctx && eqAudio.ctx.state !== "running") eqAudio.ctx.resume().catch(() => {}); }
+    if ((eqWebOn() || volNeedsEngine()) && !eqAudio.ctx){ if (eqGraph()) eqWire(); } else if (eqAudio.ctx && eqAudio.ctx.state !== "running") eqAudio.ctx.resume().catch(() => {}); }
   // Volume. The sound level is the square of the slider's place (even steps to the ear). iPhone ignores a page's own volume,
   // so there it is a gain at the very end of the sound engine; elsewhere the player's volume is used until the engine runs.
   function volAmp(){ const p = Number(vol.value) / 100; return p * p; }
@@ -6740,6 +6867,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function peqHead(){
     $("peqOn").checked = !!eq.on; $("peqOnText").textContent = eq.on ? "Bật" : "Tắt";
     $("pgPeq").classList.toggle("eq-off", !eq.on);
+    sysPaint();
     pq3Soon();
   }
   function peqChips(){
@@ -6821,7 +6949,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     $("peqAdd").hidden = P.bands.length >= EQ_MAX;
   }
   // a band changed: sound (rebuilt when the chain itself changed), saved, warning, other views
-  function peqChanged(rewire){ if (rewire) eqWire(); peqSaveSoon(); peqWarnSoon(); peqSync(); }
+  function peqChanged(rewire){ if (rewire) eqWire(); sysPush(); peqSaveSoon(); peqWarnSoon(); peqSync(); }
   function peqDelete(i){
     const P = eqProf(), c = $("peqBands").children[i];
     const go = () => { P.bands.splice(i, 1); eqSave(); eqWire(); peqBandsFill(); peqWarnSoon(); peqSync(); };
@@ -7032,7 +7160,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
 
   $("peqOn").addEventListener("change", () => {
     eq.on = $("peqOn").checked;
-    if (eq.on && !eqGraph()){ eq.on = false; toast("Trình duyệt này không hỗ trợ EQ."); }
+    if (eqWebOn() && !eqGraph()){ eq.on = false; toast("Trình duyệt này không hỗ trợ EQ."); }
     eqSave(); eqWire(); peqHead(); peqSync();
   });
   $("peqProfSel").addEventListener("change", () => {
@@ -7169,7 +7297,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function pq3Use(i){
     const changed = eqPick(i);
     let on = false;
-    if (!eq.on){ if (eqGraph()){ eq.on = true; on = true; } else toast("Trình duyệt này không hỗ trợ EQ."); }
+    if (!eq.on){ if (sysCovers() || eqGraph()){ eq.on = true; on = true; } else toast("Trình duyệt này không hỗ trợ EQ."); }
     if (!changed && !on) return;
     eqSave(); eqWire(); if (tab === "peq") peqFill(); peqSync();
     const nm = eqProf().name || "Profile " + (eq.cur + 1);
@@ -7908,7 +8036,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       "Thư viện: " + (!folder ? "chưa mở" : folder.local ? "Local (" + localTracks.length + " bài; lưu vào app " + (store.get("localSave", false) ? "bật" : "tắt") + ", đã lưu " + kept().n + " bài " + mb(kept().bytes) + (FSA ? ", nhớ " + (kept().dirs || []).length + " thư mục, chờ cho phép " + localNeed.length : "") + ")" : $("folderName").textContent),
       "Đăng nhập Google: " + (!NEED_SIGNIN ? "chưa cài" : tokOk() ? "có (còn " + Math.round((auth.exp - Date.now()) / 60000) + " phút)" : auth && auth.had ? "hết hạn" : "chưa"),
       "Trợ lý phát nhạc: " + (swOn() ? "đang chạy" : swPending ? "đang khởi động" : "không có"),
-      "EQ: " + (eq.on ? "bật" : "tắt") + ", " + (!eqAudio.ctx ? "chưa chạy" : (eqAudio.wn ? "bộ lọc theo công thức Equaliser" : "bộ lọc của trình duyệt") + " " + eqAudio.ctx.sampleRate + " Hz, " + eqAudio.ctx.state + (eqClk.last ? ", đồng hồ x" + eqClk.last.toFixed(3) + (eqClk.song ? ", bài x" + eqClk.song.toFixed(3) : "") : "")) + ", âm lượng " + vol.value + "%",
+      (SYS_OK ? "PEQ cả máy: " + (eq.sys ? "bật, " + sysMode() : "tắt") + " " + JSON.stringify(sysSt || {}) + "\n" : "") +
+      "EQ: " + (eq.on ? "bật" : "tắt") + (sysCovers() ? " (PEQ cả máy đang làm thay)" : "") + ", " + (!eqAudio.ctx ? "chưa chạy" : (eqAudio.wn ? "bộ lọc theo công thức Equaliser" : "bộ lọc của trình duyệt") + " " + eqAudio.ctx.sampleRate + " Hz, " + eqAudio.ctx.state + (eqClk.last ? ", đồng hồ x" + eqClk.last.toFixed(3) + (eqClk.song ? ", bài x" + eqClk.song.toFixed(3) : "") : "")) + ", âm lượng " + vol.value + "%",
       "AirPlay: " + (!apOk ? "trình duyệt này không có" : audio.webkitCurrentPlaybackTargetIsWireless ? "đang phát qua loa khác" : apAvail === "available" ? "có loa gần đây" : apAvail === "not-available" ? "chưa thấy loa nào" : "có"),
       "Bài: " + (t ? t.title + " (" + (t.ext || "?").toUpperCase() + ", " + (Math.round((t.size || 0) / 104857.6) / 10) + " MB)" : "chưa chọn"),
       "",
@@ -7933,7 +8062,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (!t.local) await step("Đọc thông tin bài", async () => { const j = await api("/" + t.id, { fields: "id,mimeType" }, t.id); return "được (" + j.mimeType + ")"; });
     if (!t.local) await step("Tải thẳng từ Drive", async () => { const r = await dfetch(mediaUrl(t), { headers: Object.assign({ Range: "bytes=0-1" }, rkHeaders(t.id)) }); return r.status + " " + (r.headers.get("content-type") || ""); });
     if (swOn() && !t.local) await step("Tải qua trợ lý", async () => { const r = await fetch(streamUrl(t), { headers: { Range: "bytes=0-1" } }); return r.status + " " + (r.headers.get("content-type") || "") + " " + (r.headers.get("content-range") || ""); });
-    await step("EQ", async () => { const g = eqAudio; if (!eq.on) return "đang tắt"; if (!g.ctx) return "bật nhưng chưa chạy (bấm phát một bài)"; return g.ctx.state + ", " + (g.quiet >= 3 ? "KHÔNG nhận được tiếng bài này" : g.heard ? "nhận được tiếng" : "chưa đo") + " (" + ((attempt && attempt.via) || "?") + ")"; });
+    await step("EQ", async () => { const g = eqAudio; if (!eq.on) return "đang tắt"; if (sysCovers()) return "PEQ cả máy đang làm thay"; if (!g.ctx) return "bật nhưng chưa chạy (bấm phát một bài)"; return g.ctx.state + ", " + (g.quiet >= 3 ? "KHÔNG nhận được tiếng bài này" : g.heard ? "nhận được tiếng" : "chưa đo") + " (" + ((attempt && attempt.via) || "?") + ")"; });
     await step("Trình duyệt đọc", async () => { const x = document.createElement("audio"); return "FLAC " + (x.canPlayType("audio/flac") || "không") + ", Opus " + (x.canPlayType('audio/ogg; codecs="opus"') || "không") + ", WebM Opus " + (x.canPlayType('audio/webm; codecs="opus"') || "không") + ", CAF " + (x.canPlayType("audio/x-caf") || "không") + (oggBug ? " (Opus sẽ phát dạng " + (noCaf ? "WebM" : "CAF") + ")" : ""); });
     $("diagRun").disabled = false;
   }
