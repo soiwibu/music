@@ -17,6 +17,7 @@
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
   <key>MyFLACGoogleClientID</key><string>__CLIENT_ID__</string>
+  <key>NSAudioCaptureUsageDescription</key><string>MyFLAC cần lấy âm thanh của các app khác để chạy PEQ cho cả máy Mac (khi bật “Áp dụng cho cả máy Mac”). Âm thanh chỉ đi qua bộ lọc rồi ra loa, không ghi lại, không gửi đi đâu.</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict>
 </plist>

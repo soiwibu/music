@@ -36,7 +36,8 @@ window.APP_CONFIG = {
   LIBRARIES: [
     { name: "MUSIC (FLAC)", world: "J-pop", link: "https://drive.google.com/drive/folders/1F9qxmhqOJ2t0LB0zU37pTcRWF96P8JwL" },
     // lyrics: false = thư viện này không hiện lời bài hát (chủ app chọn cho thư viện OPUS, 04/12)
-    { name: "MUSIC (OPUS)", world: "J-pop", link: "https://drive.google.com/drive/folders/1MoGBc5I72nZx8k01zZSiL0OV73OX1NvY", lyrics: false }
+    { name: "MUSIC (OPUS)", world: "J-pop", link: "https://drive.google.com/drive/folders/1MoGBc5I72nZx8k01zZSiL0OV73OX1NvY", lyrics: false },
+    { name: "USUK (FLAC)", world: "US-UK", link: "https://drive.google.com/drive/folders/1sqHjE4kz6FfBQxkegZ6OCik32z3PniQG" }
   ]
 };
 /* ======================================================================= */
@@ -501,6 +502,16 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
    profile as a card with its own small curve, one tap to hear it. "Chi tiết" is the old look, untouched, for editing. */
 .peqp:not(.pq3on) .pq3-only,.peqp.pq3on .pq-detail{display:none!important}
 .pq3{display:flex;flex-direction:column;gap:14px}
+/* PEQ for the whole phone (Android app) and the whole Mac (Mac app: one mode only, and macOS's permission button) */
+.sysq{background:var(--card);border-radius:18px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.sysq[hidden]{display:none}
+.sysq-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sysq-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.sysq-txt b{font-size:16px;font-weight:600;color:var(--label)}
+.sysq-st{font-size:13px;line-height:1.35;color:var(--label2)}
+.sysq:not(.on) .sysq-mode,.sysq.mac .sysq-mode{display:none}
+.sysq-set{align-self:flex-start;background:var(--fill)}
+.sysq-set[hidden]{display:none}
 .pq3-now{background:var(--card);border-radius:18px;padding:14px 14px 10px;display:flex;flex-direction:column;gap:8px}
 .pq3-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .pq3-top>div{display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -918,6 +929,17 @@ body.np-full .np-full-btn .fs-out{display:block}
             <label class="switch"><input type="checkbox" id="peqOn" aria-label="Bật EQ"><span></span><b id="peqOnText">Tắt</b></label>
           </div>
         </header>
+        <div class="sysq" id="peqSys" hidden>
+          <div class="sysq-row">
+            <div class="sysq-txt"><b>Áp dụng cho cả máy</b><span class="sysq-st" aria-live="polite"></span></div>
+            <label class="switch"><input type="checkbox" class="sysq-on" aria-label="Áp dụng PEQ cho cả máy"><span></span></label>
+          </div>
+          <button type="button" class="mini-btn sysq-set" hidden>Mở Cài đặt</button>
+          <div class="seg sysq-mode" role="tablist" aria-label="PEQ cả máy chạy cho">
+            <button type="button" role="tab" data-m="global" aria-selected="true">Cả máy</button>
+            <button type="button" role="tab" data-m="apps" aria-selected="false">Từng app</button>
+          </div>
+        </div>
         <div class="pq3 pq3-only" id="pq3">
           <div class="pq3-now">
             <div class="pq3-top"><div><span class="pq3-lbl">Đang dùng</span><b id="pq3Name" data-notr></b></div></div>
@@ -1140,6 +1162,17 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       <button class="sheet2-done" id="eqDone" type="button">Xong</button>
     </header>
     <div class="sheet2-body">
+      <div class="sysq" id="eqSys" hidden>
+        <div class="sysq-row">
+          <div class="sysq-txt"><b>Áp dụng cho cả máy</b><span class="sysq-st" aria-live="polite"></span></div>
+          <label class="switch"><input type="checkbox" class="sysq-on" aria-label="Áp dụng PEQ cho cả máy"><span></span></label>
+        </div>
+        <button type="button" class="mini-btn sysq-set" hidden>Mở Cài đặt</button>
+        <div class="seg sysq-mode" role="tablist" aria-label="PEQ cả máy chạy cho">
+          <button type="button" role="tab" data-m="global" aria-selected="true">Cả máy</button>
+          <button type="button" role="tab" data-m="apps" aria-selected="false">Từng app</button>
+        </div>
+      </div>
       <div class="seg eq-style" role="tablist" aria-label="Kiểu giao diện PEQ">
         <button type="button" role="tab" id="eqStyleNew" aria-selected="true">Đơn giản</button>
         <button type="button" role="tab" id="eqStyleOld" aria-selected="false">Chi tiết</button>
@@ -1540,11 +1573,45 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Bản xài thử trong Claude: nhạc lấy qua kết nối Google Drive của ông. Dán link thư mục nhạc rồi bấm Mở.", "Trial version in Claude: music comes through your Google Drive connection. Paste a music folder link and tap Open.", "Version d'essai dans Claude : la musique passe par votre connexion Google Drive. Collez le lien d'un dossier de musique et touchez Ouvrir."],
     ["Đang đăng nhập Google…", "Signing in to Google…", "Connexion à Google…"],
     ["Mở tab Link ở dưới cùng, dán link thư mục Google Drive để bắt đầu.", "Open the Link tab at the bottom and paste a Google Drive folder link to start.", "Ouvrez l'onglet Link en bas et collez le lien d'un dossier Google Drive pour commencer."],
-    ["Đã mở lại app. Bấm Phát để nghe tiếp.", "The app was reopened. Press Play to go on.", "L'app a été rouverte. Touchez Lecture pour continuer."]
+    ["Đã mở lại app. Bấm Phát để nghe tiếp.", "The app was reopened. Press Play to go on.", "L'app a été rouverte. Touchez Lecture pour continuer."],
+    // PEQ for the whole phone (Android app)
+    ["Áp dụng cho cả máy", "Apply to the whole phone", "Appliquer à tout le téléphone"],
+    ["Áp dụng PEQ cho cả máy", "Apply the PEQ to the whole phone", "Appliquer le PEQ à tout le téléphone"],
+    ["PEQ cả máy chạy cho", "Whole-phone PEQ works on", "PEQ du téléphone appliqué à"],
+    ["Cả máy", "Whole phone", "Tout le téléphone"],
+    ["Từng app", "Each app", "Chaque app"],
+    ["Đang tắt: PEQ chỉ chỉnh nhạc trong MyFLAC.", "Off: the PEQ only shapes music in MyFLAC.", "Désactivé : le PEQ ne règle que la musique de MyFLAC."],
+    ["PEQ đang tắt: bật công tắc PEQ để chạy cho cả máy.", "The PEQ is off: turn on the PEQ switch to run it for the whole phone.", "Le PEQ est désactivé : activez l'interrupteur PEQ pour l'appliquer à tout le téléphone."],
+    ["Máy này chạy Android cũ (dưới 9), không chỉnh được âm thanh cả máy.", "This phone runs an old Android (below 9), the whole phone's sound can't be shaped.", "Ce téléphone a un Android trop ancien (avant 9), le son de tout le téléphone ne peut pas être réglé."],
+    ["Đang bật…", "Turning on…", "Activation…"],
+    ["Đang chạy cho mọi âm thanh của máy.", "Working on every sound on the phone.", "Appliqué à tous les sons du téléphone."],
+    ["Máy này không cho chỉnh âm thanh cả máy. Thử chọn Từng app nha.", "This phone doesn't allow shaping the whole phone's sound. Try Each app.", "Ce téléphone ne permet pas de régler tout le son. Essayez Chaque app."],
+    ["Máy này không cho chỉnh âm thanh cả máy.", "This phone doesn't allow shaping the whole phone's sound.", "Ce téléphone ne permet pas de régler tout le son."],
+    ["Thử chọn Từng app nha.", "Try Each app.", "Essayez Chaque app."],
+    ["Nhạc trong MyFLAC vẫn dùng PEQ riêng.", "Music in MyFLAC keeps its own PEQ.", "La musique de MyFLAC garde son propre PEQ."],
+    ["Chưa có app nào báo là đang phát nhạc.", "No app has said it is playing music yet.", "Aucune app n'a encore signalé qu'elle joue de la musique."],
+    ["Mở Spotify hay YouTube Music rồi phát thử.", "Open Spotify or YouTube Music and play something.", "Ouvrez Spotify ou YouTube Music et lancez un morceau."],
+    ["Có app chỉnh âm khác đang giành quyền, tắt app đó đi nha.", "Another sound app has taken control: please turn that app off.", "Une autre app de réglage du son a pris la main : désactivez-la."],
+    ["Máy này không cho chỉnh dưới 220 Hz nên phần bass không khớp hẳn.", "This phone doesn't allow changes under 220 Hz, so the bass won't match exactly.", "Ce téléphone ne permet pas de régler sous 220 Hz, les basses ne correspondront pas tout à fait."],
+    ["PEQ áp dụng cho cả máy", "PEQ applied to the whole phone", "PEQ appliqué à tout le téléphone"],
+    ["PEQ chỉ chỉnh nhạc trong MyFLAC", "PEQ only shapes music in MyFLAC", "Le PEQ ne règle que la musique de MyFLAC"],
+    // PEQ for the whole Mac (Mac app)
+    ["Áp dụng cho cả máy Mac", "Apply to the whole Mac", "Appliquer à tout le Mac"],
+    ["Áp dụng PEQ cho cả máy Mac", "Apply the PEQ to the whole Mac", "Appliquer le PEQ à tout le Mac"],
+    ["PEQ áp dụng cho cả máy Mac", "PEQ applied to the whole Mac", "PEQ appliqué à tout le Mac"],
+    ["Cần macOS 14.2 trở lên để chỉnh âm thanh cả máy Mac.", "The whole Mac's sound needs macOS 14.2 or later.", "Régler le son de tout le Mac demande macOS 14.2 ou plus récent."],
+    ["macOS chưa cho MyFLAC lấy âm thanh của máy.", "macOS hasn't let MyFLAC take the Mac's sound yet.", "macOS n'a pas encore autorisé MyFLAC à prendre le son du Mac."],
+    ["Bấm Mở Cài đặt rồi bật MyFLAC ở mục ghi âm thanh hệ thống.", "Click Open Settings, then turn on MyFLAC under system audio recording.", "Cliquez sur Ouvrir les Réglages, puis activez MyFLAC dans l'enregistrement audio du système."],
+    ["Bấm Cho phép trong hộp của macOS để PEQ chạy cho cả máy Mac.", "Click Allow in macOS's box so the PEQ works on the whole Mac.", "Cliquez sur Autoriser dans la fenêtre de macOS pour appliquer le PEQ à tout le Mac."],
+    ["Đang chạy cho mọi âm thanh trên Mac.", "Working on every sound on the Mac.", "Appliqué à tous les sons du Mac."],
+    ["Mở Cài đặt", "Open Settings", "Ouvrir les Réglages"]
   ];
   const t0 = x => tr(x) || x;
   // sentences with numbers or names in them: [pattern, English, French]
   const P = [
+    [/^Phát ra: (.*)\.$/, m => "Playing on: " + m[1] + ".", m => "Sortie : " + m[1] + "."],
+    [/^Chưa chạy được với thiết bị phát này(?: \((.*)\))?\.$/, m => "Can't work with this output yet" + (m[1] ? " (" + m[1] + ")" : "") + ".", m => "Pas encore possible avec cette sortie" + (m[1] ? " (" + m[1] + ")" : "") + "."],
+    [/^Đang chạy cho (\d+) app đang phát nhạc\.$/, m => "Working on " + pl(m[1], "app") + " playing music.", m => "Appliqué à " + plf(m[1], "app") + " qui joue" + (m[1] > 1 ? "nt" : "") + " de la musique."],
     [/^Google báo lỗi khi đăng nhập \((.*)\)\.$/, m => "Google reported an error while signing in (" + m[1] + ").", m => "Google a signalé une erreur pendant la connexion (" + m[1] + ")."],
     [/^Google báo lỗi \((.*)\)\.$/, m => "Google reported an error (" + m[1] + ").", m => "Google a signalé une erreur (" + m[1] + ")."],
     [/^Đã xem (\d+) thư mục, thấy (\d+) bài\.$/, m => "Looked through " + pl(m[1], "folder") + ", found " + pl(m[2], "song") + ".", m => plf(m[1], "dossier") + " parcouru" + (m[1] > 1 ? "s" : "") + ", " + plf(m[2], "morceau", "morceaux") + " trouvé" + (m[2] > 1 ? "s" : "") + "."],
@@ -1928,7 +1995,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "10/12 #83";
+  const APP_VERSION = "11/12 #87";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2023,7 +2090,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const m = (f.name || "").match(AUDIO_EXT);
     return { id: f.id, title: f.name, file: (f.name || "").replace(AUDIO_EXT, ""), group: path, ext: m ? m[1].toLowerCase() : ((f.mimeType||"").split("/")[1] || ""), size: Number(f.size) || 0, meta: null };
   }
-  function isAudioFile(f){ return (f.mimeType || "").startsWith("audio/") || AUDIO_EXT.test(f.name || ""); }
+  function isAudioFile(f){ if (/animated[_ -]?artwork/i.test(f.name || "")) return false; return (f.mimeType || "").startsWith("audio/") || AUDIO_EXT.test(f.name || ""); } // (an album's moving cover video, square_animated_artwork.mp4, is not a song)
 
   function listOne(id){
     return (async () => {
@@ -2465,7 +2532,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     let q = 4; const ml = be32(b, q); const mime = str(b, q + 4, q + 4 + ml); q += 4 + ml; const dl = be32(b, q); q += 4 + dl + 16; const len = be32(b, q); q += 4;
     return { mime: /^image\//.test(mime) ? mime : "image/jpeg", data: b.slice(q, q + len) };
   }
-  async function readFLAC(d, read, wantPic){
+  async function readFLAC(d, read, wantPic, sameLen){
     const out = {};
     const get = async (a, n) => (a + n <= d.length) ? d.subarray(a, a + n) : await read(a, a + n - 1);
     let p = 4, gotTags = false;
@@ -2474,10 +2541,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       const last = hd[0] & 0x80, type = hd[0] & 0x7f, len = (hd[1] << 16) | (hd[2] << 8) | hd[3];
       if (type === 0 && len >= 18) out.fmt = flacInfo(await get(p + 4, 18));
       else if (type === 4 && len < 8 * 1024 * 1024){ readVorbisComments(await get(p + 4, len), out); gotTags = true; }
-      else if (type === 6 && wantPic && !out.picture && len <= PIC_MAX){ try { out.picture = flacPicture(await get(p + 4, len)); } catch(e){} }
+      else if (type === 6 && wantPic && !out.picture && !out.picSame && len <= PIC_MAX){ if (sameLen && len === sameLen) out.picSame = 1; else { try { out.picture = flacPicture(await get(p + 4, len)); out.picLen = len; } catch(e){} } }
       p += 4 + len;
       if (last){ if (out.fmt) out.fmt.audioAt = p; break; }
-      if (gotTags && out.fmt && (!wantPic || out.picture)) break;
+      if (gotTags && out.fmt && (!wantPic || out.picture || out.picSame)) break;
     }
     if (out.year) out.year = out.year.slice(0, 4);
     return out;
@@ -2530,7 +2597,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     return { codec: "mp3", rate, kbps, vbr, ch: mono ? 1 : 2, dur: Math.round(dur) };
   }
 
-  async function readTags(t, wantPic){
+  async function readTags(t, wantPic, sameLen){
     const read = rangeReader(t);
     let d = await read(0, (t.ext === "flac" ? 12 * 1024 : TAG_FIRST) - 1);
     if (str(d, 0, 3) === "ID3"){
@@ -2541,7 +2608,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       return out;
     }
     if (t.ext === "mp3" && d[0] === 0xFF && (d[1] & 0xE0) === 0xE0){ try { return { fmt: await mp3Info(d, read, 0, t) }; } catch(e){ return {}; } }
-    if (str(d, 0, 4) === "fLaC") return await readFLAC(d, read, wantPic);
+    if (str(d, 0, 4) === "fLaC") return await readFLAC(d, read, wantPic, sameLen);
     if ((str(d, 0, 4) === "RIFF" && str(d, 8, 12) === "WAVE") || (str(d, 0, 4) === "FORM" && /AIF[FC]/.test(str(d, 8, 12)))) return await parseChunks(d, read, t, str(d, 0, 4) === "RIFF");
     if (str(d, 0, 4) === "OggS"){
       let r = parseOgg(d);
@@ -2690,13 +2757,49 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
 
   try { for (let i = localStorage.length - 1; i >= 0; i--){ const k = localStorage.key(i); if (k && k.startsWith("meta:")) localStorage.removeItem(k); } } catch(e){}
+  /* A picture from inside the files (a folder without cover.jpg) is kept ONCE per picture ("ec:<key>"), not once per song:
+     before 10/12 every song kept its own copy (~70 KB), an album or two of them filled the iPhone's small store
+     and the songs after that were kept without their picture (no cover the next time the app opened). */
+  const ARTIST_SPLIT = /\s*(?:;|、|，|,|\s\/\s|\sfeat\.?\s|\sft\.?\s|\sfeaturing\s|\s&\s|\s×\s|\swith\s)\s*/i;
+  const akey = s => String(s || "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+  /* A song of several artists belongs to its MAIN artist only (user, 10/12: "Taylor Swift feat. Sabrina Carpenter" is a
+     Taylor Swift song, not on Sabrina's page too): the album artist when the song names them, else the first one named. */
+  function mainArtist(a, aa){
+    a = String(a || "").trim(); aa = String(aa || "").trim();
+    const xs = a.split(ARTIST_SPLIT).map(x => x.trim()).filter(Boolean);
+    if (aa && !ARTIST_SPLIT.test(aa) && a){ const k = akey(aa); if (akey(a).startsWith(k) || xs.some(x => akey(x) === k)) return aa; }
+    if (aa && akey(a) === akey(aa)) return aa;
+    return xs[0] || "";
+  }
+  // a folder named "Artist - Album" (only used for a file with no tags inside)
+  const folderParts = g => { const n = String(g || "").split(" / ").pop(), k = n.indexOf(" - "); return k > 0 ? { artist: n.slice(0, k).trim(), album: n.slice(k + 3).trim() } : { artist: "", album: n }; };
+  const ecMem = new Map();
+  function ecGet(pk){ if (!ecMem.has(pk)){ let v = null; try { v = localStorage.getItem("ec:" + pk); } catch(e){} ecMem.set(pk, v); } return ecMem.get(pk); }
+  function ecPut(pk, url){ ecMem.set(pk, url); try { if (localStorage.getItem("ec:" + pk) !== url) localStorage.setItem("ec:" + pk, url); return true; } catch(e){ ecMem.delete(pk); return false; } }
   const metaCache = {
     k(t){ return "m2:" + t.id + ":" + t.size; },
-    get(t){ if (t.demo) return null; return store.get(this.k(t), null); },
+    get(t){
+      if (t.demo) return null;
+      const m = store.get(this.k(t), null); if (!m) return null;
+      if (m.cv && !m.cover){ const u = ecGet(m.cv); if (u) m.cover = u; else { delete m.cv; delete m.pl; } }
+      else if (m.cover && !m.online && /^data:/.test(m.cover)) this.set(t, m); // an old copy of its own: shared from now on
+      if (m.failed || m.v === 3) return m;
+      // read before 10/12: songs of several artists are read again for their album artist (main artist only), and songs
+      // with no picture at all (kept without it, or never found) try again; they show what was kept meanwhile and are
+      // read after every unread song ("stale"); everything else stays as it is
+      if ((m.artist && ARTIST_SPLIT.test(m.artist)) || (!m.cover && !t.folderCover)) m.stale = 1;
+      return m;
+    },
     set(t, m){
       if (t.demo) return;
-      try { localStorage.setItem(this.k(t), JSON.stringify(m)); }
-      catch(e){ try { const c = Object.assign({}, m); delete c.cover; localStorage.setItem(this.k(t), JSON.stringify(c)); } catch(e2){} }
+      let c = m;
+      if (m.cover && !m.online && /^data:/.test(m.cover)){
+        if (!m.cv) m.cv = hash(m.cover).toString(36) + "-" + m.cover.length.toString(36);
+        c = Object.assign({}, m); delete c.cover;
+        if (!ecPut(m.cv, m.cover)){ delete c.cv; delete c.pl; }
+      }
+      try { localStorage.setItem(this.k(t), JSON.stringify(c)); }
+      catch(e){ try { c = Object.assign({}, c); delete c.cover; localStorage.setItem(this.k(t), JSON.stringify(c)); } catch(e2){} }
     }
   };
 
@@ -2748,7 +2851,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function queueMeta(first){
     if (first !== undefined && tracks[first] && !tracks[first].meta){ metaFront = metaFront.filter(i => i !== first); metaFront.unshift(first); }
     const seen = new Set();
-    metaQueue = view.concat(Array.from({ length: libN() }, (_, i) => i)).filter(i => { if (seen.has(i) || !tracks[i] || tracks[i].meta) return false; seen.add(i); return true; });
+    const unread = view.concat(Array.from({ length: libN() }, (_, i) => i)).filter(i => { if (seen.has(i) || !tracks[i] || tracks[i].meta) return false; seen.add(i); return true; });
+    metaQueue = unread.concat(Array.from({ length: libN() }, (_, i) => i).filter(i => tracks[i] && tracks[i].meta && tracks[i].meta.stale)); // songs kept from before last
     kickMeta();
   }
   function wantMeta(i, on){
@@ -2761,7 +2865,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     for (let n = metaBusy; n < 2; n++) metaWorker();
   }
   function nextMeta(){
-    const free = i => tracks[i] && !tracks[i].meta && !metaNow.has(i);
+    const free = i => tracks[i] && (!tracks[i].meta || tracks[i].meta.stale) && !metaNow.has(i);
     if (NEED_SIGNIN && !tokOk() && !isLocalLib()){
       const k = metaFront.indexOf(cur);
       if (k >= 0){ metaFront.splice(k, 1); if (free(cur)) return { i: cur, front: true }; }
@@ -2810,10 +2914,18 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         metaNow.add(i);
         try {
           const wantPic = !t.folderCover;
-          const tags = await readTags(t, wantPic);
+          // a song of the same album already gave its picture: one of the same size is the same picture, not downloaded again
+          let sib = null;
+          if (wantPic && t.ext === "flac") for (const o of tracks){ const om = o && o !== t && o.group === t.group && o.meta; if (om && om.pl && om.cover && !om.online){ sib = om; break; } }
+          const tags = await readTags(t, wantPic, sib ? sib.pl : 0);
           lyrRead = tags.lyrics || "";
-          m = { title: tags.title || "", artist: tags.artist || tags.albumArtist || "", album: tags.album || "", year: tags.year || "", cover: (wantPic && tags.picture) ? await coverThumb(tags.picture) : null, fmt: tags.fmt || { codec: t.ext, none: 1 }, lyr: tags.lyrics ? 1 : 2 };
+          let cover = null, cv, pl = tags.picLen || 0;
+          if (wantPic && tags.picSame && sib){ cover = sib.cover; cv = sib.cv; pl = sib.pl; }
+          else if (wantPic && tags.picture) cover = await coverThumb(tags.picture);
+          m = { title: tags.title || "", artist: tags.artist || tags.albumArtist || "", aa: tags.albumArtist || "", album: tags.album || "", year: tags.year || "", cover, fmt: tags.fmt || { codec: t.ext, none: 1 }, lyr: tags.lyrics ? 1 : 2, v: 3 };
+          if (cv) m.cv = cv; if (pl) m.pl = pl;
           if (!m.cover && !t.folderCover){
+            m.ot = 1;
             const o = await lookupOnline(t, m);
             if (o){ m.cover = o.cover; m.online = true; if (!m.title && !m.artist){ m.title = o.title; m.artist = o.artist; m.album = m.album || o.album; m.year = m.year || o.year; } }
           }
@@ -2829,6 +2941,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         }
         metaNow.delete(i);
         if (tracks[i] === t){
+          if (m.failed && t.meta && t.meta.stale){ m = t.meta; delete m.stale; m.v = 3; } // a song kept from before that can't be read again: keep what it had
           t.meta = m;
           if (!m.failed) metaCache.set(t, m);
           if (i === cur){ if (lyrRead && plainLyrics(lyrRead)) lyrKeep(t.id, lyrRead); showNow(t); }
@@ -2863,19 +2976,31 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function groupOf(g){
     if (!groupInfo){
       groupInfo = new Map();
-      for (const o of tracks){ if (!o.meta) continue; let x = groupInfo.get(o.group); if (!x) groupInfo.set(o.group, x = { artist: "", album: "" }); x.artist = x.artist || o.meta.artist || ""; x.album = x.album || o.meta.album || ""; }
+      for (const o of tracks){
+        if (!o.meta) continue; let x = groupInfo.get(o.group); if (!x) groupInfo.set(o.group, x = { artist: "", album: "", mixed: false });
+        x.artist = x.artist || mainArtist(o.meta.artist, o.meta.aa);
+        if (o.meta.album){ if (!x.album) x.album = o.meta.album; else if (akey(x.album) !== akey(o.meta.album)) x.mixed = true; }
+      }
     }
     return groupInfo.get(g);
   }
   const subOf = t => {
     const m = t.meta || {};
-    let artist = m.artist, album = m.album;
+    let artist = mainArtist(m.artist, m.aa), album = m.album;
     if (!artist || !album){ const x = groupOf(t.group); if (x){ artist = artist || x.artist; album = album || x.album; } }
+    if (t.meta && (!artist || !album) && t.group){ const f = folderParts(t.group); artist = artist || f.artist; album = album || f.album; } // a file with no tags
     const parts = [artist, album].filter(Boolean);
     if (parts.length) return parts.join(" - ");
     if (!t.meta) return "Đang đọc thông tin…";
-    return t.group ? t.group.split(" / ").pop() : $("folderName").textContent;
+    return $("folderName").textContent;
   };
+  // A heading in the song list: the album name from the songs' tags (the folder's name only until they are read,
+  // or when the folder holds songs of different albums)
+  function groupLabel(g){
+    if (!g) return "Thư mục chính";
+    const x = groupOf(g);
+    return (x && x.album && !x.mixed) ? x.album : folderParts(g).album || g.split(" / ").pop();
+  }
   const folderCoverUrls = new Map(); // image file id -> url (or a pending Promise in the prototype)
   // Folder pictures come from Drive's own resized copy (a 13MB cover.png becomes ~100KB), never the full file.
   function folderCoverUrl(ref, px){
@@ -3113,7 +3238,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // square were shown whole over a blurred copy of themselves, which left dark strips at the sides (the user: "khung bị lỗi").
   function fitArt(box){ const bg = box.querySelector("img.art-bg"); if (bg) bg.remove(); box.classList.remove("odd"); }
 
-  let rowEls = new Map(), dirtyGroups = new Set(), rowTimer = null;
+  let rowEls = new Map(), groupEls = new Map(), dirtyGroups = new Set(), rowTimer = null;
   function rowChanged(i){
     const t = tracks[i]; if (!t) return;
     groupInfo = null; sibMemo = null;
@@ -3126,6 +3251,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     rowTimer = null;
     if (userBusy()){ rowTimer = setTimeout(flushRows, 250); return; }
     const groups = dirtyGroups; dirtyGroups = new Set();
+    for (const g of groups){ const h = groupEls.get(g); if (h && h.isConnected){ const s = groupLabel(g); if (h.textContent !== s) h.textContent = s; } }
     for (const [i, r] of rowEls){
       const t = tracks[i]; if (!t || !groups.has(t.group)) continue;
       r.b.classList.toggle("loading-meta", !t.meta);
@@ -3152,7 +3278,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     box.replaceChildren();
     if (!view.length){ box.style.minHeight = ""; showEmpty("Không có bài nào khớp", "Thử gõ chữ khác xem."); $("count").textContent = "0 / " + n + " bài"; return; }
     const ul = document.createElement("ul"); ul.className = "tracks";
-    rowEls = new Map();
+    rowEls = new Map(); groupEls = new Map();
     if (rowSeen) rowSeen.disconnect();
     for (const h of fmtWait.values()) clearTimeout(h);
     fmtWait.clear(); fmtFront = [];
@@ -3177,7 +3303,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         if (!t) continue;
         if (hasGroups && t.group !== lastGroup){
           if (lastLi) lastLi.classList.add("gend");
-          const g = document.createElement("li"); g.className = "group"; g.textContent = t.group ? t.group.split(" / ").pop() : "Thư mục chính";
+          const g = document.createElement("li"); g.className = "group"; g.textContent = groupLabel(t.group); groupEls.set(t.group, g);
           slot(into0).append(g); grow(30); lastGroup = t.group;
         }
         const { li, r } = makeRow(ti, playing, null);
@@ -4498,7 +4624,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   audio.addEventListener("timeupdate", () => {
     if (!isSilent() && cur >= 0 && durOk() && durNow() - audio.currentTime < 40) warmNext();
     gapTick();
-    if (eq.on) eqListen();
+    if (eqWebOn()) eqListen();
     eqWatch(); eqClock();
     progPaint();
   });
@@ -4704,15 +4830,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
 
   // Artists come from the song tags (ARTIST); songs not read yet use the folder name "Artist - Album".
   const UNKNOWN_ARTIST = "Không rõ nghệ sĩ";
-  const ARTIST_SPLIT = /\s*(?:;|、|，|,|\s\/\s|\sfeat\.?\s|\sft\.?\s|\sfeaturing\s|\s&\s|\s×\s)\s*/i;
-  const akey = s => String(s || "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
-  const albumOf = t => (t.meta && t.meta.album) || (t.group ? t.group.split(" / ").pop() : "");
+  const albumOf = t => (t.meta && t.meta.album) || (t.group ? folderParts(t.group).album : "");
+  // the song's main artist only (see mainArtist); a file with no tags at all: the "Artist - " of its folder's name
   function artistsOf(t){
-    let a = t.meta && t.meta.artist;
-    if (!a && t.group){ const g = t.group.split(" / ").pop(), k = g.indexOf(" - "); if (k > 0) a = g.slice(0, k); }
-    const out = [];
-    for (const x of String(a || "").split(ARTIST_SPLIT)){ const n = x.trim(); if (n && !out.includes(n)) out.push(n); }
-    return out.length ? out : [UNKNOWN_ARTIST];
+    const m = t.meta || {};
+    const a = mainArtist(m.artist, m.aa) || (t.group ? folderParts(t.group).artist : "");
+    return [a || UNKNOWN_ARTIST];
   }
   function buildArtists(){
     const map = new Map(), n = libN();
@@ -4884,13 +5007,15 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       a.songs.push(i);
       const al = albumOf(t); if (al) a.names.set(al, (a.names.get(al) || 0) + (t.meta && t.meta.album ? 10 : 1)); // tags count more than the folder name
       for (const nm of artistsOf(t)) a.arts.set(nm, (a.arts.get(nm) || 0) + 1);
+      const aa = t.meta && t.meta.aa && mainArtist(t.meta.aa); if (aa) a.arts.set(aa, (a.arts.get(aa) || 0) + 1000); // the album artist tag first
       if (!a.year && t.meta && t.meta.year) a.year = String(t.meta.year).slice(0, 4);
     }
     for (const a of map.values()){
       const top = m => Array.from(m).sort((x, y) => y[1] - x[1]);
       const nm = top(a.names), ar = top(a.arts);
       a.name = nm.length ? nm[0][0] : "Không rõ album";
-      a.by = !ar.length ? UNKNOWN_ARTIST : (ar.length === 1 || ar[0][1] === a.songs.length) ? ar[0][0] : ar.length === 2 ? ar[0][0] + " & " + ar[1][0] : "Nhiều nghệ sĩ";
+      // one name only (user, 10/12): the album artist, else the main artist of most of its songs ("Nhiều nghệ sĩ" when none has half)
+      a.by = !ar.length ? UNKNOWN_ARTIST : (ar.length === 1 || ar[0][1] * 2 >= a.songs.length) ? ar[0][0] : "Nhiều nghệ sĩ";
       a.names = a.arts = null;
     }
     albumList = Array.from(map.values()); albumMap = map; albumsDirty = false;
@@ -4927,7 +5052,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function renderAlbums(){
     if (albumsDirty) buildAlbums();
     const box = $("libBox"), my = ++renderJob, list = albumList;
-    rowEls = new Map();
+    rowEls = new Map(); groupEls = new Map();
     if (rowSeen) rowSeen.disconnect();
     albumSig = albumsSig();
     $("count").textContent = libN() + " bài · " + list.length + " album";
@@ -6161,7 +6286,81 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       store.set("peq", eq);
     }
   }
-  const eqSave = () => store.set("peq", eq);
+  const eqSave = () => { store.set("peq", eq); sysPush(); };
+  /* ---------- PEQ for the whole phone (Android app only) ----------
+     "Áp dụng cho cả máy": the app hands the PEQ (on/off, the profile's preamp and bands) to Android's own sound effect,
+     which shapes every app's sound. In "Cả máy" mode MyFLAC's sound goes through it too, so the page's own engine stands
+     aside (no PEQ twice); in "Từng app" mode only players that tell Android they play get it, so MyFLAC keeps its own. */
+  const SYS_OK = !!(window.MHDNative && typeof window.MHDNative.sysPeq === "function");
+  // The Mac app (10/12): the same switch for the whole Mac. One mode only (every sound on the Mac, MyFLAC's too), and
+  // macOS asks its own permission first (status perm: asking / denied, with a button to its Settings).
+  const SYS_MAC = SYS_OK && !!window.MHDNative.mac;
+  let sysSt = null;
+  const sysMode = () => !SYS_MAC && eq.sysMode === "apps" ? "apps" : "global";
+  // the phone's (Mac's) effect does MyFLAC's sound now (taken as so until the app says it could not)
+  const sysCovers = () => SYS_OK && !!eq.sys && sysMode() === "global" && !(sysSt && (sysSt.covers === false || (sysSt.mode === "global" && sysSt.active === false)));
+  const eqWebOn = () => !!eq.on && !sysCovers();
+  function sysPush(){
+    if (!SYS_OK) return;
+    clearTimeout(sysPush.t);
+    sysPush.t = setTimeout(() => {
+      const P = eqProf();
+      const cfg = { on: !!(eq.on && eq.sys), mode: sysMode(), preamp: +P.preamp || 0,
+        bands: (P.bands || []).map(b => ({ type: b.type, f: +b.f, g: +b.g || 0, q: +b.q || 0, off: !!b.off })) };
+      // (its answer is the status from before this change; the new one comes back through window.__mhdSysPeq)
+      try { window.MHDNative.sysPeq(JSON.stringify(cfg)); } catch(e){}
+      sysPaint();
+    }, 25);
+  }
+  function sysGot(st){
+    let o = st; if (typeof o === "string"){ try { o = JSON.parse(o); } catch(e){ o = null; } }
+    if (!o || typeof o !== "object") return;
+    const was = sysCovers(); sysSt = o;
+    if (was !== sysCovers()){ if (eqWebOn() && !eqAudio.ctx){ if (eqGraph()) eqWire(); } else eqWire(); }
+    sysPaint();
+  }
+  window.__mhdSysPeq = sysGot;
+  function sysText(){
+    if (!eq.sys) return "Đang tắt: PEQ chỉ chỉnh nhạc trong MyFLAC.";
+    if (!eq.on) return "PEQ đang tắt: bật công tắc PEQ để chạy cho cả máy.";
+    const o = sysSt || {};
+    if (o.unsupported) return "Máy này chạy Android cũ (dưới 9), không chỉnh được âm thanh cả máy.";
+    if (o.mode !== sysMode()) return "Đang bật…";
+    let t;
+    if (sysMode() === "global") t = o.active ? "Đang chạy cho mọi âm thanh của máy." : "Máy này không cho chỉnh âm thanh cả máy. Thử chọn Từng app nha.";
+    else {
+      const n = (o.apps || []).length;
+      t = n ? "Đang chạy cho " + n + " app đang phát nhạc. Nhạc trong MyFLAC vẫn dùng PEQ riêng." : "Chưa có app nào báo là đang phát nhạc. Mở Spotify hay YouTube Music rồi phát thử. Nhạc trong MyFLAC vẫn dùng PEQ riêng.";
+    }
+    if (o.active && o.control === false) t += " Có app chỉnh âm khác đang giành quyền, tắt app đó đi nha.";
+    if (o.active && o.minCut > 0) t += " Máy này không cho chỉnh dưới 220 Hz nên phần bass không khớp hẳn.";
+    return t;
+  }
+  function sysTextMac(){
+    const o = sysSt || {};
+    if (o.unsupported) return "Cần macOS 14.2 trở lên để chỉnh âm thanh cả máy Mac.";
+    if (!eq.sys) return "Đang tắt: PEQ chỉ chỉnh nhạc trong MyFLAC.";
+    if (!eq.on) return "PEQ đang tắt: bật công tắc PEQ để chạy cho cả máy.";
+    if (o.perm === "denied") return "macOS chưa cho MyFLAC lấy âm thanh của máy. Bấm Mở Cài đặt rồi bật MyFLAC ở mục ghi âm thanh hệ thống.";
+    if (o.perm === "asking") return "Bấm Cho phép trong hộp của macOS để PEQ chạy cho cả máy Mac.";
+    if (o.active) return "Đang chạy cho mọi âm thanh trên Mac." + (o.device ? " Phát ra: " + o.device + "." : "");
+    if (o.error) return "Chưa chạy được với thiết bị phát này" + (o.device ? " (" + o.device + ")" : "") + ". Nhạc trong MyFLAC vẫn dùng PEQ riêng.";
+    return "Đang bật…";
+  }
+  function sysPaint(){
+    if (!SYS_OK) return;
+    const txt = SYS_MAC ? sysTextMac() : sysText(), m = sysMode();
+    const setOn = SYS_MAC && !!eq.sys && !!eq.on && !!sysSt && sysSt.perm === "denied";
+    for (const box of document.querySelectorAll(".sysq")){
+      box.hidden = false;
+      box.classList.toggle("on", !!eq.sys);
+      box.classList.toggle("mac", SYS_MAC);
+      const sb = box.querySelector(".sysq-set"); if (sb) sb.hidden = !setOn;
+      const cb = box.querySelector(".sysq-on"); if (cb) cb.checked = !!eq.sys;
+      const st = box.querySelector(".sysq-st"); if (st && st.textContent !== txt) st.textContent = txt;
+      for (const b of box.querySelectorAll(".sysq-mode button")) b.setAttribute("aria-selected", b.dataset.m === m ? "true" : "false");
+    }
+  }
   const myProf = () => ({ en: "My profile ", fr: "Mon profil " })[window.MHD_LANG.get()] || "Profile của tui "; // name of a new profile, + a number
   const eqProf = () => eq.profiles[Math.max(0, Math.min(eq.cur, eq.profiles.length - 1))];
   // Picking a profile in a dropdown (29/11, the user asked): a built-in profile always comes back exactly as it came, so taps
@@ -6405,7 +6604,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function eqDeafShow(on){ $("peqDeaf").hidden = !on; $("eqDeaf").hidden = !on; }
   function eqListen(){
     const g = eqAudio;
-    if (!g.ear || !eq.on || audio.paused || isSilent() || audio.currentTime < 3 || g.ctx.state !== "running") return;
+    if (!g.ear || !eqWebOn() || audio.paused || isSilent() || audio.currentTime < 3 || g.ctx.state !== "running") return;
     const now = Date.now(); if (now - g.checkAt < 2000) return; g.checkAt = now;
     g.ear.getFloatTimeDomainData(g.buf);
     let peak = 0; for (let i = 0; i < g.buf.length; i++){ const v = Math.abs(g.buf[i]); if (v > peak) peak = v; }
@@ -6515,7 +6714,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const g = eqAudio; if (!g.ctx) return;
     // Another profile (or bands added / removed) while the EQ is on and running: no new wiring, only new numbers
     // (the AudioWorklet fades over from the old set in 50 ms, #65; the browser's filters glide there, #68)
-    if (!hard && eq.on && g.ctx.state === "running" && ((g.wn && g.via === "wn") || (!g.wn && g.slots && g.via === "bq"))){
+    if (!hard && eqWebOn() && g.ctx.state === "running" && ((g.wn && g.via === "wn") || (!g.wn && g.slots && g.via === "bq"))){
       const t = g.ctx.currentTime, pg = g.pre.gain;
       pg.cancelScheduledValues(t); pg.setValueAtTime(pg.value, t); pg.setTargetAtTime(preLin(eqProf()), t, 0.012);
       if (g.via === "bq") eqSlotsSet(g, 0.008); else eqPost(true);
@@ -6524,7 +6723,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     g.via = "";
     try { g.pre.disconnect(); } catch(e){}
     const pg = g.pre.gain; pg.cancelScheduledValues(0);
-    if (!eq.on){ pg.value = 1; g.pre.connect(g.out); eqDeafShow(false); g.quiet = 0; return; }
+    if (!eqWebOn()){ pg.value = 1; g.pre.connect(g.out); eqDeafShow(false); g.quiet = 0; return; }
     const P = eqProf();
     pg.value = preLin(P);
     if (g.wn){ eqPost(); g.pre.connect(g.wn); g.via = "wn"; return; }
@@ -6532,7 +6731,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     g.pre.connect(slotNode(g.slots[0])); g.via = "bq";
   }
   function eqLive(i){ // a slider moved: change that filter in place (no clicks)
-    const g = eqAudio; if (!g.ctx || !eq.on) return;
+    sysPush(); // (the whole-phone PEQ follows the slider too)
+    const g = eqAudio; if (!g.ctx || !eqWebOn()) return;
     if (g.ctx.state !== "running"){ g.stale = true; return; }
     const P = eqProf(), t = g.ctx.currentTime;
     if (i < 0){ g.pre.gain.setTargetAtTime(preLin(P), t, 0.02); return; }
@@ -6609,6 +6809,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     $("eqAdd").hidden = P.bands.length >= EQ_MAX;
     if (!noDraw) eqDraw();
     $("eqBtn").setAttribute("aria-pressed", eq.on ? "true" : "false");
+    sysPaint();
     pq3Soon();
   }
   function ctlRow(label, input, out){ const r = document.createElement("div"); r.className = "ctl"; const l = document.createElement("span"); l.textContent = label; r.append(l, input, out); return r; }
@@ -6649,9 +6850,34 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   $("eqSheet").addEventListener("click", e => { if (e.target === $("eqSheet")) eqClose(); });
   $("eqOn").addEventListener("change", () => {
     eq.on = $("eqOn").checked;
-    if (eq.on && !eqGraph()){ eq.on = false; $("eqWarn").textContent = "Trình duyệt này không hỗ trợ EQ."; }
+    if (eqWebOn() && !eqGraph()){ eq.on = false; $("eqWarn").textContent = "Trình duyệt này không hỗ trợ EQ."; }
     eqSave(); eqWire(); eqFill();
   });
+  // the whole-phone PEQ switch and its mode, in the PEQ tab and in the player's PEQ panel (one shared setting)
+  if (SYS_OK){
+    for (const box of document.querySelectorAll(".sysq")){
+      if (SYS_MAC){ // (the Mac's own words; the phone's stay in the page as they are)
+        const b = box.querySelector(".sysq-txt b"); if (b) b.textContent = "Áp dụng cho cả máy Mac";
+        box.querySelector(".sysq-on").setAttribute("aria-label", "Áp dụng PEQ cho cả máy Mac");
+        const sb = box.querySelector(".sysq-set");
+        if (sb) sb.addEventListener("click", () => { try { window.MHDNative.sysPeqSettings(); } catch(e){} });
+      }
+      box.querySelector(".sysq-on").addEventListener("change", e => {
+        eq.sys = !!e.target.checked; eqSave();
+        if (eqWebOn() && !eqAudio.ctx){ if (eqGraph()) eqWire(); } else eqWire();
+        sysPaint();
+        toast(eq.sys ? (SYS_MAC ? "PEQ áp dụng cho cả máy Mac" : "PEQ áp dụng cho cả máy") : "PEQ chỉ chỉnh nhạc trong MyFLAC");
+      });
+      for (const b of box.querySelectorAll(".sysq-mode button")) b.addEventListener("click", () => {
+        if (sysMode() === b.dataset.m) return;
+        eq.sysMode = b.dataset.m === "apps" ? "apps" : "global"; eqSave();
+        if (eqWebOn() && !eqAudio.ctx){ if (eqGraph()) eqWire(); } else eqWire();
+        sysPaint();
+      });
+    }
+    try { sysGot(window.MHDNative.sysPeqStatus()); } catch(e){}
+    sysPush(); sysPaint();
+  }
   $("eqProfile").addEventListener("change", () => {
     const v = $("eqProfile").value;
     if (v === "" || !eqPick(Number(v))){ $("eqProfile").selectedIndex = 0; return; }
@@ -6678,7 +6904,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   // EQ was left on: the sound path is built on the first tap that plays (browsers only allow it then)
   function eqOnTap(){
     try { if (eqAudio.ctx && navigator.audioSession && navigator.audioSession.type !== "playback") navigator.audioSession.type = "playback"; } catch(e){}
-    if ((eq.on || volNeedsEngine()) && !eqAudio.ctx){ if (eqGraph()) eqWire(); } else if (eqAudio.ctx && eqAudio.ctx.state !== "running") eqAudio.ctx.resume().catch(() => {}); }
+    if ((eqWebOn() || volNeedsEngine()) && !eqAudio.ctx){ if (eqGraph()) eqWire(); } else if (eqAudio.ctx && eqAudio.ctx.state !== "running") eqAudio.ctx.resume().catch(() => {}); }
   // Volume. The sound level is the square of the slider's place (even steps to the ear). iPhone ignores a page's own volume,
   // so there it is a gain at the very end of the sound engine; elsewhere the player's volume is used until the engine runs.
   function volAmp(){ const p = Number(vol.value) / 100; return p * p; }
@@ -6789,6 +7015,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function peqHead(){
     $("peqOn").checked = !!eq.on; $("peqOnText").textContent = eq.on ? "Bật" : "Tắt";
     $("pgPeq").classList.toggle("eq-off", !eq.on);
+    sysPaint();
     pq3Soon();
   }
   function peqChips(){
@@ -6870,7 +7097,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     $("peqAdd").hidden = P.bands.length >= EQ_MAX;
   }
   // a band changed: sound (rebuilt when the chain itself changed), saved, warning, other views
-  function peqChanged(rewire){ if (rewire) eqWire(); peqSaveSoon(); peqWarnSoon(); peqSync(); }
+  function peqChanged(rewire){ if (rewire) eqWire(); sysPush(); peqSaveSoon(); peqWarnSoon(); peqSync(); }
   function peqDelete(i){
     const P = eqProf(), c = $("peqBands").children[i];
     const go = () => { P.bands.splice(i, 1); eqSave(); eqWire(); peqBandsFill(); peqWarnSoon(); peqSync(); };
@@ -7081,7 +7308,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
 
   $("peqOn").addEventListener("change", () => {
     eq.on = $("peqOn").checked;
-    if (eq.on && !eqGraph()){ eq.on = false; toast("Trình duyệt này không hỗ trợ EQ."); }
+    if (eqWebOn() && !eqGraph()){ eq.on = false; toast("Trình duyệt này không hỗ trợ EQ."); }
     eqSave(); eqWire(); peqHead(); peqSync();
   });
   $("peqProfSel").addEventListener("change", () => {
@@ -7218,7 +7445,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function pq3Use(i){
     const changed = eqPick(i);
     let on = false;
-    if (!eq.on){ if (eqGraph()){ eq.on = true; on = true; } else toast("Trình duyệt này không hỗ trợ EQ."); }
+    if (!eq.on){ if (sysCovers() || eqGraph()){ eq.on = true; on = true; } else toast("Trình duyệt này không hỗ trợ EQ."); }
     if (!changed && !on) return;
     eqSave(); eqWire(); if (tab === "peq") peqFill(); peqSync();
     const nm = eqProf().name || "Profile " + (eq.cur + 1);
@@ -7957,7 +8184,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       "Thư viện: " + (!folder ? "chưa mở" : folder.local ? "Local (" + localTracks.length + " bài; lưu vào app " + (store.get("localSave", false) ? "bật" : "tắt") + ", đã lưu " + kept().n + " bài " + mb(kept().bytes) + (FSA ? ", nhớ " + (kept().dirs || []).length + " thư mục, chờ cho phép " + localNeed.length : "") + ")" : $("folderName").textContent),
       "Đăng nhập Google: " + (!NEED_SIGNIN ? "chưa cài" : tokOk() ? "có (còn " + Math.round((auth.exp - Date.now()) / 60000) + " phút)" : auth && auth.had ? "hết hạn" : "chưa"),
       "Trợ lý phát nhạc: " + (swOn() ? "đang chạy" : swPending ? "đang khởi động" : "không có"),
-      "EQ: " + (eq.on ? "bật" : "tắt") + ", " + (!eqAudio.ctx ? "chưa chạy" : (eqAudio.wn ? "bộ lọc theo công thức Equaliser" : "bộ lọc của trình duyệt") + " " + eqAudio.ctx.sampleRate + " Hz, " + eqAudio.ctx.state + (eqClk.last ? ", đồng hồ x" + eqClk.last.toFixed(3) + (eqClk.song ? ", bài x" + eqClk.song.toFixed(3) : "") : "")) + ", âm lượng " + vol.value + "%",
+      (SYS_OK ? "PEQ cả máy: " + (eq.sys ? "bật, " + sysMode() : "tắt") + " " + JSON.stringify(sysSt || {}) + "\n" : "") +
+      "EQ: " + (eq.on ? "bật" : "tắt") + (sysCovers() ? " (PEQ cả máy đang làm thay)" : "") + ", " + (!eqAudio.ctx ? "chưa chạy" : (eqAudio.wn ? "bộ lọc theo công thức Equaliser" : "bộ lọc của trình duyệt") + " " + eqAudio.ctx.sampleRate + " Hz, " + eqAudio.ctx.state + (eqClk.last ? ", đồng hồ x" + eqClk.last.toFixed(3) + (eqClk.song ? ", bài x" + eqClk.song.toFixed(3) : "") : "")) + ", âm lượng " + vol.value + "%",
       "AirPlay: " + (!apOk ? "trình duyệt này không có" : audio.webkitCurrentPlaybackTargetIsWireless ? "đang phát qua loa khác" : apAvail === "available" ? "có loa gần đây" : apAvail === "not-available" ? "chưa thấy loa nào" : "có"),
       "Bài: " + (t ? t.title + " (" + (t.ext || "?").toUpperCase() + ", " + (Math.round((t.size || 0) / 104857.6) / 10) + " MB)" : "chưa chọn"),
       "",
@@ -7982,7 +8210,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (!t.local) await step("Đọc thông tin bài", async () => { const j = await api("/" + t.id, { fields: "id,mimeType" }, t.id); return "được (" + j.mimeType + ")"; });
     if (!t.local) await step("Tải thẳng từ Drive", async () => { const r = await dfetch(mediaUrl(t), { headers: Object.assign({ Range: "bytes=0-1" }, rkHeaders(t.id)) }); return r.status + " " + (r.headers.get("content-type") || ""); });
     if (swOn() && !t.local) await step("Tải qua trợ lý", async () => { const r = await fetch(streamUrl(t), { headers: { Range: "bytes=0-1" } }); return r.status + " " + (r.headers.get("content-type") || "") + " " + (r.headers.get("content-range") || ""); });
-    await step("EQ", async () => { const g = eqAudio; if (!eq.on) return "đang tắt"; if (!g.ctx) return "bật nhưng chưa chạy (bấm phát một bài)"; return g.ctx.state + ", " + (g.quiet >= 3 ? "KHÔNG nhận được tiếng bài này" : g.heard ? "nhận được tiếng" : "chưa đo") + " (" + ((attempt && attempt.via) || "?") + ")"; });
+    await step("EQ", async () => { const g = eqAudio; if (!eq.on) return "đang tắt"; if (sysCovers()) return "PEQ cả máy đang làm thay"; if (!g.ctx) return "bật nhưng chưa chạy (bấm phát một bài)"; return g.ctx.state + ", " + (g.quiet >= 3 ? "KHÔNG nhận được tiếng bài này" : g.heard ? "nhận được tiếng" : "chưa đo") + " (" + ((attempt && attempt.via) || "?") + ")"; });
     await step("Trình duyệt đọc", async () => { const x = document.createElement("audio"); return "FLAC " + (x.canPlayType("audio/flac") || "không") + ", Opus " + (x.canPlayType('audio/ogg; codecs="opus"') || "không") + ", WebM Opus " + (x.canPlayType('audio/webm; codecs="opus"') || "không") + ", CAF " + (x.canPlayType("audio/x-caf") || "không") + (oggBug ? " (Opus sẽ phát dạng " + (noCaf ? "WebM" : "CAF") + ")" : ""); });
     $("diagRun").disabled = false;
   }

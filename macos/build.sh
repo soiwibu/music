@@ -21,9 +21,12 @@ for s in 16 32 128 256 512; do
   d=$((s * 2)); sips -z $d $d ../icon-512.png --out "$ICON/icon_${s}x${s}@2x.png" >/dev/null
 done
 iconutil -c icns "$ICON" -o "$APP/Contents/Resources/AppIcon.icns"
-# no paid Apple signature: a local ("ad-hoc") one, which Apple chips require to run at all
-codesign --force --deep --sign - "$APP"
+# no paid Apple signature: a local ("ad-hoc") one, which Apple chips require to run at all. It says the app is the one
+# named io.github.soiwibu.myflac (not "this exact build"), so macOS keeps what the person allowed (the whole-Mac PEQ's
+# permission to take other apps' sound) after every update.
+codesign --force --deep --sign - --requirements '=designated => identifier "io.github.soiwibu.myflac"' "$APP"
 codesign --verify --verbose=2 "$APP"
+codesign -d -r- "$APP" 2>&1 | grep -F 'designated => identifier "io.github.soiwibu.myflac"'
 (cd "$OUT" && ditto -c -k --keepParent MyFLAC.app MyFLAC.zip)
 STAGE="$OUT/obj/dmg"; mkdir -p "$STAGE"; cp -R "$APP" "$STAGE/"; ln -s /Applications "$STAGE/Applications"
 hdiutil create -volname MyFLAC -srcfolder "$STAGE" -ov -format UDZO "$OUT/MyFLAC.dmg" >/dev/null
