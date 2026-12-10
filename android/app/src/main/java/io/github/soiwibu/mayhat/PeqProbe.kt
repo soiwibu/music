@@ -40,6 +40,8 @@ object PeqProbe {
         return JSONObject().put("on", on).put("mode", mode).put("preamp", PRE).put("bands", a).toString()
     }
 
+    private fun meter(): Visualizer = Visualizer(0).apply { setMeasurementMode(Visualizer.MEASUREMENT_MODE_PEAK_RMS); setEnabled(true) }
+
     fun start(ctx: Context) {
         Thread {
             val out = JSONObject()
@@ -72,9 +74,8 @@ object PeqProbe {
             }
         }
         track.play(); writer.start()
-        val vis = Visualizer(0)
-        vis.setMeasurementMode(Visualizer.MEASUREMENT_MODE_PEAK_RMS)
-        vis.setEnabled(true)
+        // a meter made after the PEQ effect, so that on the output mix it sits after it (Android keeps them in the order made)
+        var vis = meter()
         val m = Visualizer.MeasurementPeakRms()
         fun level(f: Double): Double {
             tone.freq = f
@@ -89,6 +90,8 @@ object PeqProbe {
             Thread.sleep(300)
             val off = FREQS.map { level(it) }
             SysPeq.testSet(cfg(true, mode)); SysPeq.testWait()
+            try { vis.setEnabled(false); vis.release() } catch (_: Throwable) {}
+            vis = meter()
             Thread.sleep(500)
             r.put("statusOn", JSONObject(SysPeq.status))
             val onL = FREQS.map { level(it) }

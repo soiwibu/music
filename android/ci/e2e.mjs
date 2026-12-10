@@ -328,7 +328,13 @@ async function main(){
     adb(`shell rm -f /data/data/${PKG}/files/peqprobe.json`); adb(`shell run-as ${PKG} rm -f files/peqprobe.json`);
     adb(`shell am broadcast -a ${PKG}.PEQ_PROBE`);
     let pr = null; const tp = Date.now();
-    while (Date.now() - tp < 150000){ const t = adb(`shell run-as ${PKG} cat files/peqprobe.json`); if (t.trim().startsWith("{")){ pr = JSON.parse(t); break; } await sleep(3000); }
+    let dn = 0;
+    while (Date.now() - tp < 150000){
+      const t = adb(`shell run-as ${PKG} cat files/peqprobe.json`); if (t.trim().startsWith("{")){ pr = JSON.parse(t); break; }
+      // Android's own view of the effect chains while the tones play (which effects sit on the output mix, in what order)
+      fs.writeFileSync(`${OUT}/audioflinger-${String(++dn).padStart(2, "0")}.txt`, adb("shell dumpsys media.audio_flinger"));
+      await sleep(3000);
+    }
     fs.writeFileSync(`${OUT}/peqprobe.json`, JSON.stringify(pr, null, 1) || "null");
     check("PEQ measurement ran", !!pr && !pr.error, pr && pr.error);
     for (const mode of ["apps", "global"]){
