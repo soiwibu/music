@@ -1993,7 +1993,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "10/12 #86";
+  const APP_VERSION = "11/12 #87";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2088,7 +2088,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const m = (f.name || "").match(AUDIO_EXT);
     return { id: f.id, title: f.name, file: (f.name || "").replace(AUDIO_EXT, ""), group: path, ext: m ? m[1].toLowerCase() : ((f.mimeType||"").split("/")[1] || ""), size: Number(f.size) || 0, meta: null };
   }
-  function isAudioFile(f){ return (f.mimeType || "").startsWith("audio/") || AUDIO_EXT.test(f.name || ""); }
+  function isAudioFile(f){ if (/animated[_ -]?artwork/i.test(f.name || "")) return false; return (f.mimeType || "").startsWith("audio/") || AUDIO_EXT.test(f.name || ""); } // (an album's moving cover video, square_animated_artwork.mp4, is not a song)
 
   function listOne(id){
     return (async () => {
@@ -2530,7 +2530,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     let q = 4; const ml = be32(b, q); const mime = str(b, q + 4, q + 4 + ml); q += 4 + ml; const dl = be32(b, q); q += 4 + dl + 16; const len = be32(b, q); q += 4;
     return { mime: /^image\//.test(mime) ? mime : "image/jpeg", data: b.slice(q, q + len) };
   }
-  async function readFLAC(d, read, wantPic){
+  async function readFLAC(d, read, wantPic, sameLen){
     const out = {};
     const get = async (a, n) => (a + n <= d.length) ? d.subarray(a, a + n) : await read(a, a + n - 1);
     let p = 4, gotTags = false;
@@ -2539,10 +2539,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       const last = hd[0] & 0x80, type = hd[0] & 0x7f, len = (hd[1] << 16) | (hd[2] << 8) | hd[3];
       if (type === 0 && len >= 18) out.fmt = flacInfo(await get(p + 4, 18));
       else if (type === 4 && len < 8 * 1024 * 1024){ readVorbisComments(await get(p + 4, len), out); gotTags = true; }
-      else if (type === 6 && wantPic && !out.picture && len <= PIC_MAX){ try { out.picture = flacPicture(await get(p + 4, len)); } catch(e){} }
+      else if (type === 6 && wantPic && !out.picture && !out.picSame && len <= PIC_MAX){ if (sameLen && len === sameLen) out.picSame = 1; else { try { out.picture = flacPicture(await get(p + 4, len)); out.picLen = len; } catch(e){} } }
       p += 4 + len;
       if (last){ if (out.fmt) out.fmt.audioAt = p; break; }
-      if (gotTags && out.fmt && (!wantPic || out.picture)) break;
+      if (gotTags && out.fmt && (!wantPic || out.picture || out.picSame)) break;
     }
     if (out.year) out.year = out.year.slice(0, 4);
     return out;
@@ -2595,7 +2595,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     return { codec: "mp3", rate, kbps, vbr, ch: mono ? 1 : 2, dur: Math.round(dur) };
   }
 
-  async function readTags(t, wantPic){
+  async function readTags(t, wantPic, sameLen){
     const read = rangeReader(t);
     let d = await read(0, (t.ext === "flac" ? 12 * 1024 : TAG_FIRST) - 1);
     if (str(d, 0, 3) === "ID3"){
@@ -2606,7 +2606,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       return out;
     }
     if (t.ext === "mp3" && d[0] === 0xFF && (d[1] & 0xE0) === 0xE0){ try { return { fmt: await mp3Info(d, read, 0, t) }; } catch(e){ return {}; } }
-    if (str(d, 0, 4) === "fLaC") return await readFLAC(d, read, wantPic);
+    if (str(d, 0, 4) === "fLaC") return await readFLAC(d, read, wantPic, sameLen);
     if ((str(d, 0, 4) === "RIFF" && str(d, 8, 12) === "WAVE") || (str(d, 0, 4) === "FORM" && /AIF[FC]/.test(str(d, 8, 12)))) return await parseChunks(d, read, t, str(d, 0, 4) === "RIFF");
     if (str(d, 0, 4) === "OggS"){
       let r = parseOgg(d);
@@ -2755,13 +2755,49 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
 
   try { for (let i = localStorage.length - 1; i >= 0; i--){ const k = localStorage.key(i); if (k && k.startsWith("meta:")) localStorage.removeItem(k); } } catch(e){}
+  /* A picture from inside the files (a folder without cover.jpg) is kept ONCE per picture ("ec:<key>"), not once per song:
+     before 10/12 every song kept its own copy (~70 KB), an album or two of them filled the iPhone's small store
+     and the songs after that were kept without their picture (no cover the next time the app opened). */
+  const ARTIST_SPLIT = /\s*(?:;|、|，|,|\s\/\s|\sfeat\.?\s|\sft\.?\s|\sfeaturing\s|\s&\s|\s×\s|\swith\s)\s*/i;
+  const akey = s => String(s || "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+  /* A song of several artists belongs to its MAIN artist only (user, 10/12: "Taylor Swift feat. Sabrina Carpenter" is a
+     Taylor Swift song, not on Sabrina's page too): the album artist when the song names them, else the first one named. */
+  function mainArtist(a, aa){
+    a = String(a || "").trim(); aa = String(aa || "").trim();
+    const xs = a.split(ARTIST_SPLIT).map(x => x.trim()).filter(Boolean);
+    if (aa && !ARTIST_SPLIT.test(aa) && a){ const k = akey(aa); if (akey(a).startsWith(k) || xs.some(x => akey(x) === k)) return aa; }
+    if (aa && akey(a) === akey(aa)) return aa;
+    return xs[0] || "";
+  }
+  // a folder named "Artist - Album" (only used for a file with no tags inside)
+  const folderParts = g => { const n = String(g || "").split(" / ").pop(), k = n.indexOf(" - "); return k > 0 ? { artist: n.slice(0, k).trim(), album: n.slice(k + 3).trim() } : { artist: "", album: n }; };
+  const ecMem = new Map();
+  function ecGet(pk){ if (!ecMem.has(pk)){ let v = null; try { v = localStorage.getItem("ec:" + pk); } catch(e){} ecMem.set(pk, v); } return ecMem.get(pk); }
+  function ecPut(pk, url){ ecMem.set(pk, url); try { if (localStorage.getItem("ec:" + pk) !== url) localStorage.setItem("ec:" + pk, url); return true; } catch(e){ ecMem.delete(pk); return false; } }
   const metaCache = {
     k(t){ return "m2:" + t.id + ":" + t.size; },
-    get(t){ if (t.demo) return null; return store.get(this.k(t), null); },
+    get(t){
+      if (t.demo) return null;
+      const m = store.get(this.k(t), null); if (!m) return null;
+      if (m.cv && !m.cover){ const u = ecGet(m.cv); if (u) m.cover = u; else { delete m.cv; delete m.pl; } }
+      else if (m.cover && !m.online && /^data:/.test(m.cover)) this.set(t, m); // an old copy of its own: shared from now on
+      if (m.failed || m.v === 3) return m;
+      // read before 10/12: songs of several artists are read again for their album artist (main artist only), and songs
+      // with no picture at all (kept without it, or never found) try again; they show what was kept meanwhile and are
+      // read after every unread song ("stale"); everything else stays as it is
+      if ((m.artist && ARTIST_SPLIT.test(m.artist)) || (!m.cover && !t.folderCover)) m.stale = 1;
+      return m;
+    },
     set(t, m){
       if (t.demo) return;
-      try { localStorage.setItem(this.k(t), JSON.stringify(m)); }
-      catch(e){ try { const c = Object.assign({}, m); delete c.cover; localStorage.setItem(this.k(t), JSON.stringify(c)); } catch(e2){} }
+      let c = m;
+      if (m.cover && !m.online && /^data:/.test(m.cover)){
+        if (!m.cv) m.cv = hash(m.cover).toString(36) + "-" + m.cover.length.toString(36);
+        c = Object.assign({}, m); delete c.cover;
+        if (!ecPut(m.cv, m.cover)){ delete c.cv; delete c.pl; }
+      }
+      try { localStorage.setItem(this.k(t), JSON.stringify(c)); }
+      catch(e){ try { c = Object.assign({}, c); delete c.cover; localStorage.setItem(this.k(t), JSON.stringify(c)); } catch(e2){} }
     }
   };
 
@@ -2813,7 +2849,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function queueMeta(first){
     if (first !== undefined && tracks[first] && !tracks[first].meta){ metaFront = metaFront.filter(i => i !== first); metaFront.unshift(first); }
     const seen = new Set();
-    metaQueue = view.concat(Array.from({ length: libN() }, (_, i) => i)).filter(i => { if (seen.has(i) || !tracks[i] || tracks[i].meta) return false; seen.add(i); return true; });
+    const unread = view.concat(Array.from({ length: libN() }, (_, i) => i)).filter(i => { if (seen.has(i) || !tracks[i] || tracks[i].meta) return false; seen.add(i); return true; });
+    metaQueue = unread.concat(Array.from({ length: libN() }, (_, i) => i).filter(i => tracks[i] && tracks[i].meta && tracks[i].meta.stale)); // songs kept from before last
     kickMeta();
   }
   function wantMeta(i, on){
@@ -2826,7 +2863,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     for (let n = metaBusy; n < 2; n++) metaWorker();
   }
   function nextMeta(){
-    const free = i => tracks[i] && !tracks[i].meta && !metaNow.has(i);
+    const free = i => tracks[i] && (!tracks[i].meta || tracks[i].meta.stale) && !metaNow.has(i);
     if (NEED_SIGNIN && !tokOk() && !isLocalLib()){
       const k = metaFront.indexOf(cur);
       if (k >= 0){ metaFront.splice(k, 1); if (free(cur)) return { i: cur, front: true }; }
@@ -2875,10 +2912,18 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         metaNow.add(i);
         try {
           const wantPic = !t.folderCover;
-          const tags = await readTags(t, wantPic);
+          // a song of the same album already gave its picture: one of the same size is the same picture, not downloaded again
+          let sib = null;
+          if (wantPic && t.ext === "flac") for (const o of tracks){ const om = o && o !== t && o.group === t.group && o.meta; if (om && om.pl && om.cover && !om.online){ sib = om; break; } }
+          const tags = await readTags(t, wantPic, sib ? sib.pl : 0);
           lyrRead = tags.lyrics || "";
-          m = { title: tags.title || "", artist: tags.artist || tags.albumArtist || "", album: tags.album || "", year: tags.year || "", cover: (wantPic && tags.picture) ? await coverThumb(tags.picture) : null, fmt: tags.fmt || { codec: t.ext, none: 1 }, lyr: tags.lyrics ? 1 : 2 };
+          let cover = null, cv, pl = tags.picLen || 0;
+          if (wantPic && tags.picSame && sib){ cover = sib.cover; cv = sib.cv; pl = sib.pl; }
+          else if (wantPic && tags.picture) cover = await coverThumb(tags.picture);
+          m = { title: tags.title || "", artist: tags.artist || tags.albumArtist || "", aa: tags.albumArtist || "", album: tags.album || "", year: tags.year || "", cover, fmt: tags.fmt || { codec: t.ext, none: 1 }, lyr: tags.lyrics ? 1 : 2, v: 3 };
+          if (cv) m.cv = cv; if (pl) m.pl = pl;
           if (!m.cover && !t.folderCover){
+            m.ot = 1;
             const o = await lookupOnline(t, m);
             if (o){ m.cover = o.cover; m.online = true; if (!m.title && !m.artist){ m.title = o.title; m.artist = o.artist; m.album = m.album || o.album; m.year = m.year || o.year; } }
           }
@@ -2894,6 +2939,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         }
         metaNow.delete(i);
         if (tracks[i] === t){
+          if (m.failed && t.meta && t.meta.stale){ m = t.meta; delete m.stale; m.v = 3; } // a song kept from before that can't be read again: keep what it had
           t.meta = m;
           if (!m.failed) metaCache.set(t, m);
           if (i === cur){ if (lyrRead && plainLyrics(lyrRead)) lyrKeep(t.id, lyrRead); showNow(t); }
@@ -2928,19 +2974,31 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function groupOf(g){
     if (!groupInfo){
       groupInfo = new Map();
-      for (const o of tracks){ if (!o.meta) continue; let x = groupInfo.get(o.group); if (!x) groupInfo.set(o.group, x = { artist: "", album: "" }); x.artist = x.artist || o.meta.artist || ""; x.album = x.album || o.meta.album || ""; }
+      for (const o of tracks){
+        if (!o.meta) continue; let x = groupInfo.get(o.group); if (!x) groupInfo.set(o.group, x = { artist: "", album: "", mixed: false });
+        x.artist = x.artist || mainArtist(o.meta.artist, o.meta.aa);
+        if (o.meta.album){ if (!x.album) x.album = o.meta.album; else if (akey(x.album) !== akey(o.meta.album)) x.mixed = true; }
+      }
     }
     return groupInfo.get(g);
   }
   const subOf = t => {
     const m = t.meta || {};
-    let artist = m.artist, album = m.album;
+    let artist = mainArtist(m.artist, m.aa), album = m.album;
     if (!artist || !album){ const x = groupOf(t.group); if (x){ artist = artist || x.artist; album = album || x.album; } }
+    if (t.meta && (!artist || !album) && t.group){ const f = folderParts(t.group); artist = artist || f.artist; album = album || f.album; } // a file with no tags
     const parts = [artist, album].filter(Boolean);
     if (parts.length) return parts.join(" - ");
     if (!t.meta) return "Đang đọc thông tin…";
-    return t.group ? t.group.split(" / ").pop() : $("folderName").textContent;
+    return $("folderName").textContent;
   };
+  // A heading in the song list: the album name from the songs' tags (the folder's name only until they are read,
+  // or when the folder holds songs of different albums)
+  function groupLabel(g){
+    if (!g) return "Thư mục chính";
+    const x = groupOf(g);
+    return (x && x.album && !x.mixed) ? x.album : folderParts(g).album || g.split(" / ").pop();
+  }
   const folderCoverUrls = new Map(); // image file id -> url (or a pending Promise in the prototype)
   // Folder pictures come from Drive's own resized copy (a 13MB cover.png becomes ~100KB), never the full file.
   function folderCoverUrl(ref, px){
@@ -3178,7 +3236,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // square were shown whole over a blurred copy of themselves, which left dark strips at the sides (the user: "khung bị lỗi").
   function fitArt(box){ const bg = box.querySelector("img.art-bg"); if (bg) bg.remove(); box.classList.remove("odd"); }
 
-  let rowEls = new Map(), dirtyGroups = new Set(), rowTimer = null;
+  let rowEls = new Map(), groupEls = new Map(), dirtyGroups = new Set(), rowTimer = null;
   function rowChanged(i){
     const t = tracks[i]; if (!t) return;
     groupInfo = null; sibMemo = null;
@@ -3191,6 +3249,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     rowTimer = null;
     if (userBusy()){ rowTimer = setTimeout(flushRows, 250); return; }
     const groups = dirtyGroups; dirtyGroups = new Set();
+    for (const g of groups){ const h = groupEls.get(g); if (h && h.isConnected){ const s = groupLabel(g); if (h.textContent !== s) h.textContent = s; } }
     for (const [i, r] of rowEls){
       const t = tracks[i]; if (!t || !groups.has(t.group)) continue;
       r.b.classList.toggle("loading-meta", !t.meta);
@@ -3217,7 +3276,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     box.replaceChildren();
     if (!view.length){ box.style.minHeight = ""; showEmpty("Không có bài nào khớp", "Thử gõ chữ khác xem."); $("count").textContent = "0 / " + n + " bài"; return; }
     const ul = document.createElement("ul"); ul.className = "tracks";
-    rowEls = new Map();
+    rowEls = new Map(); groupEls = new Map();
     if (rowSeen) rowSeen.disconnect();
     for (const h of fmtWait.values()) clearTimeout(h);
     fmtWait.clear(); fmtFront = [];
@@ -3242,7 +3301,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         if (!t) continue;
         if (hasGroups && t.group !== lastGroup){
           if (lastLi) lastLi.classList.add("gend");
-          const g = document.createElement("li"); g.className = "group"; g.textContent = t.group ? t.group.split(" / ").pop() : "Thư mục chính";
+          const g = document.createElement("li"); g.className = "group"; g.textContent = groupLabel(t.group); groupEls.set(t.group, g);
           slot(into0).append(g); grow(30); lastGroup = t.group;
         }
         const { li, r } = makeRow(ti, playing, null);
@@ -4769,15 +4828,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
 
   // Artists come from the song tags (ARTIST); songs not read yet use the folder name "Artist - Album".
   const UNKNOWN_ARTIST = "Không rõ nghệ sĩ";
-  const ARTIST_SPLIT = /\s*(?:;|、|，|,|\s\/\s|\sfeat\.?\s|\sft\.?\s|\sfeaturing\s|\s&\s|\s×\s)\s*/i;
-  const akey = s => String(s || "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
-  const albumOf = t => (t.meta && t.meta.album) || (t.group ? t.group.split(" / ").pop() : "");
+  const albumOf = t => (t.meta && t.meta.album) || (t.group ? folderParts(t.group).album : "");
+  // the song's main artist only (see mainArtist); a file with no tags at all: the "Artist - " of its folder's name
   function artistsOf(t){
-    let a = t.meta && t.meta.artist;
-    if (!a && t.group){ const g = t.group.split(" / ").pop(), k = g.indexOf(" - "); if (k > 0) a = g.slice(0, k); }
-    const out = [];
-    for (const x of String(a || "").split(ARTIST_SPLIT)){ const n = x.trim(); if (n && !out.includes(n)) out.push(n); }
-    return out.length ? out : [UNKNOWN_ARTIST];
+    const m = t.meta || {};
+    const a = mainArtist(m.artist, m.aa) || (t.group ? folderParts(t.group).artist : "");
+    return [a || UNKNOWN_ARTIST];
   }
   function buildArtists(){
     const map = new Map(), n = libN();
@@ -4949,13 +5005,15 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       a.songs.push(i);
       const al = albumOf(t); if (al) a.names.set(al, (a.names.get(al) || 0) + (t.meta && t.meta.album ? 10 : 1)); // tags count more than the folder name
       for (const nm of artistsOf(t)) a.arts.set(nm, (a.arts.get(nm) || 0) + 1);
+      const aa = t.meta && t.meta.aa && mainArtist(t.meta.aa); if (aa) a.arts.set(aa, (a.arts.get(aa) || 0) + 1000); // the album artist tag first
       if (!a.year && t.meta && t.meta.year) a.year = String(t.meta.year).slice(0, 4);
     }
     for (const a of map.values()){
       const top = m => Array.from(m).sort((x, y) => y[1] - x[1]);
       const nm = top(a.names), ar = top(a.arts);
       a.name = nm.length ? nm[0][0] : "Không rõ album";
-      a.by = !ar.length ? UNKNOWN_ARTIST : (ar.length === 1 || ar[0][1] === a.songs.length) ? ar[0][0] : ar.length === 2 ? ar[0][0] + " & " + ar[1][0] : "Nhiều nghệ sĩ";
+      // one name only (user, 10/12): the album artist, else the main artist of most of its songs ("Nhiều nghệ sĩ" when none has half)
+      a.by = !ar.length ? UNKNOWN_ARTIST : (ar.length === 1 || ar[0][1] * 2 >= a.songs.length) ? ar[0][0] : "Nhiều nghệ sĩ";
       a.names = a.arts = null;
     }
     albumList = Array.from(map.values()); albumMap = map; albumsDirty = false;
@@ -4992,7 +5050,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function renderAlbums(){
     if (albumsDirty) buildAlbums();
     const box = $("libBox"), my = ++renderJob, list = albumList;
-    rowEls = new Map();
+    rowEls = new Map(); groupEls = new Map();
     if (rowSeen) rowSeen.disconnect();
     albumSig = albumsSig();
     $("count").textContent = libN() + " bài · " + list.length + " album";
