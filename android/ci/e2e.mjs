@@ -320,7 +320,9 @@ async function main(){
     while (Date.now() - ts < 10000){ st = JSON.parse(await js(`window.MHDNative.sysPeqStatus()`)); if (st.mode === "global" && st.active) break; await sleep(500); }
     check("whole-phone PEQ runs on the output mix", st && st.mode === "global" && st.active === true, st);
     check("…with fine bands", st && st.bands >= 32 && st.fft >= 4096, st);
-    log("status line", await js(`document.querySelector("#peqSys .sysq-st").textContent`));
+    await waitFor(`/mọi âm thanh/.test(document.querySelector("#peqSys .sysq-st").textContent)`, 5000);
+    const line = await js(`document.querySelector("#peqSys .sysq-st").textContent`);
+    check("status line says it works for all sound", /mọi âm thanh/.test(line), line);
     screen("peq-whole-phone");
     await js(`document.querySelector("#peqSys .sysq-on").click(), 1`); await sleep(1500);
     st = JSON.parse(await js(`window.MHDNative.sysPeqStatus()`));

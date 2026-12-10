@@ -241,8 +241,8 @@ object SysPeq {
             .put("worst", Math.round(worst * 100) / 100.0)
             .put("apps", JSONArray(apps.values.map { it.pkg.ifEmpty { "?" } }))
             .put("players", open.size)
+        // (sent after every change, even when the same: the page's answer from set() was the status before this change)
         val s = o.toString()
-        if (s == status) return
         status = s
         main.post { WebHost.web?.evaluateJavascript("window.__mhdSysPeq&&window.__mhdSysPeq($s)", null) }
     }

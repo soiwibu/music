@@ -6180,8 +6180,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       const P = eqProf();
       const cfg = { on: !!(eq.on && eq.sys), mode: sysMode(), preamp: +P.preamp || 0,
         bands: (P.bands || []).map(b => ({ type: b.type, f: +b.f, g: +b.g || 0, q: +b.q || 0, off: !!b.off })) };
-      let st = ""; try { st = window.MHDNative.sysPeq(JSON.stringify(cfg)); } catch(e){}
-      sysGot(st);
+      // (its answer is the status from before this change; the new one comes back through window.__mhdSysPeq)
+      try { window.MHDNative.sysPeq(JSON.stringify(cfg)); } catch(e){}
+      sysPaint();
     }, 25);
   }
   function sysGot(st){
