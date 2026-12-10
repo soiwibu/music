@@ -306,7 +306,9 @@ final class SysPeqTest {
             note(key, ["error": "\((error as? TapIO.Fail)?.code ?? "?") \((error as? TapIO.Fail)?.st ?? 0)"]); done(); return
         }
         var out: [[String: Any]] = []
-        func one(_ i: Int) {
+        // afplay on a CI runner now and then starts too late and the window holds only silence: try that tone again
+        // (up to twice); a real fault stays silent every time, so this cannot hide one
+        func one(_ i: Int, _ tries: Int = 0) {
             guard i < freqs.count else {
                 meter.stop()
                 note(key, ["rate": meter.io.rate, "global": global, "levels": out, "meter": meter.io.info, "sys": app.sysPeq.status])
@@ -317,8 +319,10 @@ final class SysPeqTest {
             p.executableURL = URL(fileURLWithPath: "/usr/bin/afplay"); p.arguments = [wav(f).path]
             do { try p.run() } catch { out.append(["f": f, "error": "afplay"]); one(i + 1); return }
             meter.record(after: 0.9, for: 0.7) { s in
-                out.append(["f": f, "db": Self.level(s, f, meter.io.rate), "n": s.count, "peak": Double(s.map { abs($0) }.max() ?? 0)])
-                self.t.after(0.5) { if p.isRunning { p.terminate() }; self.t.after(0.3) { one(i + 1) } }
+                let peak = Double(s.map { abs($0) }.max() ?? 0)
+                let again = peak == 0 && tries < 2
+                if !again { out.append(["f": f, "db": Self.level(s, f, meter.io.rate), "n": s.count, "peak": peak, "tries": tries + 1]) }
+                self.t.after(0.5) { if p.isRunning { p.terminate() }; self.t.after(0.3) { again ? one(i, tries + 1) : one(i + 1) } }
             }
         }
         one(0)
