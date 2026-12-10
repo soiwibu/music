@@ -36,7 +36,8 @@ window.APP_CONFIG = {
   LIBRARIES: [
     { name: "MUSIC (FLAC)", world: "J-pop", link: "https://drive.google.com/drive/folders/1F9qxmhqOJ2t0LB0zU37pTcRWF96P8JwL" },
     // lyrics: false = thư viện này không hiện lời bài hát (chủ app chọn cho thư viện OPUS, 04/12)
-    { name: "MUSIC (OPUS)", world: "J-pop", link: "https://drive.google.com/drive/folders/1MoGBc5I72nZx8k01zZSiL0OV73OX1NvY", lyrics: false }
+    { name: "MUSIC (OPUS)", world: "J-pop", link: "https://drive.google.com/drive/folders/1MoGBc5I72nZx8k01zZSiL0OV73OX1NvY", lyrics: false },
+    { name: "USUK (FLAC)", world: "US-UK", link: "https://drive.google.com/drive/folders/1sqHjE4kz6FfBQxkegZ6OCik32z3PniQG" }
   ]
 };
 /* ======================================================================= */
@@ -1992,7 +1993,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "10/12 #84";
+  const APP_VERSION = "10/12 #85";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
