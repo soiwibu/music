@@ -21,6 +21,7 @@ final class SelfTest {
         if ENV["MYFLAC_SCENARIO"] == "explore" { after(6) { self.explore() }; return }
         if ENV["MYFLAC_SCENARIO"] == "local" { after(6) { self.localKeep() }; return }
         if ENV["MYFLAC_SCENARIO"] == "dac" { after(5) { self.dacCheck(0) }; return }
+        if ENV["MYFLAC_SCENARIO"] == "perf" { let t = PerfTest(self); sysTest = t; t.pageLoaded(); t.run(); return }
         if ENV["MYFLAC_SCENARIO"] == "syspeq" { after(5) { let t = SysPeqTest(self); self.sysTest = t; t.run() }; return }
         // give the page and its helper (service worker) time to start
         after(8) { self.pageChecks() }
@@ -82,6 +83,22 @@ final class SelfTest {
             c.queryItems = [URLQueryItem(name: "redirect_uri", value: base), URLQueryItem(name: "state", value: st)] + (quiet ? [URLQueryItem(name: "prompt", value: "none")] : [])
             return c.url!
         }
+        // 0. what a request leads to: [wanted, granted ("" = no key), quiet] -> plan
+        let ro = Auth.scope, full = Auth.full
+        let cases: [(Set<String>, Set<String>?, Bool)] = [
+            ([ro], nil, true), ([ro], nil, false), ([ro], [ro], true), ([ro], [ro], false),
+            ([full], [ro], false), ([full], [ro], true), ([full], [full], false), ([ro], [full], true), ([full], [ro, full], false),
+        ]
+        note("authPlans", cases.map { c in
+            [c.0.sorted().joined(separator: " "), c.1.map { $0.sorted().joined(separator: " ") } ?? "", c.2 ? "quiet" : "asked",
+             Auth.plan(wanted: c.0, granted: c.1, quiet: c.2).rawValue]
+        })
+        KeyStore.save("TEST-KEPT", scope: "\(ro) \(full)")
+        note("keptScope", KeyStore.grantedScopes.sorted())
+        KeyStore.refreshToken = "TEST-KEPT" // same key again: keeps what it carries
+        note("keptScopeAgain", KeyStore.grantedScopes.sorted())
+        KeyStore.refreshToken = "TEST-OLD" // a key from before: read-only
+        note("oldKeyScope", KeyStore.grantedScopes.sorted())
         KeyStore.refreshToken = nil
         // 1. no key yet, quiet renewal: the page must hear "login_required" (no window may open)
         app.auth.start(ask("T1", quiet: true))
@@ -484,12 +501,26 @@ final class SelfTest {
             let d = DacRate.outputDevice()
             let nominal = d.map { DacRate.nominal($0) } ?? 0
             let avail = d.map { DacRate.available($0).map { [$0.mMinimum, $0.mMaximum] } } ?? []
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            // right after a switch, the CI Mac's sound system now and then stalls for a few seconds (the contexts' own
+            // clocks then read far below 1, e.g. 0.09) and a player measures off: such a reading is taken again, up to
+            // 3 more times 3 s apart; a real wrong speed (a pitch change) stays wrong, so this cannot hide one.
+            // The first reading is kept.
+            func measure(_ tries: Int, _ first: Any?) {
+                let again = tries >= 3
                 self.js(SelfTest.speedJS + "return await speeds();") { v in
-                    self.dacRes.append(["asked": r, "msg": msg, "nominal": nominal, "available": avail, "speeds": v ?? "nil"])
+                    let sp = v as? [String: Any] ?? [:]
+                    let off = ["el44", "el96", "peq44"].contains { k in
+                        guard let x = (sp[k] as? NSNumber)?.doubleValue else { return true }
+                        return x < 0.97 || x > 1.03
+                    }
+                    if off && !again { self.after(3) { measure(tries + 1, first ?? v) }; return }
+                    var row: [String: Any] = ["asked": r, "msg": msg, "nominal": nominal, "available": avail, "speeds": v ?? "nil"]
+                    if tries > 0 { row["firstTry"] = first ?? "nil"; row["tries"] = tries + 1 }
+                    self.dacRes.append(row)
                     self.dacCheck(k + 1)
                 }
             }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { measure(0, nil) }
         }
     }
 
