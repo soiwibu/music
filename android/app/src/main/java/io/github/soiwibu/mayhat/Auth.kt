@@ -28,6 +28,10 @@ import java.net.URLEncoder
  */
 object Auth {
     private const val DRIVE_RO = "https://www.googleapis.com/auth/drive.readonly"
+    private const val DRIVE = "https://www.googleapis.com/auth/drive"
+    /** the only permissions the page may ask for: see Drive files, or also change them (Favorites write the rating) */
+    private val ALLOWED = setOf(DRIVE_RO, DRIVE)
+    private var scopes = listOf(DRIVE_RO)
     const val RC = 4242
     private val main = Handler(Looper.getMainLooper())
 
@@ -36,6 +40,7 @@ object Auth {
     private var running = false
     private var startedAt = 0L
     private var lastToken = ""
+    private var granted = ""
 
     fun isGoogleSignIn(u: Uri) = u.scheme == "https" && u.host == "accounts.google.com" && (u.path ?: "").startsWith("/o/oauth2")
 
@@ -43,10 +48,12 @@ object Auth {
         if (running && System.currentTimeMillis() - startedAt < 120_000) return
         state = u.getQueryParameter("state") ?: ""
         quiet = u.getQueryParameter("prompt") == "none"
+        // ask for what the page asked for (it names more only when it needs more), never anything outside ALLOWED
+        scopes = (u.getQueryParameter("scope") ?: "").split(' ', '+').filter { it in ALLOWED }.distinct().ifEmpty { listOf(DRIVE_RO) }
         val hint = u.getQueryParameter("login_hint")
         running = true
         startedAt = System.currentTimeMillis()
-        Log.i(WebHost.TAG, "sign-in asked (quiet=$quiet)")
+        Log.i(WebHost.TAG, "sign-in asked (quiet=$quiet, scopes=${scopes.joinToString(" ") { it.substringAfterLast('/') }})")
         Thread {
             // a pass the page asks again for is old or was refused: let Google's cache forget it so a fresh one comes
             val old = lastToken
@@ -56,7 +63,7 @@ object Auth {
     }
 
     private fun ask(ctx: Context, hint: String?) {
-        val b = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(DRIVE_RO)))
+        val b = AuthorizationRequest.builder().setRequestedScopes(scopes.map { Scope(it) })
         if (!hint.isNullOrBlank() && hint.contains("@")) b.setAccount(Account(hint, "com.google"))
         Identity.getAuthorizationClient(ctx).authorize(b.build())
             .addOnSuccessListener { r ->
@@ -91,8 +98,9 @@ object Auth {
     private fun got(r: AuthorizationResult) {
         val tok = r.accessToken
         if (tok.isNullOrEmpty()) { finish(error = "token"); return }
-        if (!r.grantedScopes.contains(DRIVE_RO) && !r.grantedScopes.contains("https://www.googleapis.com/auth/drive")) { finish(error = "scope") ; return }
+        if (!r.grantedScopes.contains(DRIVE_RO) && !r.grantedScopes.contains(DRIVE)) { finish(error = "scope") ; return }
         lastToken = tok
+        granted = r.grantedScopes.filter { it in ALLOWED || it.startsWith("https://www.googleapis.com/auth/") }.joinToString(" ")
         // how long this pass still lasts (Android may hand back one it already had)
         Thread {
             var secs = 3000L
@@ -119,7 +127,7 @@ object Auth {
         val f = StringBuilder()
         if (token != null) {
             f.append("access_token=").append(enc(token)).append("&token_type=Bearer&expires_in=").append(seconds)
-                .append("&scope=").append(enc(DRIVE_RO))
+                .append("&scope=").append(enc(granted.ifEmpty { DRIVE_RO }))
         } else f.append("error=").append(enc(error ?: "unknown"))
         f.append("&state=").append(enc(state))
         Log.i(WebHost.TAG, "sign-in done: " + (if (token != null) "ok ${seconds}s" else error))
