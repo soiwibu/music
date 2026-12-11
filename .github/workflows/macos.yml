@@ -90,9 +90,9 @@ jobs:
         if: always()
         run: |
           mkdir -p ci-out/perf
-          # the page as it was in the previous version (the last earlier commit that changed it), served the same way
-          git fetch -q --depth=60 origin "$GITHUB_SHA" || true
-          OLD=$(git log --format=%H -n 2 "$GITHUB_SHA" -- index.html | tail -1)
+          # the page as it was in the previous released version ("Version …" commits), served the same way
+          git fetch -q --depth=80 origin "$GITHUB_SHA" || true
+          OLD=$(git log --format='%H %s' "$GITHUB_SHA" -- index.html | grep -E '^[0-9a-f]+ Version ' | sed -n 2p | cut -d' ' -f1)
           mkdir -p "$RUNNER_TEMP/oldsite"; cp -R . "$RUNNER_TEMP/oldsite/" 2>/dev/null || true
           git show "$OLD:index.html" > "$RUNNER_TEMP/oldsite/index.html" && git show "$OLD:sw.js" > "$RUNNER_TEMP/oldsite/sw.js" || OLD=""
           echo "page before: ${OLD:-none}"; echo "$OLD" > ci-out/perf/old-ref.txt
