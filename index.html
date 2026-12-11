@@ -58,9 +58,9 @@ window.APP_CONFIG = {
     if (f && f.id === "local") return;
     var r = new Uint8Array(16); crypto.getRandomValues(r);
     var st = Array.prototype.map.call(r, function(b){ return ("0" + b.toString(16)).slice(-2); }).join("");
-    localStorage.setItem("gstate", JSON.stringify({ s: st, quiet: true, resume: { id: "", pos: 0, tab: "song", artist: "" } }));
+    localStorage.setItem("gstate", JSON.stringify({ s: st, quiet: true, w: a.w ? 1 : 0, resume: { id: "", pos: 0, tab: "song", artist: "" } }));
     var q = new URLSearchParams({ client_id: id, redirect_uri: location.origin + location.pathname.replace(/[^/]*$/, ""), response_type: "token",
-      scope: "https://www.googleapis.com/auth/drive.readonly", include_granted_scopes: "true", state: st, prompt: "none" });
+      scope: "https://www.googleapis.com/auth/drive.readonly" + (a.w ? " https://www.googleapis.com/auth/drive" : ""), include_granted_scopes: "true", state: st, prompt: "none" });
     if (a.email) q.set("login_hint", a.email);
     window.__earlySignIn = true;
     location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + q.toString());
@@ -70,7 +70,7 @@ window.APP_CONFIG = {
 <style>
 /* Layout: iOS app shell — translucent nav bar with large title, inset-grouped list, floating mini player, full-screen player sheet (phone) / sidebar (desktop) */
 :root{
-  --bg:#f2f2f7; --card:#ffffff; --card-t:rgba(255,255,255,.82); --label:#000000; --label2:rgba(60,60,67,.6); --label3:rgba(60,60,67,.3);
+  --heart:#ff375f; --bg:#f2f2f7; --card:#ffffff; --card-t:rgba(255,255,255,.82); --label:#000000; --label2:rgba(60,60,67,.6); --label3:rgba(60,60,67,.3);
   --sep:rgba(60,60,67,.18); --fill:rgba(118,118,128,.12); --fill2:rgba(118,118,128,.2); --press:rgba(0,0,0,.06);
   --material:rgba(249,249,249,.78); --tint:#ff5f2e; --tint-ink:#ffffff; --danger:#ff3b30; --glow:#ff5f2e;
   --gold:#8f5300; --gold-bg:rgba(255,184,60,.24); --gold-ring:rgba(205,135,20,.38);
@@ -201,6 +201,8 @@ body{padding-top:var(--sat)}
 .eq i{width:3px;background:#fff;border-radius:2px;height:90%;transform-origin:50% 100%;transform:scaleY(.33);animation:eq .9s ease-in-out infinite;will-change:transform}
 .eq i:nth-child(2){animation-delay:.2s}.eq i:nth-child(3){animation-delay:.4s}
 .eq.still i{animation:none;transform:scaleY(.39);will-change:auto}
+.eq.hid i,body.np-full .eq i{animation-play-state:paused} /* out of sight: no redrawing (#91) */
+@media (max-width:899px){body.sheet-open .eq i{animation-play-state:paused}}
 @keyframes eq{0%,100%{transform:scaleY(.28)}50%{transform:scaleY(1)}}
 .rt{min-width:0}
 .rt .t{display:block;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -734,6 +736,22 @@ img{-webkit-user-drag:none;user-drag:none;-webkit-touch-callout:none;-webkit-use
 .off-prog i{display:block;height:100%;background:#34c759;transform-origin:0 50%;transform:scaleX(var(--p,0));transition:transform .3s}
 .tags .dl{display:none;width:16px;height:16px;fill:var(--tint);flex:none}
 .row.got .tags .dl{display:block}
+/* Yêu thích (#91) */
+.row.fav .tags::before{content:"";width:15px;height:15px;flex:none;background:var(--heart);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'/%3E%3C/svg%3E") center/contain no-repeat}
+.np-fav{flex:none;width:44px;height:44px;margin:-6px -10px 0 0;display:grid;place-items:center;border-radius:50%;color:var(--ink2);-webkit-tap-highlight-color:transparent}
+.np-fav svg{width:26px;height:26px;fill:currentColor;grid-area:1/1}
+.np-fav .on{display:none}
+.np-fav[aria-pressed="true"]{color:var(--ink)}
+.np-fav[aria-pressed="true"] .on{display:block}
+.np-fav[aria-pressed="true"] .off{display:none}
+.np-fav.pop svg{animation:favPop .42s cubic-bezier(.3,1.6,.5,1)}
+@keyframes favPop{0%{transform:scale(.6)}100%{transform:scale(1)}}
+.swipe-act:not(.r) .in.fh,.swipe-act.r .in.pn{display:none}
+.swipe-act.r.go .in.fh svg{fill:var(--heart)}
+.fav-ask-h{margin:4px 6px 6px;font-size:19px;font-weight:600}
+.fav-ask-p{margin:0 6px 8px;color:var(--label2);font-size:15px;line-height:1.4}
+#actFav svg{fill:var(--heart)}
+@media (prefers-reduced-motion:reduce){.np-fav.pop svg{animation:none}}
 body.offline .row:not(.got){opacity:.38}
 .actions .wide{grid-column:1/-1;font-size:16px}
 .np-side{display:flex;flex-direction:column;gap:20px;min-width:0}
@@ -902,6 +920,15 @@ body.np-full .np-full-btn .fs-out{display:block}
           <input id="aq" type="search" enterkeyhint="search" placeholder="Tìm nghệ sĩ" aria-label="Tìm nghệ sĩ" autocomplete="off">
         </label>
         <div class="artists" id="artistGrid"></div>
+      </section>
+
+      <section class="pg" id="pgFav" hidden>
+        <header class="large"><h1>Favorite</h1><p class="count" id="favCount"></p><div class="seg world-seg" role="tablist" aria-label="Khu nhạc" hidden></div></header>
+        <div class="actions" id="favActs" hidden>
+          <button class="pill press" id="fPlay" type="button"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg>Phát</button>
+          <button class="pill press" id="fShuffle" type="button"><svg viewBox="0 0 24 24"><path d="M10.6 9.2 5.4 4 4 5.4l5.2 5.2 1.4-1.4ZM14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4h-5.5Zm.3 9.4-1.4 1.4 3.1 3.1-2 2H20v-5.5l-2 2-3.2-3Z"/></svg>Trộn bài</button>
+        </div>
+        <div id="favSongs"></div>
       </section>
 
       <section class="pg" id="pgArtistOne" hidden>
@@ -1115,6 +1142,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           <p class="now-title mq"><span class="mq-in" id="npTitle">Chưa chọn bài nào</span></p>
           <p class="now-sub mq"><span class="mq-in" id="npSub">Chọn một bài trong danh sách</span></p>
         </div>
+        <button class="np-fav" id="npFav" type="button" aria-label="Yêu thích" aria-pressed="false" hidden><svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z"/></svg><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></button>
       </div>
       <div class="seek">
         <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Tua bài hát">
@@ -1167,6 +1195,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   <button class="tab" data-tab="discover" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2l1.9 6.1L18 10l-6.1 1.9L10 18l-1.9-6.1L2 10l6.1-1.9zm8.5 10l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/></svg><span>Discover</span></button>
   <button class="tab on" data-tab="song" type="button" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg><span>Song</span></button>
   <button class="tab" data-tab="artist" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/></svg><span>Artist</span></button>
+  <button class="tab" data-tab="fav" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg><span>Favorite</span></button>
   <button class="tab" data-tab="link" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 12a3.1 3.1 0 0 1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7A3.1 3.1 0 0 1 3.9 12zM8 13h8v-2H8v2zm9-6h-4v1.9h4a3.1 3.1 0 0 1 0 6.2h-4V17h4a5 5 0 0 0 0-10z"/></svg><span>Link</span></button>
 </nav>
 
@@ -1247,8 +1276,18 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     <div class="act-song"><span class="thumb" id="actThumb"><b id="actIni"></b></span><span class="rt"><span class="t" id="actTitle"></span><span class="s" id="actSub"></span></span></div>
     <button class="act-btn" id="actNext" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v2H4zm0 4h11v2H4zm0 4h7v2H4zm13-4v4h-4v2h4v4h2v-4h4v-2h-4v-4z"/></svg>Phát tiếp theo</button>
     <button class="act-btn" id="actLast" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/></svg>Thêm vào cuối hàng chờ</button>
+    <button class="act-btn" id="actFav" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg><span id="actFavText">Thêm vào Yêu thích</span></button>
     <button class="act-btn" id="actOff" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg><span id="actOffText">Tải về máy</span></button>
     <button class="act-btn cancel" id="actCancel" type="button">Huỷ</button>
+  </div>
+</div>
+
+<div class="sheet2" id="favAsk" role="dialog" aria-modal="true" aria-labelledby="favAskT" hidden>
+  <div class="sheet2-card act">
+    <h3 class="fav-ask-h" id="favAskT">Lưu tim vào file nhạc</h3>
+    <p class="fav-ask-p">MyFLAC ghi tim vào chính file nhạc trên Google Drive, để máy nào, app nào cũng thấy. Google sẽ hỏi thêm quyền sửa file trên Drive, chỉ một lần.</p>
+    <button class="act-btn" id="favAskOk" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>Cho phép</button>
+    <button class="act-btn cancel" id="favAskNo" type="button">Để sau</button>
   </div>
 </div>
 
@@ -1620,7 +1659,26 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Bấm Mở Cài đặt rồi bật MyFLAC ở mục ghi âm thanh hệ thống.", "Click Open Settings, then turn on MyFLAC under system audio recording.", "Cliquez sur Ouvrir les Réglages, puis activez MyFLAC dans l'enregistrement audio du système."],
     ["Bấm Cho phép trong hộp của macOS để PEQ chạy cho cả máy Mac.", "Click Allow in macOS's box so the PEQ works on the whole Mac.", "Cliquez sur Autoriser dans la fenêtre de macOS pour appliquer le PEQ à tout le Mac."],
     ["Đang chạy cho mọi âm thanh trên Mac.", "Working on every sound on the Mac.", "Appliqué à tous les sons du Mac."],
-    ["Mở Cài đặt", "Open Settings", "Ouvrir les Réglages"]
+    ["Mở Cài đặt", "Open Settings", "Ouvrir les Réglages"],
+    ["Thêm vào Yêu thích", "Add to Favorites", "Ajouter aux favoris"],
+    ["Bỏ khỏi Yêu thích", "Remove from Favorites", "Retirer des favoris"],
+    ["Đã thêm vào Yêu thích", "Added to Favorites", "Ajouté aux favoris"],
+    ["Đã bỏ khỏi Yêu thích", "Removed from Favorites", "Retiré des favoris"],
+    ["Yêu thích", "Favorite", "Favori"],
+    ["Bỏ thích", "Unfavorite", "Retirer"],
+    ["Lưu tim vào file nhạc", "Save hearts into the music files", "Enregistrer les cœurs dans les fichiers"],
+    ["MyFLAC ghi tim vào chính file nhạc trên Google Drive, để máy nào, app nào cũng thấy. Google sẽ hỏi thêm quyền sửa file trên Drive, chỉ một lần.", "MyFLAC writes the heart into the music file itself on Google Drive, so every device and every app sees it. Google will ask once for permission to edit files on Drive.", "MyFLAC écrit le cœur dans le fichier musical lui-même sur Google Drive, pour que tous les appareils et toutes les apps le voient. Google demandera une seule fois l'autorisation de modifier les fichiers sur Drive."],
+    ["Cho phép", "Allow", "Autoriser"],
+    ["Để sau", "Later", "Plus tard"],
+    ["Tim vẫn giữ trên máy này, chưa lưu vào file", "Hearts stay on this device, not saved into the files yet", "Les cœurs restent sur cet appareil, pas encore dans les fichiers"],
+    ["Đang lưu tim vào file nhạc trên Drive", "Saving hearts into the music files on Drive", "Enregistrement des cœurs dans les fichiers sur Drive"],
+    ["Chưa có quyền sửa file Drive: tim vẫn giữ trên máy này", "No permission to edit Drive files yet: hearts stay on this device", "Pas encore d'autorisation de modifier Drive : les cœurs restent sur cet appareil"],
+    ["Chưa có bài yêu thích", "No favorites yet", "Aucun favori pour l'instant"],
+    ["Vuốt một bài từ phải qua trái, hoặc bấm trái tim trong trình phát.", "Swipe a song from right to left, or tap the heart in the player.", "Balayez un morceau de droite à gauche, ou touchez le cœur dans le lecteur."],
+    ["Bài này không lưu tim được", "This song can't be hearted", "Impossible d'ajouter un cœur à ce morceau"],
+    ["Bài trong máy: chỉ đọc tim, không ghi được", "Song on this device: hearts are read, not written", "Morceau sur l'appareil : les cœurs sont lus, pas écrits"],
+    ["Bản app này chưa lưu tim được", "This version of the app can't save hearts", "Cette version de l'app ne peut pas enregistrer les cœurs"],
+    ["Chỉ lưu tim được vào file FLAC và Opus", "Hearts can only be saved into FLAC and Opus files", "Les cœurs ne s'enregistrent que dans les fichiers FLAC et Opus"]
   ];
   const t0 = x => tr(x) || x;
   // sentences with numbers or names in them: [pattern, English, French]
@@ -1704,6 +1762,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     [/^Đã trả về mặc định: (.*)$/, m => "Reset to default: " + m[1], m => "Rétabli par défaut : " + m[1]],
     [/^Đã nhân bản: (.*)$/, m => "Duplicated: " + m[1], m => "Dupliqué : " + m[1]],
     [/^Đã xoá: (.*)$/, m => "Deleted: " + m[1], m => "Supprimé : " + m[1]],
+    [/^Drive không cho sửa file này: (.*)$/, m => "Drive won't let this file be edited: " + m[1], m => "Drive refuse la modification de ce fichier : " + m[1]],
+    [/^Tài khoản này không có quyền sửa file: (.*)$/, m => "This account can't edit the file: " + m[1], m => "Ce compte ne peut pas modifier le fichier : " + m[1]],
+    [/^File lớn quá, chưa lưu tim được: (.*)$/, m => "File too big to save the heart: " + m[1], m => "Fichier trop gros pour enregistrer le cœur : " + m[1]],
+    [/^Không đọc được file này để lưu tim: (.*)$/, m => "Couldn't read this file to save the heart: " + m[1], m => "Impossible de lire ce fichier pour enregistrer le cœur : " + m[1]],
+    [/^Không lưu tim được: (.*)$/, m => "Couldn't save the heart: " + m[1], m => "Impossible d'enregistrer le cœur : " + m[1]],
     [/^Phát tiếp theo: (.*)$/, m => "Playing next: " + m[1], m => "Lu ensuite : " + m[1]],
     [/^Đã thêm vào hàng chờ: (.*)$/, m => "Added to queue: " + m[1], m => "Ajouté à la file : " + m[1]],
     [/^Bỏ (.*) khỏi hàng chờ$/, m => "Remove " + m[1] + " from the queue", m => "Retirer " + m[1] + " de la file"],
@@ -1974,6 +2037,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const CLIENT_ID = (CFG.CLIENT_ID || "").trim();
   const NEED_SIGNIN = !!CLIENT_ID && !!KEY && !BRIDGE;
   const SCOPE = "https://www.googleapis.com/auth/drive.readonly";
+  // #91: writing a heart into a song file needs the right to change Drive files; asked for only at the first heart, then
+  // kept on every renewal (auth.w). Android and the Mac app pass the scope on to their own sign-in.
+  const SCOPE_W = "https://www.googleapis.com/auth/drive";
+  const scopeHasW = sc => /(^|\s)https:\/\/www\.googleapis\.com\/auth\/drive(\s|$)/.test(sc || "");
   const REDIRECT = location.origin + location.pathname.replace(/[^/]*$/, "");
   const G_LOGO = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
   let auth = NEED_SIGNIN ? store.get("gauth", null) : null; // { tok, exp, had, email, name, pic }
@@ -1985,7 +2052,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (a) store.set("gauth", a); else store.del("gauth");
     tellWorker(); accountPaint();
     clearTimeout(expTimer);
-    if (tokOk()){ expTimer = setTimeout(() => { tellWorker(); accountPaint(); }, Math.min(2147483647, auth.exp - 60000 - Date.now() + 500)); if (!had){ kickMeta(); if (OFF_OK) offKick(1500); } }
+    if (tokOk()){ expTimer = setTimeout(() => { tellWorker(); accountPaint(); }, Math.min(2147483647, auth.exp - 60000 - Date.now() + 500)); if (!had){ kickMeta(); if (OFF_OK) offKick(1500); favKick(4000); } }
     clearTimeout(renewT); renewT = a && a.had ? setTimeout(() => renewCheck(), 1000) : 0; // fetch the next pass before this one runs out
   }
   // Every song download goes through here: with the pass when there is one (and then without the API key).
@@ -1998,12 +2065,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (r.status === 401){ logp("Google: phiên đăng nhập hết hạn sớm, tải bằng API key"); authSet(Object.assign({}, auth, { tok: "", exp: 0 })); }
     return fetch(url, opt); // 404 as the person: try once as before
   }
-  function signIn(quiet){
+  function signIn(quiet, write){
     const s = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
     const t = cur >= 0 ? tracks[cur] : null;
     store.set("gstate", { s, quiet: !!quiet, resume: { id: t ? t.id : "", pos: t && audio.src && !isSilent() ? Math.floor(audio.currentTime || 0) : 0, tab, artist: artistOpen || "" } });
-    const q = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: REDIRECT, response_type: "token", scope: SCOPE, include_granted_scopes: "true", state: s });
-    if (quiet) q.set("prompt", "none");
+    const w = !!write || !!(auth && auth.w);
+    store.set("gstate", Object.assign(store.get("gstate", {}), { w: w ? 1 : 0, ask: write ? 1 : 0 }));
+    const q = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: REDIRECT, response_type: "token", scope: SCOPE + (w ? " " + SCOPE_W : ""), include_granted_scopes: "true", state: s });
+    if (quiet) q.set("prompt", "none"); else if (write) q.set("prompt", "consent");
     if (auth && auth.email) q.set("login_hint", auth.email);
     location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + q.toString());
   }
@@ -2015,10 +2084,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     try { history.replaceState(null, "", location.pathname + location.search); } catch(e){}
     const want = store.get("gstate", null); store.del("gstate");
     if (!want || !want.s || p.get("state") !== want.s) return { err: "state" };
-    const out = { quiet: !!want.quiet, resume: want.resume || null };
+    const out = { quiet: !!want.quiet, resume: want.resume || null, askW: !!want.ask, wantW: !!want.w };
     if (p.get("error")){ out.err = p.get("error"); return out; }
     if (!/(^|\s)https:\/\/www\.googleapis\.com\/auth\/drive(\.readonly)?(\s|$)/.test(p.get("scope") || "")){ out.err = "scope"; return out; }
     out.tok = p.get("access_token") || ""; out.exp = Date.now() + (Number(p.get("expires_in")) || 3600) * 1000;
+    out.w = scopeHasW(p.get("scope")); // (the scopes actually given)
     if (!out.tok) out.err = "token";
     return out;
   }
@@ -2072,7 +2142,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "11/12 #90";
+  const APP_VERSION = "11/12 #91";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2175,7 +2245,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
 
   function toTrack(f, path){
     const m = (f.name || "").match(AUDIO_EXT);
-    return { id: f.id, title: f.name, file: (f.name || "").replace(AUDIO_EXT, ""), group: path, ext: m ? m[1].toLowerCase() : ((f.mimeType||"").split("/")[1] || ""), size: Number(f.size) || 0, meta: null };
+    return { id: f.id, title: f.name, file: (f.name || "").replace(AUDIO_EXT, ""), group: path, ext: m ? m[1].toLowerCase() : ((f.mimeType||"").split("/")[1] || ""), size: Number(f.size) || 0, mt: f.mt || (f.modifiedTime ? Date.parse(f.modifiedTime) || 0 : 0), meta: null };
   }
   function isAudioFile(f){ if (/animated[_ -]?artwork/i.test(f.name || "")) return false; return (f.mimeType || "").startsWith("audio/") || AUDIO_EXT.test(f.name || ""); } // (an album's moving cover video, square_animated_artwork.mp4, is not a song)
 
@@ -2186,7 +2256,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         let j;
         if (BRIDGE) j = await BRIDGE.list(id, tok);
         else {
-          const p = { q: "'" + id + "' in parents and trashed = false", fields: "nextPageToken,files(id,name,mimeType,size,resourceKey,thumbnailLink,imageMediaMetadata(width,height))", pageSize: "1000", includeItemsFromAllDrives: "true" };
+          const p = { q: "'" + id + "' in parents and trashed = false", fields: "nextPageToken,files(id,name,mimeType,size,modifiedTime,resourceKey,thumbnailLink,imageMediaMetadata(width,height))", pageSize: "1000", includeItemsFromAllDrives: "true" };
           if (tok) p.pageToken = tok;
           j = await api("", p, id);
         }
@@ -2268,7 +2338,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     get(id){ const v = kv.get(this.k(id)); if (v === null) return null; try { return JSON.parse(v); } catch(e){ return null; } },
     set(id, name, list){
       const covers = [], at = new Map();
-      const keep = t => { let c = -1; if (t.folderCover){ if (!at.has(t.folderCover.id)){ at.set(t.folderCover.id, covers.length); covers.push(t.folderCover); } c = at.get(t.folderCover.id); } return [t.id, t.title, t.group, t.size, t.ext, c]; };
+      const keep = t => { let c = -1; if (t.folderCover){ if (!at.has(t.folderCover.id)){ at.set(t.folderCover.id, covers.length); covers.push(t.folderCover); } c = at.get(t.folderCover.id); } return [t.id, t.title, t.group, t.size, t.ext, c, t.mt || 0]; };
       const rk = {}; for (const t of list) for (const x of [t.id].concat(chainOf(t.id))) if (resourceKeys[x]) rk[x] = resourceKeys[x];
       const par = {}; for (const x of Object.keys(rk)) if (parentOf[x]) par[x] = parentOf[x];
       const rows = list.map(keep);
@@ -2279,7 +2349,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function fromCache(c){
     Object.assign(resourceKeys, c.rk || {}); Object.assign(parentOf, c.par || {});
     const covers = c.covers || [];
-    const list = (c.rows || []).map(r => Object.assign(toTrack({ id: r[0], name: r[1], size: r[3] }, r[2] || ""), { ext: r[4] || "", folderCover: r[5] >= 0 ? covers[r[5]] : null }));
+    const list = (c.rows || []).map(r => Object.assign(toTrack({ id: r[0], name: r[1], size: r[3], mt: r[6] || 0 }, r[2] || ""), { ext: r[4] || "", folderCover: r[5] >= 0 ? covers[r[5]] : null }));
     list.sc = c.sc; return list;
   }
   // Library order: folder, then file name, Vietnamese alphabet. One collator made once (localeCompare made a new one
@@ -2310,7 +2380,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     cur = prev ? tracks.findIndex(t => t.id === prev.id) : -1;
     ctx = bg.length ? { key: "bg:" + out.length + ":" + bg.length, name: bgName, list: bg.map((_, k) => out.length + k), lib: (ctx && ctx.lib) || shownLib } : null;
     shownName = $("folderName").textContent; shownLib = (folder && folder.id) || "";
-    artistsChanged(); albumsChanged();
+    artistsChanged(); albumsChanged(); favChanged();
+    favKick(5000); // hearts waiting for this library's songs
   }
 
   async function readLink(f, onProgress){
@@ -2368,7 +2439,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       if (!folder || folder.id !== f.id || worldEmpty) return false;
       const before = libN();
       // nothing changed on Drive (the usual case): keep the list on screen as it is, no redraw (#90)
-      const sig = l => l.map(t => t.id + "\u0001" + t.group + "\u0001" + (t.folderCover ? t.folderCover.id : "")).sort().join("\u0002");
+      const sig = l => l.map(t => t.id + "\u0001" + t.group + "\u0001" + (t.folderCover ? t.folderCover.id : "") + "\u0001" + (t.mt || 0)).sort().join("\u0002");
       if (!loud && got.name === $("folderName").textContent && got.list.length === before && sig(got.list) === sig(libList())){
         const fresh = new Map(); for (const t of got.list) if (t.folderCover) fresh.set(t.folderCover.id, t.folderCover);
         for (const t of libList()){ const n = t.folderCover && fresh.get(t.folderCover.id); if (n && n.thumb && n.thumb !== t.folderCover.thumb) t.folderCover.thumb = n.thumb; } // Drive's picture links last only some hours
@@ -2392,14 +2463,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const TAG_FIRST = 256 * 1024, TAG_MAX = 6 * 1024 * 1024;
   const latin1 = new TextDecoder("latin1"), utf8 = new TextDecoder("utf-8"), u16le = new TextDecoder("utf-16le"), u16be = new TextDecoder("utf-16be");
 
-  function rangeReader(t){
+  function rangeReader(t, fresh){ // fresh: from Drive even when a downloaded copy is here (the file changed on Drive)
     if (t.demo) return async (a, b) => t.demo.tagBytes.slice(a, Math.min(b + 1, t.demo.tagBytes.length));
     if (t.local) return async (a, b) => new Uint8Array(await t.local.slice(a, b + 1).arrayBuffer());
     if (BRIDGE){ let mine = null; return async (a, b) => {
       if (!mine) mine = byteCache.has(t.id) ? await getBytes(t) : await BRIDGE.download(t.id);
       return mine.slice(a, Math.min(b + 1, mine.length)); }; }
     const url = mediaUrl(t);
-    if (offHas(t)){ let bp = null; return async (a, b) => {
+    if (offHas(t) && !(fresh && navigator.onLine !== false)){ let bp = null; return async (a, b) => {
       try { if (!bp) bp = offBlob(t.id); const bl = await bp; if (bl) return new Uint8Array(await bl.slice(a, b + 1).arrayBuffer()); } catch(e){}
       return fromDrive(a, b); }; }
     return fromDrive;
@@ -2578,9 +2649,185 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         if (v.trim() && (!out.lyrics || (LRC_ANY.test(v) && !LRC_ANY.test(out.lyrics)))) out.lyrics = v;
         continue;
       }
+      if (favKeyRe.test(key)){ if (!out.fav) out.fav = favOfRating(latin1.decode(raw.subarray(eq + 1))); continue; } // the heart (#91)
       const k = keys[key]; if (k && !out[k]) out[k] = utf8.decode(raw.subarray(eq + 1)).trim();
     }
     return out;
+  }
+  /* ---------- Favorites inside the song file (#91) ----------
+     The heart is kept IN the file, as the tag RATING=5 (no heart = no RATING tag), so every device and other music apps
+     read it. Only FLAC and Ogg Opus files can be written. Everything before the music is rebuilt, the music itself is
+     copied byte for byte; the file keeps its size when there is room (FLAC: PADDING block, Opus: the zero bytes opusenc
+     leaves after the tags), so only a few bytes near the start change. */
+  const FAV_TAG = "RATING", FAV_VAL = "5";
+  const favKeyRe = /^(RATING|FMPS_RATING)$/i;
+  // from a tag's value: is it a heart? (RATING 1-5 or 1-100, FMPS_RATING 0.0-1.0: anything above 0)
+  const favOfRating = v => { const n = parseFloat(String(v || "").replace(",", ".")); return n > 0; };
+  const favTxt = new TextEncoder();
+  function favLe32(n){ return [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255]; }
+  // a Vorbis comment list (vendor + entries) with RATING set or removed; rest = bytes kept after the list (Opus)
+  function favComments(body, on){
+    const le = o => body[o] + (body[o + 1] << 8) + (body[o + 2] << 16) + body[o + 3] * 16777216;
+    let vendor = favTxt.encode("MyFLAC"), list = [], end = 0;
+    if (body && body.length >= 8){
+      const vl = le(0); if (4 + vl + 4 > body.length) return null;
+      vendor = body.subarray(4, 4 + vl); let q = 4 + vl; const n = le(q); q += 4;
+      for (let i = 0; i < n; i++){
+        if (q + 4 > body.length) return null;
+        const l = le(q); if (q + 4 + l > body.length) return null;
+        list.push(body.subarray(q + 4, q + 4 + l)); q += 4 + l;
+      }
+      end = q;
+    }
+    const keyOf = e => { let k = ""; for (let i = 0; i < e.length && e[i] !== 61 && i < 64; i++) k += String.fromCharCode(e[i]); return k; };
+    list = list.filter(e => !favKeyRe.test(keyOf(e)));
+    if (on) list.push(favTxt.encode(FAV_TAG + "=" + FAV_VAL));
+    let size = 4 + vendor.length + 4; for (const e of list) size += 4 + e.length;
+    const out = new Uint8Array(size); let p = 0;
+    out.set(favLe32(vendor.length), p); p += 4; out.set(vendor, p); p += vendor.length;
+    out.set(favLe32(list.length), p); p += 4;
+    for (const e of list){ out.set(favLe32(e.length), p); p += 4; out.set(e, p); p += e.length; }
+    return { list: out, rest: body ? body.subarray(end) : new Uint8Array(0) };
+  }
+  // FLAC: returns the new file bytes, or null when the file is not a FLAC this can read
+  function flacSetFav(b, on){
+    const s4 = o => String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]);
+    let p = 0;
+    if (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) p = 10 + ((b[6] & 127) << 21 | (b[7] & 127) << 14 | (b[8] & 127) << 7 | (b[9] & 127)) + ((b[5] & 0x10) ? 10 : 0);
+    if (s4(p) !== "fLaC") return null;
+    const start = p + 4, blocks = [];
+    let q = start;
+    for (;;){
+      if (q + 4 > b.length || blocks.length > 1000) return null;
+      const h = b[q], len = (b[q + 1] << 16) | (b[q + 2] << 8) | b[q + 3];
+      if ((h & 127) === 127 || q + 4 + len > b.length) return null;
+      blocks.push({ type: h & 127, at: q, len }); q += 4 + len;
+      if (h & 128) break;
+    }
+    if (!blocks.length || blocks[0].type !== 0) return null; // STREAMINFO first, always
+    const audioAt = q, oldMeta = audioAt - start;
+    const vc = blocks.find(x => x.type === 4);
+    const c = favComments(vc ? b.subarray(vc.at + 4, vc.at + 4 + vc.len) : null, on); if (!c) return null;
+    const body = c.list; if (body.length >= 1 << 24) return null;
+    const keep = []; // [type, bytes] in their order; the comments where they were (or right after STREAMINFO)
+    for (const x of blocks){
+      if (x.type === 1) continue; // PADDING: made again below
+      if (x.type === 4){ if (x === vc) keep.push([4, body]); continue; }
+      keep.push([x.type, b.subarray(x.at + 4, x.at + 4 + x.len)]);
+      if (x.type === 0 && !vc) keep.push([4, body]);
+    }
+    let used = 0; for (const k of keep) used += 4 + k[1].length;
+    let pad = oldMeta - used - 4; // the same size as before when it fits
+    if (pad < 0 || pad >= 1 << 24) pad = 4096; // no room: the file grows a little (with room for next time)
+    keep.push([1, new Uint8Array(pad)]);
+    let metaLen = 0; for (const k of keep) metaLen += 4 + k[1].length;
+    const out = new Uint8Array(start + metaLen + (b.length - audioAt));
+    out.set(b.subarray(0, start), 0);
+    let w = start;
+    keep.forEach((k, i) => {
+      const n = k[1].length;
+      out[w] = (i === keep.length - 1 ? 128 : 0) | k[0]; out[w + 1] = (n >> 16) & 255; out[w + 2] = (n >> 8) & 255; out[w + 3] = n & 255;
+      out.set(k[1], w + 4); w += 4 + n;
+    });
+    out.set(b.subarray(audioAt), w);
+    return out;
+  }
+  // Ogg CRC (polynomial 0x04c11db7, not reflected, starting at 0)
+  let oggCrcT = null;
+  function oggCrc(u){
+    if (!oggCrcT){ oggCrcT = new Uint32Array(256); for (let i = 0; i < 256; i++){ let r = i << 24; for (let j = 0; j < 8; j++) r = (r & 0x80000000) ? ((r << 1) ^ 0x04c11db7) : (r << 1); oggCrcT[i] = r >>> 0; } }
+    let c = 0; for (let i = 0; i < u.length; i++) c = ((c << 8) ^ oggCrcT[((c >>> 24) ^ u[i]) & 255]) >>> 0;
+    return c >>> 0;
+  }
+  function oggPages(b, upto){ // [{at, size, nseg, segs, hdr, seq}] up to page index upto (or all)
+    const out = []; let p = 0;
+    while (p + 27 <= b.length && (upto === undefined || out.length <= upto)){
+      if (b[p] !== 0x4f || b[p + 1] !== 0x67 || b[p + 2] !== 0x67 || b[p + 3] !== 0x53) return null;
+      const ns = b[p + 26]; if (p + 27 + ns > b.length) return null;
+      let body = 0; for (let i = 0; i < ns; i++) body += b[p + 27 + i];
+      out.push({ at: p, hdr: 27 + ns, size: 27 + ns + body, nseg: ns });
+      p += 27 + ns + body;
+    }
+    return out;
+  }
+  function oggSetCrc(page){ page[22] = page[23] = page[24] = page[25] = 0; const c = oggCrc(page); page[22] = c & 255; page[23] = (c >>> 8) & 255; page[24] = (c >>> 16) & 255; page[25] = (c >>> 24) & 255; }
+  // Ogg Opus: the tags are the 2nd packet, alone on their page(s). Returns the new file bytes or null.
+  function opusSetFav(b, on){
+    const pages = oggPages(b, 64); if (!pages || pages.length < 2) return null;
+    const pg0 = b.subarray(pages[0].at, pages[0].at + pages[0].size);
+    if (String.fromCharCode.apply(null, pg0.subarray(pages[0].hdr, pages[0].hdr + 8)) !== "OpusHead") return null;
+    const serial = pg0.subarray(14, 18);
+    // gather packet 2 from page 1 on, until a segment shorter than 255 ends it (it must end its page)
+    const parts = []; let k = 1, done = false;
+    for (; k < pages.length && !done; k++){
+      const pg = pages[k], ns = pg.nseg; let off = pg.at + pg.hdr;
+      if ((b[pg.at + 5] & 1) !== (k === 1 ? 0 : 1)) return null;
+      for (let i = 0; i < ns; i++){
+        const l = b[pg.at + 27 + i];
+        if (done) return null; // another packet shares the page: not something this writes
+        parts.push(b.subarray(off, off + l)); off += l;
+        if (l < 255) done = true;
+      }
+    }
+    if (!done) return null;
+    const tagPages = k - 1; // pages 1..tagPages hold the tags
+    let plen = 0; for (const x of parts) plen += x.length;
+    const pk = new Uint8Array(plen); { let o = 0; for (const x of parts){ pk.set(x, o); o += x.length; } }
+    if (String.fromCharCode.apply(null, pk.subarray(0, 8)) !== "OpusTags") return null;
+    const c = favComments(pk.subarray(8), on); if (!c) return null;
+    const keepRest = c.rest.length && (c.rest[0] & 1); // data meant to be kept (not padding)
+    let np = 8 + c.list.length + (keepRest ? c.rest.length : 0);
+    const sameSize = !keepRest && np <= plen;
+    if (sameSize) np = plen; else if (!keepRest) np += 512; // room for the next change
+    const npk = new Uint8Array(np); npk.set(pk.subarray(0, 8)); npk.set(c.list, 8); if (keepRest) npk.set(c.rest, 8 + c.list.length);
+    const audioAt = pages[tagPages].at + pages[tagPages].size;
+    if (sameSize){ // same packet length: the same pages, only their bytes and checksums change
+      const out = b.slice(0); let o = 0;
+      for (let i = 1; i <= tagPages; i++){
+        const pg = pages[i], bodyLen = pg.size - pg.hdr;
+        out.set(npk.subarray(o, o + bodyLen), pg.at + pg.hdr); o += bodyLen;
+        oggSetCrc(out.subarray(pg.at, pg.at + pg.size));
+      }
+      return out;
+    }
+    // new pages for the tags, then every later page numbered on and its checksum made again
+    const lace = []; { let r = np; while (r >= 255){ lace.push(255); r -= 255; } lace.push(r); }
+    const newPages = []; let o = 0;
+    for (let i = 0; i < lace.length; i += 255){
+      const segs = lace.slice(i, i + 255), last = i + 255 >= lace.length;
+      let bl = 0; for (const s of segs) bl += s;
+      const pg = new Uint8Array(27 + segs.length + bl);
+      pg.set([0x4f, 0x67, 0x67, 0x53, 0, i ? 1 : 0]);
+      if (!last) for (let j = 6; j < 14; j++) pg[j] = 255; // no packet ends here: granule -1
+      pg.set(serial, 14);
+      const seq = 1 + newPages.length; pg[18] = seq & 255; pg[19] = (seq >>> 8) & 255; pg[20] = (seq >>> 16) & 255; pg[21] = (seq >>> 24) & 255;
+      pg[26] = segs.length; pg.set(segs, 27); pg.set(npk.subarray(o, o + bl), 27 + segs.length); o += bl;
+      oggSetCrc(pg); newPages.push(pg);
+    }
+    let headLen = 0; for (const x of newPages) headLen += x.length;
+    const out = new Uint8Array(pages[0].size + headLen + (b.length - audioAt));
+    out.set(pg0, 0); let w = pages[0].size; for (const x of newPages){ out.set(x, w); w += x.length; }
+    out.set(b.subarray(audioAt), w);
+    const shift = newPages.length - tagPages;
+    if (shift){ // later pages of this stream: sequence numbers move by the change in page count
+      let p = w;
+      while (p + 27 <= out.length){
+        if (out[p] !== 0x4f || out[p + 1] !== 0x67) return null;
+        const ns = out[p + 26]; let bl = 0; for (let i = 0; i < ns; i++) bl += out[p + 27 + i];
+        const size = 27 + ns + bl; if (p + size > out.length) return null;
+        if (out[p + 14] === serial[0] && out[p + 15] === serial[1] && out[p + 16] === serial[2] && out[p + 17] === serial[3]){
+          const seq = ((out[p + 18] | out[p + 19] << 8 | out[p + 20] << 16 | out[p + 21] << 24) >>> 0) + shift;
+          out[p + 18] = seq & 255; out[p + 19] = (seq >>> 8) & 255; out[p + 20] = (seq >>> 16) & 255; out[p + 21] = (seq >>> 24) & 255;
+          oggSetCrc(out.subarray(p, p + size));
+        }
+        p += size;
+      }
+    }
+    return out;
+  }
+  function fileSetFav(b, ext, on){
+    if (b[0] === 0x4f && b[1] === 0x67 && b[2] === 0x67 && b[3] === 0x53) return opusSetFav(b, on);
+    return flacSetFav(b, on);
   }
   // Ogg container (Opus or Vorbis): the 2nd packet holds the tags. Returns null when more bytes are needed.
   function oggInfo(h){
@@ -2692,8 +2939,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     return { codec: "mp3", rate, kbps, vbr, ch: mono ? 1 : 2, dur: Math.round(dur) };
   }
 
-  async function readTags(t, wantPic, sameLen){
-    const read = rangeReader(t);
+  async function readTags(t, wantPic, sameLen, fresh){
+    const read = rangeReader(t, fresh);
     let d = await read(0, (t.ext === "flac" ? 12 * 1024 : TAG_FIRST) - 1);
     if (str(d, 0, 3) === "ID3"){
       const need = 10 + syncsafe(d, 6) + ((d[5] & 0x10) ? 10 : 0);
@@ -2890,7 +3137,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       let m; try { m = JSON.parse(raw); } catch(e){ return null; } if (!m) return null;
       if (m.cv && !m.cover){ const u = ecGet(m.cv); if (u) m.cover = u; else if (!kvDone) m.cvWait = 1; else { delete m.cv; delete m.pl; } }
       else if (m.cover && !m.online && /^data:/.test(m.cover)) this.set(t, m); // an old copy of its own: shared from now on
-      if (m.failed || m.v === 3) return m;
+      // #91: a file changed on Drive since it was read (a heart from another device, tags edited elsewhere) is read again
+      // from Drive; info read before hearts existed (v3) is read again once for its heart, keeping its picture ("lite")
+      const old = m.v !== 3 && m.v !== 4 && ((m.artist && ARTIST_SPLIT.test(m.artist)) || (!m.cover && !m.cvWait && !t.folderCover));
+      if (!m.failed && t.mt && (m.v !== 4 || (m.mt && m.mt !== t.mt))){ m.stale = 1; m.fresh = 1; if (!old && (m.cover || m.cvWait || t.folderCover)) m.lite = 1; return m; }
+      if (m.failed || m.v >= 3) return m;
       // read before 10/12: songs of several artists are read again for their album artist (main artist only), and songs
       // with no picture at all (kept without it, or never found) try again; they show what was kept meanwhile and are
       // read after every unread song ("stale"); everything else stays as it is
@@ -2899,7 +3150,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     },
     set(t, m){
       if (t.demo) return;
-      let c = Object.assign({}, m); delete c.stale; delete c.cvWait;
+      let c = Object.assign({}, m); delete c.stale; delete c.cvWait; delete c.fresh; delete c.lite;
       if (m.cover && !m.online && /^data:/.test(m.cover)){
         if (!m.cv) m.cv = hash(m.cover).toString(36) + "-" + m.cover.length.toString(36);
         c.cv = m.cv; delete c.cover;
@@ -3019,18 +3270,21 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         let m = { title: "", artist: "", album: "", year: "", cover: null }, lyrRead = "";
         metaNow.add(i);
         try {
-          const wantPic = !t.folderCover;
+          const was = t.meta && t.meta.stale ? t.meta : null, lite = !!(was && was.lite); // (#91: read again only for its heart: the picture stays)
+          const wantPic = !t.folderCover && !lite;
           // a song of the same album already gave its picture: one of the same size is the same picture, not downloaded again
           let sib = null;
           if (wantPic && t.ext === "flac") for (const o of tracks){ const om = o && o !== t && o.group === t.group && o.meta; if (om && om.pl && om.cover && !om.online){ sib = om; break; } }
-          const tags = await readTags(t, wantPic, sib ? sib.pl : 0);
+          const tags = await readTags(t, wantPic, sib ? sib.pl : 0, !!(was && was.fresh));
           lyrRead = tags.lyrics || "";
           let cover = null, cv, pl = tags.picLen || 0;
           if (wantPic && tags.picSame && sib){ cover = sib.cover; cv = sib.cv; pl = sib.pl; }
           else if (wantPic && tags.picture) cover = await coverThumb(tags.picture);
-          m = { title: tags.title || "", artist: tags.artist || tags.albumArtist || "", aa: tags.albumArtist || "", album: tags.album || "", year: tags.year || "", cover, fmt: tags.fmt || { codec: t.ext, none: 1 }, lyr: tags.lyrics ? 1 : 2, v: 3 };
+          m = { title: tags.title || "", artist: tags.artist || tags.albumArtist || "", aa: tags.albumArtist || "", album: tags.album || "", year: tags.year || "", cover, fmt: tags.fmt || { codec: t.ext, none: 1 }, lyr: tags.lyrics ? 1 : 2, v: 4 };
           if (cv) m.cv = cv; if (pl) m.pl = pl;
-          if (!m.cover && !t.folderCover){
+          if (tags.fav) m.fav = 1; if (t.mt) m.mt = t.mt;
+          if (lite) for (const k of ["cover", "cv", "pl", "online", "ot"]) if (was[k] !== undefined && was[k] !== null) m[k] = was[k];
+          if (!m.cover && !t.folderCover && !lite){
             m.ot = 1;
             const o = await lookupOnline(t, m);
             if (o){ m.cover = o.cover; m.online = true; if (!m.title && !m.artist){ m.title = o.title; m.artist = o.artist; m.album = m.album || o.album; m.year = m.year || o.year; } }
@@ -3047,7 +3301,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         }
         metaNow.delete(i);
         if (tracks[i] === t){
-          if (m.failed && t.meta && t.meta.stale){ m = t.meta; delete m.stale; m.v = 3; } // a song kept from before that can't be read again: keep what it had
+          if (m.failed && t.meta && t.meta.stale){ m = t.meta; delete m.stale; delete m.fresh; delete m.lite; m.v = 4; if (t.mt) m.mt = t.mt; } // a song kept from before that can't be read again: keep what it had
           t.meta = m;
           if (!m.failed) metaCache.set(t, m);
           if (i === cur){ if (lyrRead && plainLyrics(lyrRead)) lyrKeep(t.id, lyrRead); showNow(t); }
@@ -3402,6 +3656,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     artistsChanged(); albumsChanged();
     dirtyGroups.add(t.group);
     if (!rowTimer) rowTimer = setTimeout(flushRows, 300);
+    if (i === cur) npFavPaint();
+    favChanged();
   }
   function viewFor(){ return Array.from({ length: libN() }, (_, i) => i); } // every song, in library order (no search any more)
   function flushRows(){
@@ -3417,6 +3673,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       if (r.ss.textContent !== sb) r.ss.textContent = sb;
       paintTags(t, r.bd);
       if (OFF_OK) r.b.classList.toggle("got", offHas(t));
+      r.b.classList.toggle("fav", isFav(t));
       setArt(r.th, t, r.ini, 144);
     }
   }
@@ -3487,7 +3744,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       const th = document.createElement("span"); th.className = "thumb";
       const ini = document.createElement("b"); th.append(ini);
       setArt(th, t, ini, 144);
-      if (ti === cur){ const eq = document.createElement("span"); eq.className = "eq" + (playing ? "" : " still"); eq.innerHTML = "<i></i><i></i><i></i>"; th.append(eq); }
+      if (ti === cur){ th.append(eqIcon(playing)); }
       const rt = document.createElement("span"); rt.className = "rt";
       const tt = document.createElement("span"); tt.className = "t"; tt.textContent = nameOf(t); tt.title = t.title;
       const ss = document.createElement("span"); ss.className = "s"; ss.textContent = subOf(t);
@@ -3496,6 +3753,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       const bd = document.createElement("span");
       tg.append(bd); paintTags(t, bd);
       if (OFF_OK){ tg.prepend(offIconEl()); if (offHas(t)) b.classList.add("got"); }
+      if (isFav(t)) b.classList.add("fav"); // (the heart is drawn by the styles: no extra element in 600 rows)
       b.append(th, rt, tg);
       b.dataset.i = ti;
       if (rowSeen && (!t.meta || rowNeedsFmt(t))) rowSeen.observe(b);
@@ -3710,6 +3968,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     applyTone(t);
     $("npTitle").textContent = nameOf(t);
     $("npSub").textContent = subOf(t);
+    npFavPaint();
     showFmt(t);
     setArt($("miniThumb"), t, $("miniInitial"), 144);
     $("miniTitle").textContent = nameOf(t);
@@ -4162,18 +4421,30 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
 
   // The playing song's row(s), in the Song list and on an artist's page: only the old and new rows change
   // (rebuilding all 600 rows on every tap made the phone stall for a moment).
+  /* The playing row's moving bars. Perf (#91): they ran 60 frames a second even when nobody could see them (row scrolled
+     away, the player sheet over the list), which kept the screen redrawing all the time (Mac: ~12% CPU while playing);
+     now they stop while out of sight and go on when seen again. */
+  function eqSeen(){ // (made on first use: the list can be drawn before this part of the script has run)
+    if (eqSeen.io === undefined) eqSeen.io = ("IntersectionObserver" in window) ? new IntersectionObserver(es => { for (const e of es) e.target.classList.toggle("hid", !e.isIntersecting); }) : null;
+    return eqSeen.io;
+  }
+  function eqIcon(playing){
+    const eq = document.createElement("span"); eq.className = "eq" + (playing ? "" : " still"); eq.innerHTML = "<i></i><i></i><i></i>";
+    const io = eqSeen(); if (io){ eq.classList.add("hid"); io.observe(eq); }
+    return eq;
+  }
   function markCurrent(){
     const playing = !audio.paused;
     for (const b of document.querySelectorAll(".row.cur")){
       if (Number(b.dataset.i) === cur) continue;
-      b.classList.remove("cur"); const e = b.querySelector(".thumb .eq"); if (e) e.remove();
+      b.classList.remove("cur"); const e = b.querySelector(".thumb .eq"); if (e){ const io = eqSeen(); if (io) io.unobserve(e); e.remove(); }
     }
     if (cur < 0) return;
     for (const b of document.querySelectorAll('.row[data-i="' + cur + '"]')){
       if (b.classList.contains("cur")) continue;
       b.classList.add("cur");
       const th = b.querySelector(".thumb");
-      if (th && !th.querySelector(".eq")){ const eq = document.createElement("span"); eq.className = "eq" + (playing ? "" : " still"); eq.innerHTML = "<i></i><i></i><i></i>"; th.append(eq); }
+      if (th && !th.querySelector(".eq")){ th.append(eqIcon(playing)); }
     }
   }
   async function playIndex(i, back, how){
@@ -4945,7 +5216,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
 
   /* ---------- Tabs: Discover, Song, Artist (and one artist's page), PEQ, Link ---------- */
-  const TAB_PAGE = { discover: "pgDiscover", song: "pgSong", artist: "pgArtist", peq: "pgPeq", link: "pgLink" };
+  const TAB_PAGE = { discover: "pgDiscover", song: "pgSong", artist: "pgArtist", fav: "pgFav", peq: "pgPeq", link: "pgLink" };
   const pageScroll = {};
   let tab = "song", artistOpen = null, artistsDirty = true, artistsBuilt = false, artistList = [], artistMap = new Map(), artistTimer = null, artistSig = "";
   let songView = store.get("songView", "song") === "album" ? "album" : "song";
@@ -4968,6 +5239,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     else if (id === "pgArtistOne") artistPage();
     else if (id === "pgAlbumOne") albumPage();
     else if (id === "pgLink") linkShow();
+    else if (id === "pgFav"){
+      favPage();
+      // hearts given on other devices: a quiet look at Drive when the list is older than 5 minutes (changed songs are read again)
+      if (folder && !folder.local && !BRIDGE && Date.now() - libAt > 5 * 60000){ libAt = Date.now(); refreshLink(folder, false); }
+    }
     else if (id === "pgPeq"){
       const t0 = performance.now(); logp("Mở trang PEQ (" + eqProf().bands.length + " dải, kiểu " + peq.mode + ")");
       peqShow();
@@ -7788,6 +8064,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     setArt($("actThumb"), t, $("actIni"), 144);
     $("actTitle").textContent = nameOf(t); $("actSub").textContent = subOf(t);
     if (OFF_OK) offActPaint();
+    actFavPaint();
     ovShow($("actSheet"));
   }
   function actClose(){ ovHide($("actSheet")); actI = -1; }
@@ -7801,7 +8078,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   // every song list: the Song tab and an artist's page
   let lpRow = null;
   const lpStop = () => { clearTimeout(lpTimer); lpTimer = null; if (lpRow){ lpRow.classList.remove("holding"); lpRow = null; } };
-  for (const lib of [$("libBox"), $("artistSongs"), $("albumSongs")]){
+  for (const lib of [$("libBox"), $("artistSongs"), $("albumSongs"), $("favSongs")]){
     lib.addEventListener("pointerdown", e => {
       const row = e.target.closest(".row"); if (!row || e.button > 0) return;
       lpStop(); lpAt = [e.clientX, e.clientY]; lpRow = row;
@@ -7818,8 +8095,9 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     });
   }
 
-  /* Swipe a song sideways (either way) = play it next. The song follows the finger with "Phát tiếp theo" underneath;
-     past the line it lights up, letting go adds the song to the front of the queue, and the song springs back.
+  /* Swipe a song left to right = play it next; right to left = heart / no heart (#91, the user 11/12). The song follows
+     the finger with "Phát tiếp" (or the heart) underneath; past the line it lights up, letting go does it, and the song
+     springs back.
      Up/down still scrolls the list (the browser keeps those), a tap still plays, a hold still opens the menu. */
   const SW_GO = 76, SW_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h11v2H3zm0-4h11v2H3zm0 8h7v2H3zm13-1v8l6-4z"/></svg>';
   const reduceMotion = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -7838,7 +8116,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     x = Math.min(x, lim) * Math.sign(d);
     o.row.style.transform = "translate3d(" + x + "px,0,0)";
     const go = a >= SW_GO;
-    o.act.classList.toggle("r", d < 0);
+    o.act.classList.toggle("r", d < 0); o.left = d < 0;
     if (go !== o.go){ o.go = go; o.act.classList.toggle("go", go); }
   }
   function swBegin(o){
@@ -7848,14 +8126,15 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     try { o.row.setPointerCapture(o.id); } catch(e){}
     o.w = o.row.offsetWidth || 360;
     const act = document.createElement("div"); act.className = "swipe-act"; act.setAttribute("aria-hidden", "true");
-    act.innerHTML = '<div class="in">' + SW_ICON + '<span>Phát tiếp</span></div>';
+    const fv = isFav(tracks[Number(o.row.dataset.i)]);
+    act.innerHTML = '<div class="in pn">' + SW_ICON + '<span>Phát tiếp</span></div><div class="in fh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (fv ? FAV_HO : FAV_HF) + '"/></svg><span>' + (fv ? "Bỏ thích" : "Yêu thích") + '</span></div>';
     o.act = act; o.li.classList.add("swiping"); o.li.prepend(act); o.row.classList.add("swiping");
   }
   function swEnd(ok){
     const o = sw; sw = null; if (!o || !o.on) return;
     if (o.raf){ cancelAnimationFrame(o.raf); o.raf = 0; }
     const add = ok && o.go;
-    if (add){ o.act.classList.add("go", "done"); enqueue(Number(o.row.dataset.i), true); }
+    if (add){ o.act.classList.add("go", "done"); if (o.left) favToggle(Number(o.row.dataset.i)); else enqueue(Number(o.row.dataset.i), true); }
     if (reduceMotion()){ swClean(o); o.row._sw = null; return; }
     o.fin = e => { if (e && (e.target !== o.row || e.propertyName !== "transform")) return; swClean(o); if (o.row._sw === o) o.row._sw = null; };
     o.row.classList.add("settle");
@@ -7863,7 +8142,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     o.row.addEventListener("transitionend", o.fin);
     o.t = setTimeout(o.fin, 520);
   }
-  for (const lib of [$("libBox"), $("artistSongs"), $("albumSongs")]){
+  for (const lib of [$("libBox"), $("artistSongs"), $("albumSongs"), $("favSongs")]){
     lib.addEventListener("pointerdown", e => {
       if (e.pointerType === "mouse" || !e.isPrimary) return;
       const row = e.target.closest(".row"); if (!row) return;
@@ -7885,6 +8164,264 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     lib.addEventListener("pointercancel", e => { if (sw && e.pointerId === sw.id){ if (sw.on) swEnd(false); else sw = null; } });
   }
 
+  /* ---------- Yêu thích (#91, the user 11/12): a heart is written INTO the song file on Drive (tag RATING=5; no heart =
+     no RATING tag), so every device and every other music app reads the same heart. The heart shows at once; the file
+     is changed a moment later, one song at a time (the whole file is downloaded, only its tag block changes, the sound
+     bytes are checked to be identical, then it goes back up in one piece). Hearts waiting to go up are kept on this
+     device ("favq") and go on at the next opening. Drive keeps the file's old version ~30 days (the undo). ---------- */
+  var favQ = null, favFlight = null, favTimer = 0, favFails = 0, favUser = 0, favAskedAt = 0;
+  const FAV_EXT = new Set(["flac", "opus", "ogg", "oga"]);
+  const FAV_CAP = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "") ? 160e6 : 400e6; // whole file in memory twice
+  const FAV_HF = 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z';
+  const FAV_HO = 'M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z';
+  function favInit(){ if (!favQ){ const q = store.get("favq", null); favQ = q && typeof q === "object" ? q : {}; } return favQ; }
+  function favSave(){ const q = favInit(); if (Object.keys(q).length) store.set("favq", q); else store.del("favq"); }
+  function isFav(t){ if (!t) return false; const e = favInit()[t.id]; return e ? !!e.on : !!(t.meta && t.meta.fav); }
+  function favWhyNot(t){ // "" = this song's heart can be written
+    if (!t || t.demo) return "Bài này không lưu tim được";
+    if (t.local) return "Bài trong máy: chỉ đọc tim, không ghi được";
+    if (BRIDGE || !NEED_SIGNIN) return "Bản app này chưa lưu tim được";
+    if (!FAV_EXT.has(t.ext)) return "Chỉ lưu tim được vào file FLAC và Opus";
+    return "";
+  }
+  function favToggle(i){
+    const t = tracks[i]; if (!t) return;
+    const why = favWhyNot(t); if (why){ toast(why); return; }
+    const on = !isFav(t), q = favInit(), base = !!(t.meta && t.meta.fav);
+    if (on === base && !(favFlight && favFlight.id === t.id)) delete q[t.id];
+    else q[t.id] = { on: on ? 1 : 0, at: Date.now(), ext: t.ext };
+    favSave(); favUser = Date.now();
+    favPaint(t, true);
+    toast(on ? "Đã thêm vào Yêu thích" : "Đã bỏ khỏi Yêu thích");
+    favKick(400);
+  }
+  // every place a heart shows: the player, the song's rows, the hold menu, the Favorite tab
+  function favPaint(t, pop){
+    const on = isFav(t), i = tracks.indexOf(t);
+    if (i >= 0) for (const b of document.querySelectorAll('.row[data-i="' + i + '"]')) b.classList.toggle("fav", on);
+    if (cur >= 0 && tracks[cur] === t) npFavPaint(pop);
+    if (actI === i && i >= 0) actFavPaint();
+    favChanged();
+  }
+  function npFavPaint(pop){
+    const b = $("npFav"), t = cur >= 0 ? tracks[cur] : null;
+    b.hidden = !t;
+    if (!t) return;
+    const on = isFav(t);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.setAttribute("aria-label", on ? "Bỏ khỏi Yêu thích" : "Thêm vào Yêu thích");
+    if (pop && on && !reduceMotion()){ b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }
+  }
+  $("npFav").addEventListener("click", () => { if (cur >= 0) favToggle(cur); });
+  $("npFav").addEventListener("animationend", () => $("npFav").classList.remove("pop"));
+  function actFavPaint(){ $("actFavText").textContent = isFav(tracks[actI]) ? "Bỏ khỏi Yêu thích" : "Thêm vào Yêu thích"; }
+  $("actFav").addEventListener("click", () => { const i = actI; actClose(); favToggle(i); });
+
+  // First heart on this account: Google is asked once more, for the right to change files on Drive
+  function favAsk(){
+    if (Date.now() - favUser > 30000 || Date.now() - favAskedAt < 10 * 60000 || !shut($("favAsk"))) return;
+    favAskedAt = Date.now();
+    ovShow($("favAsk"));
+  }
+  $("favAskOk").addEventListener("click", () => { ovHide($("favAsk")); logp("Yêu thích: xin Google quyền sửa file Drive"); signIn(false, true); });
+  $("favAskNo").addEventListener("click", () => { ovHide($("favAsk")); toast("Tim vẫn giữ trên máy này, chưa lưu vào file"); });
+  $("favAsk").addEventListener("click", e => { if (e.target === $("favAsk")) ovHide($("favAsk")); });
+  function favAuthBack(granted){
+    const n = Object.keys(favInit()).length;
+    if (granted){ logp("Yêu thích: Google đã cho quyền sửa file"); if (n) setTimeout(() => toast("Đang lưu tim vào file nhạc trên Drive"), 900); favKick(3000); }
+    else { logp("Yêu thích: chưa có quyền sửa file Drive"); setTimeout(() => toast("Chưa có quyền sửa file Drive: tim vẫn giữ trên máy này"), 900); }
+  }
+
+  function favKick(ms){
+    if (!favQ && !store.get("favq", null)) return;
+    clearTimeout(favTimer); favTimer = setTimeout(favRun, ms || 0);
+  }
+  // a song the players have open is not changed under them (its bytes may move): wait until another song plays
+  function favBusy(id){
+    const g = gap && gap.t && gap.url && gap.t.id === id;
+    const c = cur >= 0 && tracks[cur] && tracks[cur].id === id && !!audio.src;
+    return g ? "next" : c ? (audio.paused ? "paused" : "playing") : "";
+  }
+  async function favRun(){
+    favTimer = 0;
+    if (favFlight || !NEED_SIGNIN || BRIDGE) return;
+    const q = favInit(), ids = Object.keys(q);
+    if (!ids.length) return;
+    if (!tokOk()) return; // authSet starts this again when a pass comes
+    if (!auth.w){ favAsk(); return; }
+    if (navigator.onLine === false){ favKick(30000); return; }
+    let pick = null, wait = false;
+    for (const id of ids.sort((a, b) => (q[a].at || 0) - (q[b].at || 0))){
+      const i = idxOf(id), t = i >= 0 ? tracks[i] : null;
+      if (!t) continue; // its library is not open now: later
+      if (favWhyNot(t)){ delete q[id]; favSave(); continue; }
+      const b = favBusy(id);
+      if (b === "next" || b === "playing"){ wait = true; continue; }
+      pick = t; break;
+    }
+    if (!pick){ if (wait) favKick(20000); return; }
+    const on = !!q[pick.id].on;
+    favFlight = { id: pick.id, on };
+    let r = "";
+    try { r = await favWrite(pick, on); }
+    catch(e){ r = "net"; logp("Yêu thích: lỗi " + (e && e.message || e)); }
+    favFlight = null;
+    const e = q[pick.id];
+    if (r === "ok" || r === "drop"){
+      favFails = 0;
+      if (e && (r === "drop" || !!e.on === on)) delete q[pick.id];
+      favSave(); favPaint(pick);
+      favKick(r === "ok" ? 1500 : 200);
+      return;
+    }
+    if (r === "wait"){ favKick(20000); return; }
+    if (r === "auth"){ favKick(60000); return; }
+    if (r === "scope"){ authSet(Object.assign({}, auth, { w: 0 })); return; }
+    favFails++; favKick(Math.min(15 * 60000, 30000 * Math.pow(2, Math.min(favFails, 5))));
+  }
+  // The only place the app changes anything on Drive: this one song's content, nothing else.
+  async function favWrite(t, on){
+    const id = t.id, H = () => Object.assign({ Authorization: "Bearer " + auth.tok }, rkHeaders(id));
+    const name = nameOf(t);
+    const fail = async (r, what) => {
+      let reason = ""; try { const j = await r.json(); reason = (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || ""; } catch(e){}
+      logp("Yêu thích: " + what + " " + r.status + (reason ? " " + reason : "") + " (" + name + ")");
+      if (r.status === 401){ authSet(Object.assign({}, auth, { tok: "", exp: 0 })); return "auth"; }
+      if (r.status === 403 && /insufficient|scope/i.test(reason)) return "scope";
+      if (r.status === 404 || (r.status === 403 && !/rate|quota|limit/i.test(reason))){ toast("Drive không cho sửa file này: " + name); return "drop"; }
+      return "retry";
+    };
+    // 1. what Drive has now
+    let r = await fetch(API + "/" + id + "?supportsAllDrives=true&fields=" + encodeURIComponent("id,size,mimeType,modifiedTime,capabilities(canEdit)"), { headers: H() });
+    if (!r.ok) return fail(r, "xem file");
+    const info = await r.json(), size = Number(info.size) || 0;
+    if (info.capabilities && info.capabilities.canEdit === false){ logp("Yêu thích: không có quyền sửa " + name); toast("Tài khoản này không có quyền sửa file: " + name); return "drop"; }
+    if (!/^audio\/|^application\/(x-flac|flac|ogg|octet-stream)$/.test(info.mimeType || "")){ logp("Yêu thích: không phải file nhạc (" + info.mimeType + ")"); return "drop"; }
+    if (!(size > 0) || size > FAV_CAP){ toast("File lớn quá, chưa lưu tim được: " + name); return "drop"; }
+    // 2. the whole file
+    r = await fetch(API + "/" + id + "?alt=media&supportsAllDrives=true", { headers: H() });
+    if (!r.ok) return fail(r, "tải file");
+    const b = new Uint8Array(await r.arrayBuffer());
+    if (b.length !== size){ logp("Yêu thích: tải về thiếu (" + b.length + " / " + size + ")"); return "retry"; }
+    // 3. the new bytes: only the tag block differs, the sound is identical
+    const out = fileSetFav(b, t.ext, on);
+    if (!out){ toast("Không đọc được file này để lưu tim: " + name); logp("Yêu thích: không ghi được vào " + name); return "drop"; }
+    if (!favSameSound(b, out)){ toast("Không lưu tim được: " + name); logp("Yêu thích: kiểm tra âm thanh không khớp, KHÔNG ghi (" + name + ")"); return "drop"; }
+    const bz = favBusy(id);
+    if (bz === "playing" || bz === "next" || (bz === "paused" && out.length !== size)) return "wait";
+    // 4. up again, the same file (same id, name, folder, type)
+    r = await fetch("https://www.googleapis.com/upload/drive/v3/files/" + id + "?uploadType=media&supportsAllDrives=true&fields=" + encodeURIComponent("id,size,modifiedTime"),
+      { method: "PATCH", headers: Object.assign(H(), { "Content-Type": info.mimeType || "application/octet-stream" }), body: out });
+    if (!r.ok) return fail(r, "ghi file");
+    const j = await r.json();
+    if (Number(j.size) !== out.length){ logp("Yêu thích: Drive báo cỡ khác (" + j.size + " / " + out.length + ")"); return "retry"; }
+    // 5. read the start back (where the tags are)
+    try {
+      const n = Math.min(out.length, 65536), rr = await fetch(API + "/" + id + "?alt=media&supportsAllDrives=true", { headers: Object.assign(H(), { Range: "bytes=0-" + (n - 1) }) });
+      const back = new Uint8Array(await rr.arrayBuffer());
+      let same = back.length === n; for (let k = 0; same && k < n; k++) if (back[k] !== out[k]) same = false;
+      if (!same) logp("Yêu thích: đọc lại phần đầu chưa khớp (Drive có thể còn đang cập nhật)");
+    } catch(e){}
+    logp("Yêu thích: " + (on ? "đã ghi tim vào " : "đã bỏ tim khỏi ") + name + " (" + size + " → " + out.length + " byte)");
+    favDone(t, on, out.length, size, Date.parse(j.modifiedTime) || Date.now());
+    return "ok";
+  }
+  // The song's info here follows the new file (same size: same places; new size: read again quietly, keeping its picture)
+  function favDone(t, on, n, was, mt){
+    try { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (c) c.postMessage({ type: "forget", id: t.id }); } catch(e){}
+    t.size = n; t.mt = mt;
+    if (t.meta){
+      const m = Object.assign({}, t.meta);
+      delete m.stale; delete m.fresh; delete m.lite;
+      if (on) m.fav = 1; else delete m.fav;
+      if (m.fmt && m.fmt.audioAt && n !== was) m.fmt = Object.assign({}, m.fmt, { audioAt: m.fmt.audioAt + n - was });
+      m.v = n === was ? 4 : 3; m.mt = n === was ? mt : 0; // (3: read again once, see metaCache)
+      t.meta = m; metaCache.set(t, m);
+    }
+    if (folder && !folder.local && tracks.indexOf(t) < libN()) libCache.set(folder.id, $("folderName").textContent, libList());
+  }
+  // The rewritten file must hold exactly the same sound: FLAC = every byte after the tag blocks; Ogg = every page after
+  // the tags (page numbers and checksums may move when the tags take another page).
+  function favSameSound(a, b){
+    if (Math.abs(a.length - b.length) > 70000) return false;
+    const flacAt = x => {
+      let p = 0;
+      if (x[0] === 0x49 && x[1] === 0x44 && x[2] === 0x33) p = 10 + ((x[6] & 127) << 21 | (x[7] & 127) << 14 | (x[8] & 127) << 7 | (x[9] & 127)) + ((x[5] & 0x10) ? 10 : 0);
+      if (!(x[p] === 0x66 && x[p + 1] === 0x4c && x[p + 2] === 0x61 && x[p + 3] === 0x43)) return -1;
+      p += 4;
+      for (let g = 0; g < 2000; g++){
+        if (p + 4 > x.length) return -1;
+        const last = x[p] & 0x80, len = (x[p + 1] << 16) | (x[p + 2] << 8) | x[p + 3];
+        p += 4 + len; if (last) return p <= x.length ? p : -1;
+      }
+      return -1;
+    };
+    const eq = (x, xs, y, ys, n) => { for (let k = 0; k < n; k++) if (x[xs + k] !== y[ys + k]) return false; return true; };
+    if (a[0] === 0x4f && a[1] === 0x67 && a[2] === 0x67 && a[3] === 0x53){
+      const pa = oggPages(a), pb = oggPages(b);
+      if (!pa || !pb) return false;
+      const audioFrom = (x, pg) => { for (let k = 1; k < pg.length; k++){ const ns = x[pg[k].at + 26]; if (!ns || x[pg[k].at + 26 + ns] < 255) return k + 1; } return -1; };
+      const ka = audioFrom(a, pa), kb = audioFrom(b, pb);
+      if (ka < 0 || kb < 0 || pa.length - ka !== pb.length - kb || pa[pa.length - 1].at + pa[pa.length - 1].size !== a.length || pb[pb.length - 1].at + pb[pb.length - 1].size !== b.length) return false;
+      for (let k = 0; k < pa.length - ka; k++){
+        const x = pa[ka + k], y = pb[kb + k];
+        if (x.size !== y.size || !eq(a, x.at + 4, b, y.at + 4, 14) || !eq(a, x.at + 26, b, y.at + 26, x.size - 26)) return false;
+      }
+      return true;
+    }
+    const fa = flacAt(a), fb = flacAt(b);
+    if (fa < 0 || fb < 0 || a.length - fa !== b.length - fb) return false;
+    return eq(a, fa, b, fb, a.length - fa);
+  }
+
+  /* The Favorite tab: the open library's hearted songs, under their (main) artist, artists A to Z (the user, 11/12) */
+  var favList = [], favSig = "", favChT = 0;
+  function favBuild(){
+    const n = libN(), by = new Map();
+    for (let i = 0; i < n; i++){
+      const t = tracks[i]; if (!t || !isFav(t)) continue;
+      const a = artistsOf(t)[0];
+      if (!by.has(a)) by.set(a, []);
+      by.get(a).push(i);
+    }
+    const names = Array.from(by.keys()).sort((x, y) => (x === UNKNOWN_ARTIST) - (y === UNKNOWN_ARTIST) || viOrder.compare(x, y));
+    return names.map(a => ({ name: a, songs: by.get(a) }));
+  }
+  function favPage(){
+    const groups = favBuild();
+    favList = []; for (const g of groups) favList.push(...g.songs);
+    favSig = favSigOf(groups);
+    $("favCount").textContent = favList.length ? favList.length + " bài" : "";
+    $("favActs").hidden = !favList.length;
+    const box = $("favSongs");
+    if (!favList.length){
+      box.replaceChildren(emptyNote("Chưa có bài yêu thích", "Vuốt một bài từ phải qua trái, hoặc bấm trái tim trong trình phát."));
+      return;
+    }
+    const ul = document.createElement("ul"); ul.className = "tracks";
+    const playing = !audio.paused;
+    for (const g of groups){
+      const h = document.createElement("li"); h.className = "group"; h.textContent = g.name; ul.append(h);
+      let li = null;
+      for (const ti of g.songs){ li = makeRow(ti, playing, null).li; ul.append(li); }
+      if (li) li.classList.add("gend");
+    }
+    box.replaceChildren(ul);
+  }
+  const favSigOf = groups => groups.map(g => g.name + ":" + g.songs.map(i => { const t = tracks[i]; return i + (t.meta ? "\u0001" + nameOf(t) + "\u0001" + subOf(t) + "\u0001" + qualityOf(t) : ""); }).join(",")).join("|");
+  function favChanged(){
+    if (tab !== "fav" || favChT) return;
+    favChT = setTimeout(() => { favChT = 0; if (tab === "fav" && favSigOf(favBuild()) !== favSig) favPage(); }, 600);
+  }
+  function playFav(ti){
+    if (!favList.length) return;
+    ctx = { key: "fav", name: "Favorite", list: favList.slice() };
+    playIndex(ti === undefined ? (shuffle ? shuffleOrder(true, true)[0] : favList[0]) : ti);
+  }
+  $("favSongs").addEventListener("click", e => { const b = e.target.closest(".row"); if (b) playFav(Number(b.dataset.i)); });
+  $("fPlay").addEventListener("click", () => playFav());
+  $("fShuffle").addEventListener("click", () => { if (!shuffle) $("shuffle").click(); playFav(); });
+
 
   /* ---------- Lời bài hát: the lyrics stored inside the music file (LYRICS tag, MP3 USLT/SYLT, M4A ©lyr) ----------
      Read when asked (a few KB), kept for the last 30 songs. Lyrics with LRC times ([01:02.50]) follow the music:
@@ -7893,7 +8430,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function lyrKeep(id, text){ lyrCache.delete(id); lyrCache.set(id, text); if (lyrCache.size > 30) lyrCache.delete(lyrCache.keys().next().value); }
   const lyrSheetEl = $("lyrSheet"), lyrBodyEl = $("lyrBody"), lyrLinesEl = $("lyrLines");
   const lyrCalm = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
-  let lyrFor = null, lyrSync = null, lyrRaf = 0, lyrHoldUntil = 0;
+  let lyrFor = null, lyrSync = null, lyrRaf = 0, lyrTo = 0, lyrHoldUntil = 0;
+  const lyrSet = (r, t) => { lyrRaf = r; lyrTo = t; };
   function plainLyrics(s){
     const meta = /^\s*\[(ar|ti|al|au|by|offset|length|re|ve|tool|#)\s*:.*\]\s*$/i, time = /^\s*(\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]\s*)+/;
     return String(s || "").replace(/\r\n?/g, "\n").split("\n")
@@ -7980,6 +8518,24 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   }
   // The line to light: the last one that has started. A line just tapped stays lit while the sound gets there
   // (the ear is a little behind the player's clock, see lyrNow), instead of the line before it flashing back.
+  /* Perf (#91): synced lyrics were looked at on every screen frame (60 a second) while a song played, though a line only
+     changes a few times a minute: that alone kept the page redrawing all the time (the Mac app's lyrics card is always in
+     view). Now a line sung word by word still gets every frame (the word fills), otherwise the lyrics are looked at on
+     each timeupdate (about 4 a second, for scrolling back after the user's own scroll, a tapped line, etc.) and exactly at
+     the next line's start: a timer wakes a moment before it, then frames until it lights. Returns ms to wait, 0 = next frame. */
+  function lyrWait(L, k, now){
+    if (k >= 0 && L.lines[k].wEls) return 0;
+    const nx = L.lines[k + 1]; if (!nx) return -1; // the last line: nothing more to light (a seek or timeupdate looks again)
+    const ms = (nx.t - now) * 1000 - 90;
+    return ms > 30 ? ms : 0;
+  }
+  function lyrNextTick(L, k, now, tick, set){ // set(rafId, timerId)
+    if (audio.paused || document.hidden) return set(0, 0);
+    const w = lyrWait(L, k, now);
+    if (w === 0) set(requestAnimationFrame(tick), 0);
+    else if (w > 0) set(0, setTimeout(() => set(requestAnimationFrame(tick), 0), Math.min(w, 2 ** 30)));
+    else set(0, 0);
+  }
   function lyrLineFor(L, now){
     const k = lyrLineAt(L.lines, now);
     if (L.pin){ const a = audio.currentTime - L.pin.at; if (k < L.pin.k && Date.now() < L.pin.until && a > -0.3 && a < 1) return L.pin.k; L.pin = null; }
@@ -8016,7 +8572,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     }
   }
   function lyrTick(){
-    lyrRaf = 0;
+    lyrRaf = 0; if (lyrTo){ clearTimeout(lyrTo); lyrTo = 0; }
     const L = lyrSync, t = tracks[cur];
     if (!L || shut(lyrSheetEl) || !t || t.id !== L.id || isSilent()) return;
     const now = lyrNow();
@@ -8024,10 +8580,13 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (k !== L.k) lyrSetLine(L, k);
     else if (!L.followed && Date.now() >= lyrHoldUntil) lyrFollow(L);
     if (k >= 0 && L.lines[k].wEls) lyrWords(L.lines[k], L.lines[k + 1], now);
-    if (!audio.paused && !document.hidden) lyrRaf = requestAnimationFrame(lyrTick);
+    lyrNextTick(L, k, now, lyrTick, lyrSet);
   }
-  function lyrKick(){ if (!lyrRaf && lyrSync && !shut(lyrSheetEl)) lyrRaf = requestAnimationFrame(lyrTick); }
-  function lyrStop(){ if (lyrRaf){ cancelAnimationFrame(lyrRaf); lyrRaf = 0; } lyrSync = null; }
+  function lyrKick(){ // (any media event looks again now: a waiting timer is dropped)
+    if (lyrTo){ clearTimeout(lyrTo); lyrTo = 0; }
+    if (!lyrRaf && lyrSync && !shut(lyrSheetEl)) lyrRaf = requestAnimationFrame(lyrTick);
+  }
+  function lyrStop(){ if (lyrRaf){ cancelAnimationFrame(lyrRaf); lyrRaf = 0; } if (lyrTo){ clearTimeout(lyrTo); lyrTo = 0; } lyrSync = null; }
   for (const ev of ["play", "playing", "pause", "seeked", "timeupdate"]) audio.addEventListener(ev, lyrKick);
   document.addEventListener("visibilitychange", lyrKick);
   const lyrHold = () => { if (lyrSync){ lyrHoldUntil = Date.now() + 4000; lyrSync.followed = false; } };
@@ -8093,7 +8652,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
      Whether a song has lyrics is known from its tags (read anyway for the song list), so songs without lyrics cost nothing.
      Timed lyrics follow the music like the sheet, but the card only runs while it is on screen. */
   const npBox = $("now"), lcWrap = $("lcWrap"), lcBody = $("lcBody"), lcLines = $("lcLines"), lcPlain = $("lcPlain"), lcCover = $("cover"), lcSide = npBox.querySelector(".np-side");
-  let lcFor = null, lcState = 0, lcSync = null, lcRaf = 0, lcHoldUntil = 0, lcSeen = false, lcLoading = null, lcMeasRaf = 0;
+  let lcFor = null, lcState = 0, lcSync = null, lcRaf = 0, lcTo = 0, lcHoldUntil = 0, lcSeen = false, lcLoading = null, lcMeasRaf = 0;
   function lcMeasure(){
     lcMeasRaf = 0;
     if (lcWrap.hidden) return;
@@ -8117,7 +8676,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     lcWrap.hidden = !on; npBox.classList.toggle("has-lyr", on);
     if (on) lcMeasure();
   }
-  function lcStop(){ if (lcRaf){ cancelAnimationFrame(lcRaf); lcRaf = 0; } lcSync = null; }
+  function lcStop(){ if (lcRaf){ cancelAnimationFrame(lcRaf); lcRaf = 0; } if (lcTo){ clearTimeout(lcTo); lcTo = 0; } lcSync = null; }
+  const lcSet = (r, t) => { lcRaf = r; lcTo = t; };
   function lcRender(t, text){
     lcStop(); lcLines.textContent = ""; lcLines.hidden = true; lcPlain.textContent = "";
     const L = parseSynced(text);
@@ -8164,7 +8724,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     lcFollow(L);
   }
   function lcTick(){
-    lcRaf = 0;
+    lcRaf = 0; if (lcTo){ clearTimeout(lcTo); lcTo = 0; }
     const L = lcSync, t = tracks[cur];
     if (!L || !lcSeen || !t || t.id !== L.id || isSilent()) return;
     const now = lyrNow();
@@ -8172,9 +8732,12 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (k !== L.k) lcSetLine(L, k);
     else if (!L.followed && Date.now() >= lcHoldUntil) lcFollow(L);
     if (k >= 0 && L.lines[k].wEls) lyrWords(L.lines[k], L.lines[k + 1], now);
-    if (!audio.paused && !document.hidden) lcRaf = requestAnimationFrame(lcTick);
+    lyrNextTick(L, k, now, lcTick, lcSet);
   }
-  function lcKick(){ if (!lcRaf && lcSync && lcSeen) lcRaf = requestAnimationFrame(lcTick); }
+  function lcKick(){
+    if (lcTo){ clearTimeout(lcTo); lcTo = 0; }
+    if (!lcRaf && lcSync && lcSeen) lcRaf = requestAnimationFrame(lcTick);
+  }
   for (const ev of ["play", "playing", "pause", "seeked", "timeupdate"]) audio.addEventListener(ev, lcKick);
   document.addEventListener("visibilitychange", lcKick);
   // only while the card can be seen (player open and scrolled to it)
@@ -8515,9 +9078,16 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   if (NEED_SIGNIN){
     const back = authReturn(); // just came back from Google's page
     if (back && back.err) logp("Google: " + (back.quiet ? "tự lấy phiên mới" : "đăng nhập") + " không được (" + back.err + ")");
+    // asked for the right to change files and it was refused: the hearts wait in the app, the old pass goes on
+    if (back && back.err && back.askW){ favAuthBack(false); if (tokOk()) back.err = ""; }
+    // a quiet renewal that also asked for that right failed (taken back in the Google account): once more without it
+    if (back && back.err && back.quiet && back.wantW && auth && auth.w && navigator.onLine !== false){
+      authSet(Object.assign({}, auth, { w: 0 })); logp("Google: quyền sửa file không còn, lấy phiên chỉ xem"); signIn(true); return;
+    }
     if (back && back.tok){
       const known = !!(auth && auth.email);
-      authSet(Object.assign({}, auth || {}, { tok: back.tok, exp: back.exp, had: 1 }));
+      authSet(Object.assign({}, auth || {}, { tok: back.tok, exp: back.exp, had: 1, w: back.w ? 1 : 0 }));
+      if (back.askW) favAuthBack(back.w);
       if (!known || !back.quiet) whoAmI();
     }
     resume = back && back.resume;
@@ -8593,7 +9163,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (v.tab === "peq" && tab !== "peq"){ try { history.pushState({ peq: 1 }, ""); } catch(e){} } // (back returns to Link)
     if (v.tab !== tab || sub) showTab(v.tab, { top: true });
     // after the tab switch (it notes the spot of the page it leaves, the start's own 0)
-    if (same && v.ys && typeof v.ys === "object") for (const k in v.ys) if (/^pg(Discover|Song|Artist|Peq|Link)$/.test(k)) pageScroll[k] = Math.max(0, Number(v.ys[k]) || 0);
+    if (same && v.ys && typeof v.ys === "object") for (const k in v.ys) if (/^pg(Discover|Song|Artist|Fav|Peq|Link)$/.test(k)) pageScroll[k] = Math.max(0, Number(v.ys[k]) || 0);
     const want = same ? Math.max(0, Number(v.y) || 0) : 0, page = curPage(), t0 = Date.now();
     // long lists are still being added in slices: keep going down until the page is tall enough (stop if the user moves it)
     if (want > 0){
