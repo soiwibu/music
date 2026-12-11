@@ -87,7 +87,17 @@ final class SysPeqTest {
 
     private func finish() {
         app.sysPeq.set("{\"on\":false}")
-        if #available(macOS 14.2, *) { note("tapsLeft", CA.objects(CA.system, kAudioHardwarePropertyTapList).count) }
+        // the system's tap list lags a moment after the last meter tap is destroyed: look again for up to 3 s
+        if #available(macOS 14.2, *) {
+            func look(_ k: Int) {
+                let n = CA.objects(CA.system, kAudioHardwarePropertyTapList).count
+                if n == 0 || k >= 10 { note("tapsLeft", n); finish2() } else { t.after(0.3) { look(k + 1) } }
+            }
+            look(0)
+        } else { finish2() }
+    }
+
+    private func finish2() {
         note("log", app.sysPeq.log)
         note("resets", app.sysPeq.engineResets)
         if let r = res["origRate"] as? Double, r > 0 { _ = DacRate.apply(r) }
