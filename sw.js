@@ -573,6 +573,14 @@ self.addEventListener("message", e => {
   }
   warms.clear();
 });
+// A song file just changed on Drive (#91, a heart written into it): forget everything known about its old bytes
+self.addEventListener("message", e => {
+  const d = e.data || {}; if (d.type !== "forget" || !d.id) return;
+  const id = String(d.id);
+  maps.delete(id); oggs.delete(id); boxed.delete("caf:" + id); boxed.delete("webm:" + id); warms.delete(id); fcafs.delete(id);
+  const old = mems.get(id);
+  if (old){ mems.delete(id); old.stop = true; old.buf = null; if (old.rd) old.rd.cancel().catch(() => {}); memPing(old); if (fcafSaid.delete(id)) fcafTell("fcafGone", id); }
+});
 function memPing(m){ const w = m.wake; m.wake = []; for (const f of w) f(); }
 function memStream(m, start, end){ // bytes start..end from memory, waiting for the download where they have not arrived yet
   let pos = start;
