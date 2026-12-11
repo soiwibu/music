@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <!-- Safety rules for the browser (Content Security Policy): the page may only run its own code, and may only talk to
-     Google (Drive, sign-in, pictures, font) and Apple's cover lookup. Anything else is blocked, so even a bad song tag or
+     Google (Drive, sign-in, pictures, font) and Apple's picture server (only for covers found there before 11/12; the song-name
+     lookup at Apple is off). Anything else is blocked, so even a bad song tag or
      a broken page can't send the Google pass anywhere else. Blocked things are noted in "Chi tiết kỹ thuật". -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com https://*.mzstatic.com https://www.googleapis.com; media-src 'self' data: blob: https://www.googleapis.com https://*.googleusercontent.com; connect-src 'self' data: blob: https://www.googleapis.com https://oauth2.googleapis.com https://*.googleusercontent.com https://itunes.apple.com https://*.mzstatic.com https://fonts.googleapis.com https://fonts.gstatic.com; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com https://*.mzstatic.com https://www.googleapis.com; media-src 'self' data: blob: https://www.googleapis.com https://*.googleusercontent.com; connect-src 'self' data: blob: https://www.googleapis.com https://oauth2.googleapis.com https://*.googleusercontent.com https://*.mzstatic.com https://fonts.googleapis.com https://fonts.gstatic.com; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MyFLAC</title>
 <meta name="description" content="Nghe nhạc từ thư mục Google Drive công khai">
@@ -2139,7 +2140,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "11/12 #92";
+  const APP_VERSION = "11/12 #93";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2197,8 +2198,18 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function rkHeaders(id){ const v = rkPairs(id); return v ? { "X-Goog-Drive-Resource-Keys": v } : {}; }
   async function api(path, params, forId){
     const qs = new URLSearchParams(Object.assign({ key: KEY, supportsAllDrives: "true" }, params));
-    let r;
-    try { r = await fetch(API + path + "?" + qs.toString(), { headers: rkHeaders(forId) }); }
+    let r = null;
+    try {
+      // Signed in: Drive answers as the person (11/12, security), so the music folders no longer need to be shared with
+      // "anyone with the link". Without a pass, or when Drive says no to the person, the API key as before.
+      if (tokOk()){
+        const q2 = new URLSearchParams(qs); q2.delete("key");
+        r = await fetch(API + path + "?" + q2.toString(), { headers: Object.assign({ Authorization: "Bearer " + auth.tok }, rkHeaders(forId)) });
+        if (r.status === 401){ logp("Google: phiên đăng nhập hết hạn sớm, đọc thư mục bằng API key"); authSet(Object.assign({}, auth, { tok: "", exp: 0 })); r = null; }
+        else if (r.status === 403 || r.status === 404) r = null;
+      }
+      if (!r) r = await fetch(API + path + "?" + qs.toString(), { headers: rkHeaders(forId) });
+    }
     catch(e){ throw { status: 0 }; }
     if (!r.ok){
       let reason = "";
@@ -3075,8 +3086,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     let s = name.replace(/[_]+/g, " ").replace(/^\s*\d{1,3}\s*[-.)]?\s*/, "").replace(/\(.*?(official|lyric|audio|video|mv|hd|4k).*?\)|\[.*?\]/gi, "").trim();
     return s;
   }
+  // Off since 11/12 (security): it sent song names to Apple. The user wants nothing about their music to leave the app;
+  // a song with no picture shows its colour cover instead. Set ONLINE_COVERS = true to bring it back.
+  const ONLINE_COVERS = false;
   async function lookupOnline(t, m){
-    if (BRIDGE || t.demo) return null; // the in-Claude prototype can't reach other websites
+    if (!ONLINE_COVERS || BRIDGE || t.demo) return null; // (the in-Claude prototype can't reach other websites)
     const term = (m.artist && m.title) ? m.artist + " " + m.title : (m.title || guessFromFile(t.file));
     if (!term || term.length < 2) return null;
     try {
@@ -3372,15 +3386,66 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       return null;
     }
     if (OFF_OK && offCov.has(ref.id) && swOn()) return REDIRECT + "offcover/" + ref.id + ((px || 600) < 400 ? "-s" : "-l");
+    const dk = folderCoverUrls.get(ref.id + ((px || 600) < 400 ? ":s" : ":l"));
+    if (typeof dk === "string" && dk) return dk; // made in the app from the picture itself (driveCover)
     if (ref.dead) return null;
+    if (thumbsNeedPass() && tokOk()) return driveCover(ref, px);
     if (ref.thumb && !ref.thumbBad){
       const u = ref.thumb.replace(/=[sw]\d+[^=/]*$/, "") + "=s" + (px || 600) + "-rj";
       return keptCover(ref, px || 600, u) || u;
     }
     // No small copy from Drive: only the big player may download the picture itself, and only a light one
     // (downloading many full pictures counts toward Google's limit).
+    if (tokOk()) return driveCover(ref, px); // signed in: the picture itself, as the person (also in a private folder)
     if ((px || 600) < 500 || !(ref.size > 0 && ref.size <= 3 * 1048576)) return null;
     return API + "/" + ref.id + "?" + new URLSearchParams({ alt: "media", key: KEY, supportsAllDrives: "true" }).toString();
+  }
+  /* Pictures in a folder shared only with the person (11/12, security): Drive's small copy may not open without the
+     person's Google login, so the picture itself is downloaded with the sign-in pass, cut to the square in both sizes
+     (like Local pictures) and kept on this device (covers-v1, "lcover/d<id>-<size>"): downloaded once, ever.
+     Once six pictures of a library needed this, its small copies are skipped there (no failing trips each opening). */
+  const driveCoverQ = []; let driveCoverRun = 0;
+  const thumbsNeedPass = () => !!(folder && !folder.local && store.get("thumbNo:" + folder.id, 0) >= 6);
+  function driveCover(ref, px){
+    if (!(ref.size > 0) || ref.size > 40 * 1048576) return null;
+    const got = folderCoverUrls.get(ref.id + ((px || 600) < 400 ? ":s" : ":l"));
+    if (typeof got === "string") return got || null;
+    if (got === undefined){ folderCoverUrls.set(ref.id + ":s", 1); folderCoverUrls.set(ref.id + ":l", 1); driveCoverQ.push(ref); driveCoverPump(); }
+    return null;
+  }
+  function driveCoverPump(){
+    while (driveCoverRun < 2 && driveCoverQ.length){
+      const ref = driveCoverQ.pop(); driveCoverRun++; // the newest asked first (what is on screen now)
+      driveCoverOne(ref).catch(() => {}).then(() => { driveCoverRun--; driveCoverPump(); });
+    }
+  }
+  async function driveCoverOne(ref){
+    const kS = ref.id + ":s", kL = ref.id + ":l", pk = lcoverOk ? "d" + ref.id + "-" + (ref.size || 0).toString(36) : "";
+    const thumbFailed = !!(ref.thumb && ref.thumbBad), fid = folder && folder.id;
+    const had = pk && await lcoverGet(pk);
+    let bs = had ? had[0] : null, bl = had ? had[1] : null;
+    if (!had){
+      try {
+        while (userBusy()) await sleep(200);
+        const r = await dfetch(API + "/" + ref.id + "?" + new URLSearchParams({ alt: "media", key: KEY, supportsAllDrives: "true" }).toString(), { headers: rkHeaders(ref.id) });
+        if (r.ok){
+          const b = await r.blob(), mime = /^image\//.test(b.type) ? b.type : ref.ext === "png" ? "image/png" : "image/jpeg";
+          const pic = b.type === mime ? b : new Blob([b], { type: mime });
+          const cs = await squareCanvases(pic, [240, 600]);
+          if (cs) [bs, bl] = await Promise.all(cs.map(canvasBlob));
+          else {
+            const [a, c] = await Promise.all([coverThumbOld({ data: pic, mime }, 240), coverThumbOld({ data: pic, mime }, 600)]);
+            if (a && c){ folderCoverUrls.set(kS, a); folderCoverUrls.set(kL, c); repaintCovers(ref); return; }
+          }
+          if (bs && bl && pk) lcoverPut(pk, bs, bl);
+        }
+      } catch(e){}
+    }
+    if (bs && bl){
+      folderCoverUrls.set(kS, URL.createObjectURL(bs)); folderCoverUrls.set(kL, URL.createObjectURL(bl));
+      if (thumbFailed && fid){ const n = store.get("thumbNo:" + fid, 0); if (n < 6) store.set("thumbNo:" + fid, n + 1); }
+    } else { folderCoverUrls.set(kS, ""); folderCoverUrls.set(kL, ""); ref.dead = true; }
+    repaintCovers(ref);
   }
   // Drive's small picture, through sw.js, which keeps it on this device by picture id: shown at once next time,
   // and an old Drive link (they last some hours) no longer matters. Every device keeps every size (#69: iPhone kept only
@@ -8968,6 +9033,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const tk = auth && auth.tok;
     if (tk) try { fetch("https://oauth2.googleapis.com/revoke", { method: "POST", mode: "no-cors", keepalive: true, headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "token=" + encodeURIComponent(tk) }).catch(() => {}); } catch(e){}
     try { audio.pause(); } catch(e){}
+    // Mac app: it also forgets the long-lasting Google key it keeps on the Mac
+    try { if (window.MHDNative && MHDNative.mac && window.webkit && webkit.messageHandlers.mhd) webkit.messageHandlers.mhd.postMessage({ type: "signOut" }); } catch(e){}
     authSet(null); store.del("gstate");
     setTimeout(() => location.reload(), 150);
   });
