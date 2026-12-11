@@ -5,7 +5,7 @@ import http.server, json, os, re, sys, tempfile, urllib.parse
 import gen_flac
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SITE = os.path.abspath(os.path.join(HERE, "..", ".."))
+SITE = os.environ.get("MOCK_SITE") or os.path.abspath(os.path.join(HERE, "..", ".."))  # (MOCK_SITE: another copy of the page, e.g. the previous version)
 MEDIA = os.path.join(HERE, "media")
 FOLDER = "application/vnd.google-apps.folder"
 TREE = {
