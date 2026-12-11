@@ -320,7 +320,8 @@ async function main(){
     media("pause"); await sleep(800);
     await connect();
     check("page sees the whole-phone PEQ", await js(`typeof window.MHDNative.sysPeq === "function"`));
-    await js(`document.querySelector('.tab[data-tab="peq"]').click(), 1`); await sleep(800);
+    // (the PEQ page opens from the Link tab since web #90; before, from its own tab)
+    await js(`(() => { const t = document.querySelector('.tab[data-tab="peq"]'); if (t){ t.click(); return 1; } document.querySelector('.tab[data-tab="link"]').click(); setTimeout(() => document.getElementById("linkPeq").click(), 300); return 2; })()`); await sleep(1200);
     check("PEQ tab shows Áp dụng cho cả máy", await js(`!document.getElementById("peqSys").hidden && /Áp dụng cho cả máy/.test(document.getElementById("peqSys").innerText)`));
     await js(`(() => { if (!document.getElementById("peqOn").checked) document.getElementById("peqOn").click(); const s = document.querySelector("#peqSys .sysq-on"); if (!s.checked) s.click(); return 1; })()`);
     let st = null; const ts = Date.now();
