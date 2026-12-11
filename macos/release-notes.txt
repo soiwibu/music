@@ -1,1 +1,1 @@
-Yêu thích và chạy nhẹ hơn: bấm tim lần đầu, app mở cửa sổ đăng nhập Google một lần để xin quyền ghi tim vào file nhạc trên Drive (bấm Cho phép), sau đó không hỏi lại. Lúc phát nhạc có mở cửa sổ, app tốn khoảng một nửa CPU so với trước (đo trên máy Mac thử: 13% còn 7%).
+An toàn hơn: app Mac chỉ nhận lệnh từ chính trang MyFLAC và chặn mọi khung web lạ; bấm Đăng xuất là app quên luôn khóa đăng nhập Google đã lưu trên máy. PEQ cho cả máy Mac cũng tự dựng lại khi macOS đưa âm thanh qua quá chậm (ví dụ lúc DAC đổi tần số mẫu), để không bị rè hay câm.
