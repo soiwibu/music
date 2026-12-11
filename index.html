@@ -747,8 +747,6 @@ img{-webkit-user-drag:none;user-drag:none;-webkit-touch-callout:none;-webkit-use
 @keyframes favPop{0%{transform:scale(.6)}100%{transform:scale(1)}}
 .swipe-act:not(.r) .in.fh,.swipe-act.r .in.pn{display:none}
 .swipe-act.r.go .in.fh svg{fill:var(--heart)}
-.fav-ask-h{margin:4px 6px 6px;font-size:19px;font-weight:600}
-.fav-ask-p{margin:0 6px 8px;color:var(--label2);font-size:15px;line-height:1.4}
 #actFav svg{fill:var(--heart)}
 @media (prefers-reduced-motion:reduce){.np-fav.pop svg{animation:none}}
 body.offline .row:not(.got){opacity:.38}
@@ -1281,15 +1279,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   </div>
 </div>
 
-<div class="sheet2" id="favAsk" role="dialog" aria-modal="true" aria-labelledby="favAskT" hidden>
-  <div class="sheet2-card act">
-    <h3 class="fav-ask-h" id="favAskT">Lưu tim vào file nhạc</h3>
-    <p class="fav-ask-p">MyFLAC ghi tim vào chính file nhạc trên Google Drive, để máy nào, app nào cũng thấy. Google sẽ hỏi thêm quyền sửa file trên Drive, chỉ một lần.</p>
-    <button class="act-btn" id="favAskOk" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>Cho phép</button>
-    <button class="act-btn cancel" id="favAskNo" type="button">Để sau</button>
-  </div>
-</div>
-
 <div class="sheet2" id="lyrSheet" role="dialog" aria-modal="true" aria-labelledby="lyrTitle" hidden>
   <div class="sheet2-card lyr-card">
     <header class="sheet2-head">
@@ -1665,11 +1654,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Đã bỏ khỏi Yêu thích", "Removed from Favorites", "Retiré des favoris"],
     ["Yêu thích", "Favorite", "Favori"],
     ["Bỏ thích", "Unfavorite", "Retirer"],
-    ["Lưu tim vào file nhạc", "Save hearts into the music files", "Enregistrer les cœurs dans les fichiers"],
-    ["MyFLAC ghi tim vào chính file nhạc trên Google Drive, để máy nào, app nào cũng thấy. Google sẽ hỏi thêm quyền sửa file trên Drive, chỉ một lần.", "MyFLAC writes the heart into the music file itself on Google Drive, so every device and every app sees it. Google will ask once for permission to edit files on Drive.", "MyFLAC écrit le cœur dans le fichier musical lui-même sur Google Drive, pour que tous les appareils et toutes les apps le voient. Google demandera une seule fois l'autorisation de modifier les fichiers sur Drive."],
-    ["Cho phép", "Allow", "Autoriser"],
-    ["Để sau", "Later", "Plus tard"],
-    ["Tim vẫn giữ trên máy này, chưa lưu vào file", "Hearts stay on this device, not saved into the files yet", "Les cœurs restent sur cet appareil, pas encore dans les fichiers"],
     ["Đang lưu tim vào file nhạc trên Drive", "Saving hearts into the music files on Drive", "Enregistrement des cœurs dans les fichiers sur Drive"],
     ["Chưa có quyền sửa file Drive: tim vẫn giữ trên máy này", "No permission to edit Drive files yet: hearts stay on this device", "Pas encore d'autorisation de modifier Drive : les cœurs restent sur cet appareil"],
     ["Chưa có bài yêu thích", "No favorites yet", "Aucun favori pour l'instant"],
@@ -2139,7 +2123,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "11/12 #92";
+  const APP_VERSION = "11/12 #93";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2636,7 +2620,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         if (v.trim() && (!out.lyrics || (LRC_ANY.test(v) && !LRC_ANY.test(out.lyrics)))) out.lyrics = v;
         continue;
       }
-      if (favKeyRe.test(key)){ if (!out.fav) out.fav = favOfRating(latin1.decode(raw.subarray(eq + 1))); continue; } // the heart (#91)
+      if (favKeyRe.test(key)){ if (!out.fav) out.fav = favOfRating(latin1.decode(raw.subarray(eq + 1)), key); continue; } // the heart (#91)
       const k = keys[key]; if (k && !out[k]) out[k] = utf8.decode(raw.subarray(eq + 1)).trim();
     }
     return out;
@@ -2648,8 +2632,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
      leaves after the tags), so only a few bytes near the start change. */
   const FAV_TAG = "RATING", FAV_VAL = "5";
   const favKeyRe = /^(RATING|FMPS_RATING)$/i;
-  // from a tag's value: is it a heart? (RATING 1-5 or 1-100, FMPS_RATING 0.0-1.0: anything above 0)
-  const favOfRating = v => { const n = parseFloat(String(v || "").replace(",", ".")); return n > 0; };
+  // from a tag's value: is it a heart? Full marks only (RATING 5 of 5, 80+ of 100, FMPS_RATING 0.8+): a lower number is a
+  // star rating from elsewhere, or an Apple "explicit" mark (RATING=1 on one of the user's files, 11/12), not a heart
+  const favOfRating = (v, key) => { const n = parseFloat(String(v || "").replace(",", ".")); return n > 0 && (/^FMPS/i.test(key || "") ? n >= 0.8 : n <= 5 ? n >= 5 : n >= 80); };
   const favTxt = new TextEncoder();
   function favLe32(n){ return [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255]; }
   // a Vorbis comment list (vendor + entries) with RATING set or removed; rest = bytes kept after the list (Opus)
@@ -3124,10 +3109,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       let m; try { m = JSON.parse(raw); } catch(e){ return null; } if (!m) return null;
       if (m.cv && !m.cover){ const u = ecGet(m.cv); if (u) m.cover = u; else if (!kvDone) m.cvWait = 1; else { delete m.cv; delete m.pl; } }
       else if (m.cover && !m.online && /^data:/.test(m.cover)) this.set(t, m); // an old copy of its own: shared from now on
+      // (#93: a heart read before only full marks counted, "f5", is read again too)
       // #91: a file changed on Drive since it was read (a heart from another device, tags edited elsewhere) is read again
       // from Drive; info read before hearts existed (v3) is read again once for its heart, keeping its picture ("lite")
       const old = m.v !== 3 && m.v !== 4 && ((m.artist && ARTIST_SPLIT.test(m.artist)) || (!m.cover && !m.cvWait && !t.folderCover));
-      if (!m.failed && t.mt && (m.v !== 4 || (m.mt && m.mt !== t.mt))){ m.stale = 1; m.fresh = 1; if (!old && (m.cover || m.cvWait || t.folderCover)) m.lite = 1; return m; }
+      if (!m.failed && ((t.mt && (m.v !== 4 || (m.mt && m.mt !== t.mt))) || (m.fav && !m.f5))){ m.stale = 1; m.fresh = 1; if (!old && (m.cover || m.cvWait || t.folderCover)) m.lite = 1; return m; }
       if (m.failed || m.v >= 3) return m;
       // read before 10/12: songs of several artists are read again for their album artist (main artist only), and songs
       // with no picture at all (kept without it, or never found) try again; they show what was kept meanwhile and are
@@ -3269,7 +3255,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           else if (wantPic && tags.picture) cover = await coverThumb(tags.picture);
           m = { title: tags.title || "", artist: tags.artist || tags.albumArtist || "", aa: tags.albumArtist || "", album: tags.album || "", year: tags.year || "", cover, fmt: tags.fmt || { codec: t.ext, none: 1 }, lyr: tags.lyrics ? 1 : 2, v: 4 };
           if (cv) m.cv = cv; if (pl) m.pl = pl;
-          if (tags.fav) m.fav = 1; if (t.mt) m.mt = t.mt;
+          if (tags.fav){ m.fav = 1; m.f5 = 1; } if (t.mt) m.mt = t.mt;
           if (lite) for (const k of ["cover", "cv", "pl", "online", "ot"]) if (was[k] !== undefined && was[k] !== null) m[k] = was[k];
           if (!m.cover && !t.folderCover && !lite){
             m.ot = 1;
@@ -5210,6 +5196,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const a = mainArtist(m.artist, m.aa) || (t.group ? folderParts(t.group).artist : "");
     return [a || UNKNOWN_ARTIST];
   }
+  let artistAlias = new Map();
+  // the artist a song is shown under (album tiles and the Favorite tab follow the Artist tab)
+  function artistShown(t){ const a = artistsOf(t)[0]; if (artistsDirty) buildArtists(); return artistAlias.get(akey(a)) || a; }
   function buildArtists(){
     const map = new Map(), n = libN();
     tracks.forEach((t, i) => {
@@ -5227,6 +5216,19 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     });
     const col = new Intl.Collator("vi", { numeric: true, sensitivity: "base" }), unk = akey(UNKNOWN_ARTIST);
     for (const a of map.values()){ let best = 0; for (const [sp, n] of a.spell) if (n > best){ best = n; a.name = sp; } a.spell = null; }
+    // A shared name ("지코 (ZICO) & 幾田りら", "League of Legends Music, 幾田りら & ケビン・ペンキン": duets whose album artist
+    // is the shared name too) goes to the one of them who has songs of their own here (the user, 11/12: both under
+    // 幾田りら). A shared name none of them has songs under (a band, "Simon & Garfunkel") stays as it is.
+    artistAlias = new Map();
+    for (const a of Array.from(map.values())){
+      const parts = a.name.split(ARTIST_SPLIT).map(x => x.trim()).filter(Boolean);
+      if (parts.length < 2) continue;
+      let to = null;
+      for (const x of parts){ const o = map.get(akey(x)); if (o && o !== a && !ARTIST_SPLIT.test(o.name) && (!to || o.songs.length > to.songs.length)) to = o; }
+      if (!to) continue;
+      to.songs = Array.from(new Set(to.songs.concat(a.songs))).sort((x, y) => x - y);
+      map.delete(a.key); artistAlias.set(a.key, to.name);
+    }
     artistList = Array.from(map.values()).sort((x, y) => (x.key === unk) - (y.key === unk) || col.compare(x.name, y.name));
     artistMap = map; artistsDirty = false;
   }
@@ -5397,8 +5399,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       if (!a){ a = { key: k, name: "", by: "", year: "", songs: [], names: new Map(), arts: new Map() }; map.set(k, a); }
       a.songs.push(i);
       const al = albumOf(t); if (al) a.names.set(al, (a.names.get(al) || 0) + (t.meta && t.meta.album ? 10 : 1)); // tags count more than the folder name
-      for (const nm of artistsOf(t)) a.arts.set(nm, (a.arts.get(nm) || 0) + 1);
-      const aa = t.meta && t.meta.aa && mainArtist(t.meta.aa); if (aa) a.arts.set(aa, (a.arts.get(aa) || 0) + 1000); // the album artist tag first
+      { const nm = artistShown(t); a.arts.set(nm, (a.arts.get(nm) || 0) + 1); }
+      if (t.meta && t.meta.aa){ const aa = artistShown(t); a.arts.set(aa, (a.arts.get(aa) || 0) + 1000); } // a song with the album artist tag counts most (its shown artist is that one when the song names them)
       if (!a.year && t.meta && t.meta.year) a.year = String(t.meta.year).slice(0, 4);
     }
     for (const a of map.values()){
@@ -8153,15 +8155,14 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function actFavPaint(){ $("actFavText").textContent = isFav(tracks[actI]) ? "Bỏ khỏi Yêu thích" : "Thêm vào Yêu thích"; }
   $("actFav").addEventListener("click", () => { const i = actI; actClose(); favToggle(i); });
 
-  // First heart on this account: Google is asked once more, for the right to change files on Drive
+  // First heart on this account: straight to Google's own page for the right to change files on Drive (the user, 11/12:
+  // no question from the app first, "lưu thì lưu đi chứ hỏi tui làm j"). Only right after a heart tap, at most every 10 min.
   function favAsk(){
-    if (Date.now() - favUser > 30000 || Date.now() - favAskedAt < 10 * 60000 || !shut($("favAsk"))) return;
+    if (Date.now() - favUser > 30000 || Date.now() - favAskedAt < 10 * 60000) return;
     favAskedAt = Date.now();
-    ovShow($("favAsk"));
+    logp("Yêu thích: xin Google quyền sửa file Drive");
+    setTimeout(() => signIn(false, true), 700); // (the heart shows first)
   }
-  $("favAskOk").addEventListener("click", () => { ovHide($("favAsk")); logp("Yêu thích: xin Google quyền sửa file Drive"); signIn(false, true); });
-  $("favAskNo").addEventListener("click", () => { ovHide($("favAsk")); toast("Tim vẫn giữ trên máy này, chưa lưu vào file"); });
-  $("favAsk").addEventListener("click", e => { if (e.target === $("favAsk")) ovHide($("favAsk")); });
   function favAuthBack(granted){
     const n = Object.keys(favInit()).length;
     if (granted){ logp("Yêu thích: Google đã cho quyền sửa file"); if (n) setTimeout(() => toast("Đang lưu tim vào file nhạc trên Drive"), 900); favKick(3000); }
@@ -8269,7 +8270,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (t.meta){
       const m = Object.assign({}, t.meta);
       delete m.stale; delete m.fresh; delete m.lite;
-      if (on) m.fav = 1; else delete m.fav;
+      if (on){ m.fav = 1; m.f5 = 1; } else delete m.fav;
       if (m.fmt && m.fmt.audioAt && n !== was) m.fmt = Object.assign({}, m.fmt, { audioAt: m.fmt.audioAt + n - was });
       m.v = n === was ? 4 : 3; m.mt = n === was ? mt : 0; // (3: read again once, see metaCache)
       t.meta = m; metaCache.set(t, m);
@@ -8316,7 +8317,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const n = libN(), by = new Map();
     for (let i = 0; i < n; i++){
       const t = tracks[i]; if (!t || !isFav(t)) continue;
-      const a = artistsOf(t)[0];
+      const a = artistShown(t);
       if (!by.has(a)) by.set(a, []);
       by.get(a).push(i);
     }
