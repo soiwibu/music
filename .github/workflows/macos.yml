@@ -60,6 +60,32 @@ jobs:
           python3 macos/ci/check_local.py ci-out/local/local.json || R=1
           python3 macos/ci/check_dac.py ci-out/local/dac.json || R=1
           exit $R
+      - name: Whole-Mac PEQ (math vs the page, the switch, then real sound through it)
+        if: always()
+        run: |
+          mkdir -p ci-out/syspeq
+          sw_vers; csrutil status || true
+          codesign -d -r- out/MyFLAC.app > ci-out/syspeq/dr.txt 2>&1; cat ci-out/syspeq/dr.txt
+          # nobody can click "Allow" here: the permission goes straight into macOS's list, for this app's signature
+          csreq -r='identifier "io.github.soiwibu.myflac"' -b "$RUNNER_TEMP/req.bin" && HEX=$(xxd -p "$RUNNER_TEMP/req.bin" | tr -d '\n')
+          for DB in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
+            sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, csreq, flags) VALUES ('kTCCServiceAudioCapture', 'io.github.soiwibu.myflac', 0, 2, 2, 1, X'$HEX', 0);" \
+              && echo "allowed in $DB" || echo "could not write $DB"
+          done
+          python3 macos/ci/mock_drive.py 8080 2> ci-out/syspeq/mock.log & M=$!
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:8080/ && break; sleep 0.5; done
+          APPBIN="$PWD/out/MyFLAC.app/Contents/MacOS/MyFLAC"
+          # opened the way Finder opens it, so macOS asks about MyFLAC itself (not about this script)
+          open -n --env MYFLAC_SELFTEST=$PWD/ci-out/syspeq/syspeq.json --env MYFLAC_SCENARIO=syspeq --env MYFLAC_START_URL=http://127.0.0.1:8080/ \
+            --stdout "$PWD/ci-out/syspeq/app.log" --stderr "$PWD/ci-out/syspeq/app.log" out/MyFLAC.app \
+            || { echo "open failed: started directly"; MYFLAC_SELFTEST=$PWD/ci-out/syspeq/syspeq.json MYFLAC_SCENARIO=syspeq MYFLAC_START_URL=http://127.0.0.1:8080/ "$APPBIN" > ci-out/syspeq/app.log 2>&1 & }
+          sleep 3
+          for i in $(seq 1 300); do pgrep -f "$APPBIN" > /dev/null || break; sleep 1; done
+          pkill -f "$APPBIN" && echo "app did not finish in time" || true
+          kill $M 2>/dev/null || true
+          tail -30 ci-out/syspeq/app.log || true
+          (cd ci-out && zip -q -r syspeq.zip syspeq)
+          python3 macos/ci/check_syspeq.py ci-out/syspeq/syspeq.json index.html ci-out/syspeq/dr.txt
       - name: Keep the build and test results (pre-release named after the branch)
         if: always()
         env:
@@ -67,7 +93,7 @@ jobs:
         run: |
           TAG=$(echo "build-mac-${{ github.ref_name }}" | tr '/' '-')
           gh release delete "$TAG" -y --cleanup-tag || true
-          F=""; for x in out/MyFLAC.dmg out/MyFLAC.zip ci-out/selftest.json ci-out/screen.png ci-out/app.log ci-out/explore.zip ci-out/local.zip; do [ -f "$x" ] && F="$F $x"; done
+          F=""; for x in out/MyFLAC.dmg out/MyFLAC.zip ci-out/selftest.json ci-out/screen.png ci-out/app.log ci-out/explore.zip ci-out/local.zip ci-out/syspeq.zip; do [ -f "$x" ] && F="$F $x"; done
           gh release create "$TAG" --prerelease --target "$GITHUB_SHA" -t "Mac build ${{ github.ref_name }} #${{ github.run_number }}" \
             -n "Test build of $GITHUB_SHA. Results: selftest.json, screen.png." $F
       # main only, tests green: this becomes what everyone's app updates to (and the .dmg to download)

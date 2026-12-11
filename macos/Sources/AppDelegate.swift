@@ -17,6 +17,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     let auth = Auth()
     let updater = Updater()
     let dac = DacRate()
+    /// "Áp dụng cho cả máy Mac": the whole Mac's sound through MyFLAC's PEQ (SysPeq.swift)
+    let sysPeq = SysPeq()
     var selfTest: SelfTest?
     var firstLoad = true
     /// No grey title bar: the page's own background runs up to the top edge, the three window buttons sit on it,
@@ -47,6 +49,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         auth.host = self
         updater.host = self
         dac.host = self
+        sysPeq.host = self
+        sysPeq.start()
         if let out = ENV["MYFLAC_SELFTEST"], !out.isEmpty { selfTest = SelfTest(app: self, out: out) }
         web.load(URLRequest(url: startURL))
         updater.start()
@@ -62,6 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     // Closing the window only hides it: the music plays on. Clicking the Dock icon brings it back; Quit (⌘Q) stops all.
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { false }
+    func applicationWillTerminate(_ n: Notification) { sysPeq.shutdown() }
     func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool { showWindow(); return true }
     func windowShouldClose(_ w: NSWindow) -> Bool { w.orderOut(nil); return false }
     @objc func showWindow() { window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
@@ -84,7 +89,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         if #available(macOS 12.3, *) { cfg.preferences.isElementFullscreenEnabled = true }
         let shim = """
         window.MHDNative = { mac: true, build: \(Bundle.main.build), localKeep: true, dacRate: true,
-          checkUpdate: function(){ try { window.webkit.messageHandlers.mhd.postMessage({ type: "checkUpdate" }); } catch(e){} } };
+          checkUpdate: function(){ try { window.webkit.messageHandlers.mhd.postMessage({ type: "checkUpdate" }); } catch(e){} },
+          sysPeq: function(j){ try { window.webkit.messageHandlers.mhd.postMessage({ type: "sysPeq", j: String(j) }); } catch(e){} return ""; },
+          sysPeqStatus: function(){ return ""; },
+          sysPeqSettings: function(){ try { window.webkit.messageHandlers.mhd.postMessage({ type: "sysPeqSettings" }); } catch(e){} } };
         """
         cfg.userContentController.addUserScript(WKUserScript(source: shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let room = "(function(){ var f = function(){ var h = document.documentElement; h.style.setProperty('--sat','\(Int(barH))px'); h.classList.add('macbar'); }; if (document.documentElement) f(); else document.addEventListener('DOMContentLoaded', f); })();"
@@ -183,6 +191,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         if t == "webUpdate" { askWebUpdate(d["ver"] as? String ?? "") }
         if t == "localRefill" { localRefill() }
         if t == "localForget" { localForget() }
+        if t == "sysPeq", let j = d["j"] as? String, j.utf8.count < 200_000 { sysPeq.set(j) }
+        if t == "sysPeqSettings" { sysPeq.openSettings() }
         if t == "rate", let hz = (d["hz"] as? NSNumber)?.doubleValue, hz >= 8000, hz <= 768000 { dac.set(hz) }
     }
 

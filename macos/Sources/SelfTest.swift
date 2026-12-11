@@ -7,6 +7,8 @@ final class SelfTest {
     unowned let app: AppDelegate
     let out: String
     private var r: [String: Any] = [:]
+    /// the whole-Mac PEQ check (SysPeqTest.swift)
+    var sysTest: AnyObject?
 
     init(app: AppDelegate, out: String) { self.app = app; self.out = out }
     func note(_ k: String, _ v: Any) { r[k] = v }
@@ -19,13 +21,14 @@ final class SelfTest {
         if ENV["MYFLAC_SCENARIO"] == "explore" { after(6) { self.explore() }; return }
         if ENV["MYFLAC_SCENARIO"] == "local" { after(6) { self.localKeep() }; return }
         if ENV["MYFLAC_SCENARIO"] == "dac" { after(5) { self.dacCheck(0) }; return }
+        if ENV["MYFLAC_SCENARIO"] == "syspeq" { after(5) { let t = SysPeqTest(self); self.sysTest = t; t.run() }; return }
         // give the page and its helper (service worker) time to start
         after(8) { self.pageChecks() }
     }
 
-    private func after(_ s: Double, _ f: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: f) }
+    func after(_ s: Double, _ f: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: f) }
 
-    private func js(_ code: String, _ done: @escaping (Any?) -> Void) {
+    func js(_ code: String, _ done: @escaping (Any?) -> Void) {
         if #available(macOS 11.0, *) {
             app.web.callAsyncJavaScript(code, arguments: [:], in: nil, in: .page) { res in
                 switch res { case .success(let v): done(v); case .failure(let e): done("ERROR " + e.localizedDescription) }

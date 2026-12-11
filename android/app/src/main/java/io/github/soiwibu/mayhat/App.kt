@@ -29,5 +29,16 @@ class App : Application() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) WebHost.releaseSoon(0)
+        // the phone is short of memory while music plays: the page lets go of every song it keeps except the one playing
+        // (so Android does not kill the page and stop the music). At most once every 30 s.
+        val low = level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW || level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (low && Now.playing && now - memLowAt > 30_000) {
+            memLowAt = now
+            android.util.Log.i(WebHost.TAG, "memory low ($level): page frees kept songs")
+            WebHost.web?.evaluateJavascript("window.__mhdMemLow&&window.__mhdMemLow()", null)
+        }
     }
+    private var memLowAt = 0L
 }

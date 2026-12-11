@@ -251,6 +251,13 @@ async function main(){
     check(`${tag}: the button goes in and out again`, in2 >= 0 && out2 >= 0, { in2, out2 });
   }
   media("play"); await until(x => !x.paused && x.t > 0.5, 15000);
+  // Android short of memory while playing: the page frees kept songs (web #89) and the music goes on
+  adb("logcat -c");
+  await js(`window.__memLowCalls = 0; (() => { const f = window.__mhdMemLow; window.__mhdMemLow = function(){ window.__memLowCalls++; return f && f.apply(this, arguments); }; })(), 1`);
+  const t0m = (await audioState()).t;
+  adb(`shell am send-trim-memory ${PKG} RUNNING_LOW`); await sleep(3000);
+  const ml = { calls: await js(`window.__memLowCalls`), log: /memory low/.test(adb("logcat -d -s MayHat:*")), a: await audioState() };
+  check("low memory while playing: the page is told and the music goes on", ml.calls > 0 && ml.log && !ml.a.paused && ml.a.t > t0m, ml);
   await fullScreen("phone");
   // a tablet lying sideways (the user's tablet screen is 2000x1250): the wide two-column layout
   adb("shell wm size 2000x1250"); adb("shell wm density 240"); await sleep(4000);
