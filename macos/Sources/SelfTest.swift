@@ -83,6 +83,22 @@ final class SelfTest {
             c.queryItems = [URLQueryItem(name: "redirect_uri", value: base), URLQueryItem(name: "state", value: st)] + (quiet ? [URLQueryItem(name: "prompt", value: "none")] : [])
             return c.url!
         }
+        // 0. what a request leads to: [wanted, granted ("" = no key), quiet] -> plan
+        let ro = Auth.scope, full = Auth.full
+        let cases: [(Set<String>, Set<String>?, Bool)] = [
+            ([ro], nil, true), ([ro], nil, false), ([ro], [ro], true), ([ro], [ro], false),
+            ([full], [ro], false), ([full], [ro], true), ([full], [full], false), ([ro], [full], true), ([full], [ro, full], false),
+        ]
+        note("authPlans", cases.map { c in
+            [c.0.sorted().joined(separator: " "), c.1.map { $0.sorted().joined(separator: " ") } ?? "", c.2 ? "quiet" : "asked",
+             Auth.plan(wanted: c.0, granted: c.1, quiet: c.2).rawValue]
+        })
+        KeyStore.save("TEST-KEPT", scope: "\(ro) \(full)")
+        note("keptScope", KeyStore.grantedScopes.sorted())
+        KeyStore.refreshToken = "TEST-KEPT" // same key again: keeps what it carries
+        note("keptScopeAgain", KeyStore.grantedScopes.sorted())
+        KeyStore.refreshToken = "TEST-OLD" // a key from before: read-only
+        note("oldKeyScope", KeyStore.grantedScopes.sorted())
         KeyStore.refreshToken = nil
         // 1. no key yet, quiet renewal: the page must hear "login_required" (no window may open)
         app.auth.start(ask("T1", quiet: true))
