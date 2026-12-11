@@ -318,6 +318,9 @@ async function main(){
   //     on Android's question the new version is installed and the player notification comes back
   const vc = () => Number((adb(`shell dumpsys package ${PKG}`).match(/versionCode=(\d+)/) || [])[1] || 0);
   const vc0 = vc();
+  // what the app keeps on the phone (downloads, song info, covers) must all still be there after the update
+  let kept0 = null; try { await connect(); kept0 = await js(`(async () => { const o = {}; for (const k of await caches.keys()){ o[k] = (await (await caches.open(k)).keys()).length; } let est = null, per = null; try { est = await navigator.storage.estimate(); per = await navigator.storage.persisted(); } catch(e){} return { caches: o, ls: localStorage.length, per, used: est && est.usage }; })()`); } catch(e){ kept0 = String(e); }
+  log("kept before the update", kept0);
   adb(`shell appops set ${PKG} REQUEST_INSTALL_PACKAGES allow`);
   adb(`shell am force-stop ${PKG}`); await sleep(1000);
   adb(`shell am start -W -n ${PKG}/.MainActivity --es url ${HOME} --es updateUrl ${HOME}update/latest.json`);
@@ -350,6 +353,9 @@ async function main(){
   await sleep(5000);
   nn = note(); for (let i = 0; i < 20 && !nn.found; i++){ await sleep(1000); nn = note(); }
   check("player notification is back after the update", nn.found, nn);
+  let kept1 = null; try { adb(`shell am start -W -n ${PKG}/.MainActivity`); await sleep(3000); await connect(); await sleep(3000); kept1 = await js(`(async () => { const o = {}; for (const k of await caches.keys()){ o[k] = (await (await caches.open(k)).keys()).length; } let est = null, per = null; try { est = await navigator.storage.estimate(); per = await navigator.storage.persisted(); } catch(e){} return { caches: o, ls: localStorage.length, per, used: est && est.usage }; })()`); } catch(e){ kept1 = String(e); }
+  const lost = kept0 && kept0.caches && kept1 && kept1.caches ? Object.keys(kept0.caches).filter(k => !(k in kept1.caches) || kept1.caches[k] < kept0.caches[k]) : ["?"];
+  check("everything kept on the phone survives the update", lost.length === 0 && kept1.ls >= kept0.ls, { lost, before: kept0, after: kept1 });
   log(adb("logcat -d -s MayHat:*").split("\n").filter(l => /update|installer/i.test(l)).slice(-10).join("\n"));
 
   log("page console errors:", consoleLog.slice(-30).join("\n"));
