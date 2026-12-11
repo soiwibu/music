@@ -328,10 +328,13 @@ final class SysPeqTest {
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/usr/bin/afplay"); p.arguments = [wav(f).path]
             do { try p.run() } catch { out.append(["f": f, "error": "afplay"]); one(i + 1); return }
+            _ = app.sysPeq.probe()
             meter.record(after: 0.9, for: 0.7) { s in
                 let peak = Double(s.map { abs($0) }.max() ?? 0)
                 let again = peak == 0 && tries < 2
-                if !again { out.append(["f": f, "db": Self.level(s, f, meter.io.rate), "n": s.count, "peak": peak, "tries": tries + 1]) }
+                let pq = self.app.sysPeq.probe()
+                if !again { out.append(["f": f, "db": Self.level(s, f, meter.io.rate), "n": s.count, "peak": peak, "tries": tries + 1, "pq": pq]) }
+                else { self.note(key + "Silent\(i)_\(tries)", ["pq": pq, "n": s.count, "playing": p.isRunning]) }
                 self.t.after(0.5) { if p.isRunning { p.terminate() }; self.t.after(0.3) { again ? one(i, tries + 1) : one(i + 1) } }
             }
         }

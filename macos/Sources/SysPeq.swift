@@ -204,6 +204,10 @@ final class SysPeq {
     private var watched: [(AudioObjectID, AudioObjectPropertyAddress, AudioObjectPropertyListenerBlock)] = []
     private var devWatch: [(AudioObjectID, AudioObjectPropertyAddress, AudioObjectPropertyListenerBlock)] = []
     private var rebuildSeq = 0
+    /// written by the sound thread, read here: [0] calls, [1] tap peak, [2] output peak, [3] tap frames, [4] output frames,
+    /// [5] calls with nothing to do. Plain numbers (no locks): a torn read only gives a slightly old value.
+    private let io = UnsafeMutablePointer<Double>.allocate(capacity: 8)
+    private var watchdog: Timer?, seenCalls = -1.0, quiet = 0, lastStallFix = Date.distantPast
     /// CI: pretend macOS answered this
     var testPerm: String?
     /// what happened, newest last (CI log and "Chi tiết kỹ thuật")
@@ -218,6 +222,14 @@ final class SysPeq {
     init() {
         // (a CI run other than the PEQ check never starts it from what an earlier run left)
         if !SELFTEST, let s = UserDefaults.standard.string(forKey: SysPeq.key), let c = PeqConfig.parse(s) { cfg = c }
+        io.initialize(repeating: 0, count: 8)
+    }
+
+    /// CI: what the sound thread saw since the last look (peaks start again from 0)
+    func probe() -> [String: Any] {
+        let o: [String: Any] = ["calls": io[0], "tapPeak": io[1], "outPeak": io[2], "tapFrames": io[3], "outFrames": io[4], "idle": io[5]]
+        io[1] = 0; io[2] = 0
+        return o
     }
 
     func note(_ m: String) {
@@ -302,14 +314,16 @@ final class SysPeq {
             let t = try TapIO(name: "MyFLAC PEQ", processes: [TapIO.ownProcess()], exclusive: true, mute: true, out: out)
             let eng = PeqEngine(fs: t.rate)
             eng.post(PeqMath.set(cfg, t.rate), preampDB: cfg.preamp, fade: false)
-            let tb = t.tapBuf, (lb, lo) = t.left, (rb, ro) = t.right
+            let tb = t.tapBuf, (lb, lo) = t.left, (rb, ro) = t.right, iop = io
             try t.start { _, inData, _, outData, _ in
+                iop[0] += 1
                 let ins = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: inData))
                 let outs = UnsafeMutableAudioBufferListPointer(outData)
                 for i in 0..<outs.count { if let p = outs[i].mData { memset(p, 0, Int(outs[i].mDataByteSize)) } }
-                guard tb < ins.count, lb < outs.count, let ip = ins[tb].mData, let lp = outs[lb].mData else { return }
+                guard tb < ins.count, lb < outs.count, let ip = ins[tb].mData, let lp = outs[lb].mData else { iop[5] += 1; return }
                 let tch = Int(ins[tb].mNumberChannels), lch = Int(outs[lb].mNumberChannels)
-                guard tch > 0, lch > lo else { return }
+                guard tch > 0, lch > lo else { iop[5] += 1; return }
+                iop[3] = Double(Int(ins[tb].mDataByteSize) / (4 * tch)); iop[4] = Double(Int(outs[lb].mDataByteSize) / (4 * lch))
                 var frames = min(Int(ins[tb].mDataByteSize) / (4 * tch), Int(outs[lb].mDataByteSize) / (4 * lch))
                 let x = UnsafePointer(ip.assumingMemoryBound(to: Float.self))
                 var yr: UnsafeMutablePointer<Float>? = nil, rch = 1
@@ -318,8 +332,13 @@ final class SysPeq {
                     yr = rp.assumingMemoryBound(to: Float.self) + ro
                     frames = min(frames, Int(outs[rb].mDataByteSize) / (4 * rch))
                 }
-                guard frames > 0 else { return }
-                eng.render(frames, x, tch, tch > 1 ? x + 1 : nil, tch, lp.assumingMemoryBound(to: Float.self) + lo, lch, yr, rch)
+                guard frames > 0 else { iop[5] += 1; return }
+                let yl = lp.assumingMemoryBound(to: Float.self) + lo
+                eng.render(frames, x, tch, tch > 1 ? x + 1 : nil, tch, yl, lch, yr, rch)
+                var pi: Float = 0, po: Float = 0
+                for i in 0..<frames { pi = max(pi, abs(x[i * tch])); po = max(po, abs(yl[i * lch])) }
+                if Double(pi) > iop[1] { iop[1] = Double(pi) }
+                if Double(po) > iop[2] { iop[2] = Double(po) }
             }
             tapIO = t; engine = eng; runCfg = cfg; device = name; rate = t.rate; lastError = ""; errDevice = ""
             note("on: \(name), \(Int(t.rate)) Hz, \(cfg.bands.count) bands, " + ((try? JSONSerialization.data(withJSONObject: t.info)).flatMap { String(data: $0, encoding: .utf8) } ?? ""))
@@ -330,6 +349,19 @@ final class SysPeq {
                 self.rebuildSoon(0.15, "rate \(Int(now)) Hz")
             }
             watch(out, CA.addr(kAudioDevicePropertyDeviceIsAlive), into: &devWatch) { [weak self] in self?.rebuildSoon(0.3, "output gone") }
+            // if macOS ever stops calling it, the apps' sound would stay silent (they are muted at the speakers while
+            // tapped): build it again (at most once every 5 s)
+            seenCalls = -1; quiet = 0
+            watchdog = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+                guard let self = self, self.running else { return }
+                let c = self.io[0]
+                self.quiet = c == self.seenCalls ? self.quiet + 1 : 0
+                self.seenCalls = c
+                if self.quiet >= 2, Date().timeIntervalSince(self.lastStallFix) > 5 {
+                    self.lastStallFix = Date(); self.quiet = 0
+                    self.rebuildSoon(0.05, "stalled")
+                }
+            }
         } catch let e as TapIO.Fail {
             lastError = e.code; errDevice = name
             note("could not start (\(e.code) \(e.st)) on \(name)")
@@ -340,6 +372,7 @@ final class SysPeq {
         if tapIO == nil { return }
         if #available(macOS 14.2, *), let t = tapIO as? TapIO { t.stop() }
         tapIO = nil; engine = nil; runCfg = nil
+        watchdog?.invalidate(); watchdog = nil
         unwatch(&devWatch)
         if let w = why { note("off (\(w))") }
     }
