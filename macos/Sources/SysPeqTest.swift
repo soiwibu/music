@@ -87,7 +87,17 @@ final class SysPeqTest {
 
     private func finish() {
         app.sysPeq.set("{\"on\":false}")
-        if #available(macOS 14.2, *) { note("tapsLeft", CA.objects(CA.system, kAudioHardwarePropertyTapList).count) }
+        // the system's tap list lags a moment after the last meter tap is destroyed: look again for up to 3 s
+        if #available(macOS 14.2, *) {
+            func look(_ k: Int) {
+                let n = CA.objects(CA.system, kAudioHardwarePropertyTapList).count
+                if n == 0 || k >= 10 { note("tapsLeft", n); finish2() } else { t.after(0.3) { look(k + 1) } }
+            }
+            look(0)
+        } else { finish2() }
+    }
+
+    private func finish2() {
         note("log", app.sysPeq.log)
         note("resets", app.sysPeq.engineResets)
         if let r = res["origRate"] as? Double, r > 0 { _ = DacRate.apply(r) }
@@ -301,13 +311,15 @@ final class SysPeqTest {
 
     @available(macOS 14.2, *)
     private func tones(global: Bool, key: String, _ freqs: [Double], _ done: @escaping () -> Void) {
-        let meter: TapMeter
+        var meter: TapMeter
         do { meter = try TapMeter(global: global) } catch {
             note(key, ["error": "\((error as? TapIO.Fail)?.code ?? "?") \((error as? TapIO.Fail)?.st ?? 0)"]); done(); return
         }
         var out: [[String: Any]] = []
-        // afplay on a CI runner now and then starts too late and the window holds only silence: try that tone again
-        // (up to twice); a real fault stays silent every time, so this cannot hide one
+        // On the CI runner the meter's own tap now and then hears silence (or only part of the tone) while the PEQ's sound
+        // thread is putting the tone out at the right level (seen with "pq" below), and afplay can start late. So a tone
+        // that was not steady through the whole window is measured again with a new meter (up to 3 times). The PEQ's
+        // own numbers are kept with each tone; a real fault would be wrong every time, so this cannot hide one.
         func one(_ i: Int, _ tries: Int = 0) {
             guard i < freqs.count else {
                 meter.stop()
@@ -318,11 +330,21 @@ final class SysPeqTest {
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/usr/bin/afplay"); p.arguments = [wav(f).path]
             do { try p.run() } catch { out.append(["f": f, "error": "afplay"]); one(i + 1); return }
+            _ = app.sysPeq.probe()
             meter.record(after: 0.9, for: 0.7) { s in
                 let peak = Double(s.map { abs($0) }.max() ?? 0)
-                let again = peak == 0 && tries < 2
-                if !again { out.append(["f": f, "db": Self.level(s, f, meter.io.rate), "n": s.count, "peak": peak, "tries": tries + 1]) }
-                self.t.after(0.5) { if p.isRunning { p.terminate() }; self.t.after(0.3) { again ? one(i, tries + 1) : one(i + 1) } }
+                let db = Self.level(s, f, meter.io.rate)
+                // a steady tone over the whole window: level = 20 log10(peak) (Hann window, see level())
+                let steady = peak > 0 && db > 20 * log10(peak) - 1
+                let again = !steady && tries < 3
+                let pq = self.app.sysPeq.probe()
+                if !again { out.append(["f": f, "db": db, "n": s.count, "peak": peak, "tries": tries + 1, "pq": pq]) }
+                else { self.note(key + "Retry\(i)_\(tries)", ["db": db, "peak": peak, "pq": pq, "n": s.count, "playing": p.isRunning]) }
+                self.t.after(0.5) {
+                    if p.isRunning { p.terminate() }
+                    if again { meter.stop(); if let m = try? TapMeter(global: global) { meter = m } }
+                    self.t.after(0.3) { again ? one(i, tries + 1) : one(i + 1) }
+                }
             }
         }
         one(0)
