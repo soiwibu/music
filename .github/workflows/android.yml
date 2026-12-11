@@ -1,0 +1,71 @@
+name: Android
+on:
+  push:
+    branches: ['claude/**', 'main']
+    paths: ['android/**', '!android/release/**', '.github/workflows/android.yml', 'index.html', 'sw.js']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4, pinned (this job can write releases)
+      - name: Build
+        working-directory: android
+        env:
+          MHD_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease
+          # a newer test build, for checking the app's own update (it must install over the first one)
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/first-debug.apk
+          MHD_VERSION_CODE=$(( ${{ github.run_number }} + 100000 )) ./gradlew --no-daemon assembleDebug
+          mv app/build/outputs/apk/debug/app-debug.apk ci/next.apk
+          mv /tmp/first-debug.apk app/build/outputs/apk/debug/app-debug.apk
+      - name: Keep the APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: |
+            android/app/build/outputs/apk/release/app-release-unsigned.apk
+            android/app/build/outputs/apk/debug/app-debug.apk
+      # The unsigned app goes to a pre-release named after the branch; it is signed with the app's private key elsewhere
+      # (the key is never on GitHub). Test results land there too.
+      - name: Publish the unsigned build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: build-${{ github.ref_name }}
+        run: |
+          TAG=$(echo "$TAG" | tr '/' '-')
+          echo "TAG=$TAG" >> $GITHUB_ENV
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk MayHat-unsigned.apk
+          gh release delete "$TAG" -y --cleanup-tag || true
+          gh release create "$TAG" --prerelease --target "$GITHUB_SHA" -t "Android build $GITHUB_REF_NAME #$GITHUB_RUN_NUMBER (unsigned)" \
+            -n "Unsigned build of $GITHUB_SHA, for signing. Not for installing." MayHat-unsigned.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Check on an Android emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2, pinned
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
+          script: NEXT_VC=$(( ${{ github.run_number }} + 100000 )) bash android/ci/e2e.sh
+      - name: Keep the test results
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd ci-out && zip -q -r ../e2e.zip . && cd ..
+          gh release upload "$TAG" e2e.zip --clobber || true
