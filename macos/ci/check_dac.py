@@ -12,7 +12,7 @@ bad = []
 for r in rows:
     sp = r.get("speeds") if isinstance(r.get("speeds"), dict) else {}
     print("asked %-7s nominal %-7s %s | %s" % (r.get("asked"), r.get("nominal"), json.dumps(sp, ensure_ascii=False), r.get("msg")))
-    if "firstTry" in r: print("        (measured again 2 s later; first try: %s)" % json.dumps(r["firstTry"], ensure_ascii=False))
+    if "firstTry" in r: print("        (measured %s times; first try: %s)" % (r.get("tries"), json.dumps(r["firstTry"], ensure_ascii=False)))
     for k in ("el44", "el96", "peq44"):
         v = sp.get(k)
         if not isinstance(v, (int, float)) or not (0.97 <= v <= 1.03):

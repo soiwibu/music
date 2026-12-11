@@ -501,24 +501,26 @@ final class SelfTest {
             let d = DacRate.outputDevice()
             let nominal = d.map { DacRate.nominal($0) } ?? 0
             let avail = d.map { DacRate.available($0).map { [$0.mMinimum, $0.mMaximum] } } ?? []
-            // right after a switch, a player through an AudioContext made before it now and then measures a few % off
-            // for a moment (CI saw 0.93 once in a few runs): such a reading is taken once more 2 s later; a real wrong
-            // speed (a pitch change) stays wrong, so this cannot hide one. Both readings are kept.
-            func measure(_ again: Bool, _ first: Any?) {
+            // right after a switch, the CI Mac's sound system now and then stalls for a few seconds (the contexts' own
+            // clocks then read far below 1, e.g. 0.09) and a player measures off: such a reading is taken again, up to
+            // 3 more times 3 s apart; a real wrong speed (a pitch change) stays wrong, so this cannot hide one.
+            // The first reading is kept.
+            func measure(_ tries: Int, _ first: Any?) {
+                let again = tries >= 3
                 self.js(SelfTest.speedJS + "return await speeds();") { v in
                     let sp = v as? [String: Any] ?? [:]
                     let off = ["el44", "el96", "peq44"].contains { k in
                         guard let x = (sp[k] as? NSNumber)?.doubleValue else { return true }
                         return x < 0.97 || x > 1.03
                     }
-                    if off && !again { self.after(2) { measure(true, v) }; return }
+                    if off && !again { self.after(3) { measure(tries + 1, first ?? v) }; return }
                     var row: [String: Any] = ["asked": r, "msg": msg, "nominal": nominal, "available": avail, "speeds": v ?? "nil"]
-                    if again { row["firstTry"] = first ?? "nil" }
+                    if tries > 0 { row["firstTry"] = first ?? "nil"; row["tries"] = tries + 1 }
                     self.dacRes.append(row)
                     self.dacCheck(k + 1)
                 }
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { measure(false, nil) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { measure(0, nil) }
         }
     }
 
