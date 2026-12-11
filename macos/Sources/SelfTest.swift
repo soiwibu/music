@@ -21,6 +21,7 @@ final class SelfTest {
         if ENV["MYFLAC_SCENARIO"] == "explore" { after(6) { self.explore() }; return }
         if ENV["MYFLAC_SCENARIO"] == "local" { after(6) { self.localKeep() }; return }
         if ENV["MYFLAC_SCENARIO"] == "dac" { after(5) { self.dacCheck(0) }; return }
+        if ENV["MYFLAC_SCENARIO"] == "perf" { let t = PerfTest(self); sysTest = t; t.pageLoaded(); t.run(); return }
         if ENV["MYFLAC_SCENARIO"] == "syspeq" { after(5) { let t = SysPeqTest(self); self.sysTest = t; t.run() }; return }
         // give the page and its helper (service worker) time to start
         after(8) { self.pageChecks() }
