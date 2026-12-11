@@ -2142,7 +2142,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "11/12 #91";
+  const APP_VERSION = "11/12 #93";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2680,7 +2680,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       end = q;
     }
     const keyOf = e => { let k = ""; for (let i = 0; i < e.length && e[i] !== 61 && i < 64; i++) k += String.fromCharCode(e[i]); return k; };
-    list = list.filter(e => !favKeyRe.test(keyOf(e)));
+    // only a star rating (a number) is replaced; any other RATING value stays, e.g. "Clean"/"Explicit" that Apple Music
+    // downloads carry (found in the user's files 11/12, #92)
+    const numVal = e => { const k = keyOf(e); let v = ""; for (let i = k.length + 1; i < e.length && i < k.length + 40; i++) v += String.fromCharCode(e[i]); return /^\s*[0-9]+([.,][0-9]+)?\s*$/.test(v); };
+    list = list.filter(e => !(favKeyRe.test(keyOf(e)) && numVal(e)));
     if (on) list.push(favTxt.encode(FAV_TAG + "=" + FAV_VAL));
     let size = 4 + vendor.length + 4; for (const e of list) size += 4 + e.length;
     const out = new Uint8Array(size); let p = 0;
