@@ -314,7 +314,7 @@ final class SysPeq {
             let t = try TapIO(name: "MyFLAC PEQ", processes: [TapIO.ownProcess()], exclusive: true, mute: true, out: out)
             let eng = PeqEngine(fs: t.rate)
             eng.post(PeqMath.set(cfg, t.rate), preampDB: cfg.preamp, fade: false)
-            let tb = t.tapBuf, (lb, lo) = t.left, (rb, ro) = t.right, iop = io
+            let tb = t.tapBuf, (lb, lo) = t.left, (rb, ro) = t.right, iop = io, peaks = SELFTEST
             try t.start { _, inData, _, outData, _ in
                 iop[0] += 1
                 let ins = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: inData))
@@ -335,6 +335,7 @@ final class SysPeq {
                 guard frames > 0 else { iop[5] += 1; return }
                 let yl = lp.assumingMemoryBound(to: Float.self) + lo
                 eng.render(frames, x, tch, tch > 1 ? x + 1 : nil, tch, yl, lch, yr, rch)
+                guard peaks else { return } // (the levels are for the CI check only)
                 var pi: Float = 0, po: Float = 0
                 for i in 0..<frames { pi = max(pi, abs(x[i * tch])); po = max(po, abs(yl[i * lch])) }
                 if Double(pi) > iop[1] { iop[1] = Double(pi) }
