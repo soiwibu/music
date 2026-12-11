@@ -311,11 +311,11 @@ final class SysPeqTest {
         return u
     }
 
-    @available(macOS 14.2, *)
     private func baseLevel(_ f: Double) -> Double? {
         ((res["base"] as? [String: Any])?["levels"] as? [[String: Any]])?.first { ($0["f"] as? Double) == f }?["db"] as? Double
     }
 
+    @available(macOS 14.2, *)
     private func tones(global: Bool, key: String, _ freqs: [Double], expect: @autoclosure @escaping () -> Double? = nil, _ done: @escaping () -> Void) {
         var meter: TapMeter
         do { meter = try TapMeter(global: global) } catch {
