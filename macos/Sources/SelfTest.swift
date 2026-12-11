@@ -485,12 +485,24 @@ final class SelfTest {
             let d = DacRate.outputDevice()
             let nominal = d.map { DacRate.nominal($0) } ?? 0
             let avail = d.map { DacRate.available($0).map { [$0.mMinimum, $0.mMaximum] } } ?? []
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            // right after a switch, a player through an AudioContext made before it now and then measures a few % off
+            // for a moment (CI saw 0.93 once in a few runs): such a reading is taken once more 2 s later; a real wrong
+            // speed (a pitch change) stays wrong, so this cannot hide one. Both readings are kept.
+            func measure(_ again: Bool, _ first: Any?) {
                 self.js(SelfTest.speedJS + "return await speeds();") { v in
-                    self.dacRes.append(["asked": r, "msg": msg, "nominal": nominal, "available": avail, "speeds": v ?? "nil"])
+                    let sp = v as? [String: Any] ?? [:]
+                    let off = ["el44", "el96", "peq44"].contains { k in
+                        guard let x = (sp[k] as? NSNumber)?.doubleValue else { return true }
+                        return x < 0.97 || x > 1.03
+                    }
+                    if off && !again { self.after(2) { measure(true, v) }; return }
+                    var row: [String: Any] = ["asked": r, "msg": msg, "nominal": nominal, "available": avail, "speeds": v ?? "nil"]
+                    if again { row["firstTry"] = first ?? "nil" }
+                    self.dacRes.append(row)
                     self.dacCheck(k + 1)
                 }
             }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { measure(false, nil) }
         }
     }
 
