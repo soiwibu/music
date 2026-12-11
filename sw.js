@@ -564,6 +564,15 @@ async function memRun(m, key, rk, p){
   memPing(m);
   if (m.done && p && p.get("ap") === "1") fcafReady(m.id, m.size, p);
 }
+// The phone is short of memory (the Android app says so, #88): keep only the playing song (the page names it), free the rest.
+self.addEventListener("message", e => {
+  const d = e.data || {}; if (d.type !== "memLow") return;
+  for (const [k, old] of Array.from(mems)){
+    if (k === d.keep) continue;
+    mems.delete(k); old.stop = true; old.buf = null; if (old.rd) old.rd.cancel().catch(() => {}); memPing(old); if (fcafSaid.delete(k)) fcafTell("fcafGone", k);
+  }
+  warms.clear();
+});
 function memPing(m){ const w = m.wake; m.wake = []; for (const f of w) f(); }
 function memStream(m, start, end){ // bytes start..end from memory, waiting for the download where they have not arrived yet
   let pos = start;
