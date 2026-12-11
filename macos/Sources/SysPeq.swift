@@ -207,7 +207,7 @@ final class SysPeq {
     /// written by the sound thread, read here: [0] calls, [1] tap peak, [2] output peak, [3] tap frames, [4] output frames,
     /// [5] calls with nothing to do. Plain numbers (no locks): a torn read only gives a slightly old value.
     private let io = UnsafeMutablePointer<Double>.allocate(capacity: 8)
-    private var watchdog: Timer?, seenCalls = -1.0, quiet = 0, lastStallFix = Date.distantPast
+    private var watchdog: Timer?, seenCalls = -1.0, startCalls = 0.0, quiet = 0, lastStallFix = Date.distantPast
     /// CI: pretend macOS answered this
     var testPerm: String?
     /// what happened, newest last (CI log and "Chi tiết kỹ thuật")
@@ -351,11 +351,12 @@ final class SysPeq {
             watch(out, CA.addr(kAudioDevicePropertyDeviceIsAlive), into: &devWatch) { [weak self] in self?.rebuildSoon(0.3, "output gone") }
             // if macOS ever stops calling it, the apps' sound would stay silent (they are muted at the speakers while
             // tapped): build it again (at most once every 5 s)
-            seenCalls = -1; quiet = 0
+            seenCalls = -1; quiet = 0; startCalls = io[0]
             watchdog = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
                 guard let self = self, self.running else { return }
                 let c = self.io[0]
-                self.quiet = c == self.seenCalls ? self.quiet + 1 : 0
+                // (only once it has run: the very first start can take a few seconds)
+                self.quiet = c == self.seenCalls && c > self.startCalls ? self.quiet + 1 : 0
                 self.seenCalls = c
                 if self.quiet >= 2, Date().timeIntervalSince(self.lastStallFix) > 5 {
                     self.lastStallFix = Date(); self.quiet = 0
