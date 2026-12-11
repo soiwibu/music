@@ -59,6 +59,10 @@ class PlayerService : Service() {
 
         fun soundChanged() { me?.keepAwake() }
 
+        /** test builds: how often the page reported something, and how often the notification was really re-posted */
+        @Volatile var updates = 0
+        @Volatile var notifies = 0
+
         fun intent(ctx: Context, action: String): PendingIntent =
             PendingIntent.getForegroundService(ctx, action.hashCode(), Intent(ctx, PlayerService::class.java).setAction(action),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -201,13 +205,23 @@ class PlayerService : Service() {
                 main.post { stopSelf() }
             }
         } else getSystemService(NotificationManager::class.java).notify(NOTE_ID, n)
+        lastNoteKey = ""
         updateSession()
     }
 
     private fun buildMine() = build(this, session.sessionToken)
 
+    /** what the notification shows; while a song plays only its position changes, and that goes to the media session alone */
+    private var lastNoteKey = ""
     fun update() {
         updateSession()
+        updates++
+        val key = Card.version.toString() + "\u0000" + Now.title + "\u0000" + Now.artist + "\u0000" + Now.album + "\u0000" +
+            Now.playing + "\u0000" + System.identityHashCode(Now.art)
+        // re-posting the same notification (with its big picture) on every position report cost a trip to Android each time
+        if (key == lastNoteKey) return
+        lastNoteKey = key
+        notifies++
         try { getSystemService(NotificationManager::class.java).notify(NOTE_ID, buildMine()) } catch (e: Throwable) { Log.w(WebHost.TAG, "notify", e) }
     }
 
