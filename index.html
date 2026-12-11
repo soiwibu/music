@@ -200,6 +200,8 @@ body{padding-top:var(--sat)}
 .eq i{width:3px;background:#fff;border-radius:2px;height:90%;transform-origin:50% 100%;transform:scaleY(.33);animation:eq .9s ease-in-out infinite;will-change:transform}
 .eq i:nth-child(2){animation-delay:.2s}.eq i:nth-child(3){animation-delay:.4s}
 .eq.still i{animation:none;transform:scaleY(.39);will-change:auto}
+.eq.hid i,body.np-full .eq i{animation-play-state:paused} /* out of sight: no redrawing (#91) */
+@media (max-width:899px){body.sheet-open .eq i{animation-play-state:paused}}
 @keyframes eq{0%,100%{transform:scaleY(.28)}50%{transform:scaleY(1)}}
 .rt{min-width:0}
 .rt .t{display:block;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -3420,7 +3422,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       const th = document.createElement("span"); th.className = "thumb";
       const ini = document.createElement("b"); th.append(ini);
       setArt(th, t, ini, 144);
-      if (ti === cur){ const eq = document.createElement("span"); eq.className = "eq" + (playing ? "" : " still"); eq.innerHTML = "<i></i><i></i><i></i>"; th.append(eq); }
+      if (ti === cur){ th.append(eqIcon(playing)); }
       const rt = document.createElement("span"); rt.className = "rt";
       const tt = document.createElement("span"); tt.className = "t"; tt.textContent = nameOf(t); tt.title = t.title;
       const ss = document.createElement("span"); ss.className = "s"; ss.textContent = subOf(t);
@@ -4095,18 +4097,30 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
 
   // The playing song's row(s), in the Song list and on an artist's page: only the old and new rows change
   // (rebuilding all 600 rows on every tap made the phone stall for a moment).
+  /* The playing row's moving bars. Perf (#91): they ran 60 frames a second even when nobody could see them (row scrolled
+     away, the player sheet over the list), which kept the screen redrawing all the time (Mac: ~12% CPU while playing);
+     now they stop while out of sight and go on when seen again. */
+  function eqSeen(){ // (made on first use: the list can be drawn before this part of the script has run)
+    if (eqSeen.io === undefined) eqSeen.io = ("IntersectionObserver" in window) ? new IntersectionObserver(es => { for (const e of es) e.target.classList.toggle("hid", !e.isIntersecting); }) : null;
+    return eqSeen.io;
+  }
+  function eqIcon(playing){
+    const eq = document.createElement("span"); eq.className = "eq" + (playing ? "" : " still"); eq.innerHTML = "<i></i><i></i><i></i>";
+    const io = eqSeen(); if (io){ eq.classList.add("hid"); io.observe(eq); }
+    return eq;
+  }
   function markCurrent(){
     const playing = !audio.paused;
     for (const b of document.querySelectorAll(".row.cur")){
       if (Number(b.dataset.i) === cur) continue;
-      b.classList.remove("cur"); const e = b.querySelector(".thumb .eq"); if (e) e.remove();
+      b.classList.remove("cur"); const e = b.querySelector(".thumb .eq"); if (e){ const io = eqSeen(); if (io) io.unobserve(e); e.remove(); }
     }
     if (cur < 0) return;
     for (const b of document.querySelectorAll('.row[data-i="' + cur + '"]')){
       if (b.classList.contains("cur")) continue;
       b.classList.add("cur");
       const th = b.querySelector(".thumb");
-      if (th && !th.querySelector(".eq")){ const eq = document.createElement("span"); eq.className = "eq" + (playing ? "" : " still"); eq.innerHTML = "<i></i><i></i><i></i>"; th.append(eq); }
+      if (th && !th.querySelector(".eq")){ th.append(eqIcon(playing)); }
     }
   }
   async function playIndex(i, back, how){
@@ -7826,7 +7840,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function lyrKeep(id, text){ lyrCache.delete(id); lyrCache.set(id, text); if (lyrCache.size > 30) lyrCache.delete(lyrCache.keys().next().value); }
   const lyrSheetEl = $("lyrSheet"), lyrBodyEl = $("lyrBody"), lyrLinesEl = $("lyrLines");
   const lyrCalm = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
-  let lyrFor = null, lyrSync = null, lyrRaf = 0, lyrHoldUntil = 0;
+  let lyrFor = null, lyrSync = null, lyrRaf = 0, lyrTo = 0, lyrHoldUntil = 0;
+  const lyrSet = (r, t) => { lyrRaf = r; lyrTo = t; };
   function plainLyrics(s){
     const meta = /^\s*\[(ar|ti|al|au|by|offset|length|re|ve|tool|#)\s*:.*\]\s*$/i, time = /^\s*(\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]\s*)+/;
     return String(s || "").replace(/\r\n?/g, "\n").split("\n")
@@ -7913,6 +7928,24 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   }
   // The line to light: the last one that has started. A line just tapped stays lit while the sound gets there
   // (the ear is a little behind the player's clock, see lyrNow), instead of the line before it flashing back.
+  /* Perf (#91): synced lyrics were looked at on every screen frame (60 a second) while a song played, though a line only
+     changes a few times a minute: that alone kept the page redrawing all the time (the Mac app's lyrics card is always in
+     view). Now a line sung word by word still gets every frame (the word fills), otherwise the lyrics are looked at on
+     each timeupdate (about 4 a second, for scrolling back after the user's own scroll, a tapped line, etc.) and exactly at
+     the next line's start: a timer wakes a moment before it, then frames until it lights. Returns ms to wait, 0 = next frame. */
+  function lyrWait(L, k, now){
+    if (k >= 0 && L.lines[k].wEls) return 0;
+    const nx = L.lines[k + 1]; if (!nx) return -1; // the last line: nothing more to light (a seek or timeupdate looks again)
+    const ms = (nx.t - now) * 1000 - 90;
+    return ms > 30 ? ms : 0;
+  }
+  function lyrNextTick(L, k, now, tick, set){ // set(rafId, timerId)
+    if (audio.paused || document.hidden) return set(0, 0);
+    const w = lyrWait(L, k, now);
+    if (w === 0) set(requestAnimationFrame(tick), 0);
+    else if (w > 0) set(0, setTimeout(() => set(requestAnimationFrame(tick), 0), Math.min(w, 2 ** 30)));
+    else set(0, 0);
+  }
   function lyrLineFor(L, now){
     const k = lyrLineAt(L.lines, now);
     if (L.pin){ const a = audio.currentTime - L.pin.at; if (k < L.pin.k && Date.now() < L.pin.until && a > -0.3 && a < 1) return L.pin.k; L.pin = null; }
@@ -7949,7 +7982,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     }
   }
   function lyrTick(){
-    lyrRaf = 0;
+    lyrRaf = 0; if (lyrTo){ clearTimeout(lyrTo); lyrTo = 0; }
     const L = lyrSync, t = tracks[cur];
     if (!L || shut(lyrSheetEl) || !t || t.id !== L.id || isSilent()) return;
     const now = lyrNow();
@@ -7957,10 +7990,13 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (k !== L.k) lyrSetLine(L, k);
     else if (!L.followed && Date.now() >= lyrHoldUntil) lyrFollow(L);
     if (k >= 0 && L.lines[k].wEls) lyrWords(L.lines[k], L.lines[k + 1], now);
-    if (!audio.paused && !document.hidden) lyrRaf = requestAnimationFrame(lyrTick);
+    lyrNextTick(L, k, now, lyrTick, lyrSet);
   }
-  function lyrKick(){ if (!lyrRaf && lyrSync && !shut(lyrSheetEl)) lyrRaf = requestAnimationFrame(lyrTick); }
-  function lyrStop(){ if (lyrRaf){ cancelAnimationFrame(lyrRaf); lyrRaf = 0; } lyrSync = null; }
+  function lyrKick(){ // (any media event looks again now: a waiting timer is dropped)
+    if (lyrTo){ clearTimeout(lyrTo); lyrTo = 0; }
+    if (!lyrRaf && lyrSync && !shut(lyrSheetEl)) lyrRaf = requestAnimationFrame(lyrTick);
+  }
+  function lyrStop(){ if (lyrRaf){ cancelAnimationFrame(lyrRaf); lyrRaf = 0; } if (lyrTo){ clearTimeout(lyrTo); lyrTo = 0; } lyrSync = null; }
   for (const ev of ["play", "playing", "pause", "seeked", "timeupdate"]) audio.addEventListener(ev, lyrKick);
   document.addEventListener("visibilitychange", lyrKick);
   const lyrHold = () => { if (lyrSync){ lyrHoldUntil = Date.now() + 4000; lyrSync.followed = false; } };
@@ -8026,7 +8062,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
      Whether a song has lyrics is known from its tags (read anyway for the song list), so songs without lyrics cost nothing.
      Timed lyrics follow the music like the sheet, but the card only runs while it is on screen. */
   const npBox = $("now"), lcWrap = $("lcWrap"), lcBody = $("lcBody"), lcLines = $("lcLines"), lcPlain = $("lcPlain"), lcCover = $("cover"), lcSide = npBox.querySelector(".np-side");
-  let lcFor = null, lcState = 0, lcSync = null, lcRaf = 0, lcHoldUntil = 0, lcSeen = false, lcLoading = null, lcMeasRaf = 0;
+  let lcFor = null, lcState = 0, lcSync = null, lcRaf = 0, lcTo = 0, lcHoldUntil = 0, lcSeen = false, lcLoading = null, lcMeasRaf = 0;
   function lcMeasure(){
     lcMeasRaf = 0;
     if (lcWrap.hidden) return;
@@ -8050,7 +8086,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     lcWrap.hidden = !on; npBox.classList.toggle("has-lyr", on);
     if (on) lcMeasure();
   }
-  function lcStop(){ if (lcRaf){ cancelAnimationFrame(lcRaf); lcRaf = 0; } lcSync = null; }
+  function lcStop(){ if (lcRaf){ cancelAnimationFrame(lcRaf); lcRaf = 0; } if (lcTo){ clearTimeout(lcTo); lcTo = 0; } lcSync = null; }
+  const lcSet = (r, t) => { lcRaf = r; lcTo = t; };
   function lcRender(t, text){
     lcStop(); lcLines.textContent = ""; lcLines.hidden = true; lcPlain.textContent = "";
     const L = parseSynced(text);
@@ -8097,7 +8134,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     lcFollow(L);
   }
   function lcTick(){
-    lcRaf = 0;
+    lcRaf = 0; if (lcTo){ clearTimeout(lcTo); lcTo = 0; }
     const L = lcSync, t = tracks[cur];
     if (!L || !lcSeen || !t || t.id !== L.id || isSilent()) return;
     const now = lyrNow();
@@ -8105,9 +8142,12 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (k !== L.k) lcSetLine(L, k);
     else if (!L.followed && Date.now() >= lcHoldUntil) lcFollow(L);
     if (k >= 0 && L.lines[k].wEls) lyrWords(L.lines[k], L.lines[k + 1], now);
-    if (!audio.paused && !document.hidden) lcRaf = requestAnimationFrame(lcTick);
+    lyrNextTick(L, k, now, lcTick, lcSet);
   }
-  function lcKick(){ if (!lcRaf && lcSync && lcSeen) lcRaf = requestAnimationFrame(lcTick); }
+  function lcKick(){
+    if (lcTo){ clearTimeout(lcTo); lcTo = 0; }
+    if (!lcRaf && lcSync && lcSeen) lcRaf = requestAnimationFrame(lcTick);
+  }
   for (const ev of ["play", "playing", "pause", "seeked", "timeupdate"]) audio.addEventListener(ev, lcKick);
   document.addEventListener("visibilitychange", lcKick);
   // only while the card can be seen (player open and scrolled to it)
