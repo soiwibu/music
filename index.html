@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <!-- Safety rules for the browser (Content Security Policy): the page may only run its own code, and may only talk to
-     Google (Drive, sign-in, pictures, font) and Apple's cover lookup. Anything else is blocked, so even a bad song tag or
+     Google (Drive, sign-in, pictures, font) and Apple's picture server (only for covers found there before 11/12; the song-name
+     lookup at Apple is off). Anything else is blocked, so even a bad song tag or
      a broken page can't send the Google pass anywhere else. Blocked things are noted in "Chi tiết kỹ thuật". -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com https://*.mzstatic.com https://www.googleapis.com; media-src 'self' data: blob: https://www.googleapis.com https://*.googleusercontent.com; connect-src 'self' data: blob: https://www.googleapis.com https://oauth2.googleapis.com https://*.googleusercontent.com https://itunes.apple.com https://*.mzstatic.com https://fonts.googleapis.com https://fonts.gstatic.com; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com https://*.mzstatic.com https://www.googleapis.com; media-src 'self' data: blob: https://www.googleapis.com https://*.googleusercontent.com; connect-src 'self' data: blob: https://www.googleapis.com https://oauth2.googleapis.com https://*.googleusercontent.com https://*.mzstatic.com https://fonts.googleapis.com https://fonts.gstatic.com; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MyFLAC</title>
 <meta name="description" content="Nghe nhạc từ thư mục Google Drive công khai">
@@ -2827,8 +2828,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     let s = name.replace(/[_]+/g, " ").replace(/^\s*\d{1,3}\s*[-.)]?\s*/, "").replace(/\(.*?(official|lyric|audio|video|mv|hd|4k).*?\)|\[.*?\]/gi, "").trim();
     return s;
   }
+  // Off since 11/12 (security): it sent song names to Apple. The user wants nothing about their music to leave the app;
+  // a song with no picture shows its colour cover instead. Set ONLINE_COVERS = true to bring it back.
+  const ONLINE_COVERS = false;
   async function lookupOnline(t, m){
-    if (BRIDGE || t.demo) return null; // the in-Claude prototype can't reach other websites
+    if (!ONLINE_COVERS || BRIDGE || t.demo) return null; // (the in-Claude prototype can't reach other websites)
     const term = (m.artist && m.title) ? m.artist + " " + m.title : (m.title || guessFromFile(t.file));
     if (!term || term.length < 2) return null;
     try {
@@ -8404,6 +8408,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const tk = auth && auth.tok;
     if (tk) try { fetch("https://oauth2.googleapis.com/revoke", { method: "POST", mode: "no-cors", keepalive: true, headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "token=" + encodeURIComponent(tk) }).catch(() => {}); } catch(e){}
     try { audio.pause(); } catch(e){}
+    // Mac app: it also forgets the long-lasting Google key it keeps on the Mac
+    try { if (window.MHDNative && MHDNative.mac && window.webkit && webkit.messageHandlers.mhd) webkit.messageHandlers.mhd.postMessage({ type: "signOut" }); } catch(e){}
     authSet(null); store.del("gstate");
     setTimeout(() => location.reload(), 150);
   });
