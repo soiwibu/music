@@ -1993,7 +1993,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "11/12 #87";
+  const APP_VERSION = "11/12 #88";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -3615,7 +3615,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // exactly (as FLAC they land seconds off, while the time shows the spot asked for: lyrics off, odd ends)
   const MAC_BIG = !!(window.MHDNative && window.MHDNative.mac); // the Mac app: sw.js may keep big songs whole in memory
   const wantsFcaf = t => oggBug && !!t && !t.demo && !BRIDGE && t.ext === "flac";
-  const fcafFits = t => t.size > 0 && t.size <= (MAC_BIG ? 300 : 60) * 1048576;
+  const fcafFits = t => t.size > 0 && t.size <= (MAC_BIG ? 300 : 160) * 1048576; // the same limits as the song memory in sw.js (#88: 60 -> 160 MB on iPhone)
   const fcafOk = new Set(); // songs sw.js has whole and ready as CAF (it says so)
   try { if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { const d = e.data || {}; if (d.type === "fcaf" && d.id) fcafOk.add(d.id); else if (d.type === "fcafGone" && d.id) fcafOk.delete(d.id); }); } catch(e){}
   function planFor(t){

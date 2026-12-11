@@ -256,7 +256,7 @@ async function stream(id, p, req){
   // the song kept in memory (see memFor): any part already here, or arriving within a moment, comes from there
   // (a new one only when a player asks for a real part of the song, not for a short check of a few bytes)
   const mem = partial ? memFor(id, size, key, rk, p, head, m[2] === "" || Number(m[2]) - start >= 1048576) : null;
-  if (mem && start <= mem.got + MEM_NEAR){
+  if (mem && memServe(mem, start)){
     const h = new Headers({ "Content-Type": type, "Accept-Ranges": "bytes", "Cache-Control": "no-store",
       "Content-Range": "bytes " + start + "-" + end + "/" + size, "Content-Length": String(end - start + 1) });
     let body = memStream(mem, start, end);
@@ -295,6 +295,7 @@ async function stream(id, p, req){
   let body = up.body;
   // read ahead, and pick the song up again where it stopped if the connection drops or hangs (see keepOn)
   if (partial && body) body = keepOn(up, start, end, again(id, key, rk, p));
+  if (partial && body && mem) body = memTee(mem, body, start, end); // a seek past the song memory (#88)
   if (p.get("f") === "1" && body){
     const audioAt = Number(p.get("a")) || 0;
     try {
@@ -442,15 +443,17 @@ function keepOn(first, from, to, ask, ahead = AHEAD){
     cancel(){ done = true; if (reader) reader.cancel().catch(() => {}); else if (up) Promise.resolve(up).then(r => r && r.body && r.body.cancel()).catch(() => {}); }
   }, { highWaterMark: ahead, size: c => c.byteLength });
 }
-/* Song memory (#63): once a song is asked for, the worker downloads all of it, start to end in one go, into memory (only
-   the playing song and the next one; songs up to 100 MB, 60 MB in Safari; nothing is stored on the device). The player's
-   requests are answered from there, so seeking to a part already here is instant (before, every seek waited for Drive,
-   often several times over), and a network drop is picked up where it stopped (keepOn). A seek far past what has arrived
-   is asked from Drive directly, as before, while the download goes on. */
+/* Song memory (#63, #88): once a song is asked for, the worker downloads ALL of it into memory (RAM only, nothing is
+   stored on the device; the playing song and the next one). The player's requests are answered from there, so a seek
+   to any part already here is instant, and a network drop is picked up where it stopped (keepOn).
+   #88 (user, 11/12: "bấm vô bài nào thì nguyên bài tải về RAM, tua cho lẹ"): a seek past what has arrived no longer goes
+   to Drive on the side (a second download of the same bytes, slow): the download itself jumps to the seek point, goes
+   on to the end from there, then comes back for the part it skipped. Bigger songs fit now (hi-res ones were left out on
+   iPhone at 60 MB), within a total for all kept songs; when a new song needs room, the one used longest ago goes. */
 const SAFARI = /AppleWebKit/.test(self.navigator.userAgent) && !/Chrome|Chromium|Android|CriOS|FxiOS/.test(self.navigator.userAgent);
-const MEM_MAX = (SAFARI ? 60 : 100) * 1024 * 1024, MEM_KEEP = 2, MEM_NEAR = 3 * 1024 * 1024;
-const MEM_BIG = 300 * 1024 * 1024; // the Mac app (?mm=1): plenty of memory, and hi-res songs are big (KILLA: 65 MB)
-const mems = new Map(); // song id -> { size, buf, got (bytes here, from the start), done, failed, stop, wake }
+const MEM_MAX = (SAFARI ? 160 : 200) * 1024 * 1024, MEM_ALL = (SAFARI ? 240 : 300) * 1024 * 1024, MEM_KEEP = 2, MEM_NEAR = 3 * 1024 * 1024;
+const MEM_BIG = 300 * 1024 * 1024, MEM_BIG_ALL = 600 * 1024 * 1024; // the Mac app (?mm=1): plenty of memory, and hi-res songs are big (KILLA: 65 MB)
+const mems = new Map(); // song id -> { size, buf, segs (parts here: [from, to) sorted), got (here from the start), cur, segEnd, wants (seek points, newest first), done, failed, stop, wake }, the newest last
 function memFor(id, size, key, rk, p, head, make){
   let m = mems.get(id);
   if (m && m.size === size && m.buf){
@@ -458,28 +461,106 @@ function memFor(id, size, key, rk, p, head, make){
     if (m.failed){ m.failed = false; memRun(m, key, rk, p); } // gave up earlier: go on from where it stopped
     return m;
   }
-  if (!make || !(size > 0) || size > (p && p.get("mm") === "1" ? MEM_BIG : MEM_MAX)) return null;
-  m = { id, size, buf: null, got: 0, done: false, failed: false, stop: false, wake: [] };
+  const big = p && p.get("mm") === "1";
+  if (!make || !(size > 0) || size > (big ? MEM_BIG : MEM_MAX)) return null;
+  // room: the songs used longest ago go first (at most MEM_KEEP kept, and all of them together within the total)
+  const all = big ? MEM_BIG_ALL : MEM_ALL;
+  let used = size; for (const x of mems.values()) used += x.size;
+  while (mems.size && (mems.size >= MEM_KEEP || used > all)){
+    const [k, old] = mems.entries().next().value; mems.delete(k); used -= old.size;
+    old.stop = true; old.buf = null; if (old.rd) old.rd.cancel().catch(() => {}); memPing(old); if (fcafSaid.delete(k)) fcafTell("fcafGone", k);
+  }
+  m = { id, size, buf: null, segs: [], got: 0, cur: -1, segEnd: 0, wants: [], jump: false, rd: null, done: false, failed: false, stop: false, wake: [] };
   try { m.buf = new Uint8Array(size); } catch (e){ return null; }
-  if (head && head.length){ const n = Math.min(head.length, size); m.buf.set(head.subarray(0, n)); m.got = n; }
+  if (head && head.length){ const n = Math.min(head.length, size); m.buf.set(head.subarray(0, n)); memAdd(m, 0, n); }
   mems.set(id, m); warms.delete(id);
-  while (mems.size > MEM_KEEP){ const [k, old] = mems.entries().next().value; mems.delete(k); old.stop = true; old.buf = null; memPing(old); if (fcafSaid.delete(k)) fcafTell("fcafGone", k); }
   memRun(m, key, rk, p);
   return m;
 }
+function memAdd(m, a, b){ // bytes a..b-1 are here now
+  const s = m.segs; s.push([a, b]); s.sort((x, y) => x[0] - y[0]);
+  const out = [];
+  for (const x of s){ const l = out[out.length - 1]; if (l && x[0] <= l[1]){ if (x[1] > l[1]) l[1] = x[1]; } else out.push([x[0], x[1]]); }
+  m.segs = out; m.got = out.length && out[0][0] === 0 ? out[0][1] : 0;
+}
+function memAvail(m, pos){ for (const x of m.segs){ if (x[0] <= pos && pos < x[1]) return x[1]; if (x[0] > pos) break; } return -1; } // end of the part here that holds pos
+function memGap(m){ // the next part to download: from where the player asked last (a seek), the seek before, …, else from the start
+  for (const from of m.wants.concat(0)){
+    let pos = from;
+    for (const x of m.segs) if (x[0] <= pos && pos < x[1]) pos = x[1];
+    if (pos < m.size){ let to = m.size; for (const x of m.segs) if (x[0] > pos){ to = x[0]; break; } return [pos, to]; }
+  }
+  return null;
+}
+// a request for the song from byte pos can be answered from memory: that part is here, or arriving in a moment
+function memServe(m, pos){
+  if (!m.buf || m.failed) return false;
+  if (m.done || memAvail(m, pos) > pos) return true;
+  // "a moment": what the download brings in about half a second at the speed it is going (#88; a fixed 3 MB could be
+  // several seconds of waiting on a slow network)
+  return m.cur >= 0 && m.cur <= pos && pos < m.segEnd && pos - m.cur <= Math.min(MEM_NEAR, Math.max(262144, (m.bps || 0) * 0.6));
+}
+// the download goes to pos now (then on to the end, then back for what it skipped)
+function memJump(m, pos){
+  if (!m.buf || m.stop || memServe(m, pos)) return;
+  m.wants = [pos].concat(m.wants.filter(x => x !== pos)).slice(0, 4); m.jump = true;
+  if (m.rd) m.rd.cancel().catch(() => {});
+  if (m.failed){ m.failed = false; m.restart && m.restart(); }
+}
+/* A seek past what the song memory has: the first 1 MB comes straight from Drive (a player looking for the right spot
+   asks for many short bits, each answered at once, without moving the download), and is kept in memory too. A request
+   that goes on past that 1 MB is real playing: the download jumps there and the rest comes from memory, so the same
+   bytes are never downloaded twice and every later seek into this part is instant. */
+const TEE = 1048576;
+function memTee(m, body, start, end){
+  const rd = body.getReader(); let pos = start, src = rd;
+  return new ReadableStream({
+    async pull(ctl){
+      if (src !== rd){ try { const r = await src.read(); if (r.done) ctl.close(); else ctl.enqueue(r.value); } catch (e){ ctl.error(e); } return; }
+      let r; try { r = await rd.read(); } catch (e){ ctl.error(e); return; }
+      if (r.done){ ctl.close(); return; }
+      const v = r.value, n = Math.min(v.length, m.size - pos);
+      if (m.buf && !m.stop && n > 0){ m.buf.set(n < v.length ? v.subarray(0, n) : v, pos); memAdd(m, pos, pos + n); memPing(m); }
+      pos += v.length; ctl.enqueue(v);
+      if (pos - start >= TEE && pos <= end && m.buf && !m.stop){
+        rd.cancel().catch(() => {});
+        memJump(m, pos);
+        src = memStream(m, pos, end).getReader();
+      }
+    },
+    cancel(){ rd.cancel().catch(() => {}); if (src !== rd) src.cancel().catch(() => {}); }
+  });
+}
 async function memRun(m, key, rk, p){
-  if (m.got >= m.size){ m.done = true; memPing(m); if (p && p.get("ap") === "1") fcafReady(m.id, m.size, p); return; }
-  const ask = again(m.id, key, rk, p), rd = keepOn(ask(m.got, m.size - 1), m.got, m.size - 1, ask, 0).getReader();
+  m.restart = () => memRun(m, key, rk, p);
+  if (m.running) return;
+  m.running = true;
   try {
+    const ask = again(m.id, key, rk, p);
     for (;;){
-      if (m.stop){ rd.cancel().catch(() => {}); return; }
-      const { done, value } = await rd.read();
-      if (done) break;
-      if (!m.buf) return;
-      m.buf.set(value, m.got); m.got += value.length; memPing(m);
+      if (m.stop || !m.buf) return;
+      const gap = memGap(m);
+      if (!gap) break;
+      m.jump = false; m.cur = gap[0]; m.segEnd = gap[1]; m.rt0 = 0;
+      const rd = keepOn(ask(gap[0], gap[1] - 1), gap[0], gap[1] - 1, ask, 0).getReader();
+      m.rd = rd;
+      try {
+        for (;;){
+          if (m.stop || m.jump){ rd.cancel().catch(() => {}); break; }
+          const { done, value } = await rd.read();
+          if (done || !m.buf) break;
+          const n = Math.min(value.length, m.segEnd - m.cur); if (n <= 0) break;
+          m.buf.set(n < value.length ? value.subarray(0, n) : value, m.cur); memAdd(m, m.cur, m.cur + n); m.cur += n;
+          const now = Date.now(); if (!m.rt0){ m.rt0 = now; m.rn = 0; } m.rn += n; // download speed, for memServe
+          if (now - m.rt0 >= 1000){ const r = m.rn * 1000 / (now - m.rt0); m.bps = m.bps ? 0.6 * m.bps + 0.4 * r : r; m.rt0 = now; m.rn = 0; }
+          memPing(m);
+        }
+      } catch (e){ if (!m.stop && !m.jump){ m.failed = true; m.cur = -1; m.rd = null; memPing(m); return; } }
+      m.rd = null; m.cur = -1;
     }
+    if (!m.buf) return;
     m.done = true;
-  } catch (e){ m.failed = true; }
+  } finally { m.running = false; }
   memPing(m);
   if (m.done && p && p.get("ap") === "1") fcafReady(m.id, m.size, p);
 }
@@ -490,7 +571,8 @@ function memStream(m, start, end){ // bytes start..end from memory, waiting for 
     async pull(ctl){
       for (;;){
         if (pos > end){ ctl.close(); return; }
-        if (m.buf && m.got > pos){ const n = Math.min(m.got, end + 1, pos + 262144); ctl.enqueue(m.buf.slice(pos, n)); pos = n; return; }
+        const e = m.buf ? memAvail(m, pos) : -1;
+        if (e > pos){ const n = Math.min(e, end + 1, pos + 262144); ctl.enqueue(m.buf.slice(pos, n)); pos = n; return; }
         if (!m.buf || m.failed || m.done){ ctl.error(new Error("song memory")); return; }
         await new Promise(r => m.wake.push(r));
       }
