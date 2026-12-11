@@ -838,6 +838,15 @@ body.np-full .np-full-btn .fs-out{display:block}
   .cover-box .cover{width:100%;width:min(100cqw,100cqh);max-width:none;margin:0}
 }
 .acct-row{display:flex;align-items:center;gap:12px;margin:0 4px}
+/* Link tab: the row that opens the PEQ page (#90: PEQ left the tab bar, the user's ask) */
+.peq-go-card{padding:6px}
+.go-row{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 8px;border-radius:10px;text-align:left;color:var(--label)}
+.go-ic{flex:none;width:34px;height:34px;border-radius:9px;background:var(--tint);display:grid;place-items:center}
+.go-ic svg{width:20px;height:20px;fill:var(--tint-ink)}
+.go-row .rt{flex:1;min-width:0}
+.go-row .t{display:block;font-size:17px;font-weight:600}
+.go-row .s{display:block;font-size:13px;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.go-chev{flex:none;width:22px;height:22px;fill:var(--label3,var(--label2))}
 .acct-pic{position:relative;width:44px;height:44px;border-radius:50%;overflow:hidden;background:var(--tint);color:var(--tint-ink);display:grid;place-items:center;font-weight:700;font-size:18px;flex:none}
 .acct-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .acct-row .rt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -1013,6 +1022,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
 
       <section class="pg" id="pgLink" hidden>
         <header class="large"><h1>Link</h1></header>
+      <section class="linkcard peq-go-card" aria-label="PEQ">
+        <button class="go-row press" id="linkPeq" type="button">
+          <span class="go-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 18h2V6H7v12zm4 4h2V2h-2v20zm-8-8h2v-4H3v4zm12 4h2V6h-2v12zm4-8v4h2v-4h-2z"/></svg></span>
+          <span class="rt"><span class="t">PEQ</span><span class="s"><span id="linkPeqOn"></span><span id="linkPeqName" data-notr></span></span></span>
+          <svg class="go-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 16.6 13.2 12 8.6 7.4 10 6l6 6-6 6z"/></svg>
+        </button>
+      </section>
       <section class="linkcard acct" id="acct" aria-label="Tài khoản Google" hidden>
         <h2>Tài khoản Google</h2>
         <div class="acct-row" id="acctIn" hidden>
@@ -1066,7 +1082,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           <button class="pop-btn press" id="offPause" type="button" hidden>Tạm dừng tải</button>
           <button class="pop-btn press warn" id="offDel" type="button" hidden>Xoá hết bài đã tải</button>
         </div>
-        <p class="hint">Bài tải về nằm trong bộ nhớ riêng của app (không hiện trong app Files), chỉ app này phát được. Muốn tải riêng: bấm giữ một bài, hoặc mở một album. Bài xoá trên Drive thì app cũng xoá bản tải. Để app mở trên màn hình thì tải nhanh nhất.</p>
+        <p class="hint">Bài tải về nằm trong bộ nhớ riêng của app (không hiện trong app Files), chỉ app này phát được. Muốn tải riêng: bấm giữ một bài, hoặc mở một album. Bản tải không bao giờ tự mất: chỉ mất khi bạn tự xoá, xoá app, hoặc khi bài đã bị xoá hẳn trên Drive. Để app mở trên màn hình thì tải nhanh nhất.</p>
       </section>
       <section class="linkcard" id="kaCard" aria-label="Màn hình khóa" hidden>
         <h2>Màn hình khóa</h2>
@@ -1150,7 +1166,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   <button class="tab" data-tab="discover" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2l1.9 6.1L18 10l-6.1 1.9L10 18l-1.9-6.1L2 10l6.1-1.9zm8.5 10l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/></svg><span>Discover</span></button>
   <button class="tab on" data-tab="song" type="button" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg><span>Song</span></button>
   <button class="tab" data-tab="artist" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/></svg><span>Artist</span></button>
-  <button class="tab" data-tab="peq" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h2V6H7v12zm4 4h2V2h-2v20zm-8-8h2v-4H3v4zm12 4h2V6h-2v12zm4-8v4h2v-4h-2z"/></svg><span>PEQ</span></button>
   <button class="tab" data-tab="link" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 12a3.1 3.1 0 0 1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7A3.1 3.1 0 0 1 3.9 12zM8 13h8v-2H8v2zm9-6h-4v1.9h4a3.1 3.1 0 0 1 0 6.2h-4V17h4a5 5 0 0 0 0-10z"/></svg><span>Link</span></button>
 </nav>
 
@@ -1365,7 +1380,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Tạm dừng tải", "Pause downloads", "Mettre en pause"],
     ["Tải tiếp", "Continue downloading", "Reprendre le téléchargement"],
     ["Xoá hết bài đã tải", "Delete all downloads", "Supprimer tous les téléchargements"],
-    ["Bài tải về nằm trong bộ nhớ riêng của app (không hiện trong app Files), chỉ app này phát được. Muốn tải riêng: bấm giữ một bài, hoặc mở một album. Bài xoá trên Drive thì app cũng xoá bản tải. Để app mở trên màn hình thì tải nhanh nhất.", "Downloaded songs live in the app's own storage (not shown in the Files app) and only this app can play them. To download just some: press and hold a song, or open an album. A song deleted on Drive is deleted here too. Downloads are fastest with the app open on screen.", "Les morceaux téléchargés sont dans le stockage propre de l'app (pas dans l'app Fichiers) et seule cette app peut les lire. Pour n'en télécharger que certains : maintenez un morceau appuyé, ou ouvrez un album. Un morceau supprimé sur Drive est supprimé ici aussi. Le téléchargement est plus rapide avec l'app ouverte à l'écran."],
+    ["Bài tải về nằm trong bộ nhớ riêng của app (không hiện trong app Files), chỉ app này phát được. Muốn tải riêng: bấm giữ một bài, hoặc mở một album. Bản tải không bao giờ tự mất: chỉ mất khi bạn tự xoá, xoá app, hoặc khi bài đã bị xoá hẳn trên Drive. Để app mở trên màn hình thì tải nhanh nhất.", "Downloaded songs live in the app's own storage (not shown in the Files app) and only this app can play them. To download just some: press and hold a song, or open an album. Downloads never vanish by themselves: only when you delete them, delete the app, or the song is gone from Drive for good. Downloads are fastest with the app open on screen.", "Les morceaux téléchargés sont dans le stockage propre de l'app (pas dans l'app Fichiers) et seule cette app peut les lire. Pour n'en télécharger que certains : maintenez un morceau appuyé, ou ouvrez un album. Les téléchargements ne disparaissent jamais d'eux-mêmes : seulement si vous les supprimez, supprimez l'app, ou si le morceau a été définitivement supprimé de Drive. Le téléchargement est plus rapide avec l'app ouverte à l'écran."],
     ["Chi tiết kỹ thuật", "Technical details", "Détails techniques"],
     ["Chưa chọn bài nào", "No song selected", "Aucun morceau choisi"],
     ["Chưa chọn bài nào.", "No song selected.", "Aucun morceau choisi."],
@@ -1859,6 +1874,67 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} },
     del(k){ try { localStorage.removeItem(k); } catch(e){} }
   };
+  /* The bigger things kept on this device (#90): each library's song list ("lib:<id>") and the pictures from inside files
+     ("ec:<key>") live in the browser's Cache Storage (room for hundreds of MB), not in localStorage (5-10 MB for
+     everything). When localStorage filled up, the list of a library added later (US-UK) could not be kept, so every
+     switch to it read the whole of Drive again, and song info that could not be kept was read again too.
+     All of it is read into memory once at start (kvReady); writes go to memory at once and to the store a moment later. */
+  const KV_OK = !BRIDGE && typeof caches !== "undefined" && window.isSecureContext !== false;
+  const kvMem = new Map(), kvBase = location.href.replace(/[?#].*$/, "").replace(/[^/]*$/, "") + "kv/";
+  // song info ("m2:<id>:<size>", ~300 bytes each, a thousand or more) goes in 16 bundles ("mb:0".."mb:15") in the same store
+  const MB_N = 16, mbShards = new Map(), mbOf = k => "mb:" + (hash(k) % MB_N);
+  let mbDirty = new Set(), mbTimer = 0;
+  function mbGet(k){
+    if (KV_OK){ const sh = mbShards.get(mbOf(k)); if (sh && sh.has(k)) return sh.get(k); }
+    try { return localStorage.getItem(k); } catch(e){ return null; } // (not moved yet, or no store)
+  }
+  function mbSet(k, v){
+    if (!KV_OK){ try { localStorage.setItem(k, v); return true; } catch(e){ return false; } }
+    const n = mbOf(k); let sh = mbShards.get(n); if (!sh) mbShards.set(n, sh = new Map());
+    sh.set(k, v); mbDirty.add(n);
+    if (!mbTimer) mbTimer = setTimeout(mbSave, 2000);
+    return true;
+  }
+  function mbSave(){
+    clearTimeout(mbTimer); mbTimer = 0;
+    const d = mbDirty; mbDirty = new Set();
+    for (const n of d){ const sh = mbShards.get(n); if (sh) kv.set(n, JSON.stringify(Object.fromEntries(sh))); }
+  }
+  window.addEventListener("pagehide", () => { if (mbDirty.size) mbSave(); });
+  const kvReady = !KV_OK ? Promise.resolve(false) : (async () => {
+    try {
+      const c = await caches.open("kv-v1");
+      for (const req of await c.keys()){ const k = decodeURIComponent(req.url.slice(kvBase.length)); if (!k || req.url.indexOf(kvBase) !== 0) continue; const r = await c.match(req); if (r) kvMem.set(k, await r.text()); }
+      for (const [k, v] of kvMem) if (/^mb:/.test(k)){ try { const o = JSON.parse(v), sh = mbShards.get(k) || new Map(); for (const x of Object.keys(o)) if (!sh.has(x)) sh.set(x, o[x]); mbShards.set(k, sh); } catch(e){} kvMem.delete(k); }
+      // song info still in localStorage: into the bundles (written now), then out of localStorage
+      const mv = [];
+      for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && /^m2:/.test(k)) mv.push(k); }
+      if (mv.length){
+        const touched = new Set();
+        for (const k of mv){ const v = localStorage.getItem(k); if (v === null) continue; const n = mbOf(k); let sh = mbShards.get(n); if (!sh) mbShards.set(n, sh = new Map()); if (!sh.has(k)) sh.set(k, v); touched.add(n); }
+        for (const n of touched) await c.put(kvBase + encodeURIComponent(n), new Response(JSON.stringify(Object.fromEntries(mbShards.get(n))), { headers: { "Content-Type": "text/plain" } }));
+        for (const k of mv) localStorage.removeItem(k);
+      }
+      // move what localStorage still holds (it frees room there for song info)
+      const move = [];
+      for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && /^(lib|ec):/.test(k)) move.push(k); }
+      for (const k of move){
+        const v = localStorage.getItem(k); if (v === null) continue;
+        if (!kvMem.has(k)){ kvMem.set(k, v); await c.put(kvBase + encodeURIComponent(k), new Response(v, { headers: { "Content-Type": "text/plain" } })); }
+        localStorage.removeItem(k);
+      }
+      return true;
+    } catch(e){ return false; }
+  })();
+  const kv = {
+    get(k){ return kvMem.has(k) ? kvMem.get(k) : (() => { try { return localStorage.getItem(k); } catch(e){ return null; } })(); },
+    set(k, v){
+      if (!KV_OK){ try { localStorage.setItem(k, v); return true; } catch(e){ return false; } }
+      kvMem.set(k, v);
+      kvReady.then(ok => { if (!ok){ try { localStorage.setItem(k, v); } catch(e){} return; } return caches.open("kv-v1").then(c => c.put(kvBase + encodeURIComponent(k), new Response(v, { headers: { "Content-Type": "text/plain" } }))); }).catch(() => {});
+      return true;
+    }
+  };
   shuffle = store.get("shuffle", false); repeat = store.get("repeat", false);
 
   // "Nghe offline" (the code is further down, after Local): Android, iPhone/iPad and Mac (29/11 the user opened it on Apple
@@ -1995,7 +2071,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "11/12 #89";
+  const APP_VERSION = "11/12 #90";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2178,14 +2254,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   let libAt = 0, coverRelist = false; // when the song list was read from Drive
   const libCache = {
     k(id){ return "lib:" + id; },
-    get(id){ return store.get(this.k(id), null); },
+    get(id){ const v = kv.get(this.k(id)); if (v === null) return null; try { return JSON.parse(v); } catch(e){ return null; } },
     set(id, name, list){
       const covers = [], at = new Map();
       const keep = t => { let c = -1; if (t.folderCover){ if (!at.has(t.folderCover.id)){ at.set(t.folderCover.id, covers.length); covers.push(t.folderCover); } c = at.get(t.folderCover.id); } return [t.id, t.title, t.group, t.size, t.ext, c]; };
       const rk = {}; for (const t of list) for (const x of [t.id].concat(chainOf(t.id))) if (resourceKeys[x]) rk[x] = resourceKeys[x];
       const par = {}; for (const x of Object.keys(rk)) if (parentOf[x]) par[x] = parentOf[x];
       const rows = list.map(keep);
-      try { localStorage.setItem(this.k(id), JSON.stringify({ v: 2, sc: list.sc ? 1 : 0, at: Date.now(), name, rk, par, covers, rows })); } catch(e){}
+      kv.set(this.k(id), JSON.stringify({ v: 2, sc: list.sc ? 1 : 0, at: Date.now(), name, rk, par, covers, rows }));
     }
   };
   function chainOf(id){ const out = []; let x = parentOf[id], g = 0; while (x && g++ < 24){ out.push(x); x = parentOf[x]; } return out; }
@@ -2236,6 +2312,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
 
   let refreshing = false;
   async function openLink(f, fromUser, force){
+    await kvReady; // (the kept song lists are read at start, a few ms)
     if (NEED_SIGNIN && !(auth && auth.had)){ showSignIn(""); if (fromUser) $("setupErr").textContent = "Cần đăng nhập Google ở trên trước."; return false; }
     const sameFolder = folder && folder.id === f.id;
     folder = f; worldEmpty = ""; worldPaint();
@@ -2279,6 +2356,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       const got = await readLink(f, loud ? (n, songs) => setCount("Đang cập nhật… " + songs + " bài") : null);
       if (!folder || folder.id !== f.id || worldEmpty) return false;
       const before = libN();
+      // nothing changed on Drive (the usual case): keep the list on screen as it is, no redraw (#90)
+      const sig = l => l.map(t => t.id + "\u0001" + t.group + "\u0001" + (t.folderCover ? t.folderCover.id : "")).sort().join("\u0002");
+      if (!loud && got.name === $("folderName").textContent && got.list.length === before && sig(got.list) === sig(libList())){
+        const fresh = new Map(); for (const t of got.list) if (t.folderCover) fresh.set(t.folderCover.id, t.folderCover);
+        for (const t of libList()){ const n = t.folderCover && fresh.get(t.folderCover.id); if (n && n.thumb && n.thumb !== t.folderCover.thumb) t.folderCover.thumb = n.thumb; } // Drive's picture links last only some hours
+        tracks.sc = tracks.sc || got.list.sc; libCache.set(f.id, got.name, libList()); return true;
+      }
       $("folderName").textContent = got.name;
       useTracks(got.list);
       libCache.set(f.id, got.name, libList());
@@ -2774,32 +2858,40 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // a folder named "Artist - Album" (only used for a file with no tags inside)
   const folderParts = g => { const n = String(g || "").split(" / ").pop(), k = n.indexOf(" - "); return k > 0 ? { artist: n.slice(0, k).trim(), album: n.slice(k + 3).trim() } : { artist: "", album: n }; };
   const ecMem = new Map();
-  function ecGet(pk){ if (!ecMem.has(pk)){ let v = null; try { v = localStorage.getItem("ec:" + pk); } catch(e){} ecMem.set(pk, v); } return ecMem.get(pk); }
-  function ecPut(pk, url){ ecMem.set(pk, url); try { if (localStorage.getItem("ec:" + pk) !== url) localStorage.setItem("ec:" + pk, url); return true; } catch(e){ ecMem.delete(pk); return false; } }
+  function ecGet(pk){ if (ecMem.has(pk)) return ecMem.get(pk); const v = kv.get("ec:" + pk); if (v !== null || kvDone) ecMem.set(pk, v); return v; }
+  function ecPut(pk, url){ ecMem.set(pk, url); if (kv.get("ec:" + pk) === url) return true; if (!kv.set("ec:" + pk, url)){ ecMem.delete(pk); return false; } return true; }
+  let kvDone = false; // the store has been read: a picture not found now is really gone
+  kvReady.then(() => {
+    kvDone = true;
+    // songs shown before the store was read: their pictures now
+    let any = false;
+    for (const t of tracks){ const m = t && t.meta; if (m && m.cvWait){ const u = ecGet(m.cv); delete m.cvWait; if (u){ m.cover = u; any = true; } else { delete m.cv; m.stale = 1; } } }
+    if (any){ sibMemo = null; for (const i of rowEls.keys()) rowChanged(i); }
+  });
   const metaCache = {
     k(t){ return "m2:" + t.id + ":" + t.size; },
     get(t){
       if (t.demo) return null;
-      const m = store.get(this.k(t), null); if (!m) return null;
-      if (m.cv && !m.cover){ const u = ecGet(m.cv); if (u) m.cover = u; else { delete m.cv; delete m.pl; } }
+      const raw = mbGet(this.k(t)); if (raw === null) return null;
+      let m; try { m = JSON.parse(raw); } catch(e){ return null; } if (!m) return null;
+      if (m.cv && !m.cover){ const u = ecGet(m.cv); if (u) m.cover = u; else if (!kvDone) m.cvWait = 1; else { delete m.cv; delete m.pl; } }
       else if (m.cover && !m.online && /^data:/.test(m.cover)) this.set(t, m); // an old copy of its own: shared from now on
       if (m.failed || m.v === 3) return m;
       // read before 10/12: songs of several artists are read again for their album artist (main artist only), and songs
       // with no picture at all (kept without it, or never found) try again; they show what was kept meanwhile and are
       // read after every unread song ("stale"); everything else stays as it is
-      if ((m.artist && ARTIST_SPLIT.test(m.artist)) || (!m.cover && !t.folderCover)) m.stale = 1;
+      if ((m.artist && ARTIST_SPLIT.test(m.artist)) || (!m.cover && !m.cvWait && !t.folderCover)) m.stale = 1;
       return m;
     },
     set(t, m){
       if (t.demo) return;
-      let c = m;
+      let c = Object.assign({}, m); delete c.stale; delete c.cvWait;
       if (m.cover && !m.online && /^data:/.test(m.cover)){
         if (!m.cv) m.cv = hash(m.cover).toString(36) + "-" + m.cover.length.toString(36);
-        c = Object.assign({}, m); delete c.cover;
+        c.cv = m.cv; delete c.cover;
         if (!ecPut(m.cv, m.cover)){ delete c.cv; delete c.pl; }
       }
-      try { localStorage.setItem(this.k(t), JSON.stringify(c)); }
-      catch(e){ try { c = Object.assign({}, c); delete c.cover; localStorage.setItem(this.k(t), JSON.stringify(c)); } catch(e2){} }
+      if (!mbSet(this.k(t), JSON.stringify(c)) && c.cover){ c = Object.assign({}, c); delete c.cover; mbSet(this.k(t), JSON.stringify(c)); }
     }
   };
 
@@ -4801,10 +4893,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     tab = next;
     const id = curPage(), pg = $(id); shownPage = id;
     for (const el of document.querySelectorAll(".pg")) if (el.hidden !== (el.id !== id)) el.hidden = el.id !== id;
-    for (const b of $("tabbar").children){ const on = b.dataset.tab === tab; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
-    const backOn = id === "pgArtistOne" || id === "pgAlbumOne";
+    const tabOn = tab === "peq" ? "link" : tab; // the PEQ page lives inside the Link tab
+    for (const b of $("tabbar").children){ const on = b.dataset.tab === tabOn; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
+    const backOn = id === "pgArtistOne" || id === "pgAlbumOne" || id === "pgPeq";
     $("navBack").hidden = !backOn; document.body.classList.toggle("nav-back-on", backOn);
-    if (backOn) $("navBack").querySelector("span").textContent = id === "pgAlbumOne" ? "Song" : "Artist";
+    if (backOn) $("navBack").querySelector("span").textContent = id === "pgAlbumOne" ? "Song" : id === "pgPeq" ? "Link" : "Artist";
     pg.classList.remove("in", "back");
     if (id === "pgArtist") artistGrid();
     else if (id === "pgArtistOne") artistPage();
@@ -4824,6 +4917,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   $("tabbar").addEventListener("click", e => {
     const b = e.target.closest(".tab"); if (!b) return;
+    if (b.dataset.tab === "link" && tab === "peq"){ closePeq(); return; } // tapping Link on the PEQ page: back to Link
     if (b.dataset.tab !== tab){ showTab(b.dataset.tab); return; }
     if (tab === "artist" && artistOpen){ closeArtist(); return; } // tapping the open tab again: back to its start
     if (tab === "song" && albumOpen){ closeAlbum(); return; }
@@ -4843,6 +4937,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const map = new Map(), n = libN();
     tracks.forEach((t, i) => {
       if (i >= n) return; // the library playing in the background is not on screen
+      // a song not read yet whose artist can't be known yet waits (#90: they all showed under "Không rõ nghệ sĩ"
+      // until read, although their files name the artist); it joins its artist the moment it is read
+      if (!t.meta && !(t.group && folderParts(t.group).artist)) return;
       for (const name of artistsOf(t)){
         const k = akey(name);
         let a = map.get(k);
@@ -4992,9 +5089,24 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     else if (albumOpen) closeAlbum(true);
     if (k && artistMap.has(k)){ artistOpen = k; if (tab === "artist") showTab("artist", { anim: "in" }); }
     else closeArtist(true);
+    if (st.peq){ if (tab === "link") showTab("peq", { anim: "in", top: true }); }
+    else if (tab === "peq") closePeq(true);
   });
-  if (history.state && (history.state.artist || history.state.album)){ try { history.replaceState(null, ""); } catch(e){} }
-  $("navBack").addEventListener("click", () => { if (curPage() === "pgAlbumOne") closeAlbum(); else closeArtist(); });
+  /* The PEQ page opens from the Link tab (#90, the user: PEQ out of the bottom bar, into Link; the PEQ in the players
+     stays as it is). Back button, Link tab and the phone's back return to Link. */
+  function openPeq(){
+    if (tab === "peq") return;
+    try { history.pushState({ peq: 1 }, ""); } catch(e){}
+    showTab("peq", { anim: "in", top: true });
+  }
+  function closePeq(fromHistory){
+    if (tab !== "peq") return;
+    if (!fromHistory && history.state && history.state.peq){ history.back(); return; } // finishes in popstate
+    showTab("link", { anim: "back" });
+  }
+  $("linkPeq").addEventListener("click", openPeq);
+  if (history.state && (history.state.artist || history.state.album || history.state.peq)){ try { history.replaceState(null, ""); } catch(e){} }
+  $("navBack").addEventListener("click", () => { const p = curPage(); if (p === "pgAlbumOne") closeAlbum(); else if (p === "pgPeq") closePeq(); else closeArtist(); });
 
   /* ---------- Albums: the Song tab can show the library as albums (one folder = one album, in library order);
      tapping one opens its own page. Built in small slices like the song list, covers like the artist tiles. ---------- */
@@ -5650,8 +5762,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
      Songs from Drive are downloaded into the app's own storage on the device (Cache Storage "mhd-off"; sw.js plays them
      from there, so a downloaded song needs no internet). Windows/Linux computers never download or keep a song. One song at a time, signed in, by Wi-Fi only if asked, so Google does not block the network.
      What gets downloaded: the whole library ("Tải toàn bộ"), songs or albums picked by hand, songs heard to the end
-     (if "Tự lưu bài đã nghe hết" is on). Each fresh read of the library on Drive also tidies up: a song deleted on Drive
-     is deleted from the phone; a song replaced by another file gets the new file. */
+     (if "Tự lưu bài đã nghe hết" is on). Each fresh read of the library on Drive also tidies up: a song gone from Drive in two readings an hour apart
+     is deleted from the phone (#90: never on one reading); a song replaced by another file gets the new file. */
   const OFF_ICON = '<svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 5h2v6.17l2.59-2.58L17 12l-5 5-5-5 1.41-1.41L11 13.17V7z"/></svg>';
   let offIconTpl = null;
   const offIconEl = () => { if (!offIconTpl){ const d = document.createElement("div"); d.innerHTML = OFF_ICON; offIconTpl = d.firstChild; } return offIconTpl.cloneNode(true); };
@@ -5851,7 +5963,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const used = new Set(), libs = new Set();
     for (const [, v] of offIds) libs.add(v[1]);
     if (libs.has("")) return; // a song whose library is unknown: keep every picture
-    for (const lib of libs) for (const t of offCached(lib)) if (t.folderCover && offIds.has(t.id)) used.add(t.folderCover.id);
+    for (const lib of libs){ const l = offCached(lib); if (!l.length) return; for (const t of l) if (t.folderCover && offIds.has(t.id)) used.add(t.folderCover.id); } // (a library whose list isn't here: keep every picture)
     const gone = Array.from(offCov).filter(id => !used.has(id));
     if (!gone.length) return;
     try { const c = await caches.open(OFF); for (const id of gone){ await c.delete(offCoverKey(id, "s")).catch(() => {}); await c.delete(offCoverKey(id, "l")).catch(() => {}); } } catch(e){}
@@ -5864,12 +5976,21 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const here = new Map(list.map(t => [t.id, t]));
     const mine = Array.from(offIds).filter(([, v]) => v[1] === lib);
     if (!list.length && mine.length){ logp("Offline: Drive trả về thư viện rỗng, không xoá gì"); return; }
-    const gone = mine.filter(([id, v]) => { const t = here.get(id); return !t || (t.size && v[0] !== t.size); }).map(([id]) => id);
+    /* #90 (user, 11/12: downloads must never vanish by themselves): a song missing from one reading of Drive is NOT
+       deleted (a folder Drive failed to list looked the same); only when two readings at least an hour apart both miss
+       it (deleted on Drive for real). A file replaced on Drive keeps its old copy until the new one is down (the
+       download then writes over it), instead of being deleted first. */
+    const miss = offCfg.miss || (offCfg.miss = {}), now = Date.now(), gone = [];
+    for (const [id] of mine){
+      if (here.has(id)){ delete miss[id]; continue; }
+      if (!miss[id]) miss[id] = now; else if (now - miss[id] >= 3600e3) gone.push(id);
+    }
+    for (const id in miss) if (!offIds.has(id)) delete miss[id];
     let picks = 0;
-    for (const id in offCfg.picks) if (offCfg.picks[id] === lib && !here.has(id)){ delete offCfg.picks[id]; picks++; }
-    if (picks) offCfgSave();
+    for (const id in offCfg.picks) if (offCfg.picks[id] === lib && !here.has(id) && gone.includes(id)){ delete offCfg.picks[id]; picks++; }
+    offCfgSave();
     offCacheMemo.delete(lib);
-    if (gone.length) offDrop(gone, "không còn trên Drive hoặc đã thay file").then(() => offKick(3000));
+    if (gone.length) offDrop(gone, "không còn trên Drive (hai lần đọc cách nhau hơn 1 giờ)").then(() => offKick(3000));
     else offKick(3000);
   }
   function offPlayed(i){
@@ -6288,7 +6409,15 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       store.set("peq", eq);
     }
   }
-  const eqSave = () => { store.set("peq", eq); sysPush(); };
+  const eqSave = () => { store.set("peq", eq); sysPush(); linkPeqPaint(); };
+  // the PEQ row in the Link tab: on/off and the profile in use
+  function linkPeqPaint(){
+    if (!linkPeqOk) return; // (eqSave runs once while the saved PEQ is being read, before eqProf exists)
+    const on = eq.on ? "Bật" : "Tắt", nm = " · " + (eqProf().name || "");
+    if ($("linkPeqOn").textContent !== on) $("linkPeqOn").textContent = on;
+    if ($("linkPeqName").textContent !== nm) $("linkPeqName").textContent = nm;
+  }
+  let linkPeqOk = false;
   /* ---------- PEQ for the whole phone (Android app only) ----------
      "Áp dụng cho cả máy": the app hands the PEQ (on/off, the profile's preamp and bands) to Android's own sound effect,
      which shapes every app's sound. In "Cả máy" mode MyFLAC's sound goes through it too, so the page's own engine stands
@@ -6365,6 +6494,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   const myProf = () => ({ en: "My profile ", fr: "Mon profil " })[window.MHD_LANG.get()] || "Profile của tui "; // name of a new profile, + a number
   const eqProf = () => eq.profiles[Math.max(0, Math.min(eq.cur, eq.profiles.length - 1))];
+  linkPeqOk = true; linkPeqPaint();
   // Picking a profile in a dropdown (29/11, the user asked): a built-in profile always comes back exactly as it came, so taps
   // by mistake are undone just by picking it again. Profiles made by hand keep their changes (they have no original).
   // Returns true when something changed.
@@ -8393,6 +8523,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (same && v.tab === "artist" && v.artist){ if (artistsDirty) buildArtists(); sub = artistMap.has(v.artist); if (sub) artistOpen = v.artist; }
     if (same && v.tab === "song" && v.album){ if (albumsDirty) buildAlbums(); sub = albumMap.has(v.album); if (sub) albumOpen = v.album; }
     if (sub){ try { history.pushState(artistOpen ? { artist: artistOpen } : { album: albumOpen }, ""); } catch(e){} } // the phone's back returns to the grid
+    if (v.tab === "peq" && tab !== "peq"){ try { history.pushState({ peq: 1 }, ""); } catch(e){} } // (back returns to Link)
     if (v.tab !== tab || sub) showTab(v.tab, { top: true });
     // after the tab switch (it notes the spot of the page it leaves, the start's own 0)
     if (same && v.ys && typeof v.ys === "object") for (const k in v.ys) if (/^pg(Discover|Song|Artist|Peq|Link)$/.test(k)) pageScroll[k] = Math.max(0, Number(v.ys[k]) || 0);
