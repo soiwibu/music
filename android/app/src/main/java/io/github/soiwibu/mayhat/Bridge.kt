@@ -88,6 +88,13 @@ class Bridge(private val gen: Int) {
         if (act == null || act.isFinishing || act.isDestroyed) tell("error", "") else Updater.check(act, force = true, told = tell)
     }
 
+    /** the PEQ for the whole phone: the page's PEQ state (JSON) each time it changes; answers with the effect's status (JSON) */
+    @JavascriptInterface
+    fun sysPeq(json: String?): String = if (WebHost.generation == gen) SysPeq.set(json) else SysPeq.status
+
+    @JavascriptInterface
+    fun sysPeqStatus(): String = SysPeq.status
+
     @JavascriptInterface
     fun net() { Now.lastNet = SystemClock.elapsedRealtime(); post { PlayerService.soundChanged() } }
 }

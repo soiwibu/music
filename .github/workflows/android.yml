@@ -22,7 +22,7 @@ jobs:
         env:
           MHD_VERSION_CODE: ${{ github.run_number }}
         run: |
-          ./gradlew --no-daemon assembleDebug assembleRelease
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease
           # a newer test build, for checking the app's own update (it must install over the first one)
           cp app/build/outputs/apk/debug/app-debug.apk /tmp/first-debug.apk
           MHD_VERSION_CODE=$(( ${{ github.run_number }} + 100000 )) ./gradlew --no-daemon assembleDebug

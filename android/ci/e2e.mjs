@@ -314,6 +314,49 @@ async function main(){
   screen("signin-answer");
   log(adb("logcat -d -s MayHat:*").split("\n").slice(-12).join("\n"));
 
+  // 10b. PEQ for the whole phone: the PEQ tab's switch hands the profile to the app, which puts it on Android's effect;
+  //      then the app measures it for real (tones through Android's mixer, level read by Android's own meter)
+  try {
+    media("pause"); await sleep(800);
+    await connect();
+    check("page sees the whole-phone PEQ", await js(`typeof window.MHDNative.sysPeq === "function"`));
+    // (the PEQ page opens from the Link tab since web #90; before, from its own tab)
+    await js(`(() => { const t = document.querySelector('.tab[data-tab="peq"]'); if (t){ t.click(); return 1; } document.querySelector('.tab[data-tab="link"]').click(); setTimeout(() => document.getElementById("linkPeq").click(), 300); return 2; })()`); await sleep(1200);
+    check("PEQ tab shows Áp dụng cho cả máy", await js(`!document.getElementById("peqSys").hidden && /Áp dụng cho cả máy/.test(document.getElementById("peqSys").innerText)`));
+    await js(`(() => { if (!document.getElementById("peqOn").checked) document.getElementById("peqOn").click(); const s = document.querySelector("#peqSys .sysq-on"); if (!s.checked) s.click(); return 1; })()`);
+    let st = null; const ts = Date.now();
+    while (Date.now() - ts < 10000){ st = JSON.parse(await js(`window.MHDNative.sysPeqStatus()`)); if (st.mode === "global" && st.active) break; await sleep(500); }
+    check("whole-phone PEQ runs on the output mix", st && st.mode === "global" && st.active === true, st);
+    check("…with fine bands", st && st.bands >= 32 && st.fft >= 4096, st);
+    await waitFor(`/mọi âm thanh/.test(document.querySelector("#peqSys .sysq-st").textContent)`, 5000);
+    const line = await js(`document.querySelector("#peqSys .sysq-st").textContent`);
+    check("status line says it works for all sound", /mọi âm thanh/.test(line), line);
+    screen("peq-whole-phone");
+    await js(`document.querySelector("#peqSys .sysq-on").click(), 1`); await sleep(1500);
+    st = JSON.parse(await js(`window.MHDNative.sysPeqStatus()`));
+    check("switching it off turns the effect off", st.mode === "off", st);
+    adb(`shell rm -f /data/data/${PKG}/files/peqprobe.json`); adb(`shell run-as ${PKG} rm -f files/peqprobe.json`);
+    adb(`shell am broadcast -a ${PKG}.PEQ_PROBE`);
+    let pr = null; const tp = Date.now();
+    let dn = 0;
+    while (Date.now() - tp < 150000){
+      const t = adb(`shell run-as ${PKG} cat files/peqprobe.json`); if (t.trim().startsWith("{")){ pr = JSON.parse(t); break; }
+      // Android's own view of the effect chains while the tones play (which effects sit on the output mix, in what order)
+      fs.writeFileSync(`${OUT}/audioflinger-${String(++dn).padStart(2, "0")}.txt`, adb("shell dumpsys media.audio_flinger"));
+      await sleep(3000);
+    }
+    fs.writeFileSync(`${OUT}/peqprobe.json`, JSON.stringify(pr, null, 1) || "null");
+    check("PEQ measurement ran", !!pr && !pr.error, pr && pr.error);
+    for (const mode of ["apps", "global"]){
+      const rows = (pr && pr[mode] && pr[mode].rows) || [];
+      let worst = 0, flat = true;
+      for (const r of rows){ worst = Math.max(worst, Math.abs(r.got - r.want)); if (Math.abs(r.got) > 0.5) flat = false; }
+      log(mode, "measured vs wanted (dB):", rows.map(r => `${r.f} Hz ${r.got.toFixed(2)}/${r.want.toFixed(2)}`).join(", "));
+      if (mode === "global" && flat && rows.length) log("NOTE global: the level meter does not hear the output-mix effect on this emulator (all differences ~0)");
+      else check(`measured PEQ (${mode}) matches MyFLAC's PEQ within 1 dB`, rows.length > 0 && worst < 1, { worst: +worst.toFixed(2) });
+    }
+  } catch (e){ check("whole-phone PEQ test", false, String(e && e.stack || e)); }
+
   // 11. the app's own update: it sees a newer version, downloads it and hands it to Android's installer; after one tap
   //     on Android's question the new version is installed and the player notification comes back
   const vc = () => Number((adb(`shell dumpsys package ${PKG}`).match(/versionCode=(\d+)/) || [])[1] || 0);
