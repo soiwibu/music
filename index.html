@@ -8900,7 +8900,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (document.hidden){ if (verNew && !MAC_APP && (audio.paused || isSilent()) && !localTracks.length && !ka.on) location.reload(); return; }
     if (verNew) verApply(true); else if (Date.now() - verAt > 60000) verCheck();
   });
-  window.addEventListener("focus", () => { if (!verNew && Date.now() - verAt > 10 * 60000) verCheck(); });
+  window.addEventListener("focus", () => { if (!verNew && Date.now() - verAt > 60000) verCheck(); }); // Mac/desktop: back to the window = check again
+  window.addEventListener("online", () => { if (!verNew) verCheck(); }); // opened with no network: check once it is back
   window.addEventListener("blur", () => { if (verNew){ clearTimeout(verT); verT = setTimeout(verApply, 1500); } });
   audio.addEventListener("pause", () => { if (verNew){ clearTimeout(verT); verT = setTimeout(verApply, MAC_APP ? 3000 : 21000); } });
   setInterval(() => { if (!document.hidden && !verNew && Date.now() - verAt > 30 * 60000) verCheck(); }, 60000);
