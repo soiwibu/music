@@ -2127,7 +2127,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "13/12 #96";
+  const APP_VERSION = "13/12 #97";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -6693,8 +6693,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     // 29/11: the user's EasyEffects files IE200_to_IE600_Neutral(.json) and ..._Neutral_WarmVocal (Bell = Parametric, input gain = preamp)
     { bi: "ie600n", name: "IE200 → IE600 (Neutral)", preamp: -4, bands: pk([[1300, -0.7, 1.08], [4640, 3.9, 0.86], [6160, -3.7, 4.17], [7820, -1.8, 5], [12210, -1.5, 1.49]]) },
     { bi: "ie600nwv", name: "IE200 → IE600 (Neutral WarmVocal)", preamp: -3.2, bands: pk([[160, 1.5, 0.9], [1700, 1.6, 0.9], [4640, 2.8, 0.86], [6160, -3.7, 4.17], [7820, -1.8, 5], [12210, -1, 1.49]]) },
-    // 13/12: the user's own IE200_to_IE900 (6 Bell bands from measurements), preamp -11 dB as the user asked
-    { bi: "ie900", name: "IE200 → IE900", preamp: -11, bands: pk([[26, 1, 0.4], [184, 0.6, 1.61], [2520, -2.4, 2.42], [3390, -3.6, 1.68], [5300, 2, 3], [9580, -2, 3.89]]) }
+    // 13/12: the user's own IE200_to_IE900 (6 Bell bands from measurements), preamp -5.5 dB as the user asked (first -11)
+    { bi: "ie900", name: "IE200 → IE900", preamp: -5.5, bands: pk([[26, 1, 0.4], [184, 0.6, 1.61], [2520, -2.4, 2.42], [3390, -3.6, 1.68], [5300, 2, 3], [9580, -2, 3.89]]) }
   ];
   // The examples earlier versions started with: on the first open after this update the untouched ones give way to the built-in profiles.
   const EQ_OLD = [
@@ -6733,6 +6733,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       store.set("peq", eq);
     }
   }
+  // 13/12: IE900 first shipped with preamp -11, the user wanted -5.5: an untouched copy follows (an edited one keeps its value)
+  { const P = eq.profiles.find(x => x && x.bi === "ie900"); if (P && P.preamp === -11 && P.bands.length === 6 && P.bands[0].f === 26 && P.bands[5].f === 9580){ P.preamp = -5.5; store.set("peq", eq); } }
   const eqSave = () => { store.set("peq", eq); sysPush(); linkPeqPaint(); };
   // the PEQ row in the Link tab: on/off and the profile in use
   function linkPeqPaint(){
