@@ -18,7 +18,16 @@ class App : Application() {
             if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(r, f, android.content.Context.RECEIVER_EXPORTED) else registerReceiver(r, f)
             // CI: adb shell am broadcast -a io.github.soiwibu.mayhat.EARS_TEST  -> as if headphones were just plugged in
             val re = object : android.content.BroadcastReceiver() {
-                override fun onReceive(c: android.content.Context, i: android.content.Intent) { PlayerService.me?.earsOn() }
+                override fun onReceive(c: android.content.Context, i: android.content.Intent) {
+                    val am = c.getSystemService(android.media.AudioManager::class.java)
+                    val set = i.getIntExtra("set", -1)
+                    if (set >= 0) am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, minOf(set, am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)), 0)
+                    if (i.getBooleanExtra("plug", true)) PlayerService.me?.earsOn()
+                    // what the volume is after the app's own checks (they run right away and 0.8 s, 2.5 s later)
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                        android.util.Log.i(WebHost.TAG, "volume now ${am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)} of ${am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)} (set $set)")
+                    }, 3000)
+                }
             }
             val fe = android.content.IntentFilter("io.github.soiwibu.mayhat.EARS_TEST")
             if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(re, fe, android.content.Context.RECEIVER_EXPORTED) else registerReceiver(re, fe)

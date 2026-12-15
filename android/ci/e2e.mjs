@@ -287,17 +287,17 @@ async function main(){
   media("pause"); await sleep(800);
   // headphones plugged in with the volume up high: the app brings it down to a safe level (never up), and nothing plays
   {
-    const vol = () => { const m = adb("shell cmd media_session volume --stream 3 --get").match(/volume is (\d+) in range \[(\d+)\.\.(\d+)\]/); return m ? { v: Number(m[1]), max: Number(m[3]) } : { v: -1, max: -1 }; };
-    const ears = async () => { adb(`shell am broadcast -a io.github.soiwibu.mayhat.EARS_TEST -p ${PKG}`); await sleep(3500); };
-    const v0 = vol();
-    adb(`shell cmd media_session volume --stream 3 --set ${v0.max}`); await sleep(500);
-    await ears(); const hi = vol(); const a1 = await audioState();
-    adb(`shell cmd media_session volume --stream 3 --set 2`); await sleep(500);
-    await ears(); const lo = vol();
-    const cap = Math.max(1, Math.round(v0.max * 0.4));
-    check("headphones in at full volume: lowered to a safe level, music stays paused", hi.v > 0 && hi.v <= cap && a1.paused, { cap, hi, paused: a1.paused });
+    // the volume is set and read inside the app (the emulator's shell volume command does not take effect)
+    const ears = async (set) => { adb("logcat -c"); adb(`shell am broadcast -a io.github.soiwibu.mayhat.EARS_TEST -p ${PKG} --ei set ${set}`); await sleep(4500);
+      const m = adb("logcat -d -s MayHat:*").match(/volume now (\d+) of (\d+)/); return m ? { v: Number(m[1]), max: Number(m[2]) } : { v: -1, max: -1 }; };
+    const hi = await ears(99); const max = hi.max; // 99 means the top: the full-volume case
+    const lowered = (adb("logcat -d -s MayHat:*").match(/volume lowered for headphones: (\d+) -> (\d+)/) || []).slice(1).map(Number);
+    const a1 = await audioState();
+    const lo = await ears(2);
+    const cap = Math.max(1, Math.round(max * 0.4));
+    check("headphones in at full volume: lowered to a safe level, music stays paused", max > 0 && hi.v > 0 && hi.v <= cap && lowered[0] === max && a1.paused, { cap, hi, lowered, paused: a1.paused });
     check("headphones in at a low volume: left as it is", lo.v === 2, lo);
-    if (v0.v >= 0) adb(`shell cmd media_session volume --stream 3 --set ${v0.v}`);
+    adb(`shell am broadcast -a io.github.soiwibu.mayhat.EARS_TEST -p ${PKG} --ei set ${cap} --ez plug false`);
   }
   adb("shell wm size reset"); adb("shell wm density reset"); await sleep(3000);
 
