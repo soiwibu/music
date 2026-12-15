@@ -135,6 +135,13 @@ if "afterLoud" in gl:
           json.dumps(gl, ensure_ascii=False)[:400])
 else:
     info.append("volume part skipped: this Mac's output has no volume macOS can set (%s)" % json.dumps(gl, ensure_ascii=False)[:200])
+gs = j.get("guardSwitch") or {}
+if isinstance(gs, dict) and gs.get("setTo") == 0:
+    check("the Mac's output really changes: the app notices by itself and checks the new one, and the way back",
+          any("output changed: MyFLAC CI Headphones" in x for x in gs.get("seen", [])) and any("output changed" in x for x in gs.get("back", [])) and gs.get("nowDefault") is True,
+          json.dumps(gs, ensure_ascii=False)[:500])
+else:
+    info.append("output switch part skipped: %s" % json.dumps(gs, ensure_ascii=False)[:200])
 check("nothing left at the end", j.get("tapsLeft") == 0 and j.get("resets", 0) == 0, "taps %s, filter resets %s" % (j.get("tapsLeft"), j.get("resets")))
 
 print("log:", json.dumps(j.get("log"), ensure_ascii=False))

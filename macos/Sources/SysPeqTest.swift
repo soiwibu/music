@@ -60,6 +60,7 @@ final class SysPeqTest {
         note("env", env)
         steps.append { done in self.offline(); done() }
         steps.append { done in self.volGuard(); done() }
+        steps.append { done in self.guardSwitch(done) }
         steps.append { done in self.pageBoxes(done) }
         if live, #available(macOS 14.2, *) {
             steps.append { done in self.tones(global: true, key: "base", Self.liveFreqs, done) }
@@ -177,6 +178,37 @@ final class SysPeqTest {
             live["restored"] = OutputGuard.volume(d, el) ?? -1; live["orig"] = orig
         }
         note("guardLive", live)
+    }
+
+    /// The real path: the Mac's output really changes (to a second output made here around the same sound device, then
+    /// back), and the app must notice it by itself and look at the new output.
+    private func guardSwitch(_ done: @escaping () -> Void) {
+        guard let orig = DacRate.outputDevice(), let uid = CA.string(orig, kAudioDevicePropertyDeviceUID) else { note("guardSwitch", "no output"); done(); return }
+        let desc: [String: Any] = [kAudioAggregateDeviceNameKey: "MyFLAC CI Headphones", kAudioAggregateDeviceUIDKey: "io.github.soiwibu.myflac.ci-hp",
+                                   kAudioAggregateDeviceMainSubDeviceKey: uid, kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: uid]]]
+        var agg = AudioObjectID(0)
+        let st = AudioHardwareCreateAggregateDevice(desc as CFDictionary, &agg)
+        guard st == noErr, agg != 0 else { note("guardSwitch", "could not make a second output (\(st))"); done(); return }
+        func setDefault(_ d: AudioObjectID) -> OSStatus {
+            var a = CA.addr(kAudioHardwarePropertyDefaultOutputDevice), x = d
+            return AudioObjectSetPropertyData(CA.system, &a, 0, nil, UInt32(MemoryLayout<AudioObjectID>.size), &x)
+        }
+        let before = app.outGuard.log.count
+        app.outGuard.testEars = true
+        t.after(0.5) {
+            let s1 = setDefault(agg)
+            self.t.after(1.5) {
+                let seen = Array(self.app.outGuard.log.dropFirst(before))
+                self.app.outGuard.testEars = false // (the way back is to this Mac's own output, as it is: its volume stays)
+                let s2 = setDefault(orig)
+                self.t.after(1.5) {
+                    let back = Array(self.app.outGuard.log.dropFirst(before + seen.count))
+                    AudioHardwareDestroyAggregateDevice(agg)
+                    self.note("guardSwitch", ["setTo": s1, "setBack": s2, "seen": seen, "back": back, "nowDefault": DacRate.outputDevice() == orig])
+                    self.t.after(0.5) { done() }
+                }
+            }
+        }
     }
 
     /// a tone through a fresh engine (both channels), what comes out at the end
