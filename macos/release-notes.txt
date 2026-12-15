@@ -1,1 +1,1 @@
-PEQ cho cả máy Mac chắc hơn: nếu macOS lỡ ngừng đưa âm thanh qua PEQ (ví dụ lúc DAC đổi tần số mẫu), MyFLAC tự dựng lại trong vài giây để máy không bị câm. Nhắc lại cách dùng: mở PEQ từ dòng PEQ trên cùng tab Link (hoặc ô PEQ trong player), bật "Áp dụng cho cả máy Mac". Cần macOS 14.2 trở lên.
+An toàn hơn: app Mac chỉ nhận lệnh từ chính trang MyFLAC và chặn mọi khung web lạ; bấm Đăng xuất là app quên luôn khóa đăng nhập Google đã lưu trên máy. PEQ cho cả máy Mac cũng tự dựng lại khi macOS đưa âm thanh qua quá chậm (ví dụ lúc DAC đổi tần số mẫu), để không bị rè hay câm.

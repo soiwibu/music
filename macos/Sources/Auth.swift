@@ -10,6 +10,21 @@ import CryptoKit
 final class Auth: NSObject, ASWebAuthenticationPresentationContextProviding {
     weak var host: AppDelegate?
     static let scope = "https://www.googleapis.com/auth/drive.readonly"
+    static let full = "https://www.googleapis.com/auth/drive"
+    /// the Google permissions the page may ask for (anything else in its request is left out)
+    static let allowed: Set<String> = [scope, full, "openid", "email", "profile",
+                                        "https://www.googleapis.com/auth/userinfo.email", "https://www.googleapis.com/auth/userinfo.profile"]
+
+    /// What to do with a sign-in request from the page. `wanted`: the permissions it asks for; `granted`: what the kept key
+    /// already has (nil: no key). Asking for more than the key has (the full Drive permission, to write a song's heart into
+    /// its file) needs the sign-in window once; a quiet renewal never opens it and gets a pass with what the key has.
+    enum Plan: String { case refresh, window, loginRequired = "login_required" }
+    static func plan(wanted: Set<String>, granted: Set<String>?, quiet: Bool) -> Plan {
+        guard let g = granted else { return quiet ? .loginRequired : .window }
+        let more = !wanted.subtracting(g).subtracting(g.contains(full) ? [scope] : []).isEmpty
+        return more && !quiet ? .window : .refresh
+    }
+    static func scopes(_ s: String?) -> Set<String> { Set((s ?? "").split(separator: " ").map(String.init)) }
     private var running = false, startedAt = Date.distantPast
     private var state = "", redirect = AppDelegate.home
     private var session: ASWebAuthenticationSession?
@@ -37,21 +52,27 @@ final class Auth: NSObject, ASWebAuthenticationPresentationContextProviding {
         guard let r = p("redirect_uri").flatMap(URL.init(string:)), AppDelegate.isOurs(r) else { return }
         state = p("state") ?? ""; redirect = r
         let quiet = p("prompt") == "none", hint = p("login_hint")
+        var wanted = Auth.scopes(p("scope")).intersection(Auth.allowed)
+        if wanted.isEmpty { wanted = [Auth.scope] }
         running = true; startedAt = Date()
         if !clientId.hasSuffix(".apps.googleusercontent.com") { finish(error: "mac_client"); return }
-        if let rt = KeyStore.refreshToken {
-            refresh(rt) { ok in
+        let rt = KeyStore.refreshToken, granted = rt == nil ? nil : KeyStore.grantedScopes
+        // the window asks for what the key already has plus what the page wants now (Google adds them up)
+        let ask = wanted.union(granted ?? [])
+        switch Auth.plan(wanted: wanted, granted: granted, quiet: quiet) {
+        case .loginRequired: finish(error: "login_required")
+        case .window: interactive(hint, ask, more: rt != nil)
+        case .refresh:
+            refresh(rt!) { ok in
                 if ok { return }
-                if quiet { self.finish(error: "login_required") } else { self.interactive(hint) }
+                if quiet { self.finish(error: "login_required") } else { self.interactive(hint, ask, more: false) }
             }
-            return
         }
-        if quiet { finish(error: "login_required") } else { interactive(hint) }
     }
 
     // MARK: the sign-in window (once; after that the refresh key does the work)
 
-    private func interactive(_ hint: String?) {
+    private func interactive(_ hint: String?, _ scopes: Set<String>, more: Bool) {
         let verifier = randomString(48)
         let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).base64URL
         let st = randomString(16)
@@ -60,12 +81,15 @@ final class Auth: NSObject, ASWebAuthenticationPresentationContextProviding {
             URLQueryItem(name: "client_id", value: clientId),
             URLQueryItem(name: "redirect_uri", value: appRedirect),
             URLQueryItem(name: "response_type", value: "code"),
-            URLQueryItem(name: "scope", value: Auth.scope),
+            URLQueryItem(name: "scope", value: scopes.sorted().joined(separator: " ")),
+            URLQueryItem(name: "include_granted_scopes", value: "true"),
             URLQueryItem(name: "code_challenge", value: challenge),
             URLQueryItem(name: "code_challenge_method", value: "S256"),
             URLQueryItem(name: "state", value: st),
         ]
         if let h = hint, h.contains("@") { items.append(URLQueryItem(name: "login_hint", value: h)) }
+        // more permission on top of a kept key: Google then always hands back a new key that carries all of it
+        if more { items.append(URLQueryItem(name: "prompt", value: "consent")) }
         c.queryItems = items
         let s = ASWebAuthenticationSession(url: c.url!, callbackURLScheme: scheme) { [weak self] url, err in
             DispatchQueue.main.async {
@@ -97,7 +121,7 @@ final class Auth: NSObject, ASWebAuthenticationPresentationContextProviding {
     private func exchange(code: String, verifier: String) {
         post(["code": code, "client_id": clientId, "redirect_uri": appRedirect, "grant_type": "authorization_code", "code_verifier": verifier]) { j, _ in
             guard let j = j else { self.finish(error: "network"); return }
-            if let rt = j["refresh_token"] as? String, !rt.isEmpty { KeyStore.refreshToken = rt }
+            if let rt = j["refresh_token"] as? String, !rt.isEmpty { KeyStore.save(rt, scope: j["scope"] as? String) }
             self.got(j)
         }
     }
@@ -105,7 +129,10 @@ final class Auth: NSObject, ASWebAuthenticationPresentationContextProviding {
     /// a new 1-hour pass from the refresh key; done(false) when Google no longer accepts the key
     private func refresh(_ rt: String, done: @escaping (Bool) -> Void) {
         post(["client_id": clientId, "refresh_token": rt, "grant_type": "refresh_token"]) { j, status in
-            if let j = j, j["access_token"] != nil { self.got(j); done(true); return }
+            if let j = j, j["access_token"] != nil {
+                if let sc = j["scope"] as? String, !sc.isEmpty { KeyStore.save(rt, scope: sc) } // (what the key carries now)
+                self.got(j); done(true); return
+            }
             if status == 400 || status == 401 { KeyStore.refreshToken = nil } // revoked, expired or signed out
             if status == 0 { self.finish(error: "network"); done(true); return } // no network: say so, don't open a window
             done(false)
@@ -154,15 +181,25 @@ enum KeyStore {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         return dir.appendingPathComponent(SELFTEST ? "google-test.json" : "google.json")
     }
+    private static var kept: [String: Any]? {
+        guard let d = try? Data(contentsOf: file) else { return nil }
+        return try? JSONSerialization.jsonObject(with: d) as? [String: Any]
+    }
     static var refreshToken: String? {
-        get {
-            guard let d = try? Data(contentsOf: file), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
-            return j["refresh_token"] as? String
-        }
-        set {
-            if let v = newValue, let d = try? JSONSerialization.data(withJSONObject: ["refresh_token": v]) {
-                FileManager.default.createFile(atPath: file.path, contents: d, attributes: [.posixPermissions: 0o600])
-            } else { try? FileManager.default.removeItem(at: file) }
+        get { kept?["refresh_token"] as? String }
+        set { if let v = newValue { save(v, scope: nil) } else { try? FileManager.default.removeItem(at: file) } }
+    }
+    /// the Google permissions the kept key carries (a key kept before 12/2026 has only the read-only one, all it ever asked)
+    static var grantedScopes: Set<String> {
+        let s = Auth.scopes(kept?["scope"] as? String)
+        return s.isEmpty ? [Auth.scope] : s
+    }
+    static func save(_ rt: String, scope: String?) {
+        var o: [String: Any] = ["refresh_token": rt]
+        if let sc = scope, !sc.isEmpty { o["scope"] = sc }
+        else if let old = kept, old["refresh_token"] as? String == rt, let sc = old["scope"] { o["scope"] = sc } // same key: keep what it had
+        if let d = try? JSONSerialization.data(withJSONObject: o) {
+            FileManager.default.createFile(atPath: file.path, contents: d, attributes: [.posixPermissions: 0o600])
         }
     }
 }

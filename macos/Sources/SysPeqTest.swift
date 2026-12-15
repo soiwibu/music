@@ -74,7 +74,9 @@ final class SysPeqTest {
         steps.append { done in self.denied(done) }
         steps.append { done in self.offFromPage(done) }
         if live, #available(macOS 14.2, *) {
-            steps.append { done in self.tones(global: true, key: "offAgain", [1000], done) }
+            // (switched off, the tone must come back at the level it had before: also measured again with a new meter
+            // when it is off by more than the check allows, since the meter's own resampling at another rate can wobble)
+            steps.append { done in self.tones(global: true, key: "offAgain", [1000], expect: self.baseLevel(1000), done) }
         }
         next(0)
     }
@@ -309,8 +311,12 @@ final class SysPeqTest {
         return u
     }
 
+    private func baseLevel(_ f: Double) -> Double? {
+        ((res["base"] as? [String: Any])?["levels"] as? [[String: Any]])?.first { ($0["f"] as? Double) == f }?["db"] as? Double
+    }
+
     @available(macOS 14.2, *)
-    private func tones(global: Bool, key: String, _ freqs: [Double], _ done: @escaping () -> Void) {
+    private func tones(global: Bool, key: String, _ freqs: [Double], expect: @autoclosure @escaping () -> Double? = nil, _ done: @escaping () -> Void) {
         var meter: TapMeter
         do { meter = try TapMeter(global: global) } catch {
             note(key, ["error": "\((error as? TapIO.Fail)?.code ?? "?") \((error as? TapIO.Fail)?.st ?? 0)"]); done(); return
@@ -336,7 +342,8 @@ final class SysPeqTest {
                 let db = Self.level(s, f, meter.io.rate)
                 // a steady tone over the whole window: level = 20 log10(peak) (Hann window, see level())
                 let steady = peak > 0 && db > 20 * log10(peak) - 1
-                let again = !steady && tries < 3
+                let want = expect(), far = want.map { abs(db - $0) > 0.4 } ?? false
+                let again = (!steady || far) && tries < 3
                 let pq = self.app.sysPeq.probe()
                 if !again { out.append(["f": f, "db": db, "n": s.count, "peak": peak, "tries": tries + 1, "pq": pq]) }
                 else { self.note(key + "Retry\(i)_\(tries)", ["db": db, "peak": peak, "pq": pq, "n": s.count, "playing": p.isRunning]) }

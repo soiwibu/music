@@ -314,7 +314,7 @@ final class SysPeq {
             let t = try TapIO(name: "MyFLAC PEQ", processes: [TapIO.ownProcess()], exclusive: true, mute: true, out: out)
             let eng = PeqEngine(fs: t.rate)
             eng.post(PeqMath.set(cfg, t.rate), preampDB: cfg.preamp, fade: false)
-            let tb = t.tapBuf, (lb, lo) = t.left, (rb, ro) = t.right, iop = io
+            let tb = t.tapBuf, (lb, lo) = t.left, (rb, ro) = t.right, iop = io, peaks = SELFTEST
             try t.start { _, inData, _, outData, _ in
                 iop[0] += 1
                 let ins = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: inData))
@@ -335,6 +335,7 @@ final class SysPeq {
                 guard frames > 0 else { iop[5] += 1; return }
                 let yl = lp.assumingMemoryBound(to: Float.self) + lo
                 eng.render(frames, x, tch, tch > 1 ? x + 1 : nil, tch, yl, lch, yr, rch)
+                guard peaks else { return } // (the levels are for the CI check only)
                 var pi: Float = 0, po: Float = 0
                 for i in 0..<frames { pi = max(pi, abs(x[i * tch])); po = max(po, abs(yl[i * lch])) }
                 if Double(pi) > iop[1] { iop[1] = Double(pi) }
@@ -349,14 +350,18 @@ final class SysPeq {
                 self.rebuildSoon(0.15, "rate \(Int(now)) Hz")
             }
             watch(out, CA.addr(kAudioDevicePropertyDeviceIsAlive), into: &devWatch) { [weak self] in self?.rebuildSoon(0.3, "output gone") }
-            // if macOS ever stops calling it, the apps' sound would stay silent (they are muted at the speakers while
-            // tapped): build it again (at most once every 5 s)
+            // if macOS ever stops calling it (or nearly), the apps' sound would stay silent or stutter (they are muted at
+            // the speakers while tapped): build it again (at most once every 5 s)
             seenCalls = -1; quiet = 0; startCalls = io[0]
             watchdog = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
                 guard let self = self, self.running else { return }
                 let c = self.io[0]
+                // macOS should call it about rate / block-size times a second; far fewer (CI saw ~3 a second instead of
+                // ~190 after the output switched rate) or none means the sound stutters or stops: counts as stalled
                 // (only once it has run: the very first start can take a few seconds)
-                self.quiet = c == self.seenCalls && c > self.startCalls ? self.quiet + 1 : 0
+                let perSec = self.rate / max(64, self.io[4] > 0 ? self.io[4] : 512)
+                let slow = self.seenCalls >= 0 && c - self.seenCalls < perSec * 0.25
+                self.quiet = slow && c > self.startCalls ? self.quiet + 1 : 0
                 self.seenCalls = c
                 if self.quiet >= 2, Date().timeIntervalSince(self.lastStallFix) > 5 {
                     self.lastStallFix = Date(); self.quiet = 0

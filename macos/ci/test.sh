@@ -25,6 +25,7 @@ python3 - "$R/selftest.json" "$NEXT" "$NEWB" "${RUNNING:-}" <<'PY'
 import json, sys
 j = json.load(open(sys.argv[1])); nxt, newb, running = sys.argv[2], sys.argv[3], sys.argv[4]
 p = j.get("page", {}) if isinstance(j.get("page"), dict) else {}
+RO, FULL = "https://www.googleapis.com/auth/drive.readonly", "https://www.googleapis.com/auth/drive"
 checks = {
   "page opened": str(p.get("href", "")).startswith("https://soiwibu.github.io/music/"),
   "app bridge in page": p.get("native") is True,
@@ -43,6 +44,9 @@ checks = {
   "page took the pass": isinstance(j.get("gauthAfter"), dict) and (j["gauthAfter"].get("tok") == "MOCKTOKEN" or j["gauthAfter"].get("had") == 1),
   "refused key -> login_required": j.get("quietRefused") == "error=login_required",
   "refused key dropped": j.get("keyAfterRefused") == "nil",
+  # the page asks for the full Drive permission (hearts): the window once when the key has less; quiet renewals never open it
+  "sign-in plans by permission": [r[3] for r in (j.get("authPlans") or [])] == ["login_required", "window", "refresh", "refresh", "window", "refresh", "refresh", "refresh", "refresh"],
+  "kept key remembers its permissions": j.get("keptScope") == [FULL, RO] and j.get("keptScopeAgain") == [FULL, RO] and j.get("oldKeyScope") == [RO],
   "other sites stay out": j.get("externalStayed") == "soiwibu.github.io",
   "updater installed next build": str(j.get("updated")) == nxt and newb == nxt,
   "updated app opened again": bool(running),

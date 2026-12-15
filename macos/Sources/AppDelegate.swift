@@ -186,7 +186,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     // MARK: web view
 
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        // only the app's own page (top frame, on soiwibu.github.io/music/) may ask the app for anything
+        guard m.frameInfo.isMainFrame, AppDelegate.isOurs(m.frameInfo.request.url) else { return }
         guard let d = m.body as? [String: Any], let t = d["type"] as? String else { return }
+        if t == "signOut" { KeyStore.refreshToken = nil; return }
         if t == "checkUpdate" { updater.check(manual: true, fromPage: true) }
         if t == "webUpdate" { askWebUpdate(d["ver"] as? String ?? "") }
         if t == "localRefill" { localRefill() }
@@ -229,7 +232,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             if ["http", "https", "mailto"].contains(scheme) { NSWorkspace.shared.open(u) }
             decisionHandler(.cancel); return
         }
-        decisionHandler(.allow)
+        // frames inside the page: only the app itself (the page's own rules allow no frames at all)
+        decisionHandler(AppDelegate.isOurs(u) || ["blob", "data", "about"].contains(scheme) ? .allow : .cancel)
     }
 
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
