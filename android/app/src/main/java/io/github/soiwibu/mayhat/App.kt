@@ -16,6 +16,12 @@ class App : Application() {
             }
             val f = android.content.IntentFilter("io.github.soiwibu.mayhat.CARD_TEST")
             if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(r, f, android.content.Context.RECEIVER_EXPORTED) else registerReceiver(r, f)
+            // CI: adb shell am broadcast -a io.github.soiwibu.mayhat.EARS_TEST  -> as if headphones were just plugged in
+            val re = object : android.content.BroadcastReceiver() {
+                override fun onReceive(c: android.content.Context, i: android.content.Intent) { PlayerService.me?.earsOn() }
+            }
+            val fe = android.content.IntentFilter("io.github.soiwibu.mayhat.EARS_TEST")
+            if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(re, fe, android.content.Context.RECEIVER_EXPORTED) else registerReceiver(re, fe)
             // CI: adb shell am broadcast -a io.github.soiwibu.mayhat.COUNTS  -> logs how often the notification was re-posted
             val rc = object : android.content.BroadcastReceiver() {
                 override fun onReceive(c: android.content.Context, i: android.content.Intent) {

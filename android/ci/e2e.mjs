@@ -285,6 +285,20 @@ async function main(){
   screen("tablet-fullscreen-back");
   key(4); await waitFor(`!document.fullscreenElement`, 5000);
   media("pause"); await sleep(800);
+  // headphones plugged in with the volume up high: the app brings it down to a safe level (never up), and nothing plays
+  {
+    const vol = () => { const m = adb("shell cmd media_session volume --stream 3 --get").match(/volume is (\d+) in range \[(\d+)\.\.(\d+)\]/); return m ? { v: Number(m[1]), max: Number(m[3]) } : { v: -1, max: -1 }; };
+    const ears = async () => { adb(`shell am broadcast -a io.github.soiwibu.mayhat.EARS_TEST -p ${PKG}`); await sleep(3500); };
+    const v0 = vol();
+    adb(`shell cmd media_session volume --stream 3 --set ${v0.max}`); await sleep(500);
+    await ears(); const hi = vol(); const a1 = await audioState();
+    adb(`shell cmd media_session volume --stream 3 --set 2`); await sleep(500);
+    await ears(); const lo = vol();
+    const cap = Math.max(1, Math.round(v0.max * 0.4));
+    check("headphones in at full volume: lowered to a safe level, music stays paused", hi.v > 0 && hi.v <= cap && a1.paused, { cap, hi, paused: a1.paused });
+    check("headphones in at a low volume: left as it is", lo.v === 2, lo);
+    if (v0.v >= 0) adb(`shell cmd media_session volume --stream 3 --set ${v0.v}`);
+  }
   adb("shell wm size reset"); adb("shell wm density reset"); await sleep(3000);
 
   // 9b. the artist page's download button (web #59) works in the app: both songs of "Ca Sĩ A" saved on the phone

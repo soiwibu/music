@@ -41,7 +41,8 @@ class PlayerService : Service() {
         const val A_PREV = "prev"
         const val A_REPOST = "repost"
 
-        private var me: PlayerService? = null
+        var me: PlayerService? = null
+            private set
         private val main = Handler(Looper.getMainLooper())
         private var refreshQueued = false
 
@@ -132,8 +133,32 @@ class PlayerService : Service() {
                 (Build.VERSION.SDK_INT >= 31 && (it.type == AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER))) }
             val now = SystemClock.elapsedRealtime()
             if (bt && now - devicesFrom > 1000) btAt = now
+            // headphones just came on (wired, USB or Bluetooth): never let them start loud
+            val ears = added.any { it.isSink && it.type in EARS || (Build.VERSION.SDK_INT >= 31 && it.isSink && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET) }
+            if (ears && now - devicesFrom > 1000) earsOn()
         }
     }
+    private val EARS = setOf(AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_USB_HEADSET,
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO)
+
+    /** Headphones connected: if the music volume is above a safe level, bring it down to it (never up). Android moves the
+     *  sound over and Bluetooth sets its own remembered volume a moment later, so it is checked right away and again. */
+    fun earsOn() {
+        Log.i(WebHost.TAG, "headphones connected: checking the volume")
+        safeVolume(); main.postDelayed({ safeVolume() }, 800); main.postDelayed({ safeVolume() }, 2500)
+    }
+    private fun safeVolume() {
+        try {
+            val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            val cap = Math.max(1, Math.round(max * SAFE_SHARE))
+            val v = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+            if (v > cap) {
+                audio.setStreamVolume(AudioManager.STREAM_MUSIC, cap, AudioManager.FLAG_SHOW_UI)
+                Log.i(WebHost.TAG, "volume lowered for headphones: $v -> $cap of $max")
+            }
+        } catch (e: Throwable) { Log.w(WebHost.TAG, "safe volume", e) }
+    }
+    private val SAFE_SHARE = 0.4f
 
     override fun onBind(intent: Intent?): IBinder? = null
 
