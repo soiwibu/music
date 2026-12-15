@@ -121,6 +121,20 @@ if live:
 off = j.get("off") or {}
 check("switch off in the page: stops, nothing left", off.get("running") is False and off.get("on") is False and off.get("taps") == 0
       and all(not b["checked"] for b in (off.get("boxes") or [])), json.dumps(off, ensure_ascii=False)[:300])
+# no loud jump in the ears when the sound moves to headphones (OutputGuard.swift)
+gk = j.get("guardKinds") or []
+check("which outputs count as headphones", bool(gk) and all(r[1] == r[2] for r in gk), json.dumps([r for r in gk if r[1] != r[2]] or len(gk)))
+gr = j.get("guardRamp") or {}
+check("whole-Mac PEQ on a new output: starts quiet, rises over 1.5 s",
+      bool(gr) and gr["0.05"] < -27 and -24 < gr["0.375"] < -20 and -17 < gr["0.75"] < -13 and -9.5 < gr["1.125"] < -5.5 and abs(gr["1.6"]) < 0.2 and abs(gr["1.9"]) < 0.2,
+      json.dumps({k: round(v, 2) for k, v in gr.items()}))
+gl = j.get("guardLive") or {}
+if "afterLoud" in gl:
+    check("headphones set loud: lowered to half; quieter: left alone; put back after",
+          abs(gl["afterLoud"] - 0.5) < 0.01 and abs(gl["afterQuiet"] - 0.3) < 0.01 and abs(gl["restored"] - gl["orig"]) < 0.01 and "left alone" in str(gl.get("asIs")),
+          json.dumps(gl, ensure_ascii=False)[:400])
+else:
+    info.append("volume part skipped: this Mac's output has no volume macOS can set (%s)" % json.dumps(gl, ensure_ascii=False)[:200])
 check("nothing left at the end", j.get("tapsLeft") == 0 and j.get("resets", 0) == 0, "taps %s, filter resets %s" % (j.get("tapsLeft"), j.get("resets")))
 
 print("log:", json.dumps(j.get("log"), ensure_ascii=False))

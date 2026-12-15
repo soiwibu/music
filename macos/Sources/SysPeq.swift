@@ -204,6 +204,8 @@ final class SysPeq {
     private var watched: [(AudioObjectID, AudioObjectPropertyAddress, AudioObjectPropertyListenerBlock)] = []
     private var devWatch: [(AudioObjectID, AudioObjectPropertyAddress, AudioObjectPropertyListenerBlock)] = []
     private var rebuildSeq = 0
+    /// the next build starts quiet and rises over this many seconds (set when the output changed)
+    var rampIn = 0.0
     /// written by the sound thread, read here: [0] calls, [1] tap peak, [2] output peak, [3] tap frames, [4] output frames,
     /// [5] calls with nothing to do. Plain numbers (no locks): a torn read only gives a slightly old value.
     private let io = UnsafeMutablePointer<Double>.allocate(capacity: 8)
@@ -248,7 +250,10 @@ final class SysPeq {
             self?.rebuildSoon(1.0, "wake")
         }
         // another output (headphones plugged in, AirPods connected, a DAC picked in Sound settings): follow it
-        watch(CA.system, CA.addr(kAudioHardwarePropertyDefaultOutputDevice), into: &watched) { [weak self] in self?.rebuildSoon(0.3, "output changed") }
+        watch(CA.system, CA.addr(kAudioHardwarePropertyDefaultOutputDevice), into: &watched) { [weak self] in
+            // the new output starts quiet and rises over 1.5 s (headphones: no loud jump in the ears)
+            self?.rampIn = 1.5; self?.rebuildSoon(0.3, "output changed")
+        }
         if cfg.on { refresh() }
     }
 
@@ -312,7 +317,8 @@ final class SysPeq {
         let name = DacRate.name(out)
         do {
             let t = try TapIO(name: "MyFLAC PEQ", processes: [TapIO.ownProcess()], exclusive: true, mute: true, out: out)
-            let eng = PeqEngine(fs: t.rate)
+            let eng = PeqEngine(fs: t.rate, rampIn: rampIn)
+            rampIn = 0
             eng.post(PeqMath.set(cfg, t.rate), preampDB: cfg.preamp, fade: false)
             let tb = t.tapBuf, (lb, lo) = t.left, (rb, ro) = t.right, iop = io, peaks = SELFTEST
             try t.start { _, inData, _, outData, _ in
