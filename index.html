@@ -2127,7 +2127,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "22/12 #99";
+  const APP_VERSION = "22/12 #100";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -4585,16 +4585,40 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     add(coverOf(t, 512), 512);
     return out.length ? out : ICON_ART;
   }
+  /* #100: the lock screen picture as a copy the app already holds (the player's own picture: kept on this device, offline
+     copy, Local or found online), handed over as a blob: link. iPhone showed an empty brown square when the plain Drive
+     link it was given had run out (they last a few hours, while the app kept showing its own kept copy) or pointed at the
+     app's offline store. The plain links above stay only until the copy is ready, or when it can't be made. */
+  let lockOwn = null, lockJob = 0;
+  async function lockOwnMake(t){
+    const src = coverOf(t, 1200);
+    if (!src || badArt.has(src)) return;
+    const job = ++lockJob;
+    try {
+      const r = await fetch(src, src.startsWith(location.origin) || /^(data|blob):/.test(src) ? {} : { mode: "cors", credentials: "omit" });
+      if (!r.ok) throw 0;
+      const b = await r.blob();
+      if (!/^image\//.test(b.type) || b.size < 200) throw 0;
+      const bm = await createImageBitmap(b), w = bm.width, h = bm.height; if (bm.close) bm.close();
+      if (job !== lockJob || cur < 0 || tracks[cur] !== t || coverOf(t, 1200) !== src) return;
+      const old = lockOwn;
+      lockOwn = { id: t.id, src, url: URL.createObjectURL(b), w, h, type: b.type };
+      updateMediaSession(t);
+      if (old) setTimeout(() => URL.revokeObjectURL(old.url), 10000); // (the phone may still be reading the old one)
+    } catch(e){ /* plain links stay */ }
+  }
   function updateMediaSession(t){
     if (!("mediaSession" in navigator)) return;
     try {
       const m = t.meta || {};
       const [sa, sb] = subOf(t).split(" - ");
-      const md = { title: nameOf(t), artist: m.artist || sa || "", album: m.album || sb || "", artwork: lockArt(t) };
+      const own = lockOwn && lockOwn.src === coverOf(t, 1200) ? lockOwn : null; // (same picture: the next song of the album reuses it)
+      const md = { title: nameOf(t), artist: m.artist || sa || "", album: m.album || sb || "", artwork: own ? [{ src: own.url, sizes: own.w + "x" + own.h, type: own.type }] : lockArt(t) };
       // Only when something shown there changed (#81): a new MediaMetadata, even an identical one, makes iPhone redraw
       // the lock screen player, which closed the big cover the listener had opened by tapping it.
       const key = JSON.stringify(md);
       if (key !== lockMetaKey || !navigator.mediaSession.metadata){ lockMetaKey = key; navigator.mediaSession.metadata = new MediaMetadata(md); }
+      if (!own) lockOwnMake(t);
       navigator.mediaSession.setActionHandler("play", () => { meant(); kaStop(); eqKick(); audio.play(); });
       // (while the silent clip keeps the player there, iPhone may show a pause button. Until #71 a tap on it meant "play",
       // but iPhone sends the same "pause" when AirPods come out of the ears: the music then started by itself. Now it only
