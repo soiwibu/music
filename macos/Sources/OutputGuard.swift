@@ -12,9 +12,8 @@ final class OutputGuard {
     static let cap: Float32 = 0.5
     /// what happened, newest last (CI and "Chi tiết kỹ thuật")
     private(set) var log: [String] = []
-    private var current: AudioDeviceID = kAudioObjectUnknown
+    private var current = CA.unknown
     private var srcWatch: (AudioDeviceID, AudioObjectPropertyListenerBlock)?
-    private var seq = 0
     /// CI: treat every output as headphones
     var testEars = false
 
@@ -61,10 +60,7 @@ final class OutputGuard {
         return AudioObjectSetPropertyData(d, &a, 0, nil, UInt32(MemoryLayout<Float32>.size), &x) == noErr
     }
     static func dataSource(_ d: AudioDeviceID) -> UInt32? {
-        var a = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyDataSource, mScope: kAudioObjectPropertyScopeOutput, mElement: kAudioObjectPropertyElementMain)
-        var v = UInt32(0), size = UInt32(MemoryLayout<UInt32>.size)
-        guard AudioObjectHasProperty(d, &a) else { return nil }
-        return AudioObjectGetPropertyData(d, &a, 0, nil, &size, &v) == noErr ? v : nil
+        CA.get(d, kAudioDevicePropertyDataSource, UInt32(0), kAudioObjectPropertyScopeOutput)
     }
 
     /// Lowers this output to the cap if it is worn and set louder. Returns what was done (for the log).
@@ -93,10 +89,10 @@ final class OutputGuard {
     }
 
     func start() {
-        current = DacRate.outputDevice() ?? kAudioObjectUnknown
+        current = DacRate.outputDevice() ?? CA.unknown
         watchSource(current)
-        var a = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &a, DispatchQueue.main) { [weak self] _, _ in self?.outputChanged() }
+        var a = CA.addr(kAudioHardwarePropertyDefaultOutputDevice)
+        AudioObjectAddPropertyListenerBlock(CA.system, &a, DispatchQueue.main) { [weak self] _, _ in self?.outputChanged() }
     }
 
     private func outputChanged() {
@@ -108,13 +104,9 @@ final class OutputGuard {
 
     /// on some Macs headphones in the jack keep the same output and only change its "source" (speakers → headphones)
     private func watchSource(_ d: AudioDeviceID) {
-        if let (old, b) = srcWatch {
-            var a = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyDataSource, mScope: kAudioObjectPropertyScopeOutput, mElement: kAudioObjectPropertyElementMain)
-            AudioObjectRemovePropertyListenerBlock(old, &a, DispatchQueue.main, b); srcWatch = nil
-        }
-        guard d != kAudioObjectUnknown else { return }
-        var a = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyDataSource, mScope: kAudioObjectPropertyScopeOutput, mElement: kAudioObjectPropertyElementMain)
-        guard AudioObjectHasProperty(d, &a) else { return }
+        var a = CA.addr(kAudioDevicePropertyDataSource, kAudioObjectPropertyScopeOutput)
+        if let (old, b) = srcWatch { AudioObjectRemovePropertyListenerBlock(old, &a, DispatchQueue.main, b); srcWatch = nil }
+        guard d != CA.unknown, AudioObjectHasProperty(d, &a) else { return }
         let b: AudioObjectPropertyListenerBlock = { [weak self] _, _ in self?.check(d, why: "headphones jack") }
         if AudioObjectAddPropertyListenerBlock(d, &a, DispatchQueue.main, b) == noErr { srcWatch = (d, b) }
     }

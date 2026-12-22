@@ -142,8 +142,7 @@ final class Auth: NSObject, ASWebAuthenticationPresentationContextProviding {
     private func got(_ j: [String: Any]) {
         guard let tok = j["access_token"] as? String, !tok.isEmpty else { finish(error: "token"); return }
         let scope = (j["scope"] as? String) ?? Auth.scope
-        let ok = scope.split(separator: " ").contains { $0 == "https://www.googleapis.com/auth/drive.readonly" || $0 == "https://www.googleapis.com/auth/drive" }
-        if !ok { finish(error: "scope"); return }
+        if Auth.scopes(scope).isDisjoint(with: [Auth.scope, Auth.full]) { finish(error: "scope"); return }
         let secs = max(60, min(3600, (j["expires_in"] as? NSNumber)?.intValue ?? 3599))
         finish(token: tok, seconds: secs, scope: scope)
     }

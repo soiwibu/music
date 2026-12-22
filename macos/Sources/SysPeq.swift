@@ -43,43 +43,6 @@ enum AudioCapturePerm {
     }
 }
 
-/// small Core Audio helpers
-enum CA {
-    static let system = AudioObjectID(kAudioObjectSystemObject)
-    static let unknown = AudioObjectID(kAudioObjectUnknown)
-    static func addr(_ sel: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) -> AudioObjectPropertyAddress {
-        AudioObjectPropertyAddress(mSelector: sel, mScope: scope, mElement: kAudioObjectPropertyElementMain)
-    }
-    static func get<T>(_ obj: AudioObjectID, _ sel: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal, _ initial: T) -> T? {
-        var a = addr(sel, scope), v = initial, size = UInt32(MemoryLayout<T>.size)
-        let st = withUnsafeMutablePointer(to: &v) { AudioObjectGetPropertyData(obj, &a, 0, nil, &size, $0) }
-        return st == noErr ? v : nil
-    }
-    static func string(_ obj: AudioObjectID, _ sel: AudioObjectPropertySelector) -> String? {
-        var a = addr(sel), n: Unmanaged<CFString>? = nil, size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
-        let st = withUnsafeMutablePointer(to: &n) { AudioObjectGetPropertyData(obj, &a, 0, nil, &size, $0) }
-        guard st == noErr, let s = n?.takeRetainedValue() else { return nil }
-        return s as String
-    }
-    /// channels in each of a device's streams (input or output side)
-    static func streams(_ d: AudioObjectID, input: Bool) -> [Int] {
-        var a = addr(kAudioDevicePropertyStreamConfiguration, input ? kAudioObjectPropertyScopeInput : kAudioObjectPropertyScopeOutput)
-        var size = UInt32(0)
-        guard AudioObjectGetPropertyDataSize(d, &a, 0, nil, &size) == noErr, size >= UInt32(MemoryLayout<UInt32>.size) else { return [] }
-        let raw = UnsafeMutableRawPointer.allocate(byteCount: Int(size), alignment: 16)
-        defer { raw.deallocate() }
-        guard AudioObjectGetPropertyData(d, &a, 0, nil, &size, raw) == noErr else { return [] }
-        return UnsafeMutableAudioBufferListPointer(raw.assumingMemoryBound(to: AudioBufferList.self)).map { Int($0.mNumberChannels) }
-    }
-    static func objects(_ obj: AudioObjectID, _ sel: AudioObjectPropertySelector) -> [AudioObjectID] {
-        var a = addr(sel), size = UInt32(0)
-        guard AudioObjectGetPropertyDataSize(obj, &a, 0, nil, &size) == noErr, size > 0 else { return [] }
-        var ids = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
-        guard AudioObjectGetPropertyData(obj, &a, 0, nil, &size, &ids) == noErr else { return [] }
-        return Array(ids.prefix(Int(size) / MemoryLayout<AudioObjectID>.size))
-    }
-}
-
 /// A tap of other apps' sound inside a private device with the output (made and started here, taken apart by stop()).
 /// Also used by the CI check to listen to what comes out.
 @available(macOS 14.2, *)
@@ -128,8 +91,8 @@ final class TapIO {
         // its layout: the output's own inputs (if any) first, the tap last
         for _ in 0..<25 { inStreams = CA.streams(agg, input: true); if !inStreams.isEmpty { break }; usleep(20000) }
         outStreams = CA.streams(agg, input: false)
-        rate = CA.get(agg, kAudioDevicePropertyNominalSampleRate, kAudioObjectPropertyScopeGlobal, Float64(0)) ?? 0
-        let fmt = CA.get(tap, kAudioTapPropertyFormat, kAudioObjectPropertyScopeGlobal, AudioStreamBasicDescription())
+        rate = CA.get(agg, kAudioDevicePropertyNominalSampleRate, Float64(0)) ?? 0
+        let fmt = CA.get(tap, kAudioTapPropertyFormat, AudioStreamBasicDescription())
         info = ["in": inStreams, "out": outStreams, "rate": rate, "devIn": CA.streams(out, input: true),
                 "tapRate": fmt?.mSampleRate ?? 0, "tapCh": fmt?.mChannelsPerFrame ?? 0, "tapBits": fmt?.mBitsPerChannel ?? 0,
                 "tapFloat": ((fmt?.mFormatFlags ?? 0) & kAudioFormatFlagIsFloat) != 0,
@@ -139,7 +102,7 @@ final class TapIO {
         tapBuf = inStreams.count - 1
         // left and right go to the output's own stereo pair (Audio MIDI Setup's "Configure Speakers"), usually 1 and 2
         let total = outStreams.reduce(0, +)
-        let pair = CA.get(out, kAudioDevicePropertyPreferredChannelsForStereo, kAudioObjectPropertyScopeOutput, (UInt32(1), UInt32(2))) ?? (1, 2)
+        let pair = CA.get(out, kAudioDevicePropertyPreferredChannelsForStereo, (UInt32(1), UInt32(2)), kAudioObjectPropertyScopeOutput) ?? (1, 2)
         func spot(_ ch1: Int) -> (Int, Int) {
             var c = max(0, min(total - 1, ch1 - 1))
             for (i, n) in outStreams.enumerated() { if c < n { return (i, c) }; c -= n }
@@ -351,7 +314,7 @@ final class SysPeq {
             note("on: \(name), \(Int(t.rate)) Hz, \(cfg.bands.count) bands, " + ((try? JSONSerialization.data(withJSONObject: t.info)).flatMap { String(data: $0, encoding: .utf8) } ?? ""))
             // this output switching its sample rate (DacRate, per song) or going away: build it again for it
             watch(out, CA.addr(kAudioDevicePropertyNominalSampleRate), into: &devWatch) { [weak self] in
-                guard let self = self, let now = CA.get(out, kAudioDevicePropertyNominalSampleRate, kAudioObjectPropertyScopeGlobal, Float64(0)),
+                guard let self = self, let now = CA.get(out, kAudioDevicePropertyNominalSampleRate, Float64(0)),
                       abs(now - self.rate) > 0.5 else { return }
                 self.rebuildSoon(0.15, "rate \(Int(now)) Hz")
             }

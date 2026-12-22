@@ -49,9 +49,9 @@ final class SysPeqTest {
         var live = false
         if #available(macOS 14.2, *) {
             env["processes"] = CA.objects(CA.system, kAudioHardwarePropertyProcessObjectList).map { id -> [String: Any] in
-                ["id": id, "pid": CA.get(id, kAudioProcessPropertyPID, kAudioObjectPropertyScopeGlobal, pid_t(0)) ?? -1,
+                ["id": id, "pid": CA.get(id, kAudioProcessPropertyPID, pid_t(0)) ?? -1,
                  "bundle": CA.string(id, kAudioProcessPropertyBundleID) ?? "",
-                 "out": (CA.get(id, kAudioProcessPropertyIsRunningOutput, kAudioObjectPropertyScopeGlobal, UInt32(0)) ?? 0) != 0]
+                 "out": (CA.get(id, kAudioProcessPropertyIsRunningOutput, UInt32(0)) ?? 0) != 0]
             }
             env["own"] = TapIO.ownProcess(); env["pid"] = getpid()
             live = (perm == "granted" || perm == "nospi") && DacRate.outputDevice() != nil
@@ -449,8 +449,8 @@ final class SysPeqTest {
     @available(macOS 14.2, *)
     static func playing() -> [[String: Any]] {
         CA.objects(CA.system, kAudioHardwarePropertyProcessObjectList).compactMap { id -> [String: Any]? in
-            guard (CA.get(id, kAudioProcessPropertyIsRunningOutput, kAudioObjectPropertyScopeGlobal, UInt32(0)) ?? 0) != 0 else { return nil }
-            return ["id": id, "pid": CA.get(id, kAudioProcessPropertyPID, kAudioObjectPropertyScopeGlobal, pid_t(0)) ?? -1,
+            guard (CA.get(id, kAudioProcessPropertyIsRunningOutput, UInt32(0)) ?? 0) != 0 else { return nil }
+            return ["id": id, "pid": CA.get(id, kAudioProcessPropertyPID, pid_t(0)) ?? -1,
                     "bundle": CA.string(id, kAudioProcessPropertyBundleID) ?? ""]
         }
     }

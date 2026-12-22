@@ -43,7 +43,6 @@ CLIENT_ID: "1234-abc....apps.googleusercontent.com",
 DEFAULT_FOLDER: "https://drive.google.com/drive/folders/....",
 ```
 Để trống `CLIENT_ID` thì app không đòi đăng nhập (chỉ dùng API key như trước).
-Chưa có API key thì app tự chạy chế độ xài thử với nhạc mẫu.
 
 ## Bước 4. Đưa lên mạng (GitHub Pages, miễn phí)
 1. Tạo tài khoản https://github.com (nếu chưa có).
@@ -53,8 +52,6 @@ Chưa có API key thì app tự chạy chế độ xài thử với nhạc mẫu
 
 ## Thông tin bài hát
 App tự đọc tên bài, ca sĩ, album, năm và ảnh bìa có sẵn trong file nhạc (mp3, m4a, flac). File nào không có thông tin thì app dùng tên file và tự tạo ảnh bìa màu. Thông tin đọc xong được nhớ lại, lần sau mở nhanh hơn.
-
-Ở đầu app có ô dán link: dán link thư mục để nghe cả thư mục, hoặc link 1 file để nghe 1 bài.
 
 ## Trên iPhone
 Mở link bằng **Safari** → nút **Chia sẻ** → **Thêm vào MH chính**. App hiện icon như app thật, tắt màn hình vẫn nghe tiếp và điều khiển được ở màn hình khoá.

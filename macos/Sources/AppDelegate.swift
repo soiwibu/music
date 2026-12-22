@@ -294,8 +294,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             var u: URL? = nil
             if let b = e["b"] as? Data {
                 var stale = false
-                if let v = try? URL(resolvingBookmarkData: b, options: [.withSecurityScope, .withoutUI], relativeTo: nil, bookmarkDataIsStale: &stale) { u = v }
-                else if let v = try? URL(resolvingBookmarkData: b, options: [.withoutUI], relativeTo: nil, bookmarkDataIsStale: &stale) { u = v }
+                for o: URL.BookmarkResolutionOptions in [[.withSecurityScope, .withoutUI], .withoutUI] where u == nil {
+                    u = try? URL(resolvingBookmarkData: b, options: o, relativeTo: nil, bookmarkDataIsStale: &stale)
+                }
                 if let v = u, stale || v.standardizedFileURL.path != p {
                     var n: [String: Any] = ["p": v.standardizedFileURL.path]; if let nb = bookmark(v) { n["b"] = nb }
                     keep.append(n); out.append(v); changed = true; continue

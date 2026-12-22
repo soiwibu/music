@@ -162,8 +162,6 @@ final class PeqEngine {
         lock.deallocate()
     }
 
-    var sampleRate: Double { fs }
-
     /// main thread: new numbers (5 per band) and preamp (dB). fade: a whole new set (fades over 50 ms); else swapped in place.
     /// The first set an engine gets starts from silence and glides up (no click when the whole Mac's sound comes through it).
     func post(_ coefs: [Double], preampDB: Double, fade: Bool) {
