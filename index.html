@@ -50,7 +50,7 @@ window.APP_CONFIG = {
 (function(){
   try {
     var C = window.APP_CONFIG || {}, id = String(C.CLIENT_ID || "").trim();
-    if (!id || !String(C.API_KEY || "").trim() || window.DRIVE_BRIDGE || navigator.onLine === false) return;
+    if (!id || !String(C.API_KEY || "").trim() || navigator.onLine === false) return;
     if (/[#&](access_token|error)=/.test(location.hash || "")) return;
     var a = JSON.parse(localStorage.getItem("gauth") || "null");
     if (!a || !a.had || (a.tok && a.exp > Date.now() + 60000)) return;
@@ -72,7 +72,7 @@ window.APP_CONFIG = {
 :root{
   --heart:#ff375f; --bg:#f2f2f7; --card:#ffffff; --card-t:rgba(255,255,255,.82); --label:#000000; --label2:rgba(60,60,67,.6); --label3:rgba(60,60,67,.3);
   --sep:rgba(60,60,67,.18); --fill:rgba(118,118,128,.12); --fill2:rgba(118,118,128,.2); --press:rgba(0,0,0,.06);
-  --material:rgba(249,249,249,.78); --tint:#ff5f2e; --tint-ink:#ffffff; --danger:#ff3b30; --glow:#ff5f2e;
+  --material:rgba(249,249,249,.78); --tint:#ff5f2e; --tint-ink:#ffffff; --danger:#ff3b30;
   --gold:#8f5300; --gold-bg:rgba(255,184,60,.24); --gold-ring:rgba(205,135,20,.38);
   --blue:#0a5fd1; --blue-bg:rgba(10,132,255,.13); --blue-ring:rgba(10,110,240,.3); --seg-on:#ffffff; --lyr-dim:rgba(0,0,0,.24);
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Be Vietnam Pro",system-ui,"Segoe UI",sans-serif;
@@ -128,7 +128,6 @@ body{padding-top:var(--sat)}
   display:grid;grid-template-columns:1fr auto 1fr;align-items:center;border-bottom:.5px solid transparent;transition:background .2s,border-color .2s}
 .nav-title{display:none}
 @media (max-width:899px){.navbar{height:18px}body.nav-back-on .navbar{height:var(--nav-h)}}
-.nav-btn{grid-column:3;justify-self:end;color:var(--tint);font-size:17px;padding:8px 0}
 
 .page{max-width:1100px;margin:0 auto;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
@@ -141,19 +140,14 @@ body{padding-top:var(--sat)}
 .large h1{font-family:var(--font-display);font-size:clamp(28px,8.6vw,34px);line-height:1.2;font-weight:700;letter-spacing:.01em;margin:0;overflow-wrap:anywhere;text-wrap:balance}
 .count{color:var(--label2);font-size:15px;margin:2px 0 0;font-variant-numeric:tabular-nums}
 
-/* link field + search field: iOS search-field look */
-.linkbar{display:flex;flex-direction:column;gap:6px}
-.field-row{display:flex;align-items:center;gap:8px}
+/* search field: iOS search-field look */
 .input{flex:1 0 auto;min-width:0;display:flex;align-items:center;gap:6px;height:36px;padding:0 8px;border-radius:10px;background:var(--fill)}
 .input svg{width:17px;height:17px;fill:var(--label2);flex:none}
 .input input{flex:1;min-width:0;height:100%;background:transparent;border:none;color:var(--label);font:inherit;font-size:17px;padding:0}
-.field-row .input{flex:1 1 0}
 .input input[type=search]{-webkit-appearance:none;appearance:none}
 .input input::placeholder{color:var(--label2)}
 .input input:focus-visible{outline:none}
 .input input::-webkit-search-cancel-button{-webkit-appearance:none}
-.link-go{height:36px;padding:0 14px;border-radius:10px;background:var(--tint);color:var(--tint-ink);font-weight:600;font-size:15px}
-.link-go:disabled{opacity:.5}
 .hint{color:var(--label2);font-size:13px;margin:0 4px;line-height:1.35}
 .app-ver{text-align:center;margin-top:6px}
 .upd-line{margin-top:-8px}
@@ -162,9 +156,6 @@ body{padding-top:var(--sat)}
 .err{color:var(--danger);font-size:13px;margin:0 4px}
 .err:empty{display:none}
 .hint:empty{display:none}
-.nav-icon{width:36px;height:36px;padding:0;border-radius:50%;display:grid;place-items:center;transition:background .15s}
-.nav-icon svg{width:22px;height:22px;fill:var(--tint)}
-.nav-icon[aria-expanded="true"]{background:var(--fill2)}
 .linkcard{background:var(--card);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .linkcard h2{margin:0 4px;font-size:13px;font-weight:600;color:var(--label2);text-transform:uppercase;letter-spacing:.03em}
 .pop-btns{display:flex;flex-direction:column;gap:8px}
@@ -346,13 +337,6 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
 .mq.run .mq-in::after{content:attr(data-t);padding-left:56px}
 @media (prefers-reduced-motion:reduce){.mq.run .mq-in::after{content:none}.mq-in{max-width:100%;overflow:hidden;text-overflow:ellipsis}.mq.run{-webkit-mask-image:none;mask-image:none}}
 @media (min-width:900px){.now-title{font-size:20px}.now-sub{font-size:16px}}
-/* the quality badge next to the title: codec on top, depth / rate (or bit rate) under it; colour = class, like the list */
-.qb{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:58px;max-width:42vw;padding:7px 9px 6px;border-radius:10px;line-height:1;white-space:nowrap;
-  font-variant-numeric:tabular-nums;color:var(--ink);background:rgba(255,255,255,.13);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.22)}
-.qb b{font-size:12.5px;font-weight:800;letter-spacing:.09em}
-.qb small{font-size:10px;font-weight:600;letter-spacing:0;opacity:.9}
-.qb.hires{color:#ffd98e;background:linear-gradient(140deg,rgba(255,213,120,.34),rgba(255,176,58,.10) 70%);box-shadow:inset 0 0 0 .5px rgba(255,216,140,.6),0 6px 18px -10px rgba(255,190,80,.7)}
-.qb.lossless{color:#b0d8ff;background:linear-gradient(140deg,rgba(128,190,255,.32),rgba(70,140,255,.10) 70%);box-shadow:inset 0 0 0 .5px rgba(160,206,255,.6),0 6px 18px -10px rgba(90,160,255,.7)}
 .status{color:var(--ink2);font-size:13px;margin:0;text-align:center}
 .status:empty{display:none}
 .status.bad{color:#ffb4a8}
@@ -1071,16 +1055,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       </section>
       <section class="linkcard" id="setup" aria-label="Thư mục nhạc trên Google Drive">
         <h2>Thư mục nhạc</h2>
-        <label class="lib-row" id="libRow" hidden><span>Thư viện</span><select id="libPick" aria-label="Chọn thư viện nhạc"></select></label>
+        <label class="lib-row" ><span>Thư viện</span><select id="libPick" aria-label="Chọn thư viện nhạc"></select></label>
         <p class="hint" id="linkNow"></p>
-        <form class="field-row" id="folderForm" hidden>
-          <label class="input">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 12a3.1 3.1 0 0 1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7A3.1 3.1 0 0 1 3.9 12zM8 13h8v-2H8v2zm9-6h-4v1.9h4a3.1 3.1 0 0 1 0 6.2h-4V17h4a5 5 0 0 0 0-10z"/></svg>
-            <input id="folderInput" type="url" inputmode="url" enterkeyhint="go" placeholder="Dán link Google Drive" aria-label="Link Google Drive" autocomplete="off" autocapitalize="off" spellcheck="false">
-          </label>
-          <button class="link-go press" type="submit" id="folderGo">Mở</button>
-        </form>
-        <p class="hint" id="setupHint" hidden>Link thư mục hoặc 1 bài, share ở chế độ “Anyone with the link”.</p>
         <p class="err" id="setupErr" role="alert"></p>
         <div class="local-box" id="localBox" hidden>
           <div id="localBtns"></div>
@@ -1903,13 +1879,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   let ctx = null; // null: play along the Song list (with its search); { key, name, list }: along one artist's songs
   const playList = () => (ctx ? ctx.list : view);
   let folder = null, resourceKeys = {};
-  const BRIDGE = window.DRIVE_BRIDGE || null; // set only in the in-Claude prototype
 
   // sw.js lets Safari/iPhone play FLAC from Drive (see the note at the top of sw.js)
   let swReady = Promise.resolve(false), swPending = false;
   const swOn = () => { try { return !!(navigator.serviceWorker && navigator.serviceWorker.controller); } catch(e){ return false; } };
   try {
-    if (!BRIDGE && KEY && "serviceWorker" in navigator && window.isSecureContext){
+    if (KEY && "serviceWorker" in navigator && window.isSecureContext){
       swPending = true;
       swReady = navigator.serviceWorker.register("sw.js").then(() => new Promise(res => {
         if (swOn()) return res(true);
@@ -1930,8 +1905,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
      everything). When localStorage filled up, the list of a library added later (US-UK) could not be kept, so every
      switch to it read the whole of Drive again, and song info that could not be kept was read again too.
      All of it is read into memory once at start (kvReady); writes go to memory at once and to the store a moment later. */
-  const KV_OK = !BRIDGE && typeof caches !== "undefined" && window.isSecureContext !== false;
+  const KV_OK = typeof caches !== "undefined" && window.isSecureContext !== false;
   const kvMem = new Map(), kvBase = location.href.replace(/[?#].*$/, "").replace(/[^/]*$/, "") + "kv/";
+  const kvPut = (c, k, v) => c.put(kvBase + encodeURIComponent(k), new Response(v, { headers: { "Content-Type": "text/plain" } }));
   // song info ("m2:<id>:<size>", ~300 bytes each, a thousand or more) goes in 16 bundles ("mb:0".."mb:15") in the same store
   const MB_N = 16, mbShards = new Map(), mbOf = k => "mb:" + (hash(k) % MB_N);
   let mbDirty = new Set(), mbTimer = 0;
@@ -1963,7 +1939,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       if (mv.length){
         const touched = new Set();
         for (const k of mv){ const v = localStorage.getItem(k); if (v === null) continue; const n = mbOf(k); let sh = mbShards.get(n); if (!sh) mbShards.set(n, sh = new Map()); if (!sh.has(k)) sh.set(k, v); touched.add(n); }
-        for (const n of touched) await c.put(kvBase + encodeURIComponent(n), new Response(JSON.stringify(Object.fromEntries(mbShards.get(n))), { headers: { "Content-Type": "text/plain" } }));
+        for (const n of touched) await kvPut(c, n, JSON.stringify(Object.fromEntries(mbShards.get(n))));
         for (const k of mv) localStorage.removeItem(k);
       }
       // move what localStorage still holds (it frees room there for song info)
@@ -1971,18 +1947,18 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && /^(lib|ec):/.test(k)) move.push(k); }
       for (const k of move){
         const v = localStorage.getItem(k); if (v === null) continue;
-        if (!kvMem.has(k)){ kvMem.set(k, v); await c.put(kvBase + encodeURIComponent(k), new Response(v, { headers: { "Content-Type": "text/plain" } })); }
+        if (!kvMem.has(k)){ kvMem.set(k, v); await kvPut(c, k, v); }
         localStorage.removeItem(k);
       }
       return true;
     } catch(e){ return false; }
   })();
   const kv = {
-    get(k){ return kvMem.has(k) ? kvMem.get(k) : (() => { try { return localStorage.getItem(k); } catch(e){ return null; } })(); },
+    get(k){ if (kvMem.has(k)) return kvMem.get(k); try { return localStorage.getItem(k); } catch(e){ return null; } },
     set(k, v){
       if (!KV_OK){ try { localStorage.setItem(k, v); return true; } catch(e){ return false; } }
       kvMem.set(k, v);
-      kvReady.then(ok => { if (!ok){ try { localStorage.setItem(k, v); } catch(e){} return; } return caches.open("kv-v1").then(c => c.put(kvBase + encodeURIComponent(k), new Response(v, { headers: { "Content-Type": "text/plain" } }))); }).catch(() => {});
+      kvReady.then(ok => { if (!ok){ try { localStorage.setItem(k, v); } catch(e){} return; } return caches.open("kv-v1").then(c => kvPut(c, k, v)); }).catch(() => {});
       return true;
     }
   };
@@ -1990,11 +1966,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
 
   // "Nghe offline" (the code is further down, after Local): Android, iPhone/iPad and Mac (29/11 the user opened it on Apple
   // devices too). Windows/Linux computers: OFF_OK is false and none of it runs.
-  const OFF_OK = !BRIDGE && !!KEY && typeof caches !== "undefined" && "serviceWorker" in navigator && window.isSecureContext !== false
+  const OFF_OK = !!KEY && typeof caches !== "undefined" && "serviceWorker" in navigator && window.isSecureContext !== false
     && (isAndroid() || isApple() || (() => { try { return localStorage.getItem("forceOffline") === "1"; } catch(e){ return false; } })());
   // iPhone, iPad (iPads ask for computer pages: "Macintosh" + a touch screen) and Mac, in any browser
   function isApple(){ return /iP(hone|ad|od)|Macintosh|Mac OS X/.test(navigator.userAgent || ""); }
   if (isApple()) document.documentElement.classList.add("apple"); // (see html.apple in the styles)
+  const onIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); // iPhone or iPad
   // Android phones say "Android"; Android tablets in Chrome ask for computer pages by default and say "X11; Linux x86_64"
   // like a Linux computer. Those are caught by Linux + a touch screen as the main pointer (not a Chromebook, not iPhone/iPad).
   function isAndroid(){
@@ -2013,7 +1990,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const offFailed = new Set();
   const offHas = t => OFF_OK && !!t && offIds.has(t.id) && (!t.size || offIds.get(t.id)[0] === t.size);
   const offlineNow = () => OFF_OK && navigator.onLine === false;
-  const offPlayable = t => !!t && (!!t.local || !!t.demo || offHas(t));
+  const offPlayable = t => !!t && (!!t.local || offHas(t));
 
   /* ---------- Google sign-in: songs are downloaded as the signed-in person, not as an anonymous visitor
      (Google blocks anonymous downloads from one network far sooner). Signing in goes to Google's own page and comes back,
@@ -2022,7 +1999,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
      music plays on, the playing song keeps streaming the old way (API key) and reading song info waits for the new pass.
      Listing folders stays on the API key: Google never blocked that. ---------- */
   const CLIENT_ID = (CFG.CLIENT_ID || "").trim();
-  const NEED_SIGNIN = !!CLIENT_ID && !!KEY && !BRIDGE;
+  const NEED_SIGNIN = !!CLIENT_ID && !!KEY;
   const SCOPE = "https://www.googleapis.com/auth/drive.readonly";
   // #91: writing a heart into a song file needs the right to change Drive files; asked for only at the first heart, then
   // kept on every renewal (auth.w). Android and the Mac app pass the scope on to their own sign-in.
@@ -2055,9 +2032,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function signIn(quiet, write){
     const s = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
     const t = cur >= 0 ? tracks[cur] : null;
-    store.set("gstate", { s, quiet: !!quiet, resume: { id: t ? t.id : "", pos: t && audio.src && !isSilent() ? Math.floor(audio.currentTime || 0) : 0, tab, artist: artistOpen || "" } });
     const w = !!write || !!(auth && auth.w);
-    store.set("gstate", Object.assign(store.get("gstate", {}), { w: w ? 1 : 0, ask: write ? 1 : 0 }));
+    store.set("gstate", { s, quiet: !!quiet, w: w ? 1 : 0, ask: write ? 1 : 0, resume: { id: t ? t.id : "", pos: t && audio.src && !isSilent() ? Math.floor(audio.currentTime || 0) : 0, tab, artist: artistOpen || "" } });
     const q = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: REDIRECT, response_type: "token", scope: SCOPE + (w ? " " + SCOPE_W : ""), include_granted_scopes: "true", state: s });
     if (quiet) q.set("prompt", "none"); else if (write) q.set("prompt", "consent");
     if (auth && auth.email) q.set("login_hint", auth.email);
@@ -2119,7 +2095,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function palette(name){
     const key = name || "?", got = palMemo.get(key); if (got) return got;
     const h = hash(key), hue = h % 360, hue2 = (hue + 35 + (h >> 9) % 60) % 360;
-    const p = { a: `hsl(${hue} 70% 52%)`, b: `hsl(${hue2} 65% 30%)`, glow: `hsl(${hue} 85% 58%)` };
+    const p = { a: `hsl(${hue} 70% 52%)`, b: `hsl(${hue2} 65% 30%)` };
     p.bg = `linear-gradient(140deg, ${p.a}, ${p.b})`;
     if (palMemo.size > 4000) palMemo.clear();
     palMemo.set(key, p); return p;
@@ -2183,6 +2159,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     return pairs.join(",");
   }
   function rkHeaders(id){ const v = rkPairs(id); return v ? { "X-Goog-Drive-Resource-Keys": v } : {}; }
+  // what Drive says went wrong with a download ("rateLimitExceeded"…), or ""
+  async function driveReason(r){ try { const j = await r.json(); return (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || ""; } catch(e){ return ""; } }
   async function api(path, params, forId){
     const qs = new URLSearchParams(Object.assign({ key: KEY, supportsAllDrives: "true" }, params));
     let r;
@@ -2225,21 +2203,15 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   function isAudioFile(f){ if (/animated[_ -]?artwork/i.test(f.name || "")) return false; return (f.mimeType || "").startsWith("audio/") || AUDIO_EXT.test(f.name || ""); } // (an album's moving cover video, square_animated_artwork.mp4, is not a song)
 
-  function listOne(id){
-    return (async () => {
-      const all = []; let tok = null, guard = 0;
-      do {
-        let j;
-        if (BRIDGE) j = await BRIDGE.list(id, tok);
-        else {
-          const p = { q: "'" + id + "' in parents and trashed = false", fields: "nextPageToken,files(id,name,mimeType,size,createdTime,modifiedTime,resourceKey,thumbnailLink,imageMediaMetadata(width,height))", pageSize: "1000", includeItemsFromAllDrives: "true" };
-          if (tok) p.pageToken = tok;
-          j = await api("", p, id);
-        }
-        all.push(...(j.files || [])); tok = j.nextPageToken;
-      } while (tok && ++guard < 20);
-      return all;
-    })();
+  async function listOne(id){
+    const all = []; let tok = null, guard = 0;
+    do {
+      const p = { q: "'" + id + "' in parents and trashed = false", fields: "nextPageToken,files(id,name,mimeType,size,createdTime,modifiedTime,resourceKey,thumbnailLink,imageMediaMetadata(width,height))", pageSize: "1000", includeItemsFromAllDrives: "true" };
+      if (tok) p.pageToken = tok;
+      const j = await api("", p, id);
+      all.push(...(j.files || [])); tok = j.nextPageToken;
+    } while (tok && ++guard < 20);
+    return all;
   }
   // The folder's picture (cover.jpg, folder.jpg, front.png… or else the first picture) is the cover for its songs.
   // Pictures far from square (a booklet spread) come last; "01" is usually the front of a scan set.
@@ -2287,7 +2259,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     let active = 0, seen = 0, rootErr = null, partial = false;
     await new Promise(resolve => {
       const pump = () => {
-        while (active < (BRIDGE ? 2 : 6) && queue.length){
+        while (active < 6 && queue.length){
           const job = queue.shift(); active++;
           listOne(job.id).then(items => {
             seen++; if (onProgress) onProgress(seen, out.length);
@@ -2365,7 +2337,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
 
   async function readLink(f, onProgress){
-    const meta = BRIDGE ? await BRIDGE.meta(f.id) : await api("/" + f.id, { fields: "id,name,mimeType,size,resourceKey" }, f.id);
+    const meta = await api("/" + f.id, { fields: "id,name,mimeType,size,resourceKey" }, f.id);
     if (meta.resourceKey) resourceKeys[meta.id] = meta.resourceKey;
     if (meta.mimeType === FOLDER_MIME) return { name: meta.name || "Google Drive", list: await listTree(f.id, onProgress) };
     if (!isAudioFile(meta)) throw { notAudio: true };
@@ -2382,7 +2354,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (f.resourceKey) resourceKeys[f.id] = f.resourceKey;
     $("setupErr").textContent = "";
     $("useDefault").hidden = !defaultFolder || defaultFolder.id === f.id || isLib(f);
-    const cached = (!force && !fromUser && !BRIDGE) ? libCache.get(f.id) : null;
+    const cached = (!force && !fromUser) ? libCache.get(f.id) : null;
     if (cached && cached.v === 2 && cached.rows && cached.rows.length){
       $("folderName").textContent = cached.name || "Google Drive";
       useTracks(fromCache(cached));
@@ -2392,14 +2364,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       if (Date.now() - libAt > LIB_AGE || !cached.sc) refreshLink(f, false);
       return true;
     }
-    $("folderGo").disabled = true;
     showEmpty("Đang đọc Google Drive…", "Đang lấy danh sách bài.");
     $("folderName").textContent = "Google Drive";
     try {
       const got = await readLink(f, (n, songs) => showEmpty("Đang đọc Google Drive…", "Đã xem " + n + " thư mục, thấy " + songs + " bài."));
       $("folderName").textContent = got.name;
       useTracks(got.list);
-      if (!BRIDGE) libCache.set(f.id, got.name, libList());
+      libCache.set(f.id, got.name, libList());
       if (OFF_OK) offSync(f.id, got.list);
       if (!libN()){ showEmpty("Thư mục này chưa có bài nào", "Bỏ file nhạc vào thư mục trên Drive rồi mở lại."); return true; }
       render();
@@ -2409,7 +2380,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       showEmpty("Không đọc được link này", errText(e));
       if (fromUser) $("setupErr").textContent = errText(e);
       return false;
-    } finally { $("folderGo").disabled = false; }
+    }
   }
   // Read the folder again in the background (new songs on Drive), keeping what is on screen meanwhile.
   async function refreshLink(f, loud){
@@ -2445,11 +2416,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const latin1 = new TextDecoder("latin1"), utf8 = new TextDecoder("utf-8"), u16le = new TextDecoder("utf-16le"), u16be = new TextDecoder("utf-16be");
 
   function rangeReader(t, fresh){ // fresh: from Drive even when a downloaded copy is here (the file changed on Drive)
-    if (t.demo) return async (a, b) => t.demo.tagBytes.slice(a, Math.min(b + 1, t.demo.tagBytes.length));
     if (t.local) return async (a, b) => new Uint8Array(await t.local.slice(a, b + 1).arrayBuffer());
-    if (BRIDGE){ let mine = null; return async (a, b) => {
-      if (!mine) mine = byteCache.has(t.id) ? await getBytes(t) : await BRIDGE.download(t.id);
-      return mine.slice(a, Math.min(b + 1, mine.length)); }; }
     const url = mediaUrl(t);
     if (offHas(t) && !(fresh && navigator.onLine !== false)){ let bp = null; return async (a, b) => {
       try { if (!bp) bp = offBlob(t.id); const bl = await bp; if (bl) return new Uint8Array(await bl.slice(a, b + 1).arrayBuffer()); } catch(e){}
@@ -2458,43 +2425,31 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     async function fromDrive(a, b){
       const r = await dfetch(url, { headers: Object.assign({ Range: "bytes=" + a + "-" + b }, rkHeaders(t.id)) });
       if (!r.ok && r.status !== 206){
-        let reason = ""; try { const j = await r.json(); reason = (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || ""; } catch(e){}
-        throw { status: r.status, reason };
+        throw { status: r.status, reason: await driveReason(r) };
       }
       const buf = new Uint8Array(await r.arrayBuffer());
       return r.status === 200 ? buf.slice(a, b + 1) : buf;
     }
   }
+  function joinBytes(parts){ const out = new Uint8Array(parts.reduce((a, c) => a + c.length, 0)); let o = 0; for (const c of parts){ out.set(c, o); o += c.length; } return out; }
   const be32 = (d, o) => ((d[o] << 24) >>> 0) + (d[o+1] << 16) + (d[o+2] << 8) + d[o+3];
   const syncsafe = (d, o) => (d[o] << 21) | (d[o+1] << 14) | (d[o+2] << 7) | d[o+3];
   const str = (d, a, b) => latin1.decode(d.subarray(a, b));
 
-  function decodeText(enc, d){
-    let s;
-    if (enc === 0) s = latin1.decode(d);
-    else if (enc === 3) s = utf8.decode(d);
-    else if (enc === 2) s = u16be.decode(d);
-    else {
-      if (d[0] === 0xFE && d[1] === 0xFF) s = u16be.decode(d.subarray(2));
-      else if (d[0] === 0xFF && d[1] === 0xFE) s = u16le.decode(d.subarray(2));
-      else s = u16le.decode(d);
-    }
-    return s.split("\u0000").filter(Boolean)[0] || "";
+  function decodeRaw(enc, d){
+    if (enc === 0) return latin1.decode(d);
+    if (enc === 3) return utf8.decode(d);
+    if (enc === 2) return u16be.decode(d);
+    if (d[0] === 0xFE && d[1] === 0xFF) return u16be.decode(d.subarray(2));
+    return u16le.decode((d[0] === 0xFF && d[1] === 0xFE) ? d.subarray(2) : d);
   }
+  const decodeText = (enc, d) => decodeRaw(enc, d).split("\u0000").filter(Boolean)[0] || "";
+  const decodeLyrics = (enc, d) => decodeRaw(enc, d).replace(/\u0000+$/, ""); // keeps every line
   function endOfString(d, from, enc){
     if (enc === 1 || enc === 2){ for (let i = from; i + 1 < d.length; i += 2) if (d[i] === 0 && d[i+1] === 0) return i; return d.length; }
     for (let i = from; i < d.length; i++) if (d[i] === 0) return i; return d.length;
   }
 
-  function decodeLyrics(enc, d){ // like decodeText, but keeps every line
-    let s;
-    if (enc === 0) s = latin1.decode(d);
-    else if (enc === 3) s = utf8.decode(d);
-    else if (enc === 2) s = u16be.decode(d);
-    else if (d[0] === 0xFE && d[1] === 0xFF) s = u16be.decode(d.subarray(2));
-    else s = u16le.decode((d[0] === 0xFF && d[1] === 0xFE) ? d.subarray(2) : d);
-    return s.replace(/\u0000+$/, "");
-  }
   const LRC_ANY = /^\s*\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/m; // lyrics that carry LRC times
   // ID3 SYLT (synced lyrics) -> LRC text. Only millisecond times; an entry starting with a new line starts a line,
   // the others are words of that line.
@@ -2559,16 +2514,24 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     return out;
   }
 
+  // the boxes of an MP4 file between a and b: cb(type, start of content, end)
+  function mp4Boxes(d, a, b, cb){
+    for (let p = a; p + 8 <= b;){
+      let sz = be32(d, p), h = 8; const type = str(d, p + 4, p + 8);
+      if (sz === 1){ sz = be32(d, p + 12); h = 16; }
+      if (sz < h || p + sz > b) sz = b - p;
+      cb(type, p + h, p + sz); p += sz;
+    }
+  }
   function parseMP4Meta(moov){
     // walk moov > udta > meta > ilst
     const out = {};
-    function children(d, a, b, cb){ let p = a; while (p + 8 <= b){ let sz = be32(d, p); const type = str(d, p+4, p+8); let h = 8; if (sz === 1){ sz = be32(d, p+12); h = 16; } if (sz < h || p + sz > b) sz = b - p; cb(type, p + h, p + sz); p += sz; } }
     const keys = { "©nam":"title", "©ART":"artist", "©alb":"album", "aART":"albumArtist", "©day":"year", "©lyr":"lyrics" };
-    children(moov, 8, moov.length, (t, a, b) => { if (t !== "udta") return;
-      children(moov, a, b, (t2, a2, b2) => { if (t2 !== "meta") return;
-        children(moov, a2 + 4, b2, (t3, a3, b3) => { if (t3 !== "ilst") return;
-          children(moov, a3, b3, (key, a4, b4) => {
-            children(moov, a4, b4, (dt, a5, b5) => { if (dt !== "data") return;
+    mp4Boxes(moov, 8, moov.length, (t, a, b) => { if (t !== "udta") return;
+      mp4Boxes(moov, a, b, (t2, a2, b2) => { if (t2 !== "meta") return;
+        mp4Boxes(moov, a2 + 4, b2, (t3, a3, b3) => { if (t3 !== "ilst") return;
+          mp4Boxes(moov, a3, b3, (key, a4, b4) => {
+            mp4Boxes(moov, a4, b4, (dt, a5, b5) => { if (dt !== "data") return;
               const type = be32(moov, a5) & 0xffffff, payload = moov.subarray(a5 + 8, b5);
               if (key === "covr" && !out.picture) out.picture = { mime: type === 14 ? "image/png" : "image/jpeg", data: payload.slice() };
               else if (keys[key] && !out[keys[key]]) out[keys[key]] = utf8.decode(payload).trim();
@@ -2583,7 +2546,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
 
   function mp4Info(moov){
     let fmt = null, dur = 0;
-    function kids(a, b, cb){ let p = a; while (p + 8 <= b){ let sz = be32(moov, p); const type = str(moov, p + 4, p + 8); let h = 8; if (sz === 1){ sz = be32(moov, p + 12); h = 16; } if (sz < h || p + sz > b) sz = b - p; cb(type, p + h, p + sz); p += sz; } }
+    const kids = (a, b, cb) => mp4Boxes(moov, a, b, cb);
     const path = (a, b, names, cb) => kids(a, b, (t, x, y) => { if (t !== names[0]) return; if (names.length === 1) cb(x, y); else path(x, y, names.slice(1), cb); });
     path(8, moov.length, ["mvhd"], (a) => { const v = moov[a]; const ts = be32(moov, a + (v === 1 ? 20 : 12)); const du = v === 1 ? be32(moov, a + 24) * 4294967296 + be32(moov, a + 28) : be32(moov, a + 16); if (ts) dur = du / ts; });
     path(8, moov.length, ["trak", "mdia", "minf", "stbl", "stsd"], (a, b) => {
@@ -2871,10 +2834,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         if (packet === 1) chunks.push(d.subarray(body, body + len));
         else if (packet === 0) head.push(d.subarray(body, body + len));
         body += len;
-        if (len < 255 && packet === 0){ const h = new Uint8Array(head.reduce((a, c) => a + c.length, 0)); let o = 0; for (const c of head){ h.set(c, o); o += c.length; } fmt = oggInfo(h); }
+        if (len < 255 && packet === 0) fmt = oggInfo(joinBytes(head));
         if (len < 255){ packet++; if (packet === 2){
-          const total = chunks.reduce((a, c) => a + c.length, 0), pk = new Uint8Array(total); let o = 0; for (const c of chunks){ pk.set(c, o); o += c.length; }
-          const out = {};
+          const pk = joinBytes(chunks), out = {};
           if (str(pk, 0, 8) === "OpusTags") readVorbisComments(pk.subarray(8), out);
           else if (pk[0] === 3 && str(pk, 1, 7) === "vorbis") readVorbisComments(pk.subarray(7), out);
           if (out.year) out.year = out.year.slice(0, 4);
@@ -2968,7 +2930,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     let d = await read(0, (t.ext === "flac" ? 12 * 1024 : TAG_FIRST) - 1);
     if (str(d, 0, 3) === "ID3"){
       const need = 10 + syncsafe(d, 6) + ((d[5] & 0x10) ? 10 : 0);
-      if (need > d.length && need <= TAG_MAX){ const more = await read(d.length, need - 1); const all = new Uint8Array(d.length + more.length); all.set(d); all.set(more, d.length); d = all; }
+      if (need > d.length && need <= TAG_MAX) d = joinBytes([d, await read(d.length, need - 1)]);
       const out = parseID3(d);
       if (t.ext === "mp3" && need <= TAG_MAX){ try { out.fmt = await mp3Info(d, read, need, t); } catch(e){} }
       return out;
@@ -2981,7 +2943,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       while (r === null && d.length < TAG_MAX && (!t.size || d.length < t.size)){
         const more = await read(d.length, Math.min(d.length * 2, TAG_MAX) - 1);
         if (!more.length) break;
-        const all = new Uint8Array(d.length + more.length); all.set(d); all.set(more, d.length); d = all;
+        d = joinBytes([d, more]);
         r = parseOgg(d);
       }
       return r || {};
@@ -3058,8 +3020,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     finally { if (bm.close) bm.close(); }
   }
   const canvasBlob = c => new Promise(res => { try { if (!c.toBlob) return res(null); c.toBlob(b => res(b), "image/jpeg", 0.85); } catch(e){ res(null); } });
-  function coverThumb(pic, M){
-    M = M || 600;
+  function coverThumb(pic, M = 600){
     return squareCanvases(new Blob([pic.data], { type: pic.mime }), [M]).then(cs => {
       if (!cs) return coverThumbOld(pic, M);
       return canvasBlob(cs[0]).then(b => {
@@ -3068,8 +3029,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       });
     }).catch(() => coverThumbOld(pic, M));
   }
-  function coverThumbOld(pic, M){
-    M = M || 600;
+  function coverThumbOld(pic, M = 600){
     return new Promise(resolve => {
       const url = URL.createObjectURL(new Blob([pic.data], { type: pic.mime }));
       const img = new Image();
@@ -3106,11 +3066,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
 
   // Fallback when the file has no cover: look the song up in Apple's public music catalog.
   function guessFromFile(name){
-    let s = name.replace(/[_]+/g, " ").replace(/^\s*\d{1,3}\s*[-.)]?\s*/, "").replace(/\(.*?(official|lyric|audio|video|mv|hd|4k).*?\)|\[.*?\]/gi, "").trim();
-    return s;
+    return name.replace(/[_]+/g, " ").replace(/^\s*\d{1,3}\s*[-.)]?\s*/, "").replace(/\(.*?(official|lyric|audio|video|mv|hd|4k).*?\)|\[.*?\]/gi, "").trim();
   }
   async function lookupOnline(t, m){
-    if (BRIDGE || t.demo) return null; // the in-Claude prototype can't reach other websites
     const term = (m.artist && m.title) ? m.artist + " " + m.title : (m.title || guessFromFile(t.file));
     if (!term || term.length < 2) return null;
     try {
@@ -3153,7 +3111,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const metaCache = {
     k(t){ return "m2:" + t.id + ":" + t.size; },
     get(t){
-      if (t.demo) return null;
       const raw = mbGet(this.k(t)); if (raw === null) return null;
       let m; try { m = JSON.parse(raw); } catch(e){ return null; } if (!m) return null;
       if (m.cv && !m.cover){ const u = ecGet(m.cv); if (u) m.cover = u; else if (!kvDone) m.cvWait = 1; else { delete m.cv; delete m.pl; } }
@@ -3161,17 +3118,16 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       // (#93: a heart read before only full marks counted, "f5", is read again too)
       // #91: a file changed on Drive since it was read (a heart from another device, tags edited elsewhere) is read again
       // from Drive; info read before hearts existed (v3) is read again once for its heart, keeping its picture ("lite")
-      const old = m.v !== 3 && m.v !== 4 && ((m.artist && ARTIST_SPLIT.test(m.artist)) || (!m.cover && !m.cvWait && !t.folderCover));
+      const again = (m.artist && ARTIST_SPLIT.test(m.artist)) || (!m.cover && !m.cvWait && !t.folderCover), old = m.v !== 3 && m.v !== 4 && again;
       if (!m.failed && ((t.mt && (m.v !== 4 || (m.mt && m.mt !== t.mt))) || (m.fav && !m.f5))){ m.stale = 1; m.fresh = 1; if (!old && (m.cover || m.cvWait || t.folderCover)) m.lite = 1; return m; }
       if (m.failed || m.v >= 3) return m;
       // read before 10/12: songs of several artists are read again for their album artist (main artist only), and songs
       // with no picture at all (kept without it, or never found) try again; they show what was kept meanwhile and are
       // read after every unread song ("stale"); everything else stays as it is
-      if ((m.artist && ARTIST_SPLIT.test(m.artist)) || (!m.cover && !m.cvWait && !t.folderCover)) m.stale = 1;
+      if (again) m.stale = 1;
       return m;
     },
     set(t, m){
-      if (t.demo) return;
       let c = Object.assign({}, m); delete c.stale; delete c.cvWait; delete c.fresh; delete c.lite;
       if (m.cover && !m.online && /^data:/.test(m.cover)){
         if (!m.cv) m.cv = hash(m.cover).toString(36) + "-" + m.cover.length.toString(36);
@@ -3384,7 +3340,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const x = groupOf(g);
     return (x && x.album && !x.mixed) ? x.album : folderParts(g).album || g.split(" / ").pop();
   }
-  const folderCoverUrls = new Map(); // image file id -> url (or a pending Promise in the prototype)
+  const folderCoverUrls = new Map(); // image file id -> url
   // Folder pictures come from Drive's own resized copy (a 13MB cover.png becomes ~100KB), never the full file.
   function folderCoverUrl(ref, px){
     if (!ref) return null;
@@ -3394,18 +3350,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       if (got === undefined){ folderCoverUrls.set(ref.id + ":s", 1); folderCoverUrls.set(ref.id + ":l", 1); localCoverQ.push([ref, k]); localCoverPump(); }
       const other = folderCoverUrls.get(ref.id + (small ? ":l" : ":s"));
       return typeof other === "string" && other ? other : null; // the other size meanwhile
-    }
-    if (BRIDGE){
-      const got = folderCoverUrls.get(ref.id);
-      if (typeof got === "string") return got;
-      if (got) return null; // still downloading
-      folderCoverUrls.set(ref.id, BRIDGE.download(ref.id).then(bytes => {
-        const mime = ref.mime || (ref.ext === "png" ? "image/png" : "image/jpeg");
-        folderCoverUrls.set(ref.id, URL.createObjectURL(new Blob([bytes], { type: mime })));
-        clearTimeout(renderTimer); renderTimer = setTimeout(render, 60);
-        if (cur >= 0 && tracks[cur] && tracks[cur].folderCover && tracks[cur].folderCover.id === ref.id) showNow(tracks[cur]);
-      }).catch(() => folderCoverUrls.set(ref.id, "")));
-      return null;
     }
     if (OFF_OK && offCov.has(ref.id) && swOn()) return REDIRECT + "offcover/" + ref.id + ((px || 600) < 400 ? "-s" : "-l");
     if (ref.dead) return null;
@@ -3485,7 +3429,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
      decoding every picture again: the two small squares (240 + 600 px JPEG, ~15 + 60 KB) go into the same store as the
      Drive pictures (up to 3000 small ones), under the picture's name, size and first 8 KB (the same file
      picked again, by any way, finds them; another picture never does). Never the picture itself. */
-  const lcoverOk = typeof caches !== "undefined" && window.isSecureContext !== false && !BRIDGE;
+  const lcoverOk = typeof caches !== "undefined" && window.isSecureContext !== false;
   async function localPicKey(ref){
     if (!lcoverOk) return "";
     try {
@@ -3516,7 +3460,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // A Drive picture link only lasts some hours: on failure ask Drive for a fresh one, then fall back to the full picture.
   const renewQ = []; let renewBusy = false;
   async function coverFailed(ref){
-    if (!ref || BRIDGE || ref.fixing) return;
+    if (!ref || ref.fixing) return;
     if (!coverRelist && folder && Date.now() - libAt > 20 * 60 * 1000){ coverRelist = true; refreshLink(folder, false); }
     ref.fixing = true;
     renewQ.push(ref);
@@ -3566,14 +3510,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     return (t.meta && t.meta.cover) || siblingCover(t) || null;
   }
   const badArt = new Set(); // picture links that failed to load this time
-  function artLoaded(){ const img = this; img.classList.remove("bad"); if (img._ini) img._ini.hidden = true; fitArt(img._box, img); }
+  function artLoaded(){ const img = this; img.classList.remove("bad"); if (img._ini) img._ini.hidden = true; }
   function artFailed(){
-    const img = this, box = img._box;
+    const img = this;
     if (!img.getAttribute("src")) return;
     img.classList.add("bad"); badArt.add(img.getAttribute("src"));
     if (img._ini){ img._ini.hidden = false; if (!img._ini.textContent && img._track) img._ini.textContent = initialOf(nameOf(img._track)); }
-    const bg = box.querySelector("img.art-bg"); if (bg) bg.remove();
-    box.classList.remove("odd");
     const tt = img._track; if (tt && tt.folderCover && (/googleusercontent/.test(img.src) || img.src.indexOf(tt.folderCover.id) >= 0)) coverFailed(tt.folderCover);
     if (img._onFail) img._onFail();
   }
@@ -3599,8 +3541,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       }
     } else {
       if (img) img.remove();
-      const bg = box.querySelector("img.art-bg"); if (bg) bg.remove();
-      box.classList.remove("odd");
       if (initialEl){ initialEl.hidden = false; initialEl.textContent = initialOf(nameOf(t)); }
     }
   }
@@ -3617,10 +3557,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     pre.onload = pre.onerror = () => { clearTimeout(stand); if (img._want === cover){ img._want = ""; img.src = cover; } }; // (a failure: the picture's own error handling takes over)
     pre.src = cover;
   }
-  // Every picture fills its square frame (cropped from the middle when it is not square). Until 29/11 pictures that were not
-  // square were shown whole over a blurred copy of themselves, which left dark strips at the sides (the user: "khung bị lỗi").
-  function fitArt(box){ const bg = box.querySelector("img.art-bg"); if (bg) bg.remove(); box.classList.remove("odd"); }
-
   let rowEls = new Map(), groupEls = new Map(), dirtyGroups = new Set(), rowTimer = null;
   function rowChanged(i){
     const t = tracks[i]; if (!t) return;
@@ -3631,7 +3567,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (i === cur) npFavPaint();
     favChanged();
   }
-  function viewFor(){ return Array.from({ length: libN() }, (_, i) => i); } // every song, in library order (no search any more)
   function flushRows(){
     rowTimer = null;
     if (userBusy()){ rowTimer = setTimeout(flushRows, 250); return; }
@@ -3652,8 +3587,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   let renderJob = 0, peqBeat = 9; const CHUNK = 5;
   function render(){
     groupInfo = null; sibMemo = null;
-    view = viewFor();
     const n = libN();
+    view = Array.from({ length: n }, (_, i) => i); // every song, in library order
     $("vpick").hidden = !n;
     $("count").textContent = n ? n + " bài" : "";
     if (!n) return;
@@ -3662,7 +3597,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     // keep the page as tall as before until every row is back, so the scroll position does not jump
     box.style.minHeight = pageY() > 0 && box.offsetHeight ? box.offsetHeight + "px" : "";
     box.replaceChildren();
-    if (!view.length){ box.style.minHeight = ""; showEmpty("Không có bài nào khớp", "Thử gõ chữ khác xem."); $("count").textContent = "0 / " + n + " bài"; return; }
     const ul = document.createElement("ul"); ul.className = "tracks";
     rowEls = new Map(); groupEls = new Map();
     if (rowSeen) rowSeen.disconnect();
@@ -3692,7 +3626,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           const g = document.createElement("li"); g.className = "group"; g.textContent = groupLabel(t.group); groupEls.set(t.group, g);
           slot(into0).append(g); grow(30); lastGroup = t.group;
         }
-        const { li, r } = makeRow(ti, playing, null);
+        const { li, r } = makeRow(ti, playing);
         rowEls.set(ti, r);
         slot(into0).append(li); grow(64); lastLi = li;
       }
@@ -3709,14 +3643,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     };
     requestAnimationFrame(() => setTimeout(more, 0));
   }
-  function makeRow(ti, playing, onTap){
+  function makeRow(ti, playing){
       const t = tracks[ti];
       const li = document.createElement("li");
       const b = document.createElement("button"); b.type = "button"; b.className = "row" + (ti === cur ? " cur" : "") + (t.meta ? "" : " loading-meta");
       const th = document.createElement("span"); th.className = "thumb";
       const ini = document.createElement("b"); th.append(ini);
       setArt(th, t, ini, 144);
-      if (ti === cur){ th.append(eqIcon(playing)); }
+      if (ti === cur) th.append(eqIcon(playing));
       const rt = document.createElement("span"); rt.className = "rt";
       const tt = document.createElement("span"); tt.className = "t"; tt.textContent = nameOf(t); tt.title = t.title;
       const ss = document.createElement("span"); ss.className = "s"; ss.textContent = subOf(t);
@@ -3729,7 +3663,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       b.append(th, rt, tg);
       b.dataset.i = ti;
       if (rowSeen && (!t.meta || rowNeedsFmt(t))) rowSeen.observe(b);
-      if (onTap) b.addEventListener("click", onTap);
       li.append(b);
       return { li, r: { b, th, ini, tt, ss, bd } };
   }
@@ -3748,7 +3681,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (bd.textContent !== t.ext) bd.textContent = t.ext;
     bd.title = q === "hires" ? "Hi-Res" : q === "lossless" ? "Lossless" : "";
   }
-  function rowNeedsFmt(t){ return !!(t && t.meta && !t.meta.failed && !t.demo && !BRIDGE && qualityOf(t) === undefined && !fmtTried.has(t.id)); }
+  function rowNeedsFmt(t){ return !!(t && t.meta && !t.meta.failed && qualityOf(t) === undefined && !fmtTried.has(t.id)); }
   // Just the quality: for FLAC the first 42 bytes are enough.
   async function readQuality(t){
     if (t.ext === "flac"){
@@ -3782,43 +3715,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     metaCache.set(t, t.meta);
     const i = tracks.indexOf(t);
     if (i >= 0) rowChanged(i);
-    if (tracks[cur] === t){ showFmt(t); dacTell(); }
+    if (tracks[cur] === t) dacTell();
   }
 
-  // Player: "FLAC 16-bit 44.1kHz", "OPUS", "MP3 320kbps"
-  const khz = r => (r % 1000 ? (r / 1000).toFixed(1) : String(r / 1000)) + "kHz";
-  function fmtInfo(t){
-    const f = (t.meta && t.meta.fmt) || {};
-    const name = ({ flac: "FLAC", opus: "OPUS", vorbis: "OGG VORBIS", mp3: "MP3", aac: "AAC", alac: "ALAC", wav: "WAV", aiff: "AIFF" })[f.codec] || (f.codec || t.ext || "").toUpperCase();
-    if (!name) return null;
-    if (name === "OPUS") return { text: name, name, detail: "", q: "" }; // Opus: just the name, no colour (the user asked, 27/11)
-    const parts = [name];
-    if (f.lossless){ if (f.bits) parts.push(f.bits + "-bit"); if (f.rate) parts.push(khz(f.rate)); }
-    else {
-      let kbps = f.kbps || 0;
-      const dur = (tracks[cur] === t && isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (f.dur || 0);
-      if (!kbps && dur && t.size) kbps = Math.round((t.size - (f.audioAt || 0)) * 8 / dur / 1000);
-      if (kbps) parts.push(kbps + "kbps");
-      if (f.rate) parts.push(khz(f.rate));
-    }
-    return { text: parts.join(" "), name, detail: parts.slice(1).join(" · "), q: f.lossless ? qualityOf(t) : "" };
-  }
-  function showFmt(t){
-    const box = $("npFmt"); if (!box) return; // the player has no quality badge since 29/11 (the user asked); song lists keep theirs
-    const info = t ? fmtInfo(t) : null;
-    if (box._k === (info ? info.text + info.q : "")) return;
-    box._k = info ? info.text + info.q : "";
-    box.replaceChildren();
-    if (!info) return;
-    const c = document.createElement("span"); c.className = "qb" + (info.q ? " " + info.q : ""); c.title = info.text;
-    const b = document.createElement("b"); b.textContent = info.name; c.append(b);
-    if (info.detail){ const d = document.createElement("small"); d.textContent = info.detail; c.append(d); }
-    box.append(c);
-  }
   // Songs remembered before quality was read get it once, a moment after they start playing.
   const fmtTried = new Set();
   async function upgradeFmt(t){
-    if (!t.meta || t.meta.fmt || t.meta.failed || t.demo || BRIDGE || fmtTried.has(t.id)) return;
+    if (!t.meta || t.meta.fmt || t.meta.failed || fmtTried.has(t.id)) return;
     fmtTried.add(t.id);
     await sleep(3000);
     if (Date.now() < metaWaitUntil || !t.meta){ fmtTried.delete(t.id); return; }
@@ -3941,7 +3844,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     $("npTitle").textContent = nameOf(t);
     $("npSub").textContent = subOf(t);
     npFavPaint();
-    showFmt(t);
     setArt($("miniThumb"), t, $("miniInitial"), 144);
     $("miniTitle").textContent = nameOf(t);
     $("miniSub").textContent = subOf(t);
@@ -3997,21 +3899,20 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const oggBug = (() => {
     try { if (localStorage.getItem("forceWebm") === "1") return true; } catch(e){}
     const u = navigator.userAgent;
-    return /iP(hone|ad|od)/.test(u) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) || (/Safari\//.test(u) && !/Chrome\/|Chromium|Edg\/|OPR\/|Firefox\//.test(u));
+    return onIOS || (/Safari\//.test(u) && !/Chrome\/|Chromium|Edg\/|OPR\/|Firefox\//.test(u));
   })();
   let noCaf = !!store.get("noCaf", false); // this browser refused Opus in CAF once
-  const wantsWebm = t => oggBug && !!t && !t.demo && (t.ext === "opus" || (/^(ogg|oga)$/.test(t.ext) && !!(t.meta && t.meta.fmt && t.meta.fmt.codec === "opus")));
+  const wantsWebm = t => oggBug && !!t && (t.ext === "opus" || (/^(ogg|oga)$/.test(t.ext) && !!(t.meta && t.meta.fmt && t.meta.fmt.codec === "opus")));
   // #74 FLAC on Apple's player: played in Apple's CAF box once the whole file is at hand (see flacToCaf), so seeks land
   // exactly (as FLAC they land seconds off, while the time shows the spot asked for: lyrics off, odd ends)
   const MAC_BIG = !!(window.MHDNative && window.MHDNative.mac); // the Mac app: sw.js may keep big songs whole in memory
-  const wantsFcaf = t => oggBug && !!t && !t.demo && !BRIDGE && t.ext === "flac";
+  const wantsFcaf = t => oggBug && !!t && t.ext === "flac";
   const fcafFits = t => t.size > 0 && t.size <= (MAC_BIG ? 300 : 160) * 1048576; // the same limits as the song memory in sw.js (#88: 60 -> 160 MB on iPhone)
   // Android app (#88): the phone is short of memory -> the service worker keeps only the playing song in memory
   window.__mhdMemLow = () => { try { const c = navigator.serviceWorker && navigator.serviceWorker.controller, t = tracks[cur]; if (c) c.postMessage({ type: "memLow", keep: t ? t.id : "" }); } catch(e){} };
   const fcafOk = new Set(); // songs sw.js has whole and ready as CAF (it says so)
   try { if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { const d = e.data || {}; if (d.type === "fcaf" && d.id) fcafOk.add(d.id); else if (d.type === "fcafGone" && d.id) fcafOk.delete(d.id); }); } catch(e){}
   function planFor(t){
-    if (t.demo || BRIDGE) return ["plain"];
     if (t.local) return wantsWebm(t) ? (noCaf ? ["lwebm", "local"] : ["lcaf", "lwebm", "local"]) : wantsFcaf(t) && fcafFits(t) ? ["lfcaf", "local"] : ["local"];
     const p = [];
     if (offHas(t)) return swOn() && !swBroken ? (wantsFcaf(t) && fcafFits(t) ? ["fcaf", "proxy", "offline", "direct", "memory"] : ["proxy", "offline", "direct", "memory"]) : ["offline", "direct", "memory"];
@@ -4246,10 +4147,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (memUrls.has(k)) return memUrls.get(k);
     const d = new Uint8Array(await t.local.arrayBuffer());
     const out = kind === "caf" ? oggToCaf(d) : oggToWebm(d);
-    const u = URL.createObjectURL(new Blob([out], { type: kind === "caf" ? "audio/x-caf" : "audio/webm" }));
-    memUrls.set(k, u);
-    while (memUrls.size > 2){ const [k2, old] = memUrls.entries().next().value; memUrls.delete(k2); URL.revokeObjectURL(old); }
-    return u;
+    return memKeep(k, new Blob([out], { type: kind === "caf" ? "audio/x-caf" : "audio/webm" }));
   }
   // a picked FLAC in Apple's CAF box (#74): only a new header in front, the music is the file's own bytes (nothing copied)
   async function localFcaf(t){
@@ -4259,7 +4157,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     t.fcafUrl = URL.createObjectURL(new Blob([c.head, t.local.slice(c.audio, c.end)], { type: "audio/x-caf" }));
     return t.fcafUrl;
   }
-  const memUrls = new Map(); // song id -> blob URL, at most 2 kept, only used when streaming fails
+  const memUrls = new Map(); // song id (+ box) -> blob URL, at most 2 kept
+  function memKeep(k, blob){
+    const u = URL.createObjectURL(blob);
+    memUrls.set(k, u);
+    while (memUrls.size > 2){ const [k0, old] = memUrls.entries().next().value; memUrls.delete(k0); URL.revokeObjectURL(old); }
+    return u;
+  }
   async function memUrl(t, my){
     if (memUrls.has(t.id)) return memUrls.get(t.id);
     const r = await dfetch(mediaUrl(t), { headers: rkHeaders(t.id) });
@@ -4276,10 +4180,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       }
     } else parts.push(new Uint8Array(await r.arrayBuffer()));
     if (t.ext === "flac") hideFlacPictures(parts);
-    const u = URL.createObjectURL(new Blob(parts, { type: mimeFor(t) }));
-    memUrls.set(t.id, u);
-    while (memUrls.size > 2){ const [k, old] = memUrls.entries().next().value; memUrls.delete(k); URL.revokeObjectURL(old); }
-    return u;
+    return memKeep(t.id, new Blob(parts, { type: mimeFor(t) }));
   }
   // Turn embedded picture blocks into empty padding: the music is untouched, and players that choke on a broken picture are happy.
   // The song arrives in pieces; this works on the pieces in place, so a big file is never copied.
@@ -4302,7 +4203,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     try {
       const r = await dfetch(mediaUrl(t), { headers: Object.assign({ Range: "bytes=0-1" }, rkHeaders(t.id)) });
       if (r.ok){ logp("Hỏi thẳng Drive: được (" + r.status + ", " + (Date.now() - t0) + " ms)"); return { ok: true }; }
-      let reason = ""; try { const j = await r.json(); reason = (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || ""; } catch(e){}
+      const reason = await driveReason(r);
       logp("Hỏi thẳng Drive: lỗi " + r.status + (reason ? " " + reason : ""));
       if (r.status === 429 || (r.status === 403 && (!reason || /rate|limit/i.test(reason)))){
         const w = await whyDownloadFailed(t);
@@ -4344,41 +4245,31 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const via = a.plan[a.step];
     if (!via){
       if (a.t.local){ setPlaying(false); setState(/ogg|oga|opus/i.test(a.t.ext) ? "Máy này chưa phát được file " + a.t.ext.toUpperCase() + " (iPhone cần iOS 17 trở lên)." : "Máy này không phát được file " + (a.t.ext || "").toUpperCase() + " này.", true); return; }
-      if (a.t.demo || BRIDGE){ setPlaying(false); setState(/ogg|oga|opus/i.test(a.t.ext) ? "Máy này chưa phát được file " + a.t.ext.toUpperCase() + " (iPhone cần iOS 17 trở lên)." : "Không phát được bài này.", true); return; }
       const why = a.probed || await probe(a.t);
       if (a !== attempt || a.my !== playToken) return;
       setPlaying(false); setState(failText(a.t, why), true); return;
     }
     a.via = via;
-    logp("Thử phát " + ({ caf: "qua trợ lý, đổi sang CAF", fcaf: "qua trợ lý, FLAC trong hộp CAF (tua đúng chỗ)", lfcaf: "từ file trong máy, FLAC trong hộp CAF (tua đúng chỗ)", webm: "qua trợ lý, đổi sang WebM", proxy: "qua trợ lý", direct: "thẳng từ Drive", offline: "từ bản đã tải về máy", memory: "sau khi tải hết bài", plain: "thường", local: "từ file trong máy", lcaf: "từ file trong máy, đổi sang CAF", lwebm: "từ file trong máy, đổi sang WebM" })[via] + ": " + (a.t.title || ""));
+    logp("Thử phát " + ({ caf: "qua trợ lý, đổi sang CAF", fcaf: "qua trợ lý, FLAC trong hộp CAF (tua đúng chỗ)", lfcaf: "từ file trong máy, FLAC trong hộp CAF (tua đúng chỗ)", webm: "qua trợ lý, đổi sang WebM", proxy: "qua trợ lý", direct: "thẳng từ Drive", offline: "từ bản đã tải về máy", memory: "sau khi tải hết bài", local: "từ file trong máy", lcaf: "từ file trong máy, đổi sang CAF", lwebm: "từ file trong máy, đổi sang WebM" })[via] + ": " + (a.t.title || ""));
+    // ways that need the song made ready first: [what makes its address, its name in the log]
+    const make = {
+      memory: [() => memUrl(a.t, a.my), "Tải hết bài"],
+      lcaf: [() => localBox(a.t, "caf"), "Đổi file"],
+      lwebm: [() => localBox(a.t, "webm"), "Đổi file"],
+      lfcaf: [() => localFcaf(a.t), "Đổi file"],
+      offline: [() => offUrl(a.t), "Bản đã tải"]
+    }[via];
     let url;
-    if (via === "memory"){
-      try { url = await memUrl(a.t, a.my); }
-      catch(e){ if (!e || !e.aborted){ logp("Tải hết bài: lỗi " + ((e && (e.message || e.status)) || e)); nextStep(a); } return; }
+    if (make){
+      if (via === "lcaf" || via === "lwebm" || via === "lfcaf") unlockAudio(); // keep the tap's permission to play while the file is made ready
+      try { url = await make[0](); }
+      catch(e){ if (!e || !e.aborted){ logp(make[1] + ": lỗi " + ((e && (e.message || e.status)) || e)); nextStep(a); } return; }
       if (a !== attempt || a.my !== playToken) return;
-    } else if (via === "lcaf" || via === "lwebm"){
-      unlockAudio(); // keep the tap's permission to play while the file is made ready
-      try { url = await localBox(a.t, via === "lcaf" ? "caf" : "webm"); }
-      catch(e){ logp("Đổi file: lỗi " + ((e && e.message) || e)); if (a === attempt && a.my === playToken) nextStep(a); return; }
-      if (a !== attempt || a.my !== playToken) return;
-    } else if (via === "lfcaf"){
-      unlockAudio();
-      try { url = await localFcaf(a.t); }
-      catch(e){ logp("Đổi file: lỗi " + ((e && e.message) || e)); if (a === attempt && a.my === playToken) nextStep(a); return; }
-      if (a !== attempt || a.my !== playToken) return;
-    } else if (via === "offline"){
-      try { url = await offUrl(a.t); }
-      catch(e){ logp("Bản đã tải: lỗi " + ((e && e.message) || e)); if (a === attempt && a.my === playToken) nextStep(a); return; }
-      if (a !== attempt || a.my !== playToken) return;
-    } else if (via === "local") url = localUrl(a.t);
-    else url = via === "caf" || via === "webm" || via === "fcaf" ? streamUrl(a.t, via) : via === "proxy" ? streamUrl(a.t) : via === "direct" ? mediaUrl(a.t) : playUrl(a.t);
+    } else url = via === "local" ? localUrl(a.t) : via === "direct" ? mediaUrl(a.t) : streamUrl(a.t, via === "proxy" ? "" : via);
     a.url = new URL(url, location.href).href;
-    // a stream that never starts counts as a failure too
-    if (via === "proxy" || via === "direct") a.timer = setTimeout(() => { if (audio.readyState < 1){ logp("Chờ 20 giây chưa thấy nhạc, đổi cách"); nextStep(a); } }, 20000);
-    // WebM: the whole song (a few MB) comes down first
-    if (via === "fcaf") a.timer = setTimeout(() => { if (audio.readyState < 1){ logp("Chờ 12 giây chưa có bản CAF, phát dạng FLAC"); nextStep(a); } }, 12000);
-    if (via === "lcaf" || via === "lwebm" || via === "lfcaf") a.timer = setTimeout(() => { if (audio.readyState < 1){ logp("Chờ 15 giây chưa thấy nhạc, đổi cách"); nextStep(a); } }, 15000);
-    if (via === "caf" || via === "webm") a.timer = setTimeout(() => { if (audio.readyState < 1){ logp("Chờ 35 giây chưa thấy nhạc, đổi cách"); nextStep(a); } }, 35000);
+    // a song that never starts counts as a failure too (caf, webm: the whole song, a few MB, comes down first)
+    const wait = { proxy: 20, direct: 20, fcaf: 12, lcaf: 15, lwebm: 15, lfcaf: 15, caf: 35, webm: 35 }[via];
+    if (wait) a.timer = setTimeout(() => { if (audio.readyState < 1){ logp("Chờ " + wait + " giây " + (via === "fcaf" ? "chưa có bản CAF, phát dạng FLAC" : "chưa thấy nhạc, đổi cách")); nextStep(a); } }, wait * 1000);
     audio.src = url;
     if (seekOnPlay && seekOnPlay.id === a.t.id){
       const want = seekOnPlay;
@@ -4416,7 +4307,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       if (b.classList.contains("cur")) continue;
       b.classList.add("cur");
       const th = b.querySelector(".thumb");
-      if (th && !th.querySelector(".eq")){ th.append(eqIcon(playing)); }
+      if (th && !th.querySelector(".eq")) th.append(eqIcon(playing));
     }
   }
   async function playIndex(i, back, how){
@@ -4431,19 +4322,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (seekOnPlay && seekOnPlay.id !== t.id) seekOnPlay = null;
     showNow(t);
     setState("");
-    if (!BRIDGE && !t.demo && !t.local && !swOn() && swPending){
+    if (!t.local && !swOn() && swPending){
       unlockAudio(); // keep the tap's permission to play while the helper finishes starting
       await swReady;
       if (my !== playToken) return;
-    }
-    if (BRIDGE){
-      unlockAudio();
-      markCurrent();
-      try { const bytes = await getBytes(t); if (!blobUrls.has(t.id)) blobUrls.set(t.id, URL.createObjectURL(new Blob([bytes], { type: mimeFor(t) }))); }
-      catch(e){ if (my === playToken){ setState(errText(e), true); setPlaying(false); } return; }
-      if (my !== playToken) return;
-      if (!t.meta) queueMeta(i);
-      prefetchNext();
     }
     saveLast(0);
     markCurrent();
@@ -4483,7 +4365,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // (always possible once the music is paused), and opening it again must land on the same song, same spot, same list.
   let lastSaveAt = 0;
   function saveLast(pos){
-    const t = cur >= 0 ? tracks[cur] : null; if (!t || t.demo || BRIDGE) return;
+    const t = cur >= 0 ? tracks[cur] : null; if (!t) return;
     // only the time of this song's own sound counts (while the next one loads, the old one may still be playing)
     const a = attempt, live = a && a.t === t && a.url && (audio.currentSrc === a.url || audio.src === a.url) && !isSilent();
     if (pos === undefined) pos = live && isFinite(audio.currentTime) ? audio.currentTime : (seekOnPlay && seekOnPlay.id === t.id ? seekOnPlay.pos : 0);
@@ -4537,7 +4419,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   try { if ("scrollRestoration" in history) history.scrollRestoration = "manual"; } catch(e){}
   function saveView(){
     clearTimeout(viewTimer); viewTimer = 0;
-    if (!viewReady || BRIDGE) return;
+    if (!viewReady) return;
     const v = { tab, y: Math.max(0, Math.round(pageY())), lib: (folder && folder.id) || "" };
     if (artistOpen) v.artist = artistOpen;
     if (albumOpen) v.album = albumOpen;
@@ -4631,7 +4513,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
      When the listener pauses (in the app, on the lock screen, with headphones), a second player plays silence for up to
      30 minutes so the player stays there. Only a pause the listener asked for: a call or another app stopping the music
      is left alone (it would fight it). A switch in the Link tab turns it off. */
-  const KA_OK = !BRIDGE && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+  const KA_OK = onIOS;
   const KA_MAX = 30 * 60000;
   const ka = { el: null, on: false, blessed: false, timer: 0, mine: false };
   let kaWant = KA_OK && store.get("keepLock", true);
@@ -4884,18 +4766,20 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     }
     if (!a){ setPlaying(false); setState("Không phát được bài này.", true); }
   });
-  audio.addEventListener("loadedmetadata", () => { $("tDur").textContent = fmt(durNow()); if (!isSilent() && tracks[cur]){ showFmt(tracks[cur]); lenFill(tracks[cur]); } });
+  audio.addEventListener("loadedmetadata", () => { $("tDur").textContent = fmt(durNow()); if (!isSilent() && tracks[cur]) lenFill(tracks[cur]); });
   let seeking = false;
   const seek = $("seek");
   let warmed = "";
   function peekNext(){ for (const id of upNext){ const i = idxOf(id); if (i >= 0) return i; } return nextIndex(1); }
+  // one byte asked for, so sw.js gets the song ready
+  const warmFetch = (url, h) => { fetch(url, { headers: Object.assign({ Range: "bytes=0-0" }, h) }).then(r => r.body && r.body.cancel && r.body.cancel()).catch(() => {}); };
   function warmNext(){
     const n = peekNext(), t = n >= 0 ? tracks[n] : null;
-    if (!t || t.local || t.demo || BRIDGE || t.id === warmed || n === cur || !swOn() || swBroken) return;
+    if (!t || t.local || t.id === warmed || n === cur || !swOn() || swBroken) return;
     warmed = t.id;
-    if (wantsWebm(t)){ fetch(streamUrl(t, noCaf ? "webm" : "caf"), { headers: { Range: "bytes=0-0" } }).then(r => r.body && r.body.cancel && r.body.cancel()).catch(() => {}); return; }
+    if (wantsWebm(t)){ warmFetch(streamUrl(t, noCaf ? "webm" : "caf")); return; }
     // other songs: sw.js keeps the first 1.5 MB in memory, so the song starts at once when its turn comes
-    if (planFor(t)[0] === "proxy") fetch(streamUrl(t), { headers: { Range: "bytes=0-0", "X-Mhd-Warm": "1" } }).then(r => r.body && r.body.cancel && r.body.cancel()).catch(() => {});
+    if (planFor(t)[0] === "proxy") warmFetch(streamUrl(t), { "X-Mhd-Warm": "1" });
   }
   /* #73 How long the playing song really is. Apple's player (Safari, iPhone, the Mac app) guesses a FLAC's length from
      its size while it downloads and keeps changing the guess: the end time jumped around, the bar too, and a song that
@@ -4911,7 +4795,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     try {
       let b;
       if (t.local) b = new Uint8Array(await t.local.slice(0, 42).arrayBuffer());
-      else if (swOn() && !swBroken && !t.demo && !BRIDGE){ const r = await fetch(streamUrl(t), { headers: { Range: "bytes=0-41" } }); b = new Uint8Array(await r.arrayBuffer()); }
+      else if (swOn() && !swBroken){ const r = await fetch(streamUrl(t), { headers: { Range: "bytes=0-41" } }); b = new Uint8Array(await r.arrayBuffer()); }
       if (!b || b.length < 42 || b[0] !== 0x66 || b[1] !== 0x4C || b[2] !== 0x61 || b[3] !== 0x43 || (b[4] & 0x7f) !== 0) return;
       const f = flacInfo(b.subarray(8, 42));
       if (!(f.len > 0)) return;
@@ -4945,10 +4829,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // end times that can be trusted to the split second (MP3/AAC lengths are often a guess: those wait for the real end)
   const gapExact = a => !!a && (/^(caf|webm|lcaf|lwebm|fcaf|lfcaf)$/.test(a.via) || /^(flac|wav|aif|aiff|caf|m4a|mp4|alac)$/.test(a.t.ext) || (/^(opus|ogg|oga)$/.test(a.t.ext) && !oggBug));
   async function gapArm(){
-    if (BRIDGE || gapBad() || cur < 0 || isSilent()) return;
+    if (gapBad() || cur < 0 || isSilent()) return;
     if (audio.webkitCurrentPlaybackTargetIsWireless) return; // AirPlay belongs to one player
     const n = peekNext(), t = n >= 0 ? tracks[n] : null;
-    if (!t || n === cur || t.demo || (offlineNow() && !offPlayable(t))){ if (gap.t) gapFree(); return; }
+    if (!t || n === cur || (offlineNow() && !offPlayable(t))){ if (gap.t) gapFree(); return; }
     const via = gapVia(t);
     if (gap.t === t && gap.via === via) return;
     gapFree();
@@ -5010,7 +4894,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   // iPhone and Safari let a player make sound only after a tap on it: the second player plays a silent clip on the first tap
   function gapBless(){
-    if (gap.blessed || !oggBug || BRIDGE) return;
+    if (gap.blessed || !oggBug) return;
     const o = gapOther(); if (o.getAttribute("src")) return;
     try { o.src = SILENT; const p = o.play(); if (p && p.then) p.then(() => { gap.blessed = true; }, () => {}); } catch(e){}
   }
@@ -5173,12 +5057,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   /* ---------- Music folder (Link tab) ---------- */
   function linkPanel(on){ // on: go to the Link tab; off: a folder was opened, back to the songs
     if (on){ if (tab !== "link") showTab("link"); else linkShow(); }
-    else { $("folderInput").blur(); if (!$("refreshLib").disabled) $("setupMsg").textContent = ""; if (tab === "link") showTab("song"); }
+    else { if (!$("refreshLib").disabled) $("setupMsg").textContent = ""; if (tab === "link") showTab("song"); }
   }
   function linkShow(){
     const loc = isLocalLib();
-    $("refreshLib").hidden = !folder || !KEY || !!BRIDGE || loc;
-    $("localBox").hidden = !loc; // no box for pasting a Drive link (29/11, the user listens to their own libraries only)
+    $("refreshLib").hidden = !folder || loc;
+    $("localBox").hidden = !loc;
     if (loc){ const k = kept(); $("localBtns").replaceChildren(localButtons(false)); $("localClear").hidden = !localTracks.length && !k.n && !(k.dirs && k.dirs.length); $("localHint").textContent = LOCAL_HINT; localSavePaint(); }
     if (NEED_SIGNIN) accountPaint();
     if (OFF_OK) offPaint(true);
@@ -5214,7 +5098,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     else if (id === "pgFav"){
       favPage();
       // hearts given on other devices: a quiet look at Drive when the list is older than 5 minutes (changed songs are read again)
-      if (folder && !folder.local && !BRIDGE && Date.now() - libAt > 5 * 60000){ libAt = Date.now(); refreshLink(folder, false); }
+      if (folder && !folder.local && Date.now() - libAt > 5 * 60000){ libAt = Date.now(); refreshLink(folder, false); }
       favMergeSoon(800, true); // and at the FLAC / Opus copies
     }
     else if (id === "pgPeq"){
@@ -5242,14 +5126,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const UNKNOWN_ARTIST = "Không rõ nghệ sĩ";
   const albumOf = t => (t.meta && t.meta.album) || (t.group ? folderParts(t.group).album : "");
   // the song's main artist only (see mainArtist); a file with no tags at all: the "Artist - " of its folder's name
-  function artistsOf(t){
+  function artistOf(t){
     const m = t.meta || {};
     const a = mainArtist(m.artist, m.aa) || (t.group ? folderParts(t.group).artist : "");
-    return [a || UNKNOWN_ARTIST];
+    return a || UNKNOWN_ARTIST;
   }
   let artistAlias = new Map();
   // the artist a song is shown under (album tiles and the Favorite tab follow the Artist tab)
-  function artistShown(t){ const a = artistsOf(t)[0]; if (artistsDirty) buildArtists(); return artistAlias.get(akey(a)) || a; }
+  function artistShown(t){ const a = artistOf(t); if (artistsDirty) buildArtists(); return artistAlias.get(akey(a)) || a; }
   function buildArtists(){
     const map = new Map(), n = libN();
     tracks.forEach((t, i) => {
@@ -5257,13 +5141,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       // a song not read yet whose artist can't be known yet waits (#90: they all showed under "Không rõ nghệ sĩ"
       // until read, although their files name the artist); it joins its artist the moment it is read
       if (!t.meta && !(t.group && folderParts(t.group).artist)) return;
-      for (const name of artistsOf(t)){
-        const k = akey(name);
-        let a = map.get(k);
-        if (!a){ a = { key: k, name, songs: [], spell: new Map() }; map.set(k, a); }
-        if (a.songs[a.songs.length - 1] !== i) a.songs.push(i);
-        a.spell.set(name, (a.spell.get(name) || 0) + 1);
-      }
+      const name = artistOf(t), k = akey(name);
+      let a = map.get(k);
+      if (!a){ a = { key: k, name, songs: [], spell: new Map() }; map.set(k, a); }
+      a.songs.push(i);
+      a.spell.set(name, (a.spell.get(name) || 0) + 1);
     });
     const col = new Intl.Collator("vi", { numeric: true, sensitivity: "base" }), unk = akey(UNKNOWN_ARTIST);
     for (const a of map.values()){ let best = 0; for (const [sp, n] of a.spell) if (n > best){ best = n; a.name = sp; } a.spell = null; }
@@ -5325,7 +5207,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       if (img) img._onFail = () => { b._noArt = true; requestAnimationFrame(() => paintTile(b)); };
     } else {
       for (const im of cv.querySelectorAll("img")) im.remove();
-      cv.classList.remove("odd");
       ini.hidden = false;
       b._ref = null; b._noArt = true;
       const u = a.songs.find(i => tracks[i] && !tracks[i].meta); // its own picture (or one found online) comes with the song info
@@ -5345,12 +5226,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   $("aq").addEventListener("input", artistFilter);
   $("artistGrid").addEventListener("click", e => { const b = e.target.closest(".atile"); if (b) openArtist(b.dataset.k); });
   let artistPageWas = "", artistPageToken = 0, artistFast = false;
-  const artistPageSig = a => a.songs.map(i => { const t = tracks[i]; return t ? i + (t.meta ? ":" + nameOf(t) + "\u0001" + subOf(t) + "\u0001" + qualityOf(t) : "") : ""; }).join("\u0002");
+  // what the rows of an artist's or album's page show, to redraw it only when that changes
+  const songsSig = a => a.songs.map(i => { const t = tracks[i]; return t ? i + (t.meta ? ":" + nameOf(t) + "\u0001" + subOf(t) + "\u0001" + qualityOf(t) : "") : ""; }).join("\u0002");
   function artistPage(){
     if (artistsDirty) buildArtists();
     const a = artistMap.get(artistOpen);
     if (!a){ artistOpen = null; $("artistSongs").replaceChildren(); return; }
-    artistPageWas = artistPageSig(a);
+    artistPageWas = songsSig(a);
     $("artistName").textContent = a.name;
     $("artistCount").textContent = a.songs.length + " bài";
     const ul = document.createElement("ul"); ul.className = "tracks";
@@ -5362,7 +5244,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       items.push(ti);
     }
     const make = x => {
-      if (typeof x !== "string") return makeRow(x, !audio.paused, null).li;
+      if (typeof x !== "string") return makeRow(x, !audio.paused).li;
       const g = document.createElement("li"); g.className = "group";
       if (!OFF_OK){ g.textContent = x; return g; }
       const t = document.createElement("span"), ob = document.createElement("button"); t.textContent = x;
@@ -5440,7 +5322,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
 
   /* ---------- Albums: the Song tab can show the library as albums (one folder = one album, in library order);
      tapping one opens its own page. Built in small slices like the song list, covers like the artist tiles. ---------- */
-  const albumKeyOf = t => t.group ? "g" + t.group : "a" + akey(albumOf(t)) + "\u0001" + akey(artistsOf(t)[0]);
+  const albumKeyOf = t => t.group ? "g" + t.group : "a" + akey(albumOf(t)) + "\u0001" + akey(artistOf(t));
   function buildAlbums(){
     const map = new Map(), n = libN();
     for (let i = 0; i < n; i++){
@@ -5450,8 +5332,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       if (!a){ a = { key: k, name: "", by: "", year: "", songs: [], names: new Map(), arts: new Map() }; map.set(k, a); }
       a.songs.push(i);
       const al = albumOf(t); if (al) a.names.set(al, (a.names.get(al) || 0) + (t.meta && t.meta.album ? 10 : 1)); // tags count more than the folder name
-      { const nm = artistShown(t); a.arts.set(nm, (a.arts.get(nm) || 0) + 1); }
-      if (t.meta && t.meta.aa){ const aa = artistShown(t); a.arts.set(aa, (a.arts.get(aa) || 0) + 1000); } // a song with the album artist tag counts most (its shown artist is that one when the song names them)
+      const nm = artistShown(t); a.arts.set(nm, (a.arts.get(nm) || 0) + (t.meta && t.meta.aa ? 1001 : 1)); // a song with the album artist tag counts most (its shown artist is that one when the song names them)
       if (!a.year && t.meta && t.meta.year) a.year = String(t.meta.year).slice(0, 4);
     }
     for (const a of map.values()){
@@ -5478,7 +5359,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       if (img) img._onFail = () => requestAnimationFrame(() => paintAlbumCover(cv, a, px));
     } else {
       for (const im of cv.querySelectorAll("img")) im.remove();
-      cv.classList.remove("odd"); ini.hidden = false;
+      ini.hidden = false;
       const u = a.songs.find(i => tracks[i] && !tracks[i].meta); // its picture may come with the song info
       if (u !== undefined) wantMeta(u, true);
     }
@@ -5535,7 +5416,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       }
     }, 1500);
   }
-  const albumPageSig = a => a.name + "\u0003" + a.by + "\u0003" + a.year + "\u0003" + a.songs.map(i => { const t = tracks[i]; return t ? i + (t.meta ? ":" + nameOf(t) + "\u0001" + subOf(t) + "\u0001" + qualityOf(t) : "") : ""; }).join("\u0002");
+  const albumPageSig = a => a.name + "\u0003" + a.by + "\u0003" + a.year + "\u0003" + songsSig(a);
   function albumPage(){
     if (albumsDirty) buildAlbums();
     const a = albumMap.get(albumOpen);
@@ -5549,7 +5430,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const ul = document.createElement("ul"), my = ++albumPageToken; ul.className = "tracks";
     const playing = !audio.paused;
     let k = 0;
-    const add = lim => { const end = Math.min(a.songs.length, k + lim), frag = document.createDocumentFragment(); for (; k < end; k++) frag.append(makeRow(a.songs[k], playing, null).li); ul.append(frag); };
+    const add = lim => { const end = Math.min(a.songs.length, k + lim), frag = document.createDocumentFragment(); for (; k < end; k++) frag.append(makeRow(a.songs[k], playing).li); ul.append(frag); };
     add(30);
     $("albumSongs").replaceChildren(ul);
     if (k < a.songs.length){
@@ -5601,7 +5482,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       if (!artistOpen){ artistGrid(); return; }
       if (artistsDirty) buildArtists();
       const a = artistMap.get(artistOpen);
-      if (!a || artistPageSig(a) !== artistPageWas) artistPage();
+      if (!a || songsSig(a) !== artistPageWas) artistPage();
     }, 1500);
   }
   // Read the folder on Drive again, for music added since
@@ -5626,7 +5507,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const worldNow = () => worldEmpty || worldOf(folder);
   function worldPaint(){
     const segs = document.querySelectorAll(".world-seg");
-    if (WORLDS.length < 2 || BRIDGE){ for (const g of segs) g.hidden = true; return; }
+    if (WORLDS.length < 2){ for (const g of segs) g.hidden = true; return; }
     const w = worldWant || worldNow();
     for (const g of segs){
       if (g.childElementCount !== WORLDS.length) g.replaceChildren(...WORLDS.map(x => { const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "tab"); b.dataset.world = x; b.dataset.notr = "1"; b.textContent = x; b.addEventListener("click", () => worldGo(x)); return b; }));
@@ -5655,9 +5536,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   const isLib = f => !!f && LIBS.some(x => x.id === f.id);
   function libPaint(){
-    const row = $("libRow"), sel = $("libPick");
-    row.hidden = !!BRIDGE;
-    if (row.hidden) return;
+    const sel = $("libPick");
     const w = worldWant || worldNow(), mine = WORLDS.length > 1 ? LIBS.filter(f => f.world === w) : LIBS;
     const opts = mine.map(f => [f.id, f.name || "Thư mục " + f.id.slice(0, 6)]);
     if (w === WORLDS[0] || !WORLDS.length) opts.push([LOCAL_ID, "Local"]);
@@ -5683,24 +5562,18 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       $("setupErr").textContent = "Thư viện này trên Google Drive, cần đăng nhập Google ở trên trước.";
       libPaint(); $("acct").scrollIntoView({ behavior: "smooth", block: "center" }); return;
     }
+    const remember = () => store.set("folder", { id: f.id, resourceKey: f.resourceKey || null, kind: "folder" });
     if (NEED_SIGNIN && !tokOk() && isLocalLib() && !localTracks.length && navigator.onLine !== false){
-      store.set("folder", { id: f.id, resourceKey: f.resourceKey || null, kind: "folder" }); signIn(true); return;
+      remember(); signIn(true); return;
     }
     sel.disabled = true; $("setupErr").textContent = ""; $("setupMsg").textContent = "";
     const ok = await openLink(f, false);
     sel.disabled = false;
-    if (ok){ store.set("folder", { id: f.id, resourceKey: f.resourceKey || null, kind: "folder" }); toast("Đang dùng: " + (f.name || $("folderName").textContent)); }
+    if (ok){ remember(); toast("Đang dùng: " + (f.name || $("folderName").textContent)); }
     else $("setupErr").textContent = "Không mở được thư viện này. Kiểm tra thư mục đó có share “Anyone with the link” chưa.";
     linkShow();
   }
-  $("useDefault").addEventListener("click", async () => { store.del("folder"); $("folderInput").value = ""; if (await openLink(defaultFolder, true)) linkPanel(false); });
-  $("folderForm").addEventListener("submit", async e => {
-    e.preventDefault();
-    if (!KEY && !BRIDGE){ $("setupErr").textContent = "Bản xài thử chưa có API key nên chưa mở được link Drive thật. Đang dùng nhạc mẫu."; return; }
-    const f = parseLink($("folderInput").value);
-    if (!f){ $("setupErr").textContent = "Đây không phải link Google Drive. Link đúng có dạng drive.google.com/drive/folders/… hoặc drive.google.com/file/d/…"; return; }
-    if (await openLink(f, true)){ store.set("folder", f); $("folderInput").value = ""; linkPanel(false); }
-  });
+  $("useDefault").addEventListener("click", async () => { store.del("folder"); if (await openLink(defaultFolder, true)) linkPanel(false); });
 
   /* ---------- Local: music files on this phone or computer, picked by hand (no Google Drive, no sign-in) ----------
      The browser lets the app read only the files the person picks, and only until the app is closed. Nothing is
@@ -5709,7 +5582,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   let localTracks = [], localBatch = 0;
   // remembered between visits (see "keep" below): folders waiting for the browser's "Allow", files picked this time, saved copies
   let localNeed = [], localLoading = false, localRestoreJob = null, localPicked = [], keptKeys = new Set(), keptFiles = new WeakSet();
-  const onIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const dirPick = (() => { try { return !onIOS && "webkitdirectory" in document.createElement("input"); } catch(e){ return false; } })();
   // Chrome / Edge on a computer can keep a folder the person picked (the app keeps only the right to read it, no copy)
   const FSA = !onIOS && typeof window.showDirectoryPicker === "function" && window.isSecureContext !== false && (() => { try { return window.self === window.top; } catch(e){ return false; } })();
@@ -6117,13 +5989,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   async function offUrl(t){
     if (memUrls.has(t.id)) return memUrls.get(t.id);
     const b = await offBlob(t.id); if (!b) throw new Error("không thấy bản đã tải");
-    const u = URL.createObjectURL(b.type === mimeFor(t) ? b : b.slice(0, b.size, mimeFor(t)));
-    memUrls.set(t.id, u);
-    while (memUrls.size > 2){ const [k, old] = memUrls.entries().next().value; memUrls.delete(k); URL.revokeObjectURL(old); }
-    return u;
+    return memKeep(t.id, b.type === mimeFor(t) ? b : b.slice(0, b.size, mimeFor(t)));
   }
   const offLibOf = i => (bgFrom >= 0 && i >= bgFrom && ctx && ctx.lib) ? ctx.lib : (folder && !folder.local ? folder.id : "");
-  const offDrive = t => !!t && !t.local && !t.demo && !!t.id;
+  const offDrive = t => !!t && !t.local && !!t.id;
   // a library's song list as saved on the phone (for libraries not on screen)
   function offCached(lib){
     if (folder && !folder.local && folder.id === lib) return libList();
@@ -6240,7 +6109,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     let r;
     try { r = await dfetch(mediaUrl(t), { headers: rkHeaders(t.id), signal: ctl.signal, cache: "no-store" }); }
     catch(e){ if (ctl.signal.aborted) throw { aborted: true }; throw e; }
-    if (!r.ok){ let reason = ""; try { const j = await r.json(); reason = (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || ""; } catch(e){} throw { status: r.status, reason }; }
+    if (!r.ok)throw { status: r.status, reason: await driveReason(r) };
     const total = t.size || Number(r.headers.get("content-length")) || 0;
     offNow.total = total;
     let got = 0;
@@ -6349,7 +6218,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     $("offPlayed").checked = !!offCfg.played; $("offWifi").checked = !!offCfg.wifi;
     // Safari (iPhone, iPad, Mac) can't tell Wi-Fi from 4G/5G: no Wi-Fi switch there; iPhone/iPad get a word about it instead
     const cnOk = !!(navigator.connection && "type" in navigator.connection);
-    $("offWifiRow").hidden = !cnOk; $("offNoWifi").hidden = cnOk || !/iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    $("offWifiRow").hidden = !cnOk; $("offNoWifi").hidden = cnOk || !onIOS;
     let have = 0, haveB = 0, allB = 0;
     for (const t of list){ allB += t.size || 0; if (offHas(t)){ have++; haveB += t.size || 0; } }
     const est = offEst, free = est && est.quota ? Math.max(0, est.quota - est.usage) : null;
@@ -6590,81 +6459,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!offBgOn) offKick(1500); else setTimeout(offBgCheck, 15000);
   }
 
-  /* ---------- Demo mode (no API key yet) ---------- */
-  function makeWav(notes, bpm){
-    const rate = 22050, beat = 60 / bpm;
-    const total = Math.ceil(notes.reduce((a, n) => a + n[1], 0) * beat * rate);
-    const buf = new ArrayBuffer(44 + total * 2), dv = new DataView(buf);
-    const w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
-    w(0,"RIFF"); dv.setUint32(4, 36 + total*2, true); w(8,"WAVEfmt "); dv.setUint32(16,16,true); dv.setUint16(20,1,true); dv.setUint16(22,1,true);
-    dv.setUint32(24,rate,true); dv.setUint32(28,rate*2,true); dv.setUint16(32,2,true); dv.setUint16(34,16,true); w(36,"data"); dv.setUint32(40,total*2,true);
-    let pos = 0;
-    for (const [midi, beats] of notes){
-      const len = Math.floor(beats * beat * rate), f = midi ? 440 * Math.pow(2, (midi - 69) / 12) : 0;
-      for (let i = 0; i < len && pos < total; i++, pos++){
-        const t = i / rate, env = Math.min(1, t * 40) * Math.exp(-t * 2.2);
-        const v = f ? (Math.sin(2*Math.PI*f*t) + 0.35*Math.sin(4*Math.PI*f*t) + 0.12*Math.sin(6*Math.PI*f*t)) * env * 0.32 : 0;
-        dv.setInt16(44 + pos*2, Math.max(-1, Math.min(1, v)) * 32767, true);
-      }
-    }
-    return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
-  }
-  // Paint a sample album cover, then pack it with song info into a real ID3v2.3 tag,
-  // so the demo goes through the same tag reader as Drive files.
-  function demoCover(hue, shape){
-    const S = 360, c = document.createElement("canvas"); c.width = S; c.height = S; const g = c.getContext("2d");
-    const grd = g.createLinearGradient(0, 0, S, S); grd.addColorStop(0, `hsl(${hue} 70% 55%)`); grd.addColorStop(1, `hsl(${(hue+50)%360} 60% 22%)`);
-    g.fillStyle = grd; g.fillRect(0, 0, S, S);
-    g.globalAlpha = .9; g.fillStyle = `hsl(${(hue+180)%360} 80% 70%)`;
-    if (shape === 0){ g.beginPath(); g.arc(S*.62, S*.4, S*.2, 0, Math.PI*2); g.fill(); g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(0, S*.68, S, S*.32); }
-    if (shape === 1){ g.strokeStyle = g.fillStyle; g.lineWidth = 3; for (let i = 0; i < 28; i++){ const x = (i * 53) % S; g.beginPath(); g.moveTo(x, (i*37)%S); g.lineTo(x - 18, (i*37)%S + 60); g.stroke(); } }
-    if (shape === 2){ for (let i = 0; i < 6; i++){ g.beginPath(); g.arc(S*.5, S*1.05, S*(.25 + i*.13), Math.PI, 0); g.lineWidth = 10; g.strokeStyle = `hsla(${(hue+30*i)%360} 80% 70% / .8)`; g.stroke(); } }
-    if (shape === 3){ g.fillStyle = "rgba(255,255,255,.85)"; for (let i = 0; i < 40; i++){ g.fillRect((i*97)%S, (i*61)%(S*.6), 2, 2); } g.beginPath(); g.arc(S*.3, S*.3, S*.1, 0, Math.PI*2); g.fill(); }
-    const b64 = c.toDataURL("image/jpeg", .85).split(",")[1], bin = atob(b64), out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  }
-  function id3Tag(info, jpeg){
-    const enc = new TextEncoder(), frames = [];
-    const frame = (id, body) => { const h = new Uint8Array(10 + body.length); h.set(enc.encode(id), 0); const n = body.length; h[4] = n >>> 24; h[5] = (n >> 16) & 255; h[6] = (n >> 8) & 255; h[7] = n & 255; h.set(body, 10); frames.push(h); };
-    const text = s => { const t = enc.encode(s); const b = new Uint8Array(t.length + 1); b[0] = 3; b.set(t, 1); return b; };
-    frame("TIT2", text(info.title)); frame("TPE1", text(info.artist)); frame("TALB", text(info.album)); frame("TYER", text(info.year));
-    if (info.lyrics){ const t = enc.encode(info.lyrics), b = new Uint8Array(5 + t.length); b[0] = 3; b.set(enc.encode("vie"), 1); b[4] = 0; b.set(t, 5); frame("USLT", b); } // sample lyrics (demo only)
-    const mime = enc.encode("image/jpeg"), pic = new Uint8Array(1 + mime.length + 1 + 1 + 1 + jpeg.length);
-    let q = 0; pic[q++] = 0; pic.set(mime, q); q += mime.length; pic[q++] = 0; pic[q++] = 3; pic[q++] = 0; pic.set(jpeg, q);
-    frame("APIC", pic);
-    const size = frames.reduce((a, f) => a + f.length, 0), tag = new Uint8Array(10 + size);
-    tag.set([0x49,0x44,0x33,3,0,0, (size>>21)&127, (size>>14)&127, (size>>7)&127, size&127]);
-    let p = 10; for (const f of frames){ tag.set(f, p); p += f.length; }
-    return tag;
-  }
-  const DEMO = [
-    { file: "01_buoi_sang", title: "Buổi Sáng Trên Phố", artist: "Ban Nhạc Mẫu", album: "Thành Phố Thức Giấc", year: "2024", hue: 28, shape: 0, bpm: 112, rep: 2, lyrics: "[00:00.50]Nắng lên trên mái phố\n[00:02.50]Gió thổi qua hàng cây\n[00:04.50]Ly cà phê còn ấm\n[00:06.50]Ngày mới bắt đầu đây\n[00:08.50]Xe qua ngã tư nhỏ\n[00:10.50]Tiếng ai gọi bên đường\n[00:12.50]Bước chân mình nhẹ bẫng\n[00:14.50]Như chưa từng vấn vương\n[00:16.50]Thành phố vừa thức giấc\n[00:18.50]Trong nắng sớm dịu dàng\n[00:20.50]Mình đi thêm chút nữa\n[00:22.50]Để nghe phố ngân vang\n[00:24.50]Buổi sáng trên phố nhỏ\n[00:26.50]Cứ thế mà bình an", notes: [[60,1],[64,1],[67,1],[72,2],[67,1],[64,1],[65,1],[69,1],[72,1],[77,2],[72,1],[69,1],[67,1],[71,1],[74,1],[79,2],[74,1],[71,1],[72,4]] },
-    { file: "02_mua_nhe", title: "Mưa Nhẹ", artist: "Mây Chiều Demo", album: "Chiều Xám", year: "2023", hue: 205, shape: 1, bpm: 76, lyrics: "Mưa rơi nhẹ ngoài hiên\nChiều xám trôi thật yên\nTách trà nghiêng bên cửa\nNghe giọt nước gọi tên\n\nPhố vắng như ngủ quên\nĐèn vàng chưa kịp lên\nMình ngồi đây lặng lẽ\nĐợi cơn mưa qua thềm\n\nMưa ơi cứ rơi đi\nLòng chẳng vội điều gì\nChiều nay mình ở lại\nNghe mưa kể thầm thì", notes: [[69,2],[67,1],[64,1],[62,2],[64,2],[57,2],[60,1],[62,1],[64,4],[69,2],[71,1],[72,1],[71,2],[67,2],[69,6]] },
-    { file: "03_di_dao", title: "Đi Dạo Ven Hồ", artist: "Ban Nhạc Mẫu", album: "Thành Phố Thức Giấc", year: "2024", hue: 140, shape: 2, bpm: 132, notes: [[67,1],[67,1],[69,2],[67,2],[72,2],[71,4],[67,1],[67,1],[69,2],[67,2],[74,2],[72,4],[67,1],[67,1],[79,2],[76,2],[72,2],[71,2],[69,4]] },
-    { file: "04_toi_thu_sau", title: "Tối Thứ Sáu", artist: "Đêm Synth", album: "Sau 10 Giờ", year: "2025", hue: 265, shape: 3, bpm: 96, rep: 2, lyrics: "[00:00.40]<00:00.40>Đèn <00:00.88>phố <00:01.36>đã <00:01.84>lên <00:02.32>rồi<00:03.00>\n[00:03.70]<00:03.70>Mình <00:04.18>đi <00:04.66>qua <00:05.14>đêm <00:05.62>vui<00:06.30>\n[00:07.00]<00:07.00>Nhạc <00:07.48>vang <00:07.96>trong <00:08.44>góc <00:08.92>nhỏ<00:09.60>\n[00:10.30]<00:10.30>Bạn <00:10.78>bè <00:11.26>cười <00:11.74>không <00:12.22>thôi<00:12.90>\n[00:13.60]<00:13.60>Tối <00:14.08>thứ <00:14.56>sáu <00:15.04>êm <00:15.52>đềm<00:16.20>\n[00:16.90]<00:16.90>Gió <00:17.38>mát <00:17.86>thổi <00:18.34>bên <00:18.82>thềm<00:19.50>\n[00:20.20]<00:20.20>Ngày <00:20.68>mai <00:21.16>là <00:21.64>cuối <00:22.12>tuần<00:22.80>\n[00:23.50]<00:23.50>Cứ <00:23.98>hát <00:24.46>thêm <00:24.94>một <00:25.42>đêm<00:26.10>", notes: [[62,1],[65,1],[69,1],[72,1],[70,2],[69,2],[67,1],[65,1],[64,1],[62,1],[64,2],[57,2],[62,6]] }
-  ];
-  function startDemo(){
-    $("folderName").textContent = "Bản xài thử";
-    $("setupHint").textContent = "Bản xài thử: đang dùng 4 bài mẫu. Khi có API key, dán link Drive vào đây là app tự lấy bài và thông tin bài.";
-    tracks = DEMO.map((d, i) => ({ id: "demo" + i, title: d.file + ".mp3", file: d.file, group: "", ext: "mp3", size: 0, meta: null,
-      demo: Object.assign({}, d, { tagBytes: id3Tag(d, demoCover(d.hue, d.shape)) }) }));
-    ctx = null; artistsChanged(); albumsChanged();
-    render();
-    queueMeta();
-  }
-  /* ---------- In-Claude prototype: songs downloaded through the Drive connector ---------- */
-  const byteCache = new Map(); // id -> Promise<Uint8Array>
-  function getBytes(t){
-    if (!byteCache.has(t.id)){
-      const pr = BRIDGE.download(t.id).catch(e => { byteCache.delete(t.id); throw e; });
-      byteCache.set(t.id, pr);
-      while (byteCache.size > 4){ const k = byteCache.keys().next().value; if (k === (tracks[cur] && tracks[cur].id)) break; byteCache.delete(k); const u = blobUrls.get(k); if (u){ URL.revokeObjectURL(u); blobUrls.delete(k); } }
-    }
-    return byteCache.get(t.id);
-  }
-  const blobUrls = new Map();
-  function prefetchNext(){ if (shuffle) return; const n = nextIndex(1); if (n >= 0 && tracks[n] && !byteCache.has(tracks[n].id)) getBytes(tracks[n]).catch(()=>{}); }
+  /* ---------- Playing helpers ---------- */
   let unlocked = false;
   function unlockAudio(){
     // iPhone only lets a page start sound from a tap; play a silent clip right away so later play() calls are allowed.
@@ -6672,14 +6467,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     try { audio.src = SILENT; const p = audio.play(); if (p && p.catch) p.catch(()=>{}); } catch(e){}
   }
   function mimeFor(t){ return ({ mp3: "audio/mpeg", m4a: "audio/mp4", mp4: "audio/mp4", aac: "audio/aac", wav: "audio/wav", flac: "audio/flac", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg" })[t.ext] || "audio/mpeg"; }
-
-  function playUrl(t){
-    if (BRIDGE && !t.demo){
-      if (!blobUrls.has(t.id)) return null;
-      return blobUrls.get(t.id);
-    }
-    if (t.demo){ if (!t.url) t.url = makeWav(t.demo.rep ? [].concat(...Array(t.demo.rep).fill(t.demo.notes)) : t.demo.notes, t.demo.bpm); return t.url; } return mediaUrl(t); }
-
 
   /* ---------- EQ (parametric): filters between the player and the speakers ----------
      The sound goes through Web Audio only after the EQ is first turned on, so normal playback stays untouched.
@@ -6849,7 +6636,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     eq.profiles.forEach((x, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = x.name || "Profile " + (i + 1); frag.append(o); });
     sel.replaceChildren(frag); sel.selectedIndex = 0;
   }
-  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
   const eqAudio = { ctx: null, src: null, pre: null, out: null, wn: null, slots: null };
   // One band, worked out exactly as Equaliser does (RBJ Audio EQ Cookbook, Q for every type, shelves too),
@@ -7050,7 +6836,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       volApply();
       // iPhone/iPad: no AudioWorklet. With one running, iPhone stopped showing the player on the lock screen and in
       // Control Center (the owner checked: fine with the EQ off). The browser's IIR filters take the same exact numbers.
-      if (isIOS) logp("EQ: bộ lọc cố định theo công thức Equaliser (" + ctx.sampleRate + " Hz)"); else eqWorklet(ctx);
+      if (onIOS) logp("EQ: bộ lọc cố định theo công thức Equaliser (" + ctx.sampleRate + " Hz)"); else eqWorklet(ctx);
       const wake = () => { if (ctx.state !== "running") ctx.resume().catch(() => {}); };
       ctx.addEventListener("statechange", () => {
         if (ctx.state === "running"){ if (eqAudio.stale){ eqAudio.stale = false; eqWire(); } return; }
@@ -7309,7 +7095,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     row.append(top, fRow, gRow, qRow);
     return row;
   }
-  function eqOpen(){ eqCols = null; $("eqIos").hidden = !isIOS; ovShow($("eqSheet")); eqFill(true); eqDrawSoon(); }
+  function eqOpen(){ eqCols = null; $("eqIos").hidden = !onIOS; ovShow($("eqSheet")); eqFill(true); eqDrawSoon(); }
   function eqClose(){ ovHide($("eqSheet")); if (tab === "peq") peqFill(); }
   $("eqBtn").addEventListener("click", eqOpen);
   $("eqDone").addEventListener("click", eqClose);
@@ -7374,7 +7160,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   // Volume. The sound level is the square of the slider's place (even steps to the ear). iPhone ignores a page's own volume,
   // so there it is a gain at the very end of the sound engine; elsewhere the player's volume is used until the engine runs.
   function volAmp(){ const p = Number(vol.value) / 100; return p * p; }
-  function volNeedsEngine(){ return isIOS && Number(vol.value) < 100; }
+  function volNeedsEngine(){ return onIOS && Number(vol.value) < 100; }
   function volApply(){
     const g = eqAudio, a = volAmp();
     if (g.ctx && g.out){ for (const p of plays) if (p.volume !== 1) p.volume = 1; g.out.gain.setTargetAtTime(hush.on ? 0 : a, g.ctx.currentTime, hush.on ? 0.004 : 0.015); }
@@ -7747,7 +7533,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     peqMode(peq.mode);
     peq.warnWas = null; peqWarnSoon();
   }
-  function peqShow(){ $("peqIos").hidden = !isIOS; pq3.cols = null; pq3Style(pq3.on); peqFill(); pq3Soon(); }
+  function peqShow(){ $("peqIos").hidden = !onIOS; pq3.cols = null; pq3Style(pq3.on); peqFill(); pq3Soon(); }
   // A built-in profile can go back to how it came; built-in profiles that were deleted can be added again.
   function peqResetPaint(){
     const P = eqProf(), B = builtinOf(P), r = $("peqReset");
@@ -8171,9 +7957,9 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function favSave(){ const q = favInit(); if (Object.keys(q).length) store.set("favq", q); else store.del("favq"); }
   function isFav(t){ if (!t) return false; const e = favInit()[t.id]; return e ? !!e.on : !!(t.meta && t.meta.fav); }
   function favWhyNot(t){ // "" = this song's heart can be written
-    if (!t || t.demo) return "Bài này không lưu tim được";
+    if (!t) return "Bài này không lưu tim được";
     if (t.local) return "Bài trong máy: chỉ đọc tim, không ghi được";
-    if (BRIDGE || !NEED_SIGNIN) return "Bản app này chưa lưu tim được";
+    if (!NEED_SIGNIN) return "Bản app này chưa lưu tim được";
     if (!FAV_EXT.has(t.ext)) return "Chỉ lưu tim được vào file FLAC và Opus";
     return "";
   }
@@ -8237,7 +8023,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   }
   async function favRun(){
     favTimer = 0;
-    if (favFlight || !NEED_SIGNIN || BRIDGE) return;
+    if (favFlight || !NEED_SIGNIN) return;
     const q = favInit(), ids = Object.keys(q);
     if (!ids.length) return;
     if (!tokOk()) return; // authSet starts this again when a pass comes
@@ -8282,7 +8068,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const id = t.id, H = () => Object.assign({ Authorization: "Bearer " + auth.tok }, rkHeaders(id));
     const name = nameOf(t);
     const fail = async (r, what) => {
-      let reason = r.reason || ""; if (r.json) try { const j = await r.json(); reason = (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || ""; } catch(e){}
+      const reason = r.json ? await driveReason(r) : r.reason || "";
       logp("Yêu thích: " + what + " " + r.status + (reason ? " " + reason : "") + " (" + name + ")");
       if (r.status === 401){ authSet(Object.assign({}, auth, { tok: "", exp: 0 })); return "auth"; }
       if (r.status === 403 && /insufficient|scope/i.test(reason)) return "scope";
@@ -8333,7 +8119,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   // (runs in the worker; also on the page when there is no worker. Uses nothing from the page: it is copied as text)
   async function favJob(d, C){
     let r; try { r = await fetch(d.url, { headers: d.headers }); } catch(e){ return { retry: 1 }; }
-    if (!r.ok){ let reason = ""; try { const j = await r.json(); reason = (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || ""; } catch(e){} return { status: r.status, reason }; }
+    if (!r.ok)return { status: r.status, reason: await driveReason(r) };
     let b; try { b = new Uint8Array(await r.arrayBuffer()); } catch(e){ return { retry: 1 }; }
     if (b.length !== d.size) return { short: b.length };
     const out = C.fileSetFav(b, d.ext, d.on);
@@ -8487,7 +8273,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   var favTwinT = 0, favMergeT = 0, favMerging = false;
   const favPairSeen = new Set();
   function favMergeSoon(ms, eager){
-    if (BRIDGE || !NEED_SIGNIN || favMerging || (favMergeT && !eager)) return;
+    if (!NEED_SIGNIN || favMerging || (favMergeT && !eager)) return;
     clearTimeout(favMergeT);
     favMergeT = setTimeout(() => { favMergeT = 0; favMerge(eager).catch(e => { logp("Yêu thích: ghép FLAC/Opus lỗi " + (e && (e.message || e.status) || e)); favMergeSoon(2 * 60000); }); }, ms);
   }
@@ -8627,7 +8413,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
         let li = have.get(k);
         if (li) have.delete(k);
         if (!li || li.dataset.s !== sig){ // new here, or its words changed: a fresh row in the same place
-          const n = makeRow(ti, playing, null).li; n.dataset.k = k; n.dataset.s = sig;
+          const n = makeRow(ti, playing).li; n.dataset.k = k; n.dataset.s = sig;
           if (li) li.replaceWith(n); else favIn(n, anim);
           li = n;
         }
@@ -8853,7 +8639,6 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     let text = lyrCache.get(t.id);
     // FLAC/Opus songs whose tags were read already know whether they have lyrics (2 = none)
     if (text === undefined && t.meta && t.meta.lyr === 2 && /^(flac|ogg|oga|opus)$/.test(t.ext)) text = "";
-    if (text === undefined && BRIDGE) text = "";
     if (text === undefined){
       if (Date.now() < metaWaitUntil){ say(BLOCK_TEXT); return; }
       say("Đang đọc lời…");
@@ -8922,7 +8707,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (L) lcTick();
   }
   function lcUpdate(t){
-    if (!t || BRIDGE){ lcFor = null; lcState = 0; lcStop(); lcShow(false); return; }
+    if (!t){ lcFor = null; lcState = 0; lcStop(); lcShow(false); return; }
     if (lcFor !== t.id){ lcFor = t.id; lcState = 0; lcStop(); lcShow(false); }
     if (lcState) return; // already decided for this song
     if (lyrOff(t)){ lcState = 2; return; }
@@ -9043,7 +8828,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   let verTag = null, verAt = 0, verNew = false, verT = 0;
   const pageLM = Date.parse(document.lastModified) || 0; // when the version on screen was put online (from its own copy)
   async function verCheck(){
-    if (BRIDGE || !/^https?:$/.test(location.protocol)) return;
+    if (!/^https?:$/.test(location.protocol)) return;
     verAt = Date.now();
     try {
       const r = await fetch(location.pathname, { method: "HEAD", cache: "no-store" });
@@ -9135,7 +8920,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   async function updCheck(){
     const b = $("updBtn");
     if (b.dataset.sure && b.dataset.ver){ updGo(b.dataset.ver); return; }
-    if (updBusy || BRIDGE) return;
+    if (updBusy) return;
     updBusy = true; clearTimeout(updT); b.disabled = true; updLabel("Đang kiểm tra…");
     try { if (window.MHDNative && typeof window.MHDNative.checkUpdate === "function") window.MHDNative.checkUpdate(); } catch(e){}
     let ver = "", ok = false;
@@ -9200,7 +8985,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     };
     $("diagRun").disabled = true;
     if (t && t.local) await step("Đọc file trong máy", async () => { const b = await t.local.slice(0, 4).arrayBuffer(); return "được (" + b.byteLength + " byte đầu, " + (t.local.type || "không rõ loại") + ")"; });
-    if (!t || t.demo || BRIDGE){ out.push("Chọn một bài rồi thử lại."); show(); $("diagRun").disabled = false; return; }
+    if (!t){ out.push("Chọn một bài rồi thử lại."); show(); $("diagRun").disabled = false; return; }
     if (t.local) out.push("Bài trong máy (Local): không cần mạng, bỏ qua phần Drive.");
     if (!t.local) await step("Đọc thông tin bài", async () => { const j = await api("/" + t.id, { fields: "id,mimeType" }, t.id); return "được (" + j.mimeType + ")"; });
     if (!t.local) await step("Tải thẳng từ Drive", async () => { const r = await dfetch(mediaUrl(t), { headers: Object.assign({ Range: "bytes=0-1" }, rkHeaders(t.id)) }); return r.status + " " + (r.headers.get("content-type") || ""); });
@@ -9304,8 +9089,6 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   audio.addEventListener("pause", () => { if (!isSilent()) pausedAt = Date.now(); renewCheck(); });
 
   /* ---------- Start ---------- */
-  if (BRIDGE) $("setupHint").textContent = "Bản xài thử trong Claude: nhạc lấy qua kết nối Google Drive của ông. Dán link thư mục nhạc rồi bấm Mở.";
-  if (!KEY && !BRIDGE){ startDemo(); return; }
   let resume = null;
   const saved = store.get("folder", null), bootLocal = !!(saved && saved.id === LOCAL_ID); // Local opens without Google
   if (NEED_SIGNIN){
@@ -9377,7 +9160,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       setState(""); render(); // no "press Play to go on from 0:40" line (user asked to remove it)
       try { if (Date.now() - Math.max(Number(sessionStorage.getItem("revived")) || 0, Number(sessionStorage.getItem("toneFix")) || 0) < 15000) setTimeout(() => toast("Đã mở lại app. Bấm Phát để nghe tiếp."), 600); } catch(e){}
       // an Opus song gets made ready in the helper, so Play starts right away
-      if (wantsWebm(tracks[li]) && !tracks[li].local && swOn() && !swBroken){ const t = tracks[li]; setTimeout(() => { if (cur >= 0 && tracks[cur] === t && !audio.src){ warmed = t.id; fetch(streamUrl(t, noCaf ? "webm" : "caf"), { headers: { Range: "bytes=0-0" } }).then(r => r.body && r.body.cancel && r.body.cancel()).catch(() => {}); } }, 1500); }
+      if (wantsWebm(tracks[li]) && !tracks[li].local && swOn() && !swBroken){ const t = tracks[li]; setTimeout(() => { if (cur >= 0 && tracks[cur] === t && !audio.src){ warmed = t.id; warmFetch(streamUrl(t, noCaf ? "webm" : "caf")); } }, 1500); }
     }
     restoreView(startId, resume);
   }
