@@ -1,4 +1,4 @@
-/* Máy Hát Drive: service worker.
+/* MyFLAC: service worker.
    Google Drive labels FLAC files "application/x-flac" and tells the browser not to guess,
    so Safari and iPhone refuse to play them. The app asks for songs at ./stream/<file id>;
    this worker fetches the same bytes from Drive (still streaming, nothing is stored)
@@ -51,8 +51,8 @@ async function drive(id, key, headers, tk){
   return fetch(url + "&key=" + encodeURIComponent(key), { headers, cache: "no-store" });
 }
 
-// Android "Nghe offline": songs (and album pictures) the page downloaded into the app's own storage.
-// Kept in the cache "mhd-off" at ./off/<file id> and ./offcover/<picture id>-s|-l. Only Android pages ever make it.
+// "Nghe offline": songs (and album pictures) the page downloaded into the app's own storage.
+// Kept in the cache "mhd-off" at ./off/<file id> and ./offcover/<picture id>-s|-l. Made only by devices that can download songs.
 const OFF = "mhd-off"; // NEVER delete or rename this cache in an update: it holds the songs the person downloaded
 const offBase = () => self.registration.scope;
 let offKnown = null; // Promise<boolean>: is there an offline cache at all (false on iPhone, so nothing is looked up)
@@ -227,6 +227,42 @@ self.addEventListener("fetch", e => {
   e.respondWith(stream(m[1], u.searchParams, e.request));
 });
 
+// The part of a song a player asks for ("Range"): null = all of it, false = outside the song; to = where it asked to stop
+function spanOf(range, size){
+  const m = range && /^bytes=(\d*)-(\d*)$/.exec(range.trim()); if (!m) return null;
+  let start = 0, end = size - 1;
+  if (m[1] === "" && m[2] !== "") start = Math.max(0, size - Number(m[2]));
+  else { start = Number(m[1] || 0); if (m[2] !== "") end = Math.min(Number(m[2]), size - 1); }
+  return start >= size || start > end ? false : { start, end, to: m[2] === "" ? Infinity : Number(m[2]) };
+}
+const outside = size => new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + size } });
+const soundHead = type => new Headers({ "Content-Type": type, "Accept-Ranges": "bytes", "Cache-Control": "no-store" });
+function partial206(body, type, start, end, size){
+  const h = soundHead(type);
+  h.set("Content-Range", "bytes " + start + "-" + end + "/" + size); h.set("Content-Length", String(end - start + 1));
+  return new Response(body, { status: 206, headers: h });
+}
+// a song (or its box) that is all here: the whole of it, or the part asked for. get(start, end) gives the bytes
+async function answer(range, size, type, get){
+  const at = spanOf(range, size);
+  if (at === false) return outside(size);
+  if (at) return partial206(await get(at.start, at.end), type, at.start, at.end, size);
+  const h = soundHead(type); h.set("Content-Length", String(size));
+  return new Response(await get(0, size - 1), { status: 200, headers: h });
+}
+// Drive's key for older shared links, when the song has one
+const rkHead = rk => rk ? { "X-Goog-Drive-Resource-Keys": rk } : {};
+// FLAC on its way to the player: broken pictures become empty padding (audioAt: where the music starts, if known)
+async function patched(body, id, start, audioAt, key, rk, tk){
+  try {
+    if (start === 0) return body.pipeThrough(liveFlac(id));
+    if (audioAt && start >= audioAt) return body;
+    const map = maps.get(id) || await walkFlac(id, key, rk, tk).catch(() => null);
+    if (map && map.pics.length && start < map.end) return body.pipeThrough(knownFlac(map.pics, start));
+  } catch (e){}
+  return body;
+}
+
 async function stream(id, p, req){
   const key = p.get("k") || "", size = Number(p.get("n")) || 0, type = p.get("t") || "audio/mpeg", rk = p.get("rk") || "";
   if (!p.get("w")){ // downloaded on this phone: play the copy, no network needed
@@ -240,48 +276,31 @@ async function stream(id, p, req){
   if (w === "1" || w === "caf") return boxStream(id, key, rk, tk, range, w === "caf" ? "caf" : "webm");
   if (w === "fcaf") return fcafStream(id, key, rk, tk, range, size, p);
   if (req.headers.get("x-mhd-warm") === "1"){ warmUp(id, key, rk, tk, size); return new Response(null, { status: 204 }); }
-  const m = range && /^bytes=(\d*)-(\d*)$/.exec(range.trim());
-  let start = 0, end = size - 1, partial = false;
-  if (m && size){
-    partial = true;
-    if (m[1] === "" && m[2] !== ""){ start = Math.max(0, size - Number(m[2])); }
-    else { start = Number(m[1] || 0); if (m[2] !== "") end = Math.min(Number(m[2]), size - 1); }
-    if (start >= size || start > end) return new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + size } });
-    // Answer at most 16 MB at a time; the player asks again for the rest when it needs it.
-    // Short answers keep the phone light and let a stuck download recover.
-    if (end - start + 1 > PIECE) end = start + PIECE - 1;
-  }
+  const at = size ? spanOf(range, size) : null, partial = !!at;
+  if (at === false) return outside(size);
+  const start = at ? at.start : 0;
+  // Answer at most 16 MB at a time; the player asks again for the rest when it needs it.
+  // Short answers keep the phone light and let a stuck download recover.
+  const end = at ? Math.min(at.end, start + PIECE - 1) : size - 1;
+  const flac = p.get("f") === "1", audioAt = Number(p.get("a")) || 0;
   const wp = partial && start === 0 ? warms.get(id) : null;
   const head = wp ? await wp : null;
   // the song kept in memory (see memFor): any part already here, or arriving within a moment, comes from there
   // (a new one only when a player asks for a real part of the song, not for a short check of a few bytes)
-  const mem = partial ? memFor(id, size, key, rk, p, head, m[2] === "" || Number(m[2]) - start >= 1048576) : null;
+  const mem = partial ? memFor(id, size, key, rk, p, head, at.to - start >= 1048576) : null;
   if (mem && memServe(mem, start)){
-    const h = new Headers({ "Content-Type": type, "Accept-Ranges": "bytes", "Cache-Control": "no-store",
-      "Content-Range": "bytes " + start + "-" + end + "/" + size, "Content-Length": String(end - start + 1) });
-    let body = memStream(mem, start, end);
-    if (p.get("f") === "1") try {
-      const audioAt = Number(p.get("a")) || 0;
-      if (start === 0) body = body.pipeThrough(liveFlac(id));
-      else if (!(audioAt && start >= audioAt)){
-        const map = maps.get(id) || await walkFlac(id, key, rk, tk).catch(() => null);
-        if (map && map.pics.length && start < map.end) body = body.pipeThrough(knownFlac(map.pics, start));
-      }
-    } catch (e){}
-    return new Response(body, { status: 206, headers: h });
+    const body = memStream(mem, start, end);
+    return partial206(flac ? await patched(body, id, start, audioAt, key, rk, tk) : body, type, start, end, size);
   }
   if (head && head.length){
-    const h = new Headers({ "Content-Type": type, "Accept-Ranges": "bytes", "Cache-Control": "no-store",
-      "Content-Range": "bytes 0-" + end + "/" + size, "Content-Length": String(end + 1) });
-    let body = withHead(head.length > end ? head.subarray(0, end + 1) : head,
-      head.length > end ? null : keepOn(again(id, key, rk, p)(head.length, end), head.length, end, again(id, key, rk, p)));
-    if (p.get("f") === "1") try { body = body.pipeThrough(liveFlac(id)); } catch (e){}
-    return new Response(body, { status: 206, headers: h });
+    const ask = again(id, key, rk, p);
+    const body = withHead(head.length > end ? head.subarray(0, end + 1) : head,
+      head.length > end ? null : keepOn(ask(head.length, end), head.length, end, ask));
+    return partial206(flac ? await patched(body, id, 0) : body, type, 0, end, size);
   }
-  const headers = {};
+  const headers = rkHead(rk);
   if (partial) headers.Range = "bytes=" + start + "-" + end;
   else if (range) headers.Range = range;
-  if (rk) headers["X-Goog-Drive-Resource-Keys"] = rk;
   let up;
   try {
     up = await drive(id, key, headers, tk);
@@ -291,68 +310,27 @@ async function stream(id, p, req){
   if (!up.ok){
     return new Response(await up.text(), { status: up.status, headers: { "Content-Type": "application/json" } });
   }
-  const h = new Headers({ "Content-Type": type, "Accept-Ranges": "bytes", "Cache-Control": "no-store" });
   let body = up.body;
   // read ahead, and pick the song up again where it stopped if the connection drops or hangs (see keepOn)
   if (partial && body) body = keepOn(up, start, end, again(id, key, rk, p));
   if (partial && body && mem) body = memTee(mem, body, start, end); // a seek past the song memory (#88)
-  if (p.get("f") === "1" && body){
-    const audioAt = Number(p.get("a")) || 0;
-    try {
-      if (start === 0) body = body.pipeThrough(liveFlac(id));
-      else if (!(audioAt && start >= audioAt)){
-        const map = maps.get(id) || await walkFlac(id, key, rk, tk).catch(() => null);
-        if (map && map.pics.length && start < map.end) body = body.pipeThrough(knownFlac(map.pics, start));
-      }
-    } catch (e){}
-  }
-  if (partial){
-    h.set("Content-Range", "bytes " + start + "-" + end + "/" + size);
-    h.set("Content-Length", String(end - start + 1));
-    return new Response(body, { status: 206, headers: h });
-  }
-  const len = up.headers.get("content-length");
+  if (flac && body) body = await patched(body, id, start, audioAt, key, rk, tk);
+  if (partial) return partial206(body, type, start, end, size);
+  const h = soundHead(type), len = up.headers.get("content-length");
   if (len) h.set("Content-Length", len);
   return new Response(body, { status: up.status, headers: h });
 }
 
 // A downloaded song, any part of it (the copy is the file exactly as on Drive; pictures are patched on the way out, as above)
-async function offStream(id, blob, type, range, flac){
-  const size = blob.size, h = new Headers({ "Content-Type": type, "Accept-Ranges": "bytes", "Cache-Control": "no-store" });
-  const m = range && /^bytes=(\d*)-(\d*)$/.exec(range.trim());
-  let start = 0, end = size - 1;
-  if (m){
-    if (m[1] === "" && m[2] !== "") start = Math.max(0, size - Number(m[2]));
-    else { start = Number(m[1] || 0); if (m[2] !== "") end = Math.min(Number(m[2]), size - 1); }
-    if (start >= size || start > end) return new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + size } });
-  }
-  let body = blob.slice(start, end + 1).stream();
-  if (flac){
+function offStream(id, blob, type, range, flac){
+  return answer(range, blob.size, type, async (start, end) => {
+    const body = blob.slice(start, end + 1).stream();
+    if (!flac) return body;
     const map = maps.get(id) || await walkBlob(id, blob).catch(() => null);
-    if (map && map.pics.length && start < map.end) body = body.pipeThrough(knownFlac(map.pics, start));
-  }
-  h.set("Content-Length", String(end - start + 1));
-  if (!m) return new Response(body, { status: 200, headers: h });
-  h.set("Content-Range", "bytes " + start + "-" + end + "/" + size);
-  return new Response(body, { status: 206, headers: h });
+    return map && map.pics.length && start < map.end ? body.pipeThrough(knownFlac(map.pics, start)) : body;
+  });
 }
-async function walkBlob(id, blob){
-  const get = async (a, b) => new Uint8Array(await blob.slice(a, b + 1).arrayBuffer());
-  const head = await get(0, 65535), map = { pics: [], end: 0 };
-  if (isFlac(head)){
-    let p = 4;
-    for (let g = 0; g < 64 && p + 4 <= blob.size; g++){
-      const hd = p + 4 <= head.length ? head.subarray(p, p + 4) : await get(p, p + 3);
-      if (hd.length < 4) break;
-      if ((hd[0] & 0x7f) === 6) map.pics.push(p);
-      p += 4 + ((hd[1] << 16) | (hd[2] << 8) | hd[3]);
-      if (hd[0] & 0x80) break;
-    }
-    map.end = p;
-  }
-  maps.set(id, map);
-  return map;
-}
+const walkBlob = (id, blob) => walk(id, async (a, b) => new Uint8Array(await blob.slice(a, b + 1).arrayBuffer()));
 /* The next song's first 1.5 MB, fetched about 40 s before the current one ends (the page asks), kept in memory
    (last 2 only, nothing stored): the next song then starts at once instead of waiting for Drive to answer.
    The rest of it is asked from Drive the moment the player wants the song, while the start already plays. */
@@ -360,9 +338,7 @@ const WARM = 1536 * 1024;
 const warms = new Map(); // song id -> Promise of its first bytes (or null)
 function warmUp(id, key, rk, tk, size){
   if (warms.has(id) || mems.has(id) || !(size > 0)) return;
-  const h = { Range: "bytes=0-" + (Math.min(WARM, size) - 1) };
-  if (rk) h["X-Goog-Drive-Resource-Keys"] = rk;
-  const pr = drive(id, key, h, tk).then(r => r.status === 206 ? r.arrayBuffer().then(b => new Uint8Array(b)) : null).catch(() => null);
+  const pr = drive(id, key, { Range: "bytes=0-" + (Math.min(WARM, size) - 1), ...rkHead(rk) }, tk).then(r => r.status === 206 ? r.arrayBuffer().then(b => new Uint8Array(b)) : null).catch(() => null);
   pr.then(b => { if (!b && warms.get(id) === pr) warms.delete(id); });
   warms.set(id, pr);
   while (warms.size > 2) warms.delete(warms.keys().next().value);
@@ -388,11 +364,8 @@ function withHead(head, rest){
      stopped (up to 5 tries in a row, waiting a little longer each time), so the player never notices.
    Before, any drop reached the player as an error: a short stop, and after 2 drops the song started over. */
 const AHEAD = 8 * 1024 * 1024, HANG = 8000, TRIES = 5;
-const again = (id, key, rk, p) => async (a, b) => {
-  const hd = { Range: "bytes=" + a + "-" + b };
-  if (rk) hd["X-Goog-Drive-Resource-Keys"] = rk;
-  return drive(id, key, hd, p.get("au") === "1" ? await bearer() : "");
-};
+const again = (id, key, rk, p) => async (a, b) =>
+  drive(id, key, { Range: "bytes=" + a + "-" + b, ...rkHead(rk) }, p.get("au") === "1" ? await bearer() : "");
 function keepOn(first, from, to, ask, ahead = AHEAD){
   let pos = from, tries = 0, reader = null, up = first, done = false;
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -467,8 +440,7 @@ function memFor(id, size, key, rk, p, head, make){
   const all = big ? MEM_BIG_ALL : MEM_ALL;
   let used = size; for (const x of mems.values()) used += x.size;
   while (mems.size && (mems.size >= MEM_KEEP || used > all)){
-    const [k, old] = mems.entries().next().value; mems.delete(k); used -= old.size;
-    old.stop = true; old.buf = null; if (old.rd) old.rd.cancel().catch(() => {}); memPing(old); if (fcafSaid.delete(k)) fcafTell("fcafGone", k);
+    const [k, old] = mems.entries().next().value; used -= old.size; memDrop(k);
   }
   m = { id, size, buf: null, segs: [], got: 0, cur: -1, segEnd: 0, wants: [], jump: false, rd: null, done: false, failed: false, stop: false, wake: [] };
   try { m.buf = new Uint8Array(size); } catch (e){ return null; }
@@ -476,6 +448,12 @@ function memFor(id, size, key, rk, p, head, make){
   mems.set(id, m); warms.delete(id);
   memRun(m, key, rk, p);
   return m;
+}
+function memDrop(id){ // let go of a song kept in memory
+  const m = mems.get(id); if (!m) return;
+  mems.delete(id); m.stop = true; m.buf = null;
+  if (m.rd) m.rd.cancel().catch(() => {});
+  memPing(m); if (fcafSaid.delete(id)) fcafTell("fcafGone", id);
 }
 function memAdd(m, a, b){ // bytes a..b-1 are here now
   const s = m.segs; s.push([a, b]); s.sort((x, y) => x[0] - y[0]);
@@ -567,10 +545,7 @@ async function memRun(m, key, rk, p){
 // The phone is short of memory (the Android app says so, #88): keep only the playing song (the page names it), free the rest.
 self.addEventListener("message", e => {
   const d = e.data || {}; if (d.type !== "memLow") return;
-  for (const [k, old] of Array.from(mems)){
-    if (k === d.keep) continue;
-    mems.delete(k); old.stop = true; old.buf = null; if (old.rd) old.rd.cancel().catch(() => {}); memPing(old); if (fcafSaid.delete(k)) fcafTell("fcafGone", k);
-  }
+  for (const k of Array.from(mems.keys())) if (k !== d.keep) memDrop(k);
   warms.clear();
 });
 // A song file just changed on Drive (#91, a heart written into it): forget everything known about its old bytes
@@ -578,8 +553,7 @@ self.addEventListener("message", e => {
   const d = e.data || {}; if (d.type !== "forget" || !d.id) return;
   const id = String(d.id);
   maps.delete(id); oggs.delete(id); boxed.delete("caf:" + id); boxed.delete("webm:" + id); warms.delete(id); fcafs.delete(id);
-  const old = mems.get(id);
-  if (old){ mems.delete(id); old.stop = true; old.buf = null; if (old.rd) old.rd.cancel().catch(() => {}); memPing(old); if (fcafSaid.delete(id)) fcafTell("fcafGone", id); }
+  memDrop(id);
 });
 function memPing(m){ const w = m.wake; m.wake = []; for (const f of w) f(); }
 function memStream(m, start, end){ // bytes start..end from memory, waiting for the download where they have not arrived yet
@@ -603,7 +577,7 @@ function oggFor(id, key, rk, tk){
   const had = oggs.get(id);
   if (had) return lru(oggs, id, had);
   const pr = (async () => {
-    const r = await drive(id, key, rk ? { "X-Goog-Drive-Resource-Keys": rk } : {}, tk);
+    const r = await drive(id, key, rkHead(rk), tk);
     if (!r.ok) throw { status: r.status, text: await r.text().catch(() => "") };
     return new Uint8Array(await r.arrayBuffer());
   })();
@@ -623,16 +597,7 @@ async function boxStream(id, key, rk, tk, range, kind){
     if (e && e.status) return new Response(e.text || "", { status: e.status, headers: { "Content-Type": "application/json" } });
     return new Response(String((e && e.message) || "convert"), { status: e instanceof TypeError ? 503 : 415, headers: { "Content-Type": "text/plain" } });
   }
-  const size = w.length, h = new Headers({ "Content-Type": kind === "caf" ? "audio/x-caf" : "audio/webm", "Accept-Ranges": "bytes", "Cache-Control": "no-store" });
-  const m = range && /^bytes=(\d*)-(\d*)$/.exec(range.trim());
-  if (!m){ h.set("Content-Length", String(size)); return new Response(w, { status: 200, headers: h }); }
-  let start, end = size - 1;
-  if (m[1] === "" && m[2] !== "") start = Math.max(0, size - Number(m[2]));
-  else { start = Number(m[1] || 0); if (m[2] !== "") end = Math.min(Number(m[2]), size - 1); }
-  if (start >= size || start > end) return new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + size } });
-  h.set("Content-Range", "bytes " + start + "-" + end + "/" + size);
-  h.set("Content-Length", String(end - start + 1));
-  return new Response(w.slice(start, end + 1), { status: 206, headers: h });
+  return answer(range, w.length, kind === "caf" ? "audio/x-caf" : "audio/webm", (start, end) => w.slice(start, end + 1));
 }
 
 /* #74 FLAC for Apple's player (?w=fcaf): the same song in Apple's CAF box, which it seeks exactly (see flacToCaf).
@@ -669,21 +634,17 @@ async function fcafStream(id, key, rk, tk, range, size, p){
   try { x = await fcafFor(id, key, rk, tk, size, p); }
   catch (e){ return new Response(String((e && e.message) || "fcaf"), { status: e instanceof TypeError ? 503 : 415, headers: { "Content-Type": "text/plain" } }); }
   if (x.m){ mems.delete(id); mems.set(id, x.m); } // the playing song stays in memory
-  const H = x.head.length, total = H + x.end - x.audio;
-  const h = new Headers({ "Content-Type": "audio/x-caf", "Accept-Ranges": "bytes", "Cache-Control": "no-store" });
-  const m = range && /^bytes=(\d*)-(\d*)$/.exec(range.trim());
-  let start = 0, end = total - 1;
-  if (m){
-    if (m[1] === "" && m[2] !== "") start = Math.max(0, total - Number(m[2]));
-    else { start = Number(m[1] || 0); if (m[2] !== "") end = Math.min(Number(m[2]), total - 1); }
-    if (start >= total || start > end) return new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + total } });
-  }
+  const H = x.head.length;
+  return answer(range, H + x.end - x.audio, "audio/x-caf", (start, end) => fcafBody(x, start, end));
+}
+function fcafBody(x, start, end){
+  const H = x.head.length;
   // the header, then the music bytes straight from memory / the downloaded copy
   const a = x.audio + Math.max(0, start - H), b = x.audio + end - H;
   const rest = b >= a ? (x.blob ? x.blob.slice(a, b + 1).stream() : memStream(x.m, a, b)) : null;
   const rd = rest ? rest.getReader() : null;
   let first = start < H ? x.head.slice(start, Math.min(end + 1, H)) : null;
-  const body = new ReadableStream({
+  return new ReadableStream({
     async pull(ctl){
       if (first){ ctl.enqueue(first); first = null; if (!rd) ctl.close(); return; }
       if (!rd){ ctl.close(); return; }
@@ -691,10 +652,6 @@ async function fcafStream(id, key, rk, tk, range, size, p){
     },
     cancel(){ if (rd) rd.cancel().catch(() => {}); }
   });
-  h.set("Content-Length", String(end - start + 1));
-  if (!m) return new Response(body, { status: 200, headers: h });
-  h.set("Content-Range", "bytes " + start + "-" + end + "/" + total);
-  return new Response(body, { status: 206, headers: h });
 }
 // ===== FLAC2CAF START (same code in index.html and sw.js) =====
 /* #74 Apple's player (Safari, iPhone, the Mac app) seeks a FLAC file by guessing from its size: it lands seconds off
@@ -949,11 +906,12 @@ function knownFlac(pics, start){
     }
   });
 }
-async function walkFlac(id, key, rk, tk){
-  const get = async (a, b) => {
-    const r = await drive(id, key, Object.assign({ Range: "bytes=" + a + "-" + b }, rk ? { "X-Goog-Drive-Resource-Keys": rk } : {}), tk);
-    return new Uint8Array(await r.arrayBuffer());
-  };
+const walkFlac = (id, key, rk, tk) => walk(id, async (a, b) => {
+  const r = await drive(id, key, { Range: "bytes=" + a + "-" + b, ...rkHead(rk) }, tk);
+  return new Uint8Array(await r.arrayBuffer());
+});
+// where the picture blocks of a FLAC file are and where its music starts; get(a, b) reads bytes a..b
+async function walk(id, get){
   const head = await get(0, 65535);
   const map = { pics: [], end: 0 };
   if (isFlac(head)){
