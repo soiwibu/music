@@ -2039,7 +2039,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (a) store.set("gauth", a); else store.del("gauth");
     tellWorker(); accountPaint();
     clearTimeout(expTimer);
-    if (tokOk()){ expTimer = setTimeout(() => { tellWorker(); accountPaint(); }, Math.min(2147483647, auth.exp - 60000 - Date.now() + 500)); if (!had){ kickMeta(); if (OFF_OK) offKick(1500); favKick(4000); } }
+    if (tokOk()){ expTimer = setTimeout(() => { tellWorker(); accountPaint(); }, Math.min(2147483647, auth.exp - 60000 - Date.now() + 500)); if (!had){ kickMeta(); if (OFF_OK) offKick(1500); favKick(4000); favMergeSoon(5000); } }
     clearTimeout(renewT); renewT = a && a.had ? setTimeout(() => renewCheck(), 1000) : 0; // fetch the next pass before this one runs out
   }
   // Every song download goes through here: with the pass when there is one (and then without the API key).
@@ -2127,7 +2127,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "22/12 #98";
+  const APP_VERSION = "22/12 #99";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2220,7 +2220,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
 
   function toTrack(f, path){
     const m = (f.name || "").match(AUDIO_EXT);
-    return { id: f.id, title: f.name, file: (f.name || "").replace(AUDIO_EXT, ""), group: path, ext: m ? m[1].toLowerCase() : ((f.mimeType||"").split("/")[1] || ""), size: Number(f.size) || 0, mt: f.mt || (f.modifiedTime ? Date.parse(f.modifiedTime) || 0 : 0), meta: null };
+    return { id: f.id, title: f.name, file: (f.name || "").replace(AUDIO_EXT, ""), group: path, ext: m ? m[1].toLowerCase() : ((f.mimeType||"").split("/")[1] || ""), size: Number(f.size) || 0, mt: f.mt || (f.modifiedTime ? Date.parse(f.modifiedTime) || 0 : 0), meta: null,
+      ch: f.createdTime && f.modifiedTime ? (Date.parse(f.modifiedTime) - Date.parse(f.createdTime) > 10 * 60000 ? 1 : 0) : f.ch }; // ch: the file was changed after it was put on Drive (it may carry a heart, #99)
   }
   function isAudioFile(f){ if (/animated[_ -]?artwork/i.test(f.name || "")) return false; return (f.mimeType || "").startsWith("audio/") || AUDIO_EXT.test(f.name || ""); } // (an album's moving cover video, square_animated_artwork.mp4, is not a song)
 
@@ -2231,7 +2232,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         let j;
         if (BRIDGE) j = await BRIDGE.list(id, tok);
         else {
-          const p = { q: "'" + id + "' in parents and trashed = false", fields: "nextPageToken,files(id,name,mimeType,size,modifiedTime,resourceKey,thumbnailLink,imageMediaMetadata(width,height))", pageSize: "1000", includeItemsFromAllDrives: "true" };
+          const p = { q: "'" + id + "' in parents and trashed = false", fields: "nextPageToken,files(id,name,mimeType,size,createdTime,modifiedTime,resourceKey,thumbnailLink,imageMediaMetadata(width,height))", pageSize: "1000", includeItemsFromAllDrives: "true" };
           if (tok) p.pageToken = tok;
           j = await api("", p, id);
         }
@@ -2313,7 +2314,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     get(id){ const v = kv.get(this.k(id)); if (v === null) return null; try { return JSON.parse(v); } catch(e){ return null; } },
     set(id, name, list){
       const covers = [], at = new Map();
-      const keep = t => { let c = -1; if (t.folderCover){ if (!at.has(t.folderCover.id)){ at.set(t.folderCover.id, covers.length); covers.push(t.folderCover); } c = at.get(t.folderCover.id); } return [t.id, t.title, t.group, t.size, t.ext, c, t.mt || 0]; };
+      const keep = t => { let c = -1; if (t.folderCover){ if (!at.has(t.folderCover.id)){ at.set(t.folderCover.id, covers.length); covers.push(t.folderCover); } c = at.get(t.folderCover.id); } return [t.id, t.title, t.group, t.size, t.ext, c, t.mt || 0, t.ch]; };
       const rk = {}; for (const t of list) for (const x of [t.id].concat(chainOf(t.id))) if (resourceKeys[x]) rk[x] = resourceKeys[x];
       const par = {}; for (const x of Object.keys(rk)) if (parentOf[x]) par[x] = parentOf[x];
       const rows = list.map(keep);
@@ -2321,10 +2322,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     }
   };
   function chainOf(id){ const out = []; let x = parentOf[id], g = 0; while (x && g++ < 24){ out.push(x); x = parentOf[x]; } return out; }
+  function keptTracks(c){
+    const covers = c.covers || [];
+    return (c.rows || []).map(r => Object.assign(toTrack({ id: r[0], name: r[1], size: r[3], mt: r[6] || 0, ch: r[7] }, r[2] || ""), { ext: r[4] || "", folderCover: r[5] >= 0 ? covers[r[5]] : null }));
+  }
   function fromCache(c){
     Object.assign(resourceKeys, c.rk || {}); Object.assign(parentOf, c.par || {});
-    const covers = c.covers || [];
-    const list = (c.rows || []).map(r => Object.assign(toTrack({ id: r[0], name: r[1], size: r[3], mt: r[6] || 0 }, r[2] || ""), { ext: r[4] || "", folderCover: r[5] >= 0 ? covers[r[5]] : null }));
+    const list = keptTracks(c);
     list.sc = c.sc; return list;
   }
   // Library order: folder, then file name, Vietnamese alphabet. One collator made once (localeCompare made a new one
@@ -2357,7 +2361,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     shownName = $("folderName").textContent; shownLib = (folder && folder.id) || "";
     artistsChanged(); albumsChanged(); favChanged();
     favKick(5000); // hearts waiting for this library's songs
-    favMergeSoon(9000); // hearts the FLAC / Opus copies don't share yet
+    favMergeSoon(4000); // hearts the FLAC / Opus copies don't share yet
   }
 
   async function readLink(f, onProgress){
@@ -2419,6 +2423,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       if (!loud && got.name === $("folderName").textContent && got.list.length === before && sig(got.list) === sig(libList())){
         const fresh = new Map(); for (const t of got.list) if (t.folderCover) fresh.set(t.folderCover.id, t.folderCover);
         for (const t of libList()){ const n = t.folderCover && fresh.get(t.folderCover.id); if (n && n.thumb && n.thumb !== t.folderCover.thumb) t.folderCover.thumb = n.thumb; } // Drive's picture links last only some hours
+        const ch = new Map(got.list.map(t => [t.id, t.ch])); for (const t of libList()) t.ch = ch.get(t.id);
         tracks.sc = tracks.sc || got.list.sc; libCache.set(f.id, got.name, libList()); return true;
       }
       $("folderName").textContent = got.name;
@@ -5210,6 +5215,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       favPage();
       // hearts given on other devices: a quiet look at Drive when the list is older than 5 minutes (changed songs are read again)
       if (folder && !folder.local && !BRIDGE && Date.now() - libAt > 5 * 60000){ libAt = Date.now(); refreshLink(folder, false); }
+      favMergeSoon(800, true); // and at the FLAC / Opus copies
     }
     else if (id === "pgPeq"){
       const t0 = performance.now(); logp("Mở trang PEQ (" + eqProf().bands.length + " dải, kiểu " + peq.mode + ")");
@@ -8242,6 +8248,10 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       const i = idxOf(id), t = i >= 0 ? tracks[i] : favOffTrack(id);
       if (!t) continue; // its library's list is not on this device: later
       if (favWhyNot(t)){ delete q[id]; favSave(); continue; }
+      if (q[id].m){ // a heart evened out from the other copy, not tapped here
+        const net = navigator.connection; if (net && (net.saveData || net.type === "cellular")) continue; // whole files: wait for Wi-Fi where the phone says so
+        if (Date.now() - q[id].at > 3600000){ const d = store.get("favpair", {}) || {}; delete d[id]; store.set("favpair", d); delete q[id]; favSave(); favPaint(t); favMergeSoon(1000); continue; } // waited long: look again if it still holds
+      }
       const b = favBusy(id);
       if (b === "next" || b === "playing"){ wait = true; continue; }
       pick = t; break;
@@ -8356,7 +8366,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     try { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (c) c.postMessage({ type: "forget", id: t.id }); } catch(e){}
     const i = idxOf(t.id), live = i >= 0 ? tracks[i] : null;
     for (const x of live && live !== t ? [t, live] : [t]){
-      x.size = n; x.mt = mt;
+      x.size = n; x.mt = mt; x.ch = 1;
       if (!x.meta) continue;
       const m = Object.assign({}, x.meta);
       delete m.stale; delete m.fresh; delete m.lite;
@@ -8365,10 +8375,11 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       m.v = n === was ? 4 : 3; m.mt = n === was ? mt : 0; // (3: read again once, see metaCache)
       x.meta = m; metaCache.set(x, m);
     }
+    const seen = store.get("favseen", {}) || {}; seen[t.id] = [mt, on ? 1 : 0]; store.set("favseen", seen);
     if (folder && !folder.local && i >= 0 && i < libN()) libCache.set(folder.id, $("folderName").textContent, libList());
     else for (const f of LIBS){ // a song of a library not on screen: its line in that library's kept list
       const c = libCache.get(f.id), row = c && (c.rows || []).find(r => r[0] === t.id);
-      if (row){ row[3] = n; row[6] = mt; kv.set(libCache.k(f.id), JSON.stringify(c)); }
+      if (row){ row[3] = n; row[6] = mt; row[7] = 1; kv.set(libCache.k(f.id), JSON.stringify(c)); }
     }
   }
 
@@ -8384,7 +8395,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     let x = favLists.get(id);
     if (!x || x.raw !== raw){
       const c = libCache.get(id); if (!c || c.v !== 2 || !c.rows || !c.rows.length) return null;
-      x = { raw, at: c.at || 0, c, list: c.rows.map(r => Object.assign(toTrack({ id: r[0], name: r[1], size: r[3], mt: r[6] || 0 }, r[2] || ""), { ext: r[4] || "" })) };
+      x = { raw, at: c.at || 0, c, list: keptTracks(c) };
       favLists.set(id, x);
     }
     return x;
@@ -8475,59 +8486,78 @@ registerProcessor("peq-biquads", PeqBiquads);`;
      on Drive. So a heart just taken away on another device (that file is the newer one) does not come back. */
   var favTwinT = 0, favMergeT = 0, favMerging = false;
   const favPairSeen = new Set();
-  function favMergeSoon(ms){
-    if (BRIDGE || !NEED_SIGNIN || favMergeT || favMerging) return;
-    favMergeT = setTimeout(() => { favMergeT = 0; favMerge().catch(e => logp("Yêu thích: ghép FLAC/Opus lỗi " + (e && (e.message || e.status) || e))); }, ms);
+  function favMergeSoon(ms, eager){
+    if (BRIDGE || !NEED_SIGNIN || favMerging || (favMergeT && !eager)) return;
+    clearTimeout(favMergeT);
+    favMergeT = setTimeout(() => { favMergeT = 0; favMerge(eager).catch(e => { logp("Yêu thích: ghép FLAC/Opus lỗi " + (e && (e.message || e.status) || e)); favMergeSoon(2 * 60000); }); }, ms);
   }
-  async function favMerge(){
-    if (favMerging || !auth || !auth.w || !tokOk() || !folder || folder.local || worldEmpty || navigator.onLine === false) return;
+  async function favMerge(eager){ // eager: the Favorite tab was just opened
+    if (favMerging || !tokOk() || !folder || folder.local || worldEmpty || navigator.onLine === false) return;
     favTwinRun();
-    const net = navigator.connection; if (net && (net.saveData || net.type === "cellular")) return; // (whole files go up and down: wait for Wi-Fi where the phone says so)
     const lib = folder.id, sibs = favSibs(lib); if (!sibs.length) return;
     favMerging = true;
+    let n = 0;
     try {
-      while (userBusy()) await sleep(200);
-      if (!folder || folder.id !== lib) return;
-      const sure = t => { const m = t.meta; return !!(m && m.fav && m.f5 && !m.stale); };
-      const done = store.get("favpair", {}) || {};
-      let n = 0;
+      const calm = async () => { while (userBusy()) await sleep(200); };
+      await calm();
+      const still = () => tokOk() && folder && folder.id === lib;
+      const done = store.get("favpair", {}) || {}, seen = store.get("favseen", {}) || {};
+      const known = t => { const m = t.meta, k = seen[t.id]; return !!(k && k[0] === t.mt) || !!(m && !m.failed && !m.stale && m.v === 4 && m.mt === t.mt); };
+      const sure = t => { const m = t.meta, k = seen[t.id]; return k && k[0] === t.mt ? !!k[1] : !!(m && m.fav && m.f5 && !m.stale); };
       for (const f of sibs){
-        const here = libList().filter(t => t.mt && sure(t));
+        if (!still()) return;
         let x = favLib(f.id);
-        if (!x || (Date.now() - x.at > LIB_AGE && here.length)){ if (!here.length) continue; await favReadLib(f); x = favLib(f.id); }
-        if (!x || !folder || folder.id !== lib) return;
+        // the other library's list: never read here, too old, or from before "ch" was kept
+        if (!x || x.list[0].ch == null || Date.now() - x.at > (eager ? 10 * 60000 : LIB_AGE)){ await favReadLib(f); x = favLib(f.id); }
+        if (!x) continue;
+        if (!still()) return;
         for (const t of x.list) t.meta = metaCache.get(t);
-        const mine = libList(), ab = favTwins(mine, x.list), q = favInit(), todo = [];
-        for (const t of mine) for (const u of ab.get(t.id) || []){
-          if (q[t.id] || q[u.id]) continue;
-          if (sure(t) && !sure(u)) todo.push([t, u]); else if (sure(u) && !sure(t)) todo.push([u, t]);
-        }
-        for (const [h, u] of todo){
-          if (favWhyNot(u)) continue;
-          const mark = h.mt + ":" + u.mt; if (done[u.id] === mark || favPairSeen.has(u.id + mark)) continue;
-          if (!tokOk() || !folder || folder.id !== lib) return;
-          await sleep(250); while (userBusy()) await sleep(200);
-          const F = { fields: "id,size,createdTime,modifiedTime" };
-          const a = await api("/" + h.id, F, h.id), b = await api("/" + u.id, F, u.id);
-          const am = Date.parse(a.modifiedTime) || 0, bm = Date.parse(b.modifiedTime) || 0, bc = Date.parse(b.createdTime) || 0;
-          if (am !== h.mt){ favPairSeen.add(u.id + mark); continue; } // changed since it was read here: its heart is not sure any more
-          let need = am > bm || bm - bc < 10 * 60000;
-          if (need){ // does it have its heart already (read on another device, or never read here)?
-            const now = Object.assign({}, u, { size: Number(b.size) || u.size, mt: bm, meta: null });
-            const tags = await readTags(now, false, 0, true);
-            if (tags.fav) need = false;
-          }
-          if (need && !q[u.id] && !q[h.id]){
-            const k = idxOf(h.id); if (k >= 0 && !isFav(tracks[k])) continue; // (taken away a moment ago)
-            q[u.id] = { on: 1, at: Date.now(), ext: u.ext }; favSave(); n++;
+        const mine = libList(), pairs = []; // [a song, its copies in the other library], both ways
+        for (const [from, to] of [[mine, x.list], [x.list, mine]]){ const tw = favTwins(from, to); for (const t of from) if (tw.has(t.id)) pairs.push([t, tw.get(t.id)]); }
+        // h has a heart: its copies us get one too, if h is the newer word (see above)
+        const give = async (h, us) => {
+          for (const u of us){
+            const q = favInit(); if (q[h.id] || q[u.id] || sure(u) || favWhyNot(u)) continue;
+            const mark = h.mt + ":" + u.mt; if (done[u.id] === mark || favPairSeen.has(u.id + mark)) continue;
+            await calm();
+            const F = { fields: "id,size,createdTime,modifiedTime" };
+            const [a, b] = await Promise.all([api("/" + h.id, F, h.id), api("/" + u.id, F, u.id)]);
+            const am = Date.parse(a.modifiedTime) || 0, bm = Date.parse(b.modifiedTime) || 0, bc = Date.parse(b.createdTime) || 0;
+            if (am !== h.mt){ favPairSeen.add(u.id + mark); continue; } // changed since it was read here: its heart is not sure any more
+            const fresh = bm - bc < 10 * 60000; // never changed since it was put on Drive
+            let need = am > bm || fresh;
+            if (need && !fresh){ // does it have its heart already (given on another device)?
+              const tags = await readTags(Object.assign({}, u, { size: Number(b.size) || u.size, mt: bm, meta: null }), false, 0, true);
+              if (tags.fav) need = false;
+            }
+            if (!still()) return;
+            const k = idxOf(h.id), i = idxOf(u.id);
+            if (need && (q[u.id] || q[h.id] || (k >= 0 && known(tracks[k]) && !sure(tracks[k])))) continue; // (tapped a moment ago)
             done[u.id] = mark; store.set("favpair", done); // (once per state of the two files, also when Drive refuses the change)
-            const i = idxOf(u.id); if (i >= 0) favPaint(tracks[i]);
-            favKick(1500);
-          } else if (!need){ done[u.id] = mark; store.set("favpair", done); }
+            if (need){ q[u.id] = { on: 1, at: Date.now(), ext: u.ext, m: 1 }; favSave(); n++; if (i >= 0) favPaint(tracks[i]); favKick(1500); }
+            await sleep(100);
+          }
+        };
+        // hearts known on this device
+        for (const [h, us] of pairs) if (sure(h)){ await give(h, us); if (!still()) return; }
+        // hearts given on another device, in a library not read here since (#99, the user's iPhone on Opus, hearts in FLAC):
+        // a heart changes the file after its upload, so only those few files' tags are read, newest first
+        const ask = pairs.filter(([h]) => h.ch && !known(h)).sort((a, b) => b[0].mt - a[0].mt);
+        for (const [h, us] of ask){
+          await calm();
+          let tags; try { tags = await readTags(Object.assign({}, h, { meta: null }), false, 0, true); } catch(e){ if (isNetErr(e)) throw e; continue; }
+          seen[h.id] = [h.mt, tags.fav ? 1 : 0]; store.set("favseen", seen);
+          if (!still()) return;
+          if (tags.fav) await give(h, us);
+          if (!still()) return;
+          await sleep(100);
         }
       }
-      if (n) logp("Yêu thích: thêm " + n + " tim cho đủ cả bản FLAC và Opus");
-    } finally { favMerging = false; }
+    } finally {
+      favMerging = false;
+      if (folder && folder.id !== lib) favMergeSoon(1000); // (another library was opened meanwhile)
+      if (n) logp("Yêu thích: thêm " + n + " tim cho đủ cả bản FLAC và Opus" + (auth && auth.w ? "" : " (chưa có quyền ghi Drive: mới hiện trên máy này)"));
+    }
   }
 
   /* The Favorite tab: the open library's hearted songs, under their (main) artist, artists A to Z (the user, 11/12) */
