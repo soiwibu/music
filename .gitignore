@@ -1,1 +1,6 @@
+android/ci/next.apk
+# the app signing key and its passwords live only in the project files, never in git
+*.jks
+*.keystore
+keystore.properties
 __pycache__/

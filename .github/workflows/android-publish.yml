@@ -1,0 +1,38 @@
+name: Android update
+# Puts the signed app (android/release/MayHat.apk) and its latest.json on the release "android-latest", where the app
+# looks for new versions. The app is signed elsewhere (the key is never on GitHub) and committed together with latest.json.
+on:
+  push:
+    branches: ['claude/**', 'main']
+    paths: ['android/release/latest.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          J=android/release/latest.json; A=android/release/MayHat.apk
+          NAME=$(jq -r '.url | split("/") | last' $J)
+          [ "$(jq -r .sha256 $J)" = "$(sha256sum $A | cut -d' ' -f1)" ] || { echo "latest.json does not match the APK"; exit 1; }
+          [ "$(jq -r .size $J)" = "$(stat -c %s $A)" ] || { echo "size does not match"; exit 1; }
+          AAPT=$(ls $ANDROID_HOME/build-tools/*/aapt2 | tail -1)
+          VC=$($AAPT dump badging $A | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          [ "$VC" = "$(jq -r .versionCode $J)" ] || { echo "versionCode $VC does not match"; exit 1; }
+          cp $A "$NAME"
+          gh release view android-latest >/dev/null 2>&1 || gh release create android-latest --target "$GITHUB_SHA" --latest=false \
+            -t "MyFLAC Android" -n "The MyFLAC app reads latest.json here to offer new versions. APK names carry the date and time they were made."
+          gh release upload android-latest "$NAME" --clobber
+          gh release upload android-latest $J --clobber
+          # older APKs go only after latest.json points at the new one
+          for old in $(gh release view android-latest --json assets -q '.assets[].name' | grep '\.apk$' || true); do
+            [ "$old" = "$NAME" ] || gh release delete-asset android-latest "$old" -y
+          done
+          echo "published $NAME (versionCode $VC)"

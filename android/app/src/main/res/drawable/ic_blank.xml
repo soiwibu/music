@@ -1,0 +1,6 @@
+<!-- An empty icon: Android 13+ shows the notification's small icon at the top left of its player card; the user wanted
+     nothing there (2026-12-01). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#00000000" android:pathData="M0,0h1v1h-1z" />
+</vector>
