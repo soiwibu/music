@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.graphics.drawable.Icon
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -40,6 +41,15 @@ class PlayerService : Service() {
         const val A_NEXT = "next"
         const val A_PREV = "prev"
         const val A_REPOST = "repost"
+
+        /** Bluetooth audio, and everything worn on the ears */
+        private val BLUETOOTH = setOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER)
+        private val EARS = setOf(AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_USB_HEADSET,
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET)
+        /** a PLAY key this soon after a Bluetooth device connected is the device's own, not the user's */
+        private const val BT_QUIET_MS = 10_000L
+        /** the loudest the music may be when headphones connect (share of the phone's top volume) */
+        private const val SAFE_SHARE = 0.4f
 
         var me: PlayerService? = null
             private set
@@ -87,12 +97,13 @@ class PlayerService : Service() {
         /** the notification (with or without a running session: after a restart on new Android it is shown before the service may run) */
         fun build(ctx: Context, token: MediaSession.Token?): Notification {
             channel(ctx)
-            val playing = Now.playing
             val title = Now.title.ifEmpty { ctx.getString(R.string.app_name) }
             val sub = listOf(Now.artist, Now.album).filter { it.isNotEmpty() }.joinToString(" - ")
                 .ifEmpty { if (Now.title.isEmpty()) "Chạm để mở app" else "" }
             val style = Notification.MediaStyle().setShowActionsInCompactView(0, 1, 2)
             if (token != null) style.setMediaSession(token)
+            fun button(icon: Int, name: String, action: String) =
+                Notification.Action.Builder(Icon.createWithResource(ctx, icon), name, intent(ctx, action)).build()
             val b = Notification.Builder(ctx, CHANNEL)
                 .setSmallIcon(if (Build.VERSION.SDK_INT >= 33) R.drawable.ic_blank else R.drawable.ic_note)
                 .setContentTitle(title)
@@ -105,11 +116,9 @@ class PlayerService : Service() {
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setCategory(Notification.CATEGORY_TRANSPORT)
                 .setStyle(style)
-                .addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(ctx, R.drawable.ic_prev), "Bài trước", intent(ctx, A_PREV)).build())
-                .addAction(if (playing)
-                    Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(ctx, R.drawable.ic_pause), "Tạm dừng", intent(ctx, A_PAUSE)).build()
-                    else Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(ctx, R.drawable.ic_play), "Phát", intent(ctx, A_PLAY)).build())
-                .addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(ctx, R.drawable.ic_next), "Bài sau", intent(ctx, A_NEXT)).build())
+                .addAction(button(R.drawable.ic_prev, "Bài trước", A_PREV))
+                .addAction(if (Now.playing) button(R.drawable.ic_pause, "Tạm dừng", A_PAUSE) else button(R.drawable.ic_play, "Phát", A_PLAY))
+                .addAction(button(R.drawable.ic_next, "Bài sau", A_NEXT))
             Card.of(Now.art)?.let { b.setLargeIcon(it) }
             if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             return b.build()
@@ -126,20 +135,15 @@ class PlayerService : Service() {
     /** when a Bluetooth audio device last connected (elapsedRealtime) */
     private var btAt = 0L
     private var devicesFrom = 0L // (Android first lists the devices already there: those are not new connections)
-    private val BT_QUIET_MS = 10_000L
     private val devices = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) {
-            val bt = added.any { it.isSink && (it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-                (Build.VERSION.SDK_INT >= 31 && (it.type == AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER))) }
             val now = SystemClock.elapsedRealtime()
-            if (bt && now - devicesFrom > 1000) btAt = now
+            if (now - devicesFrom <= 1000) return
+            if (added.any { it.isSink && it.type in BLUETOOTH }) btAt = now
             // headphones just came on (wired, USB or Bluetooth): never let them start loud
-            val ears = added.any { it.isSink && it.type in EARS || (Build.VERSION.SDK_INT >= 31 && it.isSink && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET) }
-            if (ears && now - devicesFrom > 1000) earsOn()
+            if (added.any { it.isSink && it.type in EARS }) earsOn()
         }
     }
-    private val EARS = setOf(AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_USB_HEADSET,
-        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO)
 
     /** Headphones connected: if the music volume is above a safe level, bring it down to it (never up). Android moves the
      *  sound over and Bluetooth sets its own remembered volume a moment later, so it is checked right away and again. */
@@ -158,7 +162,6 @@ class PlayerService : Service() {
             }
         } catch (e: Throwable) { Log.w(WebHost.TAG, "safe volume", e) }
     }
-    private val SAFE_SHARE = 0.4f
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -236,13 +239,15 @@ class PlayerService : Service() {
 
     private fun buildMine() = build(this, session.sessionToken)
 
+    /** changes when the song, its picture or [more] changes */
+    private fun songKey(more: Any) = listOf(Card.version, Now.title, Now.artist, Now.album, more, System.identityHashCode(Now.art)).joinToString("\u0000")
+
     /** what the notification shows; while a song plays only its position changes, and that goes to the media session alone */
     private var lastNoteKey = ""
     fun update() {
         updateSession()
         updates++
-        val key = Card.version.toString() + "\u0000" + Now.title + "\u0000" + Now.artist + "\u0000" + Now.album + "\u0000" +
-            Now.playing + "\u0000" + System.identityHashCode(Now.art)
+        val key = songKey(Now.playing)
         // re-posting the same notification (with its big picture) on every position report cost a trip to Android each time
         if (key == lastNoteKey) return
         lastNoteKey = key
@@ -251,7 +256,7 @@ class PlayerService : Service() {
     }
 
     private fun updateSession() {
-        val key = Card.version.toString() + "\u0000" + Now.title + "\u0000" + Now.artist + "\u0000" + Now.album + "\u0000" + Now.durationMs + "\u0000" + System.identityHashCode(Now.art)
+        val key = songKey(Now.durationMs)
         if (key != lastMetaKey) {
             lastMetaKey = key
             val m = MediaMetadata.Builder()
@@ -275,7 +280,7 @@ class PlayerService : Service() {
     /** while sound plays (or songs are being saved), keep the phone and Wi-Fi from sleeping, and stop when headphones are pulled */
     fun keepAwake() {
         val sounding = Now.sounding
-        val busyLeft = 180_000L - (SystemClock.elapsedRealtime() - Now.lastNet)
+        val busyLeft = Now.netBusyMs()
         val on = sounding || (WebHost.alive && busyLeft > 0)
         try {
             if (on) { if (wake?.isHeld != true) wake?.acquire(4 * 60 * 60 * 1000L); if (wifi?.isHeld != true) wifi?.acquire() }

@@ -25,7 +25,7 @@ private class Tone { @Volatile var freq = 1000.0; @Volatile var go = true }
 
 @SuppressLint("NewApi", "MissingPermission")
 object PeqProbe {
-    private const val TAG = "MayHat"
+    private const val TAG = WebHost.TAG
     private val FREQS = doubleArrayOf(30.0, 60.0, 100.0, 160.0, 250.0, 1000.0, 3000.0, 3880.0, 4310.0, 6000.0, 8960.0, 10570.0, 15000.0)
     // "HD560S → HD600 (Vocal Plus)", one of the user's built-in profiles
     private val PRE = -11.0
@@ -86,10 +86,10 @@ object PeqProbe {
         }
         fun pass(mode: String): JSONObject {
             val r = JSONObject()
-            SysPeq.testSet(cfg(false, mode)); SysPeq.testWait()
+            SysPeq.set(cfg(false, mode)); SysPeq.testWait()
             Thread.sleep(300)
             val off = FREQS.map { level(it) }
-            SysPeq.testSet(cfg(true, mode)); SysPeq.testWait()
+            SysPeq.set(cfg(true, mode)); SysPeq.testWait()
             try { vis.setEnabled(false); vis.release() } catch (_: Throwable) {}
             vis = meter()
             Thread.sleep(500)
@@ -102,7 +102,7 @@ object PeqProbe {
                 rows.put(JSONObject().put("f", FREQS[i]).put("off", off[i]).put("on", onL[i]).put("got", onL[i] - off[i]).put("want", want))
             }
             r.put("rows", rows)
-            SysPeq.testSet(cfg(false, mode)); SysPeq.testWait()
+            SysPeq.set(cfg(false, mode)); SysPeq.testWait()
             return r
         }
         // "apps": our tone player says it plays, like Spotify does; the PEQ then sits on its own sound only

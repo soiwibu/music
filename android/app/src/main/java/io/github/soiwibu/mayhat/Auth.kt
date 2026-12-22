@@ -98,9 +98,9 @@ object Auth {
     private fun got(r: AuthorizationResult) {
         val tok = r.accessToken
         if (tok.isNullOrEmpty()) { finish(error = "token"); return }
-        if (!r.grantedScopes.contains(DRIVE_RO) && !r.grantedScopes.contains(DRIVE)) { finish(error = "scope") ; return }
+        if (r.grantedScopes.none { it in ALLOWED }) { finish(error = "scope"); return }
         lastToken = tok
-        granted = r.grantedScopes.filter { it in ALLOWED || it.startsWith("https://www.googleapis.com/auth/") }.joinToString(" ")
+        granted = r.grantedScopes.filter { it.startsWith("https://www.googleapis.com/auth/") }.joinToString(" ")
         // how long this pass still lasts (Android may hand back one it already had)
         Thread {
             var secs = 3000L

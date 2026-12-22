@@ -30,7 +30,7 @@ import kotlin.math.abs
  */
 @SuppressLint("NewApi") // DynamicsProcessing is Android 9+: init() does nothing on older phones
 object SysPeq {
-    private const val TAG = "MayHat"
+    private const val TAG = WebHost.TAG
     /** frame length asked of the effect: an FFT of 4096 points at 44.1/48 kHz (11.7 Hz per bin, so the bass is shaped finely) */
     const val FRAME_MS = 85f
     private val TRY_BANDS = intArrayOf(128, 64, 32, 16)
@@ -110,9 +110,9 @@ object SysPeq {
         bands = list
         preamp = o.optDouble("preamp", 0.0).let { if (it.isFinite()) it.coerceIn(-30.0, 12.0) else 0.0 }
         val m = if (o.optString("mode") == "apps") "apps" else "global"
-        val o2 = o.optBoolean("on", false)
-        if (m != mode || o2 != on) globalFailAt = 0L // (asked again: try again at once)
-        mode = m; on = o2
+        val want = o.optBoolean("on", false)
+        if (m != mode || want != on) globalFailAt = 0L // (asked again: try again at once)
+        mode = m; on = want
     }
 
     private val applyRun = Runnable { apply() }
@@ -124,8 +124,9 @@ object SysPeq {
             val pkg = (i.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME) ?: "").take(120)
             val opening = i.action == AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION
             h.post {
-                if (opening) { open.remove(s); open[s] = pkg; while (open.size > 32) open.remove(open.keys.first()) }
-                else { open.remove(s); apps.remove(s)?.let { release(it) } }
+                open.remove(s)
+                if (opening) { open[s] = pkg; while (open.size > 32) open.remove(open.keys.first()) }
+                else apps.remove(s)?.let { release(it) }
                 apply()
             }
         }
@@ -137,9 +138,12 @@ object SysPeq {
         override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = again()
         private fun again() { h.removeCallbacks(remake); h.postDelayed(remake, 600) }
     }
-    private val remake = Runnable { global?.let { release(it); global = null }; apply() }
+    private val remake = Runnable { dropGlobal(); apply() }
 
     private fun release(fx: Fx) { try { fx.dp.setEnabled(false) } catch (_: Throwable) {}; try { fx.dp.release() } catch (_: Throwable) {} }
+    private fun dropGlobal() { global?.let { release(it) }; global = null }
+    private fun dropApps() { apps.values.forEach { release(it) }; apps.clear() }
+    private fun errOf(e: Throwable) = (e.javaClass.simpleName + ": " + (e.message ?: "")).take(160)
 
     private fun outRate(): Double = try {
         app.getSystemService(AudioManager::class.java).getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toDouble()?.takeIf { it >= 8000 } ?: 48000.0
@@ -162,7 +166,7 @@ object SysPeq {
                 return fx
             } catch (e: Throwable) {
                 Log.w(TAG, "peq effect ($n bands, session $session)", e)
-                err = (e.javaClass.simpleName + ": " + (e.message ?: "")).take(160)
+                err = errOf(e)
                 try { dp?.release() } catch (_: Throwable) {}
             }
         }
@@ -200,19 +204,18 @@ object SysPeq {
     }
 
     private fun apply() {
-        err = if (on) err else ""
         if (!on) {
-            global?.let { release(it) }; global = null
-            for (fx in apps.values) release(fx); apps.clear()
+            err = ""
+            dropGlobal(); dropApps()
         } else if (mode == "global") {
-            for (fx in apps.values) release(fx); apps.clear()
+            dropApps()
             if (global == null && System.currentTimeMillis() - globalFailAt > 5000) {
                 global = make(0, "")
                 if (global == null) globalFailAt = System.currentTimeMillis()
             }
             global?.let { fx -> try { push(fx); err = "" } catch (e: Throwable) { fail(fx, e); global = null } }
         } else {
-            global?.let { release(it) }; global = null
+            dropGlobal()
             for ((s, pkg) in open) if (!apps.containsKey(s)) make(s, pkg)?.let { apps[s] = it }
             for (s in apps.keys.toList()) {
                 val fx = apps[s] ?: continue
@@ -224,7 +227,7 @@ object SysPeq {
 
     private fun fail(fx: Fx, e: Throwable) {
         Log.w(TAG, "peq push", e)
-        err = (e.javaClass.simpleName + ": " + (e.message ?: "")).take(160)
+        err = errOf(e)
         release(fx)
     }
 
@@ -247,7 +250,6 @@ object SysPeq {
         main.post { WebHost.web?.evaluateJavascript("window.__mhdSysPeq&&window.__mhdSysPeq($s)", null) }
     }
 
-    /** for the CI check (debug build only): settings straight from a test */
-    fun testSet(json: String) { set(json) }
+    /** for the CI check (debug build only): until what was set is done */
     fun testWait() { val l = java.util.concurrent.CountDownLatch(1); h.post { l.countDown() }; l.await(10, java.util.concurrent.TimeUnit.SECONDS) }
 }

@@ -132,8 +132,6 @@
   } catch(e){}
 
   window.__mhd = {
-    has: function(a){ return typeof handlers[a] === "function"; },
-    ready: function(){ return !!meta && typeof handlers.play === "function"; },
     act: function(a, arg){
       var btn = document.querySelector(".js-play");
       // a press of Play from outside the page (notification, lock screen, headset): the page's "only when the user

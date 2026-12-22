@@ -10,10 +10,10 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -22,6 +22,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import org.json.JSONObject
 
 /**
  * The app's screen part: one WebView with the web app, kept here (not in the screen) so music goes on when the screen
@@ -34,8 +35,6 @@ object WebHost {
     const val HOME = "https://soiwibu.github.io/music/"
     /** let go of the screen part this long after the app was left with nothing playing */
     private const val IDLE_MS = 60_000L
-    /** a song download started this recently counts as busy (offline saving runs in the page) */
-    private const val NET_MS = 180_000L
 
     var web: WebView? = null
         private set
@@ -46,7 +45,6 @@ object WebHost {
     var handlers: Set<String> = emptySet()
     /** what to do once the page has opened (Play pressed in the notification while the screen part was gone) */
     private var pending: String? = null
-    private var pendingSince = 0L
     var activity: MainActivity? = null
         private set
     private val main = Handler(Looper.getMainLooper())
@@ -133,7 +131,7 @@ object WebHost {
     private val releaseCheck = object : Runnable {
         override fun run() {
             val v = web ?: return
-            val busyFor = NET_MS - (SystemClock.elapsedRealtime() - Now.lastNet)
+            val busyFor = Now.netBusyMs()
             when {
                 activity?.onScreen == true -> return
                 Now.sounding || Now.state == "playing" || pending != null -> main.postDelayed(this, IDLE_MS)
@@ -146,14 +144,9 @@ object WebHost {
 
     private fun release(v: WebView) {
         Log.i(TAG, "letting go of the screen part (#$generation)")
-        generation++ // the old page can't change anything any more
-        web = null
-        handlers = emptySet()
-        Now.sounding = false
-        if (Now.state == "playing") Now.state = "paused"
+        forget(v)
         Now.positionMs = Now.positionNow(); Now.positionAt = 0
         Now.saveText()
-        (v.parent as? ViewGroup)?.removeView(v)
         try {
             v.stopLoading()
             v.loadUrl("about:blank")
@@ -162,6 +155,20 @@ object WebHost {
             v.destroy()
         } catch (e: Throwable) { Log.w(TAG, "destroy", e) }
         wrap = null
+        gone()
+    }
+
+    /** this page is over (let go, or its process died): nothing plays, and it can't change anything any more */
+    private fun forget(v: WebView) {
+        generation++
+        web = null
+        handlers = emptySet()
+        Now.sounding = false
+        if (Now.state == "playing") Now.state = "paused"
+        (v.parent as? ViewGroup)?.removeView(v)
+    }
+
+    private fun gone() {
         setPageFull(false)
         activity?.webGone()
         PlayerService.refresh()
@@ -173,7 +180,7 @@ object WebHost {
         main.post {
             if (web == null) {
                 if (name == "pause") return@post
-                pending = name; pendingSince = SystemClock.elapsedRealtime()
+                pending = name
                 ensure(appCtx)
                 main.postDelayed(pendingTimeout, 45_000)
                 return@post
@@ -198,7 +205,7 @@ object WebHost {
     }
 
     private fun run(name: String, arg: Double) {
-        val js = "window.__mhd&&window.__mhd.act(" + quote(name) + "," + (if (arg.isFinite()) arg else 0.0) + ")"
+        val js = "window.__mhd&&window.__mhd.act(" + JSONObject.quote(name) + "," + (if (arg.isFinite()) arg else 0.0) + ")"
         web?.evaluateJavascript(js, null)
     }
 
@@ -232,13 +239,11 @@ object WebHost {
             val target = home + "#" + fragment
             // Only the part after # differs from the open page, so a plain load would not reload it: put the answer in the
             // address and reload, like coming back from Google's page.
-            if ((v.url ?: "").startsWith(home)) v.evaluateJavascript("history.replaceState(null,'',${quote(target)});location.reload()", null)
+            if ((v.url ?: "").startsWith(home)) v.evaluateJavascript("history.replaceState(null,'',${JSONObject.quote(target)});location.reload()", null)
             else v.loadUrl(target)
             v.postDelayed({ v.clearHistory() }, 3000)
         }
     }
-
-    private fun quote(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
     private class Client : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -258,20 +263,13 @@ object WebHost {
             if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) && url != null && url.startsWith(home)) view.evaluateJavascript(shimJs, null)
         }
 
-        override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             // the page's process died (Android took its memory): start over cleanly instead of closing the app
             Log.w(TAG, "page process gone, crash=${detail.didCrash()}")
             if (view === web) {
-                generation++
-                web = null
-                handlers = emptySet()
-                Now.sounding = false
-                if (Now.state == "playing") Now.state = "paused"
-                (view.parent as? ViewGroup)?.removeView(view)
+                forget(view)
                 try { view.destroy() } catch (_: Throwable) {}
-                setPageFull(false)
-                activity?.webGone()
-                PlayerService.refresh(); PlayerService.soundChanged()
+                gone()
             }
             return true
         }

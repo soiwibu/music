@@ -3,8 +3,11 @@ package io.github.soiwibu.mayhat
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
@@ -69,13 +72,13 @@ object Card {
         val side = minOf(art.width, art.height)
         val srcR = Rect((art.width - side) / 2, (art.height - side) / 2, (art.width - side) / 2 + side, (art.height - side) / 2 + side)
         cv.save()
-        val path = android.graphics.Path().apply { addRoundRect(box, r, r, android.graphics.Path.Direction.CW) }
+        val path = Path().apply { addRoundRect(box, r, r, Path.Direction.CW) }
         cv.clipPath(path)
         // Android lays a dark tint over the whole card: the cover goes in a little brighter so it still looks like itself
         val cp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        cp.colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply {
+        cp.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply {
             setSaturation(1.08f)
-            postConcat(android.graphics.ColorMatrix().apply { setScale(1.14f, 1.14f, 1.14f, 1f) })
+            postConcat(ColorMatrix().apply { setScale(1.14f, 1.14f, 1.14f, 1f) })
         })
         cv.drawBitmap(art, srcR, box, cp)
         cv.restore()

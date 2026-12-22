@@ -24,11 +24,16 @@ object Now {
     var positionAt = 0L
     /** a song download (alt=media) started at this time (elapsedRealtime) */
     var lastNet = 0L
+    /** a song download started this recently counts as busy (offline saving runs in the page) */
+    private const val NET_MS = 180_000L
 
     private lateinit var appCtx: Context
     private val artFile get() = File(appCtx.filesDir, "now-art.jpg")
 
     val playing get() = if (state == "none") sounding else state == "playing"
+
+    /** how much longer (ms) a song download counts as going on; 0 or less: none */
+    fun netBusyMs() = NET_MS - (SystemClock.elapsedRealtime() - lastNet)
 
     fun positionNow(): Long {
         if (!playing || positionAt == 0L) return positionMs
