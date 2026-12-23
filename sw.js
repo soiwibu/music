@@ -7,8 +7,8 @@
    some files carry a broken picture that makes Chrome refuse the whole song.
    When the app asks people to sign in with Google, songs are downloaded with that sign-in (the page hands over the pass;
    after the worker restarts it asks the page again). Without a pass it uses the API key, as before.
-   Opus songs on iPhone (?w=caf or ?w=1 for WebM): the worker downloads the whole song (a few MB), puts the same Opus sound
-   into Apple's CAF box (or WebM) and keeps the last 3 songs in memory (nothing is stored on the phone).
+   Opus songs on iPhone (?w=caf or ?w=1 for WebM): the worker puts the same Opus sound into Apple's CAF box (or WebM) and
+   keeps the last 3 songs in memory (nothing is stored on the phone). As CAF the song starts while it downloads (#103).
    iPhone shows the wrong length for Ogg Opus and seeks wrong, and its Ogg/WebM player can't be reached by the EQ.
    FLAC for Apple's player (?w=fcaf, #74): the same FLAC sound in Apple's CAF box, which it seeks exactly. */
 const API = "https://www.googleapis.com/drive/v3/files/";
@@ -225,7 +225,7 @@ self.addEventListener("fetch", e => {
   if (cv){ e.respondWith(cover(cv[1], u.searchParams)); return; }
   const m = u.pathname.match(/\/stream\/([A-Za-z0-9_-]{10,})$/);
   if (!m) return;
-  e.respondWith(stream(m[1], u.searchParams, e.request));
+  e.respondWith(stream(m[1], u.searchParams, e.request, e));
 });
 
 // The part of a song a player asks for ("Range"): null = all of it, false = outside the song; to = where it asked to stop
@@ -264,7 +264,7 @@ async function patched(body, id, start, audioAt, key, rk, tk){
   return body;
 }
 
-async function stream(id, p, req){
+async function stream(id, p, req, e){
   const key = p.get("k") || "", size = Number(p.get("n")) || 0, type = p.get("t") || "audio/mpeg", rk = p.get("rk") || "";
   if (!p.get("w")){ // downloaded on this phone: play the copy, no network needed
     const off = await offFile("off/" + id);
@@ -274,6 +274,10 @@ async function stream(id, p, req){
   const tk = p.get("au") === "1" ? await bearer() : "";
   const range = req.headers.get("range");
   const w = p.get("w");
+  if (w === "caf" && p.get("q") === "1" && size >= QUICK_MIN && !odds.has(id)){
+    try { return await quickStream(e, id, key, rk, range, size, p); }
+    catch (err){ if (err !== ODD) return new Response("network", { status: 503, headers: { "Content-Type": "text/plain" } }); }
+  }
   if (w === "1" || w === "caf") return boxStream(id, key, rk, tk, range, w === "caf" ? "caf" : "webm");
   if (w === "fcaf") return fcafStream(id, key, rk, tk, range, size, p);
   if (req.headers.get("x-mhd-warm") === "1"){ warmUp(id, key, rk, tk, size); return new Response(null, { status: 204 }); }
@@ -553,7 +557,7 @@ self.addEventListener("message", e => {
 self.addEventListener("message", e => {
   const d = e.data || {}; if (d.type !== "forget" || !d.id) return;
   const id = String(d.id);
-  maps.delete(id); oggs.delete(id); boxed.delete("caf:" + id); boxed.delete("webm:" + id); warms.delete(id); fcafs.delete(id);
+  maps.delete(id); oggs.delete(id); boxed.delete("caf:" + id); boxed.delete("webm:" + id); warms.delete(id); fcafs.delete(id); quicks.delete(id); odds.delete(id);
   memDrop(id);
 });
 function memPing(m){ const w = m.wake; m.wake = []; for (const f of w) f(); }
@@ -599,6 +603,153 @@ async function boxStream(id, key, rk, tk, range, kind){
     return new Response(String((e && e.message) || "convert"), { status: e instanceof TypeError ? 503 : 415, headers: { "Content-Type": "text/plain" } });
   }
   return answer(range, w.length, kind === "caf" ? "audio/x-caf" : "audio/webm", (start, end) => w.slice(start, end + 1));
+}
+
+/* ---------- Opus on Apple's player, started at once (?w=caf&q=1, #103) ----------
+   A CAF says in its first bytes how big every packet is, which is only known once the whole song is here: that is why the
+   first tap on an Opus song used to wait for all of it. Opus allows a packet to be padded (the player throws the padding
+   away, the sound stays the same to the bit), so here every packet is padded to the same size. How many packets there are
+   and the exact length stand in the last two pages of the file. So: ask for the start and the end of the song at the same
+   time, make the CAF's header, and hand out the rest while it downloads. The padding is made on this device, never
+   downloaded or kept. A file laid out in any other way (ODD) is converted whole, as before. */
+const PAD = 1280; // a 20 ms packet is at most 1276 bytes
+const OGG_FULL = 27 + 255 + 65025; // a full Ogg page, in bytes
+const TAIL = 2 * OGG_FULL, QUICK_MIN = 4 * TAIL; // (shorter songs come down in a moment anyway)
+const quicks = new Map(); // song id -> the song as it comes in (see quickNew), last 3 kept
+const odds = new Set(); // songs that need the whole conversion
+const ODD = new Error("odd opus");
+
+const isOgg = (d, p) => d[p] === 0x4F && d[p + 1] === 0x67 && d[p + 2] === 0x67 && d[p + 3] === 0x53;
+function oggPage(d, p){ // the page at p, or null when it is not all here yet
+  if (p + 27 > d.length || p + 27 + d[p + 26] > d.length) return null;
+  if (!isOgg(d, p)) throw ODD;
+  const v = new DataView(d.buffer, d.byteOffset + p, 27), lace = d.subarray(p + 27, p + 27 + d[p + 26]);
+  const at = p + 27 + lace.length, end = lace.reduce((x, y) => x + y, at);
+  return end > d.length ? null : { serial: v.getUint32(14, true), gp: v.getInt32(10, true) * 4294967296 + v.getUint32(6, true), goesOn: !!(d[p + 5] & 1), lace, at, end };
+}
+// from the end of the file: { gp: the last sample, prev: the last sample of the page before, more: packets that end in the last page }
+function oggTail(b){
+  const pages = [];
+  for (let i = b.length - 27, end = b.length; i >= 0 && pages.length < 2; i--){
+    const g = isOgg(b, i) && oggPage(b, i);
+    if (g && g.end === end){ pages.push(g); end = i; }
+  }
+  if (pages.length < 2 || pages[0].serial !== pages[1].serial) throw ODD;
+  return { serial: pages[0].serial, gp: pages[0].gp, prev: pages[1].gp, more: pages[0].lace.filter(x => x < 255).length };
+}
+// A big album picture inside the song's tags is not worth waiting for: how far into the tags the first one goes that runs
+// off their first page (b), or else the last one
+function tagsEnd(b){
+  const v = new DataView(b.buffer, b.byteOffset, b.length);
+  let p = 12 + v.getUint32(8, true); // (after "OpusTags" and the encoder's name: how many there are, then each with its size)
+  if (p + 4 > b.length) return p;
+  let left = v.getUint32(p, true); p += 4;
+  for (; left > 0 && p + 4 <= b.length; left--) p += 4 + v.getUint32(p, true);
+  return p;
+}
+function quickNew(id, key, rk, size, p){
+  // data: the packets one after the other, offs: where each one starts (and the last one ends)
+  const q = { size, data: new Uint8Array(size), offs: [0], rest: new Uint8Array(0), headers: 0, spp: 0, head: null, skip: 0, failed: null, wake: [] };
+  const ask = again(id, key, rk, p), a = size - TAIL;
+  const tail = new Response(keepOn(ask(a, size - 1), a, size - 1, ask)).arrayBuffer().then(b => oggTail(new Uint8Array(b)));
+  q.whole = quickRun(q, ask).catch(e => {
+    q.failed = e;
+    if (e === ODD) odds.add(id);
+    if (quicks.get(id) === q) quicks.delete(id); // asked for again: from the start
+    memPing(q);
+  });
+  q.ready = (async () => {
+    const { serial, gp, prev, more } = await tail;
+    await quickWait(q, 0);
+    const n = prev / q.spp + more, total = n * q.spp;
+    if (serial !== q.serial || !(prev >= 0) || !Number.isInteger(n) || total <= q.pre) throw ODD;
+    const table = []; for (let i = 0; i < n; i++) vlq(PAD, table);
+    q.n = n; q.head = opusCafHead(q.ch, q.pre, gp, n, total, q.spp, table, n * PAD);
+    return q;
+  })();
+  q.ready.catch(e => { q.failed = e; });
+  return q;
+}
+async function quickWait(q, k){ // until packet k is here
+  while (q.offs.length < k + 2){ if (q.failed) throw q.failed; await new Promise(r => q.wake.push(r)); }
+}
+async function quickRun(q, ask){
+  for (let pos = 0; pos < q.size;){
+    const rd = keepOn(ask(pos, q.size - 1), pos, q.size - 1, ask, 0).getReader();
+    for (;;){
+      const { done, value } = await rd.read();
+      if (q.failed){ rd.cancel().catch(() => {}); throw q.failed; }
+      if (done) break;
+      pos += value.length;
+      quickFeed(q, value);
+      memPing(q);
+      if (q.skip > pos + 1048576){ rd.cancel().catch(() => {}); pos = q.skip; q.skip = 0; q.rest = new Uint8Array(0); break; }
+    }
+  }
+  await q.ready;
+  if (q.offs.length !== q.n + 1) throw ODD;
+}
+function quickFeed(q, v){ // bytes that just came in: takes the packets out of every page that is whole
+  const d = new Uint8Array(q.rest.length + v.length); d.set(q.rest); d.set(v, q.rest.length);
+  let p = 0;
+  for (let g; (g = oggPage(d, p)); p = g.end) quickPage(q, d, p, g);
+  q.rest = d.slice(p);
+}
+function quickPage(q, d, p, g){
+  if (!q.headers){ // the first page: the song's kind
+    const h = d.subarray(g.at, g.end);
+    if (String.fromCharCode(...h.subarray(0, 8)) !== "OpusHead" || h.length < 19 || h[9] < 1 || h[9] > 2 || h[18] !== 0) throw ODD;
+    q.serial = g.serial; q.ch = h[9]; q.pre = h[10] | h[11] << 8; q.headers = 1; q.fed = g.end - p;
+    return;
+  }
+  if (g.serial !== q.serial) throw ODD;
+  if (q.headers === 1){ // the tags, on pages of their own
+    if (!g.goesOn && g.end - p === OGG_FULL)q.skip = q.fed + Math.floor((tagsEnd(d.subarray(g.at, g.end)) - 1) / 65025) * OGG_FULL;
+    if (g.lace[g.lace.length - 1] < 255) q.headers = 2;
+    return;
+  }
+  let at = g.at, end = q.end || 0;
+  for (const L of g.lace){
+    q.data.set(d.subarray(at, at + L), end); at += L; end += L;
+    if (L === 255) continue;
+    const b = q.data.subarray(q.offs[q.offs.length - 1], end), spp = opusFrames(b);
+    if (!q.spp) q.spp = spp;
+    if (!spp || spp !== q.spp || b[0] & 3 || b.length > 1276) throw ODD; // one frame a packet, all the same length
+    q.offs.push(end);
+  }
+  q.end = end;
+  // the times written in the file must match what was counted (the last page's may be cut a little short)
+  const at48 = (q.offs.length - 1) * q.spp;
+  if (g.gp >= 0 && (g.gp > at48 || g.gp <= at48 - g.lace.length * q.spp)) throw ODD;
+}
+// packet b padded to PAD bytes, into out at o (which holds zeros): "one frame, padded", how much padding, the frame, zeros
+function padInto(b, out, o){
+  let pad = PAD - 1 - b.length;
+  out[o++] = b[0] | 3; out[o++] = 0x41;
+  for (pad--; pad >= 255; pad -= 255) out[o++] = 255;
+  out[o++] = pad;
+  out.set(b.subarray(1), o);
+}
+function quickBody(q, start, end){ // bytes start..end of the CAF, waiting for the download where it has not arrived yet
+  const H = q.head.length; let pos = start;
+  return new ReadableStream({
+    async pull(ctl){
+      if (pos > end){ ctl.close(); return; }
+      if (pos < H){ const to = Math.min(H, end + 1); ctl.enqueue(q.head.slice(pos, to)); pos = to; return; }
+      const k = Math.floor((pos - H) / PAD), from = H + k * PAD;
+      await quickWait(q, k);
+      const n = Math.min(q.offs.length - 1, k + 200, Math.floor((end - H) / PAD) + 1) - k, out = new Uint8Array(n * PAD);
+      for (let i = 0; i < n; i++) padInto(q.data.subarray(q.offs[k + i], q.offs[k + i + 1]), out, i * PAD);
+      const part = out.subarray(pos - from, end + 1 - from);
+      ctl.enqueue(part); pos += part.length;
+    }
+  });
+}
+async function quickStream(e, id, key, rk, range, size, p){
+  const q = lru(quicks, id, quicks.get(id) || quickNew(id, key, rk, size, p));
+  e.waitUntil(q.whole);
+  await q.ready;
+  return answer(range, q.head.length + q.n * PAD, "audio/x-caf", (start, end) => quickBody(q, start, end));
 }
 
 /* #74 FLAC for Apple's player (?w=fcaf): the same song in Apple's CAF box, which it seeks exactly (see flacToCaf).
@@ -722,7 +873,6 @@ function flacToCaf(b){
   if (sum < total || sum - fr[n - 1] >= total) return null;
   // the CAF header, as Apple's own converter writes it for FLAC (desc, chan, kuki = dfLa box, pakt, data)
   const same = fr.every((x, k) => x === fr[0] || (k === n - 1 && x <= fr[0])), fpp = same ? fr[0] : 0;
-  const vlq = (v, o) => { const t = [v & 127]; v = Math.floor(v / 128); while (v > 0){ t.unshift((v & 127) | 128); v = Math.floor(v / 128); } for (const x of t) o.push(x); };
   const table = [];
   for (let k = 0; k < n; k++){ vlq((k + 1 < n ? offs[k + 1] : end) - offs[k], table); if (!same) vlq(fr[k], table); }
   const chunk = (type, len) => { const h = new Uint8Array(12), v = new DataView(h.buffer); for (let k = 0; k < 4; k++) h[k] = type.charCodeAt(k); v.setUint32(4, Math.floor(len / 4294967296)); v.setUint32(8, len >>> 0); return h; };
@@ -746,6 +896,11 @@ function flacToCaf(b){
 /* Ogg Opus -> WebM, same sound (the Opus packets are copied as they are, only the box around them changes).
    iPhone guesses the length of an Ogg Opus song from its size, so the time shown is wrong and seeking lands
    in the wrong place (past the end it jumps to the next song). In WebM the length and the times are written down. */
+function opusFrames(b){ // how many samples an Opus packet holds
+  if (!b.length) return 0;
+  const c = b[0] >> 3, k = b[0] & 3, n = k === 0 ? 1 : k === 3 ? (b.length > 1 ? b[1] & 63 : 0) : 2;
+  return n * (c < 12 ? [480, 960, 1920, 2880][c & 3] : c < 16 ? [480, 960][c & 1] : [120, 240, 480, 960][c & 3]);
+}
 function readOgg(d){
   const pk = [];
   let p = 0, part = [], partLen = 0, serial = null, lastGp = -1;
@@ -772,15 +927,10 @@ function readOgg(d){
   const tag = (b, s) => b && b.length >= s.length && Array.from(s).every((c, i) => b[i] === c.charCodeAt(0));
   if (!tag(head, "OpusHead") || head.length < 19 || !tag(pk[1], "OpusTags")) throw new Error("not opus");
   const ch = head[9], pre = head[10] | head[11] << 8;
-  const frames = b => {
-    if (!b.length) return 0;
-    const c = b[0] >> 3, k = b[0] & 3, n = k === 0 ? 1 : k === 3 ? (b.length > 1 ? b[1] & 63 : 0) : 2;
-    return n * (c < 12 ? [480, 960, 1920, 2880][c & 3] : c < 16 ? [480, 960][c & 1] : [120, 240, 480, 960][c & 3]);
-  };
-  return { head, ch, pre, pk, lastGp, frames };
+  return { head, ch, pre, pk, lastGp };
 }
 function oggToWebm(d){
-  const { head, ch, pre, pk, lastGp, frames } = readOgg(d);
+  const { head, ch, pre, pk, lastGp } = readOgg(d);
   // EBML pieces
   const idB = n => n > 0xFFFFFF ? [n >>> 24, n >> 16 & 255, n >> 8 & 255, n & 255] : n > 0xFFFF ? [n >> 16, n >> 8 & 255, n & 255] : n > 0xFF ? [n >> 8, n & 255] : [n];
   const sizeB = (n, w) => {
@@ -801,7 +951,7 @@ function oggToWebm(d){
   const clusters = [];
   let at = 0, cl = null;
   for (let i = 2; i < pk.length; i++){
-    const b = pk[i], n = frames(b);
+    const b = pk[i], n = opusFrames(b);
     if (!b.length){ at += n; continue; }
     const ms = Math.round(at / 48);
     if (!cl || ms - cl.tc >= 1000){ cl = { tc: ms, parts: [], len: 0 }; clusters.push(cl); }
@@ -835,34 +985,39 @@ function oggToWebm(d){
 }
 /* Ogg Opus -> CAF (Apple's own box). iPhone plays CAF with its main player, the one the EQ can listen to;
    WebM and Ogg go through another player that the EQ cannot reach. The packet table gives the exact length and seeking. */
-function oggToCaf(d){
-  const { head, ch, pre, pk, lastGp, frames } = readOgg(d);
-  if (ch < 1 || ch > 2 || head[18] !== 0) throw new Error("channels");
-  const list = [], fr = [];
-  let total = 0, bytes = 0, same = true;
-  for (let i = 2; i < pk.length; i++){ const b = pk[i]; if (!b.length) continue; const n = frames(b); if (!n) continue; list.push(b); fr.push(n); total += n; bytes += b.length; if (n !== fr[0]) same = false; }
-  if (!list.length || total <= pre) throw new Error("no audio");
+const vlq = (v, o) => { const t = [v & 127]; v = Math.floor(v / 128); while (v > 0){ t.unshift((v & 127) | 128); v = Math.floor(v / 128); } for (const x of t) o.push(x); };
+// everything of the CAF before the packets. n packets, total samples in them, spp: samples per packet when all the same
+// (else 0), table: the size of each packet, bytes: all of them together
+function opusCafHead(ch, pre, lastGp, n, total, spp, table, bytes){
   const valid = lastGp > pre ? Math.min(lastGp - pre, total - pre) : total - pre, remainder = total - pre - valid;
-  const vlq = (v, o) => { const t = [v & 127]; v = Math.floor(v / 128); while (v > 0){ t.unshift((v & 127) | 128); v = Math.floor(v / 128); } for (const x of t) o.push(x); };
-  const table = [];
-  for (let i = 0; i < list.length; i++){ vlq(list[i].length, table); if (!same) vlq(fr[i], table); }
   const chunk = (type, len) => { const b = new Uint8Array(12), v = new DataView(b.buffer); for (let i = 0; i < 4; i++) b[i] = type.charCodeAt(i); v.setUint32(4, Math.floor(len / 4294967296)); v.setUint32(8, len >>> 0); return b; };
   const desc = new Uint8Array(32), dv = new DataView(desc.buffer);
-  dv.setFloat64(0, 48000); dv.setUint32(8, 0x6F707573); dv.setUint32(12, 0); dv.setUint32(16, 0); dv.setUint32(20, same ? fr[0] : 0); dv.setUint32(24, ch); dv.setUint32(28, 0);
+  dv.setFloat64(0, 48000); dv.setUint32(8, 0x6F707573); dv.setUint32(12, 0); dv.setUint32(16, 0); dv.setUint32(20, spp); dv.setUint32(24, ch); dv.setUint32(28, 0);
   const chan = new Uint8Array(12); new DataView(chan.buffer).setUint32(0, ch === 2 ? (101 << 16) | 2 : (100 << 16) | 1);
   const pakt = new Uint8Array(24 + table.length), pv = new DataView(pakt.buffer);
-  pv.setUint32(0, Math.floor(list.length / 4294967296)); pv.setUint32(4, list.length >>> 0);
+  pv.setUint32(0, Math.floor(n / 4294967296)); pv.setUint32(4, n >>> 0);
   pv.setUint32(8, Math.floor(valid / 4294967296)); pv.setUint32(12, valid >>> 0);
   pv.setInt32(16, pre); pv.setInt32(20, remainder);
   pakt.set(table, 24);
-  const out = new Uint8Array(8 + 12 + 32 + 12 + 12 + 12 + pakt.length + 12 + 4 + bytes);
-  let k = 0; const put = x => { out.set(x, k); k += x.length; };
-  put(Uint8Array.from([0x63, 0x61, 0x66, 0x66, 0, 1, 0, 0])); // "caff", version 1
-  put(chunk("desc", 32)); put(desc);
-  put(chunk("chan", 12)); put(chan);
-  put(chunk("pakt", pakt.length)); put(pakt);
-  put(chunk("data", 4 + bytes)); put(new Uint8Array(4)); // edit count 0
-  for (const b of list) put(b);
+  const parts = [Uint8Array.from([0x63, 0x61, 0x66, 0x66, 0, 1, 0, 0]), chunk("desc", 32), desc, chunk("chan", 12), chan, // "caff", version 1
+    chunk("pakt", pakt.length), pakt, chunk("data", 4 + bytes), new Uint8Array(4)]; // edit count 0
+  const out = new Uint8Array(parts.reduce((x, y) => x + y.length, 0));
+  let k = 0; for (const x of parts){ out.set(x, k); k += x.length; }
+  return out;
+}
+function oggToCaf(d){
+  const { head, ch, pre, pk, lastGp } = readOgg(d);
+  if (ch < 1 || ch > 2 || head[18] !== 0) throw new Error("channels");
+  const list = [], fr = [];
+  let total = 0, bytes = 0, same = true;
+  for (let i = 2; i < pk.length; i++){ const b = pk[i], n = opusFrames(b); if (!n) continue; list.push(b); fr.push(n); total += n; bytes += b.length; if (n !== fr[0]) same = false; }
+  if (!list.length || total <= pre) throw new Error("no audio");
+  const table = [];
+  for (let i = 0; i < list.length; i++){ vlq(list[i].length, table); if (!same) vlq(fr[i], table); }
+  const caf = opusCafHead(ch, pre, lastGp, list.length, total, same ? fr[0] : 0, table, bytes);
+  const out = new Uint8Array(caf.length + bytes);
+  out.set(caf);
+  let k = caf.length; for (const b of list){ out.set(b, k); k += b.length; }
   return out;
 }
 // ===== OGG2WEBM END =====

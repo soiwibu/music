@@ -1,0 +1,39 @@
+name: Opus lab
+on:
+  push:
+    branches: ['claude/project-thread-cv1qmq']
+    paths: ['lab/**', '.github/workflows/opus-lab.yml']
+permissions:
+  contents: write
+jobs:
+  lab:
+    strategy: { fail-fast: false, matrix: { kind: [mac, ios] } }
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Songs
+        run: |
+          brew install -q opus-tools || true
+          mkdir -p s out; for x in "one 200 1" "two 200 2" "pic 60 3" "short 12 4"; do set -- $x; python3 lab/gen.py s/$1.wav $2 $3 & done; wait
+          python3 -c "import os; open('s/p.jpg','wb').write(open('macos/ci/media/cb.jpg','rb').read() + os.urandom(3000000))"
+          for f in one two short; do opusenc --quiet --bitrate 160 --title $f --artist A --album B s/$f.wav s/$f.opus; done
+          opusenc --quiet --bitrate 160 --title pic --artist A --album B --picture s/p.jpg s/pic.wav s/pic.opus; ls -la s
+      - name: Apple's own reader (padded packets against the usual box)
+        run: |
+          node lab/box.mjs s/one.opus s/q.caf s/w.caf
+          afinfo s/q.caf | tee out/afinfo.txt; afinfo s/w.caf | tail -15
+          afconvert -f WAVE -d LEI16 s/q.caf s/q.wav; afconvert -f WAVE -d LEI16 s/w.caf s/w.wav; md5 s/q.wav s/w.wav | tee out/md5.txt; ls -la s/*.wav
+      - name: Safari
+        run: |
+          git worktree add ../old origin/main
+          python3 lab/server.py 8080 $PWD $PWD/s 2> out/new.log & python3 lab/server.py 8081 $PWD/../old $PWD/s 2> out/old.log &
+          sudo safaridriver --enable; safaridriver -p 4444 & sleep 3
+          [ "${{ matrix.kind }}" = ios ] && { xcrun simctl list devices available | grep -i iphone | head -5; U=$(xcrun simctl list devices available | grep -i 'iphone' | head -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $U; xcrun simctl bootstatus $U -b | tail -1; }
+          python3 lab/drive.py ${{ matrix.kind }} out/res.json s || true
+          for b in out/*.b64; do base64 -d -i $b -o $b.png || true; rm $b; done
+          cat out/new.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'lab-${{ matrix.kind }}', path: out }
