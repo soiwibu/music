@@ -1,6 +1,0 @@
-import vm from "node:vm"; import fs from "node:fs";
-const [, , f, a, b] = process.argv, d = fs.readFileSync(f), hs = {};
-const self = { location: new URL("https://x.io/music/sw.js"), navigator: { userAgent: "x" }, registration: { scope: "https://x.io/music/" }, addEventListener: (t, g) => (hs[t] ??= []).push(g), clients: { matchAll: async () => [] } };
-const fetch = async (u, o) => { const m = /bytes=(\d+)-(\d+)/.exec(new Headers(o.headers).get("range") || ""); return m ? new Response(d.subarray(+m[1], +m[2] + 1), { status: 206, headers: { "content-range": `bytes ${m[1]}-${m[2]}/${d.length}` } }) : new Response(d); };
-vm.runInContext(fs.readFileSync("sw.js", "utf8"), vm.createContext({ self, caches: { has: async () => false }, fetch, Response, Headers, URL, URLSearchParams, ReadableStream, setTimeout, clearTimeout, Uint8Array, DataView }));
-for (const [q, out] of [["&q=1", a], ["", b]]){ let p; hs.fetch.forEach(g => g({ request: { url: `https://x.io/music/stream/abcdefghijkl?w=caf&n=${d.length}${q}`, method: "GET", headers: new Headers() }, respondWith: x => p ??= x, waitUntil(){} })); fs.writeFileSync(out, Buffer.from(await (await p).arrayBuffer())); console.log(out, fs.statSync(out).size); }
