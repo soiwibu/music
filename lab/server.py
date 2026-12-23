@@ -28,10 +28,9 @@ class H(M.H):
                 def write(s, b):
                     for i in range(0, len(b), 32768): raw.write(b[i:i + 32768]); raw.flush(); time.sleep(32768 / BPS)
                 def flush(s): raw.flush()
+                def close(s): raw.close()
                 closed = False
-            if not isinstance(raw, W): 
-                self.send_response = self.send_response
-                self._raw = raw; self.wfile = W()
+            self._raw = raw; self.wfile = W()
     def handle_one_request(self):
         if getattr(self, "_raw", None): self.wfile = self._raw; self._raw = None
         try: super().handle_one_request()

@@ -6,20 +6,30 @@ on:
 permissions:
   contents: write
 jobs:
+  songs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Songs
+        run: |
+          sudo apt-get install -y -q opus-tools > /dev/null
+          mkdir -p s; for x in "one 200 1" "two 200 2" "pic 60 3" "short 12 4"; do set -- $x; python3 lab/gen.py s/$1.wav $2 $3 & done; wait
+          python3 -c "import os; open('s/p.jpg','wb').write(open('macos/ci/media/cb.jpg','rb').read() + os.urandom(3000000))"
+          for f in one two short; do opusenc --quiet --bitrate 160 --title $f --artist A --album B s/$f.wav s/$f.opus; done
+          opusenc --quiet --bitrate 160 --title pic --artist A --album B --picture s/p.jpg s/pic.wav s/pic.opus; ls -la s; rm s/*.wav
+      - uses: actions/upload-artifact@v4
+        with: { name: songs, path: s }
   lab:
+    needs: songs
     strategy: { fail-fast: false, matrix: { kind: [mac, ios] } }
     runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - name: Songs
-        run: |
-          brew install -q opus-tools || true
-          mkdir -p s out; for x in "one 200 1" "two 200 2" "pic 60 3" "short 12 4"; do set -- $x; python3 lab/gen.py s/$1.wav $2 $3 & done; wait
-          python3 -c "import os; open('s/p.jpg','wb').write(open('macos/ci/media/cb.jpg','rb').read() + os.urandom(3000000))"
-          for f in one two short; do opusenc --quiet --bitrate 160 --title $f --artist A --album B s/$f.wav s/$f.opus; done
-          opusenc --quiet --bitrate 160 --title pic --artist A --album B --picture s/p.jpg s/pic.wav s/pic.opus; ls -la s
+      - uses: actions/download-artifact@v4
+        with: { name: songs, path: s }
+      - run: mkdir -p out
       - name: Apple's own reader (padded packets against the usual box)
         run: |
           node lab/box.mjs s/one.opus s/q.caf s/w.caf
