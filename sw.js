@@ -627,15 +627,33 @@ function oggPage(d, p){ // the page at p, or null when it is not all here yet
   const at = p + 27 + lace.length, end = lace.reduce((x, y) => x + y, at);
   return end > d.length ? null : { serial: v.getUint32(14, true), gp: v.getInt32(10, true) * 4294967296 + v.getUint32(6, true), goesOn: !!(d[p + 5] & 1), lace, at, end };
 }
-// from the end of the file: { gp: the last sample, prev: the last sample of the page before, more: packets that end in the last page }
+// from the end of the file: { gp: the last sample, prev: the last sample of the page before, more: packets that end in the
+// last page, at: the last sample before the packets in list (the song's last few seconds) }
 function oggTail(b){
   const pages = [];
-  for (let i = b.length - 27, end = b.length; i >= 0 && pages.length < 2; i--){
+  for (let i = b.length - 27, end = b.length; i >= 0; i--){
     const g = isOgg(b, i) && oggPage(b, i);
-    if (g && g.end === end){ pages.push(g); end = i; }
+    if (g && g.end === end){ pages.unshift(g); end = i; }
   }
-  if (pages.length < 2 || pages[0].serial !== pages[1].serial) throw ODD;
-  return { serial: pages[0].serial, gp: pages[0].gp, prev: pages[1].gp, more: pages[0].lace.filter(x => x < 255).length };
+  const last = pages[pages.length - 1], prev = pages[pages.length - 2];
+  if (!prev || pages.some(g => g.serial !== last.serial)) throw ODD;
+  const first = pages.findIndex(g => g.gp >= 0 && g.lace[g.lace.length - 1] < 255), list = [];
+  let part = new Uint8Array(0);
+  if (first >= 0) for (const g of pages.slice(first + 1)) part = oggPackets(b, g, part, x => list.push(x));
+  return { serial: last.serial, gp: last.gp, prev: prev.gp, more: last.lace.filter(x => x < 255).length, at: first < 0 ? 0 : pages[first].gp, list };
+}
+// the packets of page g, each handed to take; part: the start of one that goes on from the page before. Gives back the part left over
+function oggPackets(d, g, part, take){
+  let at = g.at, from = at;
+  for (const L of g.lace){
+    at += L;
+    if (L === 255) continue;
+    let b = d.subarray(from, at);
+    if (part.length){ const o = new Uint8Array(part.length + b.length); o.set(part); o.set(b, part.length); b = o; part = o.subarray(0, 0); }
+    take(b); from = at;
+  }
+  if (from === at) return part;
+  const o = new Uint8Array(part.length + at - from); o.set(part); o.set(d.subarray(from, at), part.length); return o;
 }
 // A big album picture inside the song's tags is not worth waiting for: how far into the tags the first one goes that runs
 // off their first page (b), or else the last one
@@ -648,8 +666,9 @@ function tagsEnd(b){
   return p;
 }
 function quickNew(id, key, rk, size, p){
-  // data: the packets one after the other, offs: where each one starts (and the last one ends)
-  const q = { size, data: new Uint8Array(size), offs: [0], rest: new Uint8Array(0), headers: 0, spp: 0, head: null, skip: 0, failed: null, wake: [] };
+  // data: the packets one after the other, offs: where each one starts (and the last one ends), part: one not whole yet
+  // end: the song's last packets (from packet endAt on), here from the start: Apple's player looks at the end first
+  const q = { size, data: new Uint8Array(size), offs: [0], rest: new Uint8Array(0), part: new Uint8Array(0), end: [], endAt: Infinity, headers: 0, spp: 0, head: null, skip: 0, failed: null, wake: [] };
   const ask = again(id, key, rk, p), a = size - TAIL;
   const tail = new Response(keepOn(ask(a, size - 1), a, size - 1, ask)).arrayBuffer().then(b => oggTail(new Uint8Array(b)));
   q.whole = quickRun(q, ask).catch(e => {
@@ -659,19 +678,26 @@ function quickNew(id, key, rk, size, p){
     memPing(q);
   });
   q.ready = (async () => {
-    const { serial, gp, prev, more } = await tail;
-    await quickWait(q, 0);
+    const { serial, gp, prev, more, at, list } = await tail;
+    await quickWait(q, () => q.offs.length > 1);
     const n = prev / q.spp + more, total = n * q.spp;
     if (serial !== q.serial || !(prev >= 0) || !Number.isInteger(n) || total <= q.pre) throw ODD;
     const table = []; for (let i = 0; i < n; i++) vlq(PAD, table);
+    if (list.length && at / q.spp + list.length === n){ list.forEach(b => quickCheck(q, b)); q.end = list; q.endAt = n - list.length; }
     q.n = n; q.head = opusCafHead(q.ch, q.pre, gp, n, total, q.spp, table, n * PAD);
     return q;
   })();
   q.ready.catch(e => { q.failed = e; });
   return q;
 }
-async function quickWait(q, k){ // until packet k is here
-  while (q.offs.length < k + 2){ if (q.failed) throw q.failed; await new Promise(r => q.wake.push(r)); }
+async function quickWait(q, here){ // until here() is so
+  while (!here()){ if (q.failed) throw q.failed; await new Promise(r => q.wake.push(r)); }
+}
+const quickPacket = (q, k) => k < q.offs.length - 1 ? q.data.subarray(q.offs[k], q.offs[k + 1]) : q.end[k - q.endAt]; // undefined: not here yet
+function quickCheck(q, b){ // only packets of one frame, all of the same length
+  const spp = opusFrames(b);
+  if (!q.spp) q.spp = spp;
+  if (!spp || spp !== q.spp || b[0] & 3 || b.length > 1276) throw ODD;
 }
 async function quickRun(q, ask){
   for (let pos = 0; pos < q.size;){
@@ -708,16 +734,11 @@ function quickPage(q, d, p, g){
     if (g.lace[g.lace.length - 1] < 255) q.headers = 2;
     return;
   }
-  let at = g.at, end = q.end || 0;
-  for (const L of g.lace){
-    q.data.set(d.subarray(at, at + L), end); at += L; end += L;
-    if (L === 255) continue;
-    const b = q.data.subarray(q.offs[q.offs.length - 1], end), spp = opusFrames(b);
-    if (!q.spp) q.spp = spp;
-    if (!spp || spp !== q.spp || b[0] & 3 || b.length > 1276) throw ODD; // one frame a packet, all the same length
-    q.offs.push(end);
-  }
-  q.end = end;
+  q.part = oggPackets(d, g, q.part, b => {
+    quickCheck(q, b);
+    const at = q.offs[q.offs.length - 1];
+    q.data.set(b, at); q.offs.push(at + b.length);
+  });
   // the times written in the file must match what was counted (the last page's may be cut a little short)
   const at48 = (q.offs.length - 1) * q.spp;
   if (g.gp >= 0 && (g.gp > at48 || g.gp <= at48 - g.lace.length * q.spp)) throw ODD;
@@ -737,9 +758,11 @@ function quickBody(q, start, end){ // bytes start..end of the CAF, waiting for t
       if (pos > end){ ctl.close(); return; }
       if (pos < H){ const to = Math.min(H, end + 1); ctl.enqueue(q.head.slice(pos, to)); pos = to; return; }
       const k = Math.floor((pos - H) / PAD), from = H + k * PAD;
-      await quickWait(q, k);
-      const n = Math.min(q.offs.length - 1, k + 200, Math.floor((end - H) / PAD) + 1) - k, out = new Uint8Array(n * PAD);
-      for (let i = 0; i < n; i++) padInto(q.data.subarray(q.offs[k + i], q.offs[k + i + 1]), out, i * PAD);
+      await quickWait(q, () => quickPacket(q, k));
+      const list = [], most = Math.min(200, Math.floor((end - H) / PAD) + 1 - k);
+      for (let b; list.length < most && (b = quickPacket(q, k + list.length)); ) list.push(b);
+      const out = new Uint8Array(list.length * PAD);
+      list.forEach((b, i) => padInto(b, out, i * PAD));
       const part = out.subarray(pos - from, end + 1 - from);
       ctl.enqueue(part); pos += part.length;
     }

@@ -13,8 +13,11 @@ for n, f in enumerate(["one", "two", "pic", "short"]):
 M.TREE["coverB000000"] = {"name": "cover.jpg", "mimeType": "image/jpeg", "parent": "ALBUMB000000", "path": os.path.join(M.MEDIA, "cb.jpg"), "size": 1000}
 BPS, LAT = float(os.environ.get("BPS", "1.5e6")), float(os.environ.get("LAT", "0.6"))
 DRIVER = b"<script>" + open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "driver.js"), "rb").read() + b"</script>"
+LOG = b"""
+self.addEventListener("fetch", e => { if (/stream/.test(e.request.url)) fetch("/report?sw", { method: "POST", body: JSON.stringify([Date.now() % 1e6, e.request.url.slice(-60), e.request.headers.get("range")]) }); });
+"""
 site = M.site_file
-M.site_file = lambda name, v: site(name, v) + (DRIVER if name == "index.html" else b"")
+M.site_file = lambda name, v: site(name, v) + (DRIVER if name == "index.html" else LOG if name == "sw.js" else b"")
 class H(M.H):
     def log_message(self, *a): pass
     def do_GET(self):

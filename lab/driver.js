@@ -6,6 +6,7 @@
   const row = n => [...document.querySelectorAll(".row")].find(x => new RegExp(n).test(x.textContent));
   for (let i = 0; i < 200 && !row("short"); i++) await S(100);
   await S(5000);
+  for (const n of ["onexx", "twoxx", "picxx", "short"]) navigator.serviceWorker.controller.postMessage({ type: "forget", id: "song" + n + "000000" });
   const R = { trace: [] }, live = () => [...document.querySelectorAll("audio")].find(x => !x.paused && /stream/.test(x.currentSrc));
   const t00 = performance.now(); let last = "";
   setInterval(() => { const a = live(), k = [$("npTitle").textContent, a ? Math.floor(a.currentTime) : -1, $("tCur").textContent, $("tDur").textContent].join("|");
