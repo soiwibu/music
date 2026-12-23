@@ -2094,7 +2094,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "23/12 #109";
+  const APP_VERSION = "23/12 #110";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -3908,6 +3908,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function streamUrl(t, box){
     const qs = new URLSearchParams({ k: KEY, n: String(t.size || 0), t: box === "caf" || box === "fcaf" ? "audio/x-caf" : box === "webm" ? "audio/webm" : mimeFor(t) });
     if (box) qs.set("w", box === "caf" || box === "fcaf" ? box : "1");
+    if (box === "caf" && Date.now() > cafWholeTill) qs.set("q", "1"); // sw.js: start while the song downloads (#110)
     if (wantsFcaf(t)) qs.set("ap", "1"); // sw.js: once the whole song is in memory, make the CAF and say so
     if (MAC_BIG) qs.set("mm", "1");
     const rk = rkPairs(t.id); if (rk) qs.set("rk", rk);
@@ -3951,6 +3952,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     return onIOS || (/Safari\//.test(u) && !/Chrome\/|Chromium|Edg\/|OPR\/|Firefox\//.test(u));
   })();
   let noCaf = !!store.get("noCaf", false); // this browser refused Opus in CAF once
+  let cafWholeTill = 0; // until then Opus is converted whole before it plays: the quick start (#110) just failed here
   const wantsWebm = t => oggBug && !!t && (t.ext === "opus" || (/^(ogg|oga)$/.test(t.ext) && !!(t.meta && t.meta.fmt && t.meta.fmt.codec === "opus")));
   // #74 FLAC on Apple's player: played in Apple's CAF box once the whole file is at hand (see flacToCaf), so seeks land
   // exactly (as FLAC they land seconds off, while the time shows the spot asked for: lyrics off, odd ends)
@@ -3978,6 +3980,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   /* Ogg Opus -> WebM, same sound (the Opus packets are copied as they are, only the box around them changes).
      iPhone guesses the length of an Ogg Opus song from its size, so the time shown is wrong and seeking lands
      in the wrong place (past the end it jumps to the next song). In WebM the length and the times are written down. */
+  function opusFrames(b){ // how many samples an Opus packet holds
+    if (!b.length) return 0;
+    const c = b[0] >> 3, k = b[0] & 3, n = k === 0 ? 1 : k === 3 ? (b.length > 1 ? b[1] & 63 : 0) : 2;
+    return n * (c < 12 ? [480, 960, 1920, 2880][c & 3] : c < 16 ? [480, 960][c & 1] : [120, 240, 480, 960][c & 3]);
+  }
   function readOgg(d){
     const pk = [];
     let p = 0, part = [], partLen = 0, serial = null, lastGp = -1;
@@ -4004,15 +4011,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const tag = (b, s) => b && b.length >= s.length && Array.from(s).every((c, i) => b[i] === c.charCodeAt(0));
     if (!tag(head, "OpusHead") || head.length < 19 || !tag(pk[1], "OpusTags")) throw new Error("not opus");
     const ch = head[9], pre = head[10] | head[11] << 8;
-    const frames = b => {
-      if (!b.length) return 0;
-      const c = b[0] >> 3, k = b[0] & 3, n = k === 0 ? 1 : k === 3 ? (b.length > 1 ? b[1] & 63 : 0) : 2;
-      return n * (c < 12 ? [480, 960, 1920, 2880][c & 3] : c < 16 ? [480, 960][c & 1] : [120, 240, 480, 960][c & 3]);
-    };
-    return { head, ch, pre, pk, lastGp, frames };
+    return { head, ch, pre, pk, lastGp };
   }
   function oggToWebm(d){
-    const { head, ch, pre, pk, lastGp, frames } = readOgg(d);
+    const { head, ch, pre, pk, lastGp } = readOgg(d);
     // EBML pieces
     const idB = n => n > 0xFFFFFF ? [n >>> 24, n >> 16 & 255, n >> 8 & 255, n & 255] : n > 0xFFFF ? [n >> 16, n >> 8 & 255, n & 255] : n > 0xFF ? [n >> 8, n & 255] : [n];
     const sizeB = (n, w) => {
@@ -4033,7 +4035,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const clusters = [];
     let at = 0, cl = null;
     for (let i = 2; i < pk.length; i++){
-      const b = pk[i], n = frames(b);
+      const b = pk[i], n = opusFrames(b);
       if (!b.length){ at += n; continue; }
       const ms = Math.round(at / 48);
       if (!cl || ms - cl.tc >= 1000){ cl = { tc: ms, parts: [], len: 0 }; clusters.push(cl); }
@@ -4067,34 +4069,39 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   /* Ogg Opus -> CAF (Apple's own box). iPhone plays CAF with its main player, the one the EQ can listen to;
      WebM and Ogg go through another player that the EQ cannot reach. The packet table gives the exact length and seeking. */
-  function oggToCaf(d){
-    const { head, ch, pre, pk, lastGp, frames } = readOgg(d);
-    if (ch < 1 || ch > 2 || head[18] !== 0) throw new Error("channels");
-    const list = [], fr = [];
-    let total = 0, bytes = 0, same = true;
-    for (let i = 2; i < pk.length; i++){ const b = pk[i]; if (!b.length) continue; const n = frames(b); if (!n) continue; list.push(b); fr.push(n); total += n; bytes += b.length; if (n !== fr[0]) same = false; }
-    if (!list.length || total <= pre) throw new Error("no audio");
+  const vlq = (v, o) => { const t = [v & 127]; v = Math.floor(v / 128); while (v > 0){ t.unshift((v & 127) | 128); v = Math.floor(v / 128); } for (const x of t) o.push(x); };
+  // everything of the CAF before the packets. n packets, total samples in them, spp: samples per packet when all the same
+  // (else 0), table: the size of each packet, bytes: all of them together
+  function opusCafHead(ch, pre, lastGp, n, total, spp, table, bytes){
     const valid = lastGp > pre ? Math.min(lastGp - pre, total - pre) : total - pre, remainder = total - pre - valid;
-    const vlq = (v, o) => { const t = [v & 127]; v = Math.floor(v / 128); while (v > 0){ t.unshift((v & 127) | 128); v = Math.floor(v / 128); } for (const x of t) o.push(x); };
-    const table = [];
-    for (let i = 0; i < list.length; i++){ vlq(list[i].length, table); if (!same) vlq(fr[i], table); }
     const chunk = (type, len) => { const b = new Uint8Array(12), v = new DataView(b.buffer); for (let i = 0; i < 4; i++) b[i] = type.charCodeAt(i); v.setUint32(4, Math.floor(len / 4294967296)); v.setUint32(8, len >>> 0); return b; };
     const desc = new Uint8Array(32), dv = new DataView(desc.buffer);
-    dv.setFloat64(0, 48000); dv.setUint32(8, 0x6F707573); dv.setUint32(12, 0); dv.setUint32(16, 0); dv.setUint32(20, same ? fr[0] : 0); dv.setUint32(24, ch); dv.setUint32(28, 0);
+    dv.setFloat64(0, 48000); dv.setUint32(8, 0x6F707573); dv.setUint32(12, 0); dv.setUint32(16, 0); dv.setUint32(20, spp); dv.setUint32(24, ch); dv.setUint32(28, 0);
     const chan = new Uint8Array(12); new DataView(chan.buffer).setUint32(0, ch === 2 ? (101 << 16) | 2 : (100 << 16) | 1);
     const pakt = new Uint8Array(24 + table.length), pv = new DataView(pakt.buffer);
-    pv.setUint32(0, Math.floor(list.length / 4294967296)); pv.setUint32(4, list.length >>> 0);
+    pv.setUint32(0, Math.floor(n / 4294967296)); pv.setUint32(4, n >>> 0);
     pv.setUint32(8, Math.floor(valid / 4294967296)); pv.setUint32(12, valid >>> 0);
     pv.setInt32(16, pre); pv.setInt32(20, remainder);
     pakt.set(table, 24);
-    const out = new Uint8Array(8 + 12 + 32 + 12 + 12 + 12 + pakt.length + 12 + 4 + bytes);
-    let k = 0; const put = x => { out.set(x, k); k += x.length; };
-    put(Uint8Array.from([0x63, 0x61, 0x66, 0x66, 0, 1, 0, 0])); // "caff", version 1
-    put(chunk("desc", 32)); put(desc);
-    put(chunk("chan", 12)); put(chan);
-    put(chunk("pakt", pakt.length)); put(pakt);
-    put(chunk("data", 4 + bytes)); put(new Uint8Array(4)); // edit count 0
-    for (const b of list) put(b);
+    const parts = [Uint8Array.from([0x63, 0x61, 0x66, 0x66, 0, 1, 0, 0]), chunk("desc", 32), desc, chunk("chan", 12), chan, // "caff", version 1
+      chunk("pakt", pakt.length), pakt, chunk("data", 4 + bytes), new Uint8Array(4)]; // edit count 0
+    const out = new Uint8Array(parts.reduce((x, y) => x + y.length, 0));
+    let k = 0; for (const x of parts){ out.set(x, k); k += x.length; }
+    return out;
+  }
+  function oggToCaf(d){
+    const { head, ch, pre, pk, lastGp } = readOgg(d);
+    if (ch < 1 || ch > 2 || head[18] !== 0) throw new Error("channels");
+    const list = [], fr = [];
+    let total = 0, bytes = 0, same = true;
+    for (let i = 2; i < pk.length; i++){ const b = pk[i], n = opusFrames(b); if (!n) continue; list.push(b); fr.push(n); total += n; bytes += b.length; if (n !== fr[0]) same = false; }
+    if (!list.length || total <= pre) throw new Error("no audio");
+    const table = [];
+    for (let i = 0; i < list.length; i++){ vlq(list[i].length, table); if (!same) vlq(fr[i], table); }
+    const caf = opusCafHead(ch, pre, lastGp, list.length, total, same ? fr[0] : 0, table, bytes);
+    const out = new Uint8Array(caf.length + bytes);
+    out.set(caf);
+    let k = caf.length; for (const b of list){ out.set(b, k); k += b.length; }
     return out;
   }
   // ===== OGG2WEBM END =====
@@ -4166,7 +4173,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (sum < total || sum - fr[n - 1] >= total) return null;
     // the CAF header, as Apple's own converter writes it for FLAC (desc, chan, kuki = dfLa box, pakt, data)
     const same = fr.every((x, k) => x === fr[0] || (k === n - 1 && x <= fr[0])), fpp = same ? fr[0] : 0;
-    const vlq = (v, o) => { const t = [v & 127]; v = Math.floor(v / 128); while (v > 0){ t.unshift((v & 127) | 128); v = Math.floor(v / 128); } for (const x of t) o.push(x); };
     const table = [];
     for (let k = 0; k < n; k++){ vlq((k + 1 < n ? offs[k + 1] : end) - offs[k], table); if (!same) vlq(fr[k], table); }
     const chunk = (type, len) => { const h = new Uint8Array(12), v = new DataView(h.buffer); for (let k = 0; k < 4; k++) h[k] = type.charCodeAt(k); v.setUint32(4, Math.floor(len / 4294967296)); v.setUint32(8, len >>> 0); return h; };
@@ -4833,6 +4839,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       const er = audio.error;
       logp("Trình phát báo lỗi: mã " + (er ? er.code : "?") + (er && er.message ? " " + er.message : ""));
       if (a.started && navigator.onLine !== false && reloadOk(a)){ reloadHere("Lỗi giữa bài"); return; }
+      if (a.via === "caf" && !a.started && Date.now() > cafWholeTill){
+        cafWholeTill = Date.now() + 10 * 60000; logp("Opus phát nhanh không được, đợi tải hết bài rồi phát"); clearTimeout(a.timer); runStep(a); return;
+      }
       if ((a.via === "caf" || a.via === "lcaf") && er && (er.code === 3 || er.code === 4)) a.cafBad = true;
       if (a.started && a.pos > 1) seekOnPlay = { id: a.t.id, pos: a.pos }; // the next way goes on from the same second
       setPlaying(false); nextStep(a); return;
@@ -4849,10 +4858,15 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function warmNext(){
     const n = peekNext(), t = n >= 0 ? tracks[n] : null;
     if (!t || t.local || t.id === warmed || n === cur || !swOn() || swBroken) return;
+    warmUp(t);
+  }
+  function warmUp(t){
     warmed = t.id;
     if (wantsWebm(t)){ warmFetch(streamUrl(t, noCaf ? "webm" : "caf")); return; }
     // other songs: sw.js keeps the first 1.5 MB in memory, so the song starts at once when its turn comes
-    if (planFor(t)[0] === "proxy") warmFetch(streamUrl(t), { "X-Mhd-Warm": "1" });
+    const via = planFor(t)[0];
+    if (via === "proxy") warmFetch(streamUrl(t), { "X-Mhd-Warm": "1" });
+    else if (via === "fcaf" && MAC_BIG) warmFetch(streamUrl(t, "fcaf")); // going on from a saved spot needs all of it (#110; not on a phone: its data costs)
   }
   /* #73 How long the playing song really is. Apple's player (Safari, iPhone, the Mac app) guesses a FLAC's length from
      its size while it downloads and keeps changing the guess: the end time jumped around, the bar too, and a song that
@@ -9227,8 +9241,9 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       if (pos > 3){ $("tCur").textContent = fmt(pos); if (dur > pos){ $("tDur").textContent = fmt(dur); const f = pos / dur; $("seek").value = Math.round(f * 1000); setRange($("seek"), f); miniProg(f); } }
       setState(""); render(); // no "press Play to go on from 0:40" line (user asked to remove it)
       if (Date.now() - Math.max(sessAt("revived"), sessAt("toneFix")) < 15000) setTimeout(() => toast("Đã mở lại app. Bấm Phát để nghe tiếp."), 600);
-      // an Opus song gets made ready in the helper, so Play starts right away
-      if (wantsWebm(tracks[li]) && !tracks[li].local && swOn() && !swBroken){ const t = tracks[li]; setTimeout(() => { if (cur >= 0 && tracks[cur] === t && !audio.src){ warmed = t.id; warmFetch(streamUrl(t, noCaf ? "webm" : "caf")); } }, 1500); }
+      // the song gets made ready in the helper, so Play starts right away
+      const t = tracks[li];
+      if (!t.local && !offHas(t) && swOn() && !swBroken) setTimeout(() => { if (cur >= 0 && tracks[cur] === t && !audio.src) warmUp(t); }, 1500);
     }
     restoreView(startId, resume);
   }
