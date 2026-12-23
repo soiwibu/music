@@ -32,6 +32,7 @@ jobs:
           BUILD=1 VERSION=dbg OUT=$PWD/out macos/build.sh | tail -2
       - name: Loop
         run: |
+          set +e
           mkdir -p r old; git show ee357ee:index.html > old/index.html; git show ee357ee:sw.js > old/sw.js; cp *.png manifest.webmanifest old/
           case ${{ matrix.site }} in
             old100) export MOCK_SITE=$PWD/old MYFLAC_START_URL=http://127.0.0.1:8080/signin/ ;;
@@ -48,4 +49,4 @@ jobs:
             echo "=== $i"; grep 'DBG\|sign-in' r/app$i.log | cut -c1-260; echo "--mock"; cat r/mock$i.log
             python3 -c "import json;j=json.load(open('r/$i.json'));print('RESULT', j.get('quietWithKey'), j.get('keyAfterRefused'), (j.get('page') or {}).get('appVer'), j.get('gauthAfter'))"
           done
-          kill $D
+          kill $D; exit 0
