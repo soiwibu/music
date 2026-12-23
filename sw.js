@@ -276,7 +276,8 @@ async function stream(id, p, req, e){
   const w = p.get("w");
   if (w === "caf" && p.get("q") === "1" && size >= QUICK_MIN && !odds.has(id)){
     try { return await quickStream(e, id, key, rk, range, size, p); }
-    catch (err){ if (err !== ODD) return new Response("network", { status: 503, headers: { "Content-Type": "text/plain" } }); }
+    // (a player already past the start holds the quick kind of CAF: it must not get bytes of the other one, it loads the song again)
+    catch (err){ if (err !== ODD || !/^bytes=0-/.test(range || "bytes=0-")) return new Response("network", { status: 503, headers: { "Content-Type": "text/plain" } }); }
   }
   if (w === "1" || w === "caf") return boxStream(id, key, rk, tk, range, w === "caf" ? "caf" : "webm");
   if (w === "fcaf") return fcafStream(id, key, rk, tk, range, size, p);
@@ -295,8 +296,7 @@ async function stream(id, p, req, e){
   // the download starts right there, one trip to Drive less before the sound, #110)
   const mem = partial ? memFor(id, size, key, rk, p, head, /^(audio|video)$/.test(req.destination) || at.to - start >= 1048576) : null;
   if (mem && memServe(mem, start)){
-    const body = memStream(mem, start, end);
-    return partial206(flac ? await patched(body, id, start, audioAt, key, rk, tk) : body, type, start, end, size);
+    return partial206(memStream(mem, start, end), type, start, end, size); // (FLAC pictures are already padding there, see memPics)
   }
   if (head && head.length){
     const ask = again(id, key, rk, p);
@@ -472,21 +472,21 @@ function memAdd(m, a, b){ // bytes a..b-1 are here now
   m.segs = out; m.got = out.length && out[0][0] === 0 ? out[0][1] : 0;
 }
 function memAvail(m, pos){ for (const x of m.segs){ if (x[0] <= pos && pos < x[1]) return x[1]; if (x[0] > pos) break; } return -1; } // end of the part here that holds pos
-/* Album pictures inside a FLAC (often several MB, before the music) reach the player as empty padding anyway: they count as
-   here at once, and the download goes on right after them (#110). When the page knows where the music starts, that part
+/* Album pictures inside a FLAC (often several MB, before the music) are turned into empty padding right in the memory: they
+   count as here at once, and the download goes on after them (#110). When the page knows where the music starts, that part
    is asked for together with the song's first bytes (pre). m.walk: how far the file's blocks were followed */
 function memPics(m){
   for (let w; (w = m.walk) && memAvail(m, w.p) >= w.p + 4;){
     const b = m.buf, p = w.p;
     if (!p){ if (isFlac(b)) w.p = 4; else m.walk = null; continue; }
-    const next = p + 4 + ((b[p + 1] << 16) | (b[p + 2] << 8) | b[p + 3]);
-    if (next >= m.size){ m.walk = null; break; }
+    const last = b[p] & 0x80, next = p + 4 + ((b[p + 1] << 16) | (b[p + 2] << 8) | b[p + 3]);
     if ((b[p] & 0x7f) === 6){
-      w.pics.push(p); memAdd(m, p + 4, next);
+      b[p] = last | 1; w.pics.push(p);
+      if (next < m.size) memAdd(m, p + 4, next);
       if (next > m.cur + TEE){ m.jump = true; if (m.rd) m.rd.cancel().catch(() => {}); }
     }
     w.p = next;
-    if (b[p] & 0x80){ maps.set(m.id, { pics: w.pics, end: next }); m.walk = null; if (!m.jump) memPre(m); }
+    if (last){ maps.set(m.id, { pics: w.pics, end: next }); m.walk = null; if (!m.jump) memPre(m); }
   }
 }
 function memPre(m, pos){ // the part asked for early, if it can go on from pos (keepOn passes over the bytes before); else it is dropped
@@ -587,7 +587,8 @@ self.addEventListener("message", e => {
 self.addEventListener("message", e => {
   const d = e.data || {}; if (d.type !== "forget" || !d.id) return;
   const id = String(d.id);
-  maps.delete(id); oggs.delete(id); boxed.delete("caf:" + id); boxed.delete("webm:" + id); warms.delete(id); fcafs.delete(id); quicks.delete(id); odds.delete(id);
+  maps.delete(id); oggs.delete(id); boxed.delete("caf:" + id); boxed.delete("webm:" + id); warms.delete(id); fcafs.delete(id);
+  odds.delete(id); // (quicks stays: only its tags changed, and a player may be in the middle of it)
   memDrop(id);
 });
 function memPing(m){ const w = m.wake; m.wake = []; for (const f of w) f(); }
@@ -760,7 +761,7 @@ function quickPage(q, d, p, g){
   }
   if (g.serial !== q.serial) throw ODD;
   if (q.headers === 1){ // the tags, on pages of their own
-    if (!g.goesOn && g.end - p === OGG_FULL)q.skip = q.fed + Math.floor((tagsEnd(d.subarray(g.at, g.end)) - 1) / 65025) * OGG_FULL;
+    if (!g.goesOn && g.end - p === OGG_FULL) q.skip = q.fed + Math.floor((tagsEnd(d.subarray(g.at, g.end)) - 1) / 65025) * OGG_FULL;
     if (g.lace[g.lace.length - 1] < 255) q.headers = 2;
     return;
   }
