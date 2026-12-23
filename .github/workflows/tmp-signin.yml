@@ -1,0 +1,51 @@
+name: Temporary sign-in check
+on:
+  push:
+    branches: ['claude/project-thread-amcvzl']
+    paths: ['.github/workflows/tmp-signin.yml']
+permissions:
+  contents: read
+jobs:
+  loop:
+    strategy:
+      fail-fast: false
+      matrix: { site: [live, old100, new101] }
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Build with extra log lines
+        run: |
+          python3 - <<'P'
+          p='macos/Sources/Auth.swift'; s=open(p).read()
+          def r(a,b):
+              global s
+              assert s.count(a)==1,a; s=s.replace(a,b)
+          r('    func start(_ u: URL) {\n','    func start(_ u: URL) {\n        NSLog("DBG start running=%@ url=%@ page=%@", running ? "yes" : "no", u.query ?? "", host?.web.url?.absoluteString ?? "nil")\n')
+          r('        URLSession.shared.dataTask(with: r) { d, resp, _ in\n','        NSLog("DBG post")\n        URLSession.shared.dataTask(with: r) { d, resp, e in\n            NSLog("DBG post done %d %@", (resp as? HTTPURLResponse)?.statusCode ?? 0, e.map { "\\($0)" } ?? "")\n')
+          open(p,'w').write(s)
+          p='macos/Sources/SelfTest.swift'; s=open(p).read()
+          r("resume: null })); return 1\") { _ in\n","resume: null })); return 1\") { v in\n                NSLog(\"DBG T2 js %@\", \"\\(v ?? \"nil\")\")\n")
+          open(p,'w').write(s)
+          P
+          BUILD=1 VERSION=dbg OUT=$PWD/out macos/build.sh | tail -2
+      - name: Loop
+        run: |
+          mkdir -p r old; git show ee357ee:index.html > old/index.html; git show ee357ee:sw.js > old/sw.js; cp *.png manifest.webmanifest old/
+          case ${{ matrix.site }} in
+            old100) export MOCK_SITE=$PWD/old MYFLAC_START_URL=http://127.0.0.1:8080/signin/ ;;
+            new101) export MYFLAC_START_URL=http://127.0.0.1:8080/signin/ ;;
+          esac
+          python3 macos/ci/mock_drive.py 8080 2> r/drive.log & D=$!
+          for i in 1 2 3 4 5 6 7 8; do
+            rm -rf "$HOME/Library/WebKit/io.github.soiwibu.myflac" "$HOME/Library/Caches/io.github.soiwibu.myflac" "$HOME/Library/HTTPStorages/io.github.soiwibu.myflac" "$HOME/Library/Application Support/MyFLAC"
+            python3 macos/ci/mock.py 8099 r 2> r/mock$i.log & M=$!
+            sleep 1
+            MYFLAC_SELFTEST=$PWD/r/$i.json MYFLAC_TOKEN_URL=http://127.0.0.1:8099/token out/MyFLAC.app/Contents/MacOS/MyFLAC > r/app$i.log 2>&1 & A=$!
+            for t in $(seq 1 80); do kill -0 $A 2>/dev/null || break; sleep 1; done
+            kill $A 2>/dev/null; kill $M 2>/dev/null; wait $M 2>/dev/null
+            echo "=== $i"; grep 'DBG\|sign-in' r/app$i.log | cut -c1-260; echo "--mock"; cat r/mock$i.log
+            python3 -c "import json;j=json.load(open('r/$i.json'));print('RESULT', j.get('quietWithKey'), j.get('keyAfterRefused'), (j.get('page') or {}).get('appVer'), j.get('gauthAfter'))"
+          done
+          kill $D
