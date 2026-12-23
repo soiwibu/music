@@ -3719,6 +3719,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   window.__mhdDac = txt => logp("App Mac, DAC: " + txt);
   audio.addEventListener("playing", dacTell);
+  // another output (a DAC, headphones): it is told again, once it has settled
+  try { if (DAC_OK && navigator.mediaDevices) navigator.mediaDevices.addEventListener("devicechange", () => { dacSent = 0; setTimeout(dacTell, 800); }); } catch(e){}
   function saveFmt(t, f, lyr){
     if (!t.meta) return;
     t.meta.fmt = f || { codec: t.ext, none: 1 };
@@ -5624,6 +5626,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
      hands the same folders and files to the page again by itself after the page reloads (an update, ⌘R) or the app opens
      again (the user, 04/12: every update had disconnected the music folder). */
   const MAC_KEEP = !!(window.MHDNative && window.MHDNative.mac && window.MHDNative.localKeep);
+  // Local music that a reload would lose (picked again by hand; the Mac app hands it back by itself)
+  const localLost = () => localTracks.length > 0 && !MAC_KEEP;
   const LOCAL_HINT = MAC_KEEP
     ? "Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. Chọn từng file, hoặc chọn cả thư mục nhạc (app đọc luôn các thư mục con và ảnh bìa). App Mac nhớ những gì ông chọn (không chép nhạc), nên cập nhật hay mở lại app vẫn còn nguyên."
     : onIOS
@@ -6950,35 +6954,50 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   }
   /* Pitch check (#65): the sound engine's clock must keep time with the real clock. If the device changes its sample rate
      under a running engine (Hi-Res songs, headphones or a DAC switching), the engine can go on at the old rate: everything
-     then sounds higher (or lower) although the song's time looks right. A drift over 5% for 10 s while a song plays on screen
-     is taken as that; the app then reopens on the same song and second, which starts a new engine at the device's rate. */
-  const eqClk = { c: 0, w: 0, bad: 0, said: 0 };
+     then sounds higher (or lower) although the song's time looks right. A drift over 5% for 15 s while a song plays on screen,
+     that over those 15 s is one standard rate played as another (44.1 as 48 kHz: x1.088, 48 as 44.1: x0.919, x2, x0.5…),
+     is taken as that; the app then reopens on the same song and second, which starts a new engine at the device's rate.
+     Any other drift (a busy Mac or a device switching holds the clock up for a moment) is only noted in the details. */
+  const eqClk = { c: 0, w: 0, bad: 0, said: 0, noted: 0, run: null };
+  const RATE_MIX = (() => { const R = [22050, 24000, 44100, 48000, 88200, 96000, 176400, 192000], m = [];
+    for (const a of R) for (const b of R){ const x = a / b; if (x > 0.4 && x < 2.5 && x !== 1 && !m.some(y => Math.abs(y / x - 1) < 0.002)) m.push(x); }
+    return m; })();
+  const rateMix = x => RATE_MIX.some(y => Math.abs(x / y - 1) < 0.015);
   // headphones, a DAC or AirPods in or out: start a fresh look right away
-  try { if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener("devicechange", () => { eqClk.w = 0; eqClk.bad = 0; }); } catch(e){}
+  try { if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener("devicechange", () => { eqClk.w = 0; eqClk.bad = 0; eqClk.run = null; }); } catch(e){}
   function eqClock(){
     const c = eqAudio.ctx;
-    if (!c || c.state !== "running" || document.hidden || audio.paused || isSilent()){ eqClk.w = 0; eqClk.bad = 0; return; }
+    if (!c || c.state !== "running" || document.hidden || audio.paused || isSilent()){ eqClk.w = 0; eqClk.bad = 0; eqClk.run = null; return; }
     // (not getOutputTimestamp: Safari's engine gives a wrong pair there. currentTime moves in steps of at most ~0.1 s: 2% of 5 s)
     const now = performance.now(), ct = c.currentTime, at = audio.currentTime, el = attempt;
-    if (!eqClk.w){ eqClk.c = ct; eqClk.w = now; eqClk.a = at; eqClk.el = el; return; }
+    if (!eqClk.w){ Object.assign(eqClk, { c: ct, w: now, a: at, el, d: Date.now() }); return; }
     const dw = (now - eqClk.w) / 1000; if (dw < 5) return;
     const r = (ct - eqClk.c) / dw, sameSong = eqClk.el === el && Date.now() - seekAt > dw * 1000 + 500;
     // the song's own time too: a song running fast ("nightcore": higher and quicker) shows there (#68)
     const ra = sameSong ? (at - eqClk.a) / dw / (audio.playbackRate || 1) : 1;
-    eqClk.c = ct; eqClk.w = now; eqClk.a = at; eqClk.el = el;
-    eqClk.last = r; eqClk.song = ra;
-    if (dw > 9 || audio.seeking || audio.readyState < 3){ eqClk.bad = 0; return; } // timers held up, or the song waiting: not a fair measure
-    // A wrong rate is at least 8.8% off (44.1 against 48 kHz), so 5% leaves room for any wobble; two 5 s looks in a row decide.
+    const from = { c: eqClk.c, w: eqClk.w, a: eqClk.a, el: eqClk.el, d: eqClk.d }; // where this look started
+    Object.assign(eqClk, { c: ct, w: now, a: at, el, d: Date.now(), last: r, song: ra });
+    if (dw > 9 || audio.seeking || audio.readyState < 3){ eqClk.bad = 0; eqClk.run = null; return; } // timers held up, or the song waiting: not a fair measure
+    // A wrong rate is at least 8.8% off (44.1 against 48 kHz): a 5 s look more than 5% off is odd; three in a row are weighed.
     // (the song's time is only taken when it runs fast: one that waits for data runs slow for good reasons)
     const off = (r > 1.05 ? r < 2.5 : r < 0.95 && r > 0.4) || (ra > 1.05 && ra < 2.5); // (a stalled engine, near 0, is eqWatch's business)
-    if (!off){ eqClk.bad = 0; return; }
-    if (++eqClk.bad < 2) return;
-    eqClk.bad = 0;
-    if (Date.now() - eqClk.said < 600000) return; // (said already: once every 10 minutes is enough)
+    if (!off){ eqClk.bad = 0; eqClk.run = null; return; }
+    if (!eqClk.bad++) eqClk.run = from;
+    if (eqClk.bad < 3) return;
+    // the whole 15 s at once (a step of currentTime is then under 1%): the clock or the song must sit on a rate mix-up
+    const u = eqClk.run, T = (now - u.w) / 1000, R = (ct - u.c) / T;
+    const RA = u.el === el && seekAt < u.d ? (at - u.a) / T / (audio.playbackRate || 1) : 1;
+    eqClk.bad = 0; eqClk.run = null;
     const t = tracks[cur], sr = t && t.meta && t.meta.fmt && t.meta.fmt.rate;
-    logp("EQ: đồng hồ âm thanh chạy x" + r.toFixed(3) + ", bài chạy x" + ra.toFixed(3) + " (bộ xử lý " + c.sampleRate + " Hz" + (sr ? ", bài " + sr + " Hz" : "") + "): lệch tông");
+    const said = "EQ: đồng hồ âm thanh chạy x" + R.toFixed(3) + ", bài chạy x" + RA.toFixed(3) + " trong " + Math.round(T) + " giây (bộ xử lý " + c.sampleRate + " Hz" + (sr ? ", bài " + sr + " Hz" : "") + ")";
+    if (!rateMix(R) && !(RA > 1.05 && rateMix(RA))){
+      if (Date.now() - eqClk.noted > 600000){ eqClk.noted = Date.now(); logp(said + ": chập chờn, không phải lệch tông"); }
+      return;
+    }
+    if (Date.now() - eqClk.said < 600000) return; // (said already: once every 10 minutes is enough)
+    logp(said + ": lệch tông");
     const was = sessAt("toneFix");
-    if (Date.now() - was < 600000 || localTracks.length){ eqClk.said = Date.now(); setState("Âm thanh có thể đang bị lệch tông. Tắt app rồi mở lại giúp tui nha.", true); return; }
+    if (Date.now() - was < 600000 || localLost()){ eqClk.said = Date.now(); setState("Âm thanh có thể đang bị lệch tông. Tắt app rồi mở lại giúp tui nha.", true); return; }
     sessMark("toneFix");
     saveLast(); audio.pause();
     toast("Âm thanh bị lệch tông, đang mở lại app…");
@@ -6991,7 +7010,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const was = sessAt("revived");
     logp("EQ: vẫn đứng sau khi khởi động lại");
     saveLast(); audio.pause();
-    if (Date.now() - was < 120000 || localTracks.length){ setState("iPhone đã ngắt âm thanh của app. Vuốt tắt app rồi mở lại giúp tui nha.", true); return; }
+    if (Date.now() - was < 120000 || localLost()){ setState("iPhone đã ngắt âm thanh của app. Vuốt tắt app rồi mở lại giúp tui nha.", true); return; }
     sessMark("revived");
     toast("iPhone ngắt âm thanh, đang mở lại app…");
     setTimeout(() => location.reload(), 400);
@@ -8916,7 +8935,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (ver === APP_VERSION){ logp("Kiểm tra cập nhật: đã là bản mới nhất (" + ver + ")"); updLabel("Đã là bản mới nhất"); updT = setTimeout(() => updLabel("Kiểm tra cập nhật"), 4000); return; }
     logp("Kiểm tra cập nhật: có bản " + ver); verNew = true;
     b.dataset.ver = ver;
-    const pickAgain = localTracks.length && !MAC_KEEP; // (the Mac app hands the Local music back by itself)
+    const pickAgain = localLost();
     if ((audio.paused || isSilent()) && !pickAgain){ updGo(ver); return; }
     updLabel("Có bản " + ver + " · bấm để cập nhật" + (pickAgain ? " (phải chọn lại nhạc Local)" : ""), true);
   }
