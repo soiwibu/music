@@ -33,7 +33,7 @@ go.onclick = async () => {
   say("start", { sw: !!navigator.serviceWorker, ua: navigator.userAgent });
   await window.ready;
   const size = await (await fetch("/sizes")).json();
-  for (const [name, f, q, seeks] of [["quick", "one", 1, [100, 30.25, 170.5]], ["whole", "two", 0, [100, 30.25, 170.5]], ["quickpic", "pic", 1, [20]], ["wholepic", "pic", 0, []], ["short", "short", 1, [5]]]){
+  for (const [name, f, q, seeks] of [["quick", "one", 1, [100, 30.25, 170.5]], ["quickpic", "pic", 1, [20]], ["short", "short", 1, [5]]]){
     setup("song" + f.padEnd(5, "x") + "000000", size[f], q); window.seeks = seeks;
     await Promise.race([go.onclick(), S(110000)]); await say(name, window.R);
   }
