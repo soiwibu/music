@@ -412,7 +412,7 @@ final class SelfTest {
         await S(1000);
         return { folder: localStorage.getItem("folder"), rows: document.querySelectorAll(".row").length, title: $("npTitle").textContent,
                  tCur: $("tCur").textContent, playing: [...document.querySelectorAll("audio")].some(a => !a.paused && a.currentTime > 0),
-                 last: JSON.parse(localStorage.getItem("last") || "null"), empty: (document.querySelector(".empty strong") || {}).textContent || "",
+                 last: JSON.parse(localStorage.getItem("last") || "null"), reopened: !!sessionStorage.getItem("toneFix"), empty: (document.querySelector(".empty strong") || {}).textContent || "",
                  log: JSON.parse(localStorage.getItem("plog") || "[]").slice(-14) };
         """, done)
     }

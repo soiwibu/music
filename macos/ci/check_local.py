@@ -7,7 +7,7 @@ import json, sys
 j = json.load(open(sys.argv[1]))
 d = lambda k: j.get(k) if isinstance(j.get(k), dict) else {}
 p, u, r, f = d("localPlayed"), d("localAfterUpdate"), d("localAfterReload"), d("localAfterForget")
-tone, t, wrong = d("tone"), d("localAfterTone"), "): lệch tông" # (what the page notes for a wrong pitch)
+tone, t = d("tone"), d("localAfterTone")
 
 def sec(s):
     try:
@@ -29,9 +29,9 @@ checks = {
     "app handed the folder back by itself": bool(j.get("localRefilled")) and not j.get("localRefillNoPanel"),
     "after ⌘R: same folder, song and spot": same(r),
     "after ⌘R: nothing plays by itself": r.get("playing") is False,
-    "PEQ on for 25 s: plays, the pitch check stays quiet": tone.get("playing") is True and not any(wrong in l for l in tone.get("odd") or []) and tone.get("reopened") is False,
+    "PEQ on for 25 s: plays, the pitch check stays quiet": tone.get("playing") is True and not any("): lệch tông" in l for l in tone.get("odd") or []) and tone.get("reopened") is False,
     "a wrong pitch: the app reopened by itself, Local music and song still there, paused where it was":
-        any(wrong in l for l in t.get("log") or []) and t.get("rows") == p.get("rows") and t.get("title") == p.get("title")
+        t.get("reopened") is True and t.get("rows") == p.get("rows") and t.get("title") == p.get("title")
         and 14 <= sec(t.get("tCur")) <= 32 and t.get("playing") is False,
     "\"Bỏ danh sách Local\": forgotten": f.get("rows") == 0 and j.get("localPicksLeft") == 0,
 }
