@@ -2092,7 +2092,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "22/12 #105";
+  const APP_VERSION = "22/12 #106";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -6549,14 +6549,18 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const pk = list => list.map(([f, g, q]) => ({ type: "peaking", f, g, q }));
   const EQ_BUILTIN = [
     { bi: "hd480", name: "HD560S → HD480 Pro (v2)", preamp: -11, bands: pk([[24, 10.6, 0.55], [112, 1.5, 2.01], [210, -1, 1.29], [550, 1.1, 1.57], [1400, -1, 2.43], [4420, -4, 2.99], [5770, -1.7, 3.84]]) },
+    { bi: "hd480m", name: "HD560S → HD480 Pro (v3 Measured)", preamp: -10, bands: pk([[24, 9.2, 0.47], [65, -1.8, 4], [113, 2.4, 1.46], [170, -3.2, 1.27], [1220, -1.3, 2.77], [1890, -2.6, 1.85], [4050, -3.1, 4.56], [4520, -4.9, 3.58], [13000, -2.7, 0.4]]) },
     { bi: "hd600", name: "HD560S → HD600 (Vocal Plus)", preamp: -11, bands: pk([[21, -4.8, 0.47], [160, 1.3, 0.62], [1010, -0.8, 2.93], [1800, 1.2, 0.9], [2360, -1.1, 5], [3880, 2.7, 2.61], [4310, -6, 5], [8960, -2.8, 5], [10570, 4.8, 4.42]]) },
+    { bi: "hd600m", name: "HD560S → HD600 (v2 Measured)", preamp: -11.3, bands: pk([[24, -3.4, 0.4], [141, -0.3, 1.08], [141, 2.5, 0.51], [996, -0.5, 3.47], [3620, 2.2, 3.17], [4390, -3.2, 5], [8030, -1.9, 1.56], [11580, 3.6, 0.91]]) },
     { bi: "hd660s2", name: "HD560S → HD660S2 (v3 Keep Bass)", preamp: -11, bands: pk([[40, 1, 0.5], [240, 1, 0.79], [2440, -2.3, 0.74], [4520, -5.8, 5], [5420, 3, 4.85], [8360, -5.1, 2.05], [10360, 6.5, 3.54]]) },
+    { bi: "hd660s2m", name: "HD560S → HD660S2 (v4 Measured)", preamp: -10.5, bands: pk([[33, -1.2, 0.67], [65, -0.5, 1.04], [243, 1.1, 0.78], [1090, -0.6, 1.62], [2440, -3.1, 1.33], [4470, -6.3, 4.09], [7610, -2.5, 2.91]]) },
     { bi: "hdb630", name: "HD560S → HDB 630 (Deep Bass)", preamp: -13, bands: pk([[26, 10, 0.5], [82, 2, 1.6], [410, 0.4, 2], [1500, 1.5, 0.8], [2730, -4, 2.5], [4000, 1, 1.5], [5600, -2, 3], [8230, -3, 3], [9500, 3, 1.07]]) },
     // (the Deep Bass one above went from -11 to -13 dB in #104, as the user asked: as loud as this one, to compare)
-    // 22/12 #103: fitted to the difference between the two headphones measured on the same rig, 7 rigs (squig.link), noise cancelling on
+    // The "Measured" ones (22/12 #103-#106): fitted to the difference between the two headphones measured on the same rig (squig.link,
+    // AutoEq), each as loud as the older one beside it. Rigs: hd480m 6, hd600m 12, hd660s2m 9, hdb630m 7 (noise cancelling on), ie600m 16,
+    // ie900m 15 (IE 200 with its tips pushed all the way in)
     { bi: "hdb630m", name: "HD560S → HDB 630 (v2 Measured)", preamp: -9.1, bands: pk([[21, 4.8, 1.36], [30, 4.2, 0.4], [155, -2.7, 0.74], [584, -1.6, 1.51], [1440, -4.8, 0.76], [2650, -4.0, 2.9], [4410, -4.6, 3.01], [5950, -5.4, 2.92], [9610, -5.8, 1.76]]) },
     { bi: "ie600", name: "IE200 → IE600", preamp: -5.5, bands: pk([[15, 4.8, 0.35], [120, 0.7, 0.5], [870, -0.4, 1.3], [2220, 0.8, 2.1], [5700, 2.4, 2.6], [6020, -5.6, 5], [7980, -3, 5], [9110, 4.4, 2]]) },
-    // 22/12 #104: the same way for ie600m (16 rigs) and ie900m (15 rigs), IE 200 with its tips pushed all the way in; as loud as the older one beside it
     { bi: "ie600m", name: "IE200 → IE600 (v2 Measured)", preamp: -3.8, bands: pk([[20, 1.2, 2.04], [26, 1.5, 0.72], [299, -1.1, 0.42], [667, -1, 0.76], [1180, -1, 1.57], [3610, -1.5, 2.3], [5990, -2.3, 4.84], [7370, -1.4, 2.11], [9830, 2.8, 3.06]]) },
     // 29/11: the user's EasyEffects files IE200_to_IE600_Neutral(.json) and ..._Neutral_WarmVocal (Bell = Parametric, input gain = preamp)
     { bi: "ie600n", name: "IE200 → IE600 (Neutral)", preamp: -4, bands: pk([[1300, -0.7, 1.08], [4640, 3.9, 0.86], [6160, -3.7, 4.17], [7820, -1.8, 5], [12210, -1.5, 1.49]]) },
@@ -6574,6 +6578,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     { name: "Nghe nhỏ tiếng", preamp: -5, bands: [{ type: "lowshelf", f: 90, g: 5, q: 0.7 }, { type: "highshelf", f: 10000, g: 3, q: 0.7 }] }
   ];
   const profName = (i = eq.cur) => (eq.profiles[i] && eq.profiles[i].name) || "Profile " + (i + 1);
+  // the ones the user listens to most (22/12 #106) wear a star in every list; the name itself stays as it is
+  const EQ_STAR = new Set(["hdb630", "hdb630m", "ie600", "ie600m", "ie900", "ie900m", "hd660s2", "hd660s2m"]);
+  const profLabel = (i = eq.cur) => (eq.profiles[i] && EQ_STAR.has(eq.profiles[i].bi) ? "⭐ " : "") + profName(i);
   const bandKey = b => [b.type, +b.f, NO_GAIN[b.type] ? 0 : +(b.g || 0), +(+b.q || 0).toFixed(2), b.off ? 1 : 0].join(",");
   const profKey = P => [P.name || "", +(P.preamp || 0), (P.bands || []).map(bandKey).join(";")].join("|");
   const builtinCopy = B => JSON.parse(JSON.stringify(B));
@@ -6715,8 +6722,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // list, the current one too, counts as a new pick (a dropdown says nothing when the option already showing is picked).
   function eqOpts(sel){
     const frag = document.createDocumentFragment(), ph = document.createElement("option");
-    ph.value = ""; ph.disabled = true; ph.hidden = true; ph.textContent = profName(); frag.append(ph);
-    eq.profiles.forEach((x, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = profName(i); frag.append(o); });
+    ph.value = ""; ph.disabled = true; ph.hidden = true; ph.textContent = profLabel(); frag.append(ph);
+    eq.profiles.forEach((x, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = profLabel(i); frag.append(o); });
     sel.replaceChildren(frag); sel.selectedIndex = 0;
   }
 
@@ -7213,7 +7220,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (v === "" || !eqPick(Number(v))){ $("eqProfile").selectedIndex = 0; return; }
     eqSave(); eqWire(); eqFill(); if (tab === "peq") peqFill();
   });
-  $("eqName").addEventListener("input", () => { eqProf().name = $("eqName").value; eqSave(); const nm = profName(); for (const o of [$("eqProfile").options[0], $("eqProfile").options[eq.cur + 1]]) if (o) o.textContent = nm; });
+  $("eqName").addEventListener("input", () => { eqProf().name = $("eqName").value; eqSave(); const nm = profLabel(); for (const o of [$("eqProfile").options[0], $("eqProfile").options[eq.cur + 1]]) if (o) o.textContent = nm; });
   $("eqNew").addEventListener("click", () => {
     const copy = JSON.parse(JSON.stringify(eqProf())); let n = 1; delete copy.bi;
     while (eq.profiles.some(x => x.name === myProf() + n)) n++;
@@ -7350,7 +7357,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   }
   function peqChips(){
     eqOpts($("peqProfSel"));
-    $("peqProfLbl").textContent = profName();
+    $("peqProfLbl").textContent = profLabel();
   }
   function peqPreFill(){ const P = eqProf(), r = $("peqPre"); r.value = P.preamp || 0; peqFillRange(r); $("peqPreV").textContent = dbLabel(P.preamp || 0); }
 
@@ -7661,7 +7668,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   $("peqAuto").addEventListener("click", peqAutoPre);
   $("peqName").addEventListener("input", () => {
     const P = eqProf(); P.name = $("peqName").value; peqSaveSoon();
-    const nm = profName(), sel = $("peqProfSel"); for (const o of [sel.options[0], sel.options[eq.cur + 1]]) if (o) o.textContent = nm; $("peqProfLbl").textContent = nm;
+    const nm = profLabel(), sel = $("peqProfSel"); for (const o of [sel.options[0], sel.options[eq.cur + 1]]) if (o) o.textContent = nm; $("peqProfLbl").textContent = nm;
   });
   $("peqName").addEventListener("change", () => peqSync());
   $("peqName").addEventListener("keydown", e => { if (e.key === "Enter") $("peqName").blur(); });
@@ -7767,7 +7774,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       c.type = "button"; c.className = "pq3-card" + (i === eq.cur ? " cur" : ""); c.setAttribute("aria-pressed", i === eq.cur ? "true" : "false");
       c.innerHTML = '<svg viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"><path class="z" d="M0 ' + m.mid + 'H100"/><path class="a" d="' + m.area + '"/><path class="c" d="' + m.line + '"/></svg>'
         + '<span class="nm" data-notr></span><span class="ck" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.4 2.4 4.6-5"/></svg></span>';
-      c.querySelector(".nm").textContent = profName(i);
+      c.querySelector(".nm").textContent = profLabel(i);
       c.addEventListener("click", () => pq3Use(i));
       frag.append(c);
     });
