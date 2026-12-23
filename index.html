@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <!-- Safety rules for the browser (Content Security Policy): the page may only run its own code, and may only talk to
-     Google (Drive, sign-in, pictures, font) and Apple's cover lookup. Anything else is blocked, so even a bad song tag or
-     a broken page can't send the Google pass anywhere else. Blocked things are noted in "Chi tiết kỹ thuật". -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com https://*.mzstatic.com https://www.googleapis.com; media-src 'self' data: blob: https://www.googleapis.com https://*.googleusercontent.com; connect-src 'self' data: blob: https://www.googleapis.com https://oauth2.googleapis.com https://*.googleusercontent.com https://itunes.apple.com https://*.mzstatic.com https://fonts.googleapis.com https://fonts.gstatic.com; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">
+     Google (Drive, sign-in, pictures, font) and Apple's picture server (only covers found there before #102). Anything else is
+     blocked, so even a bad song tag or a broken page can't send the Google pass anywhere else. Blocked things are noted in "Chi tiết kỹ thuật". -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com https://*.mzstatic.com https://www.googleapis.com; media-src 'self' data: blob: https://www.googleapis.com https://*.googleusercontent.com; connect-src 'self' data: blob: https://www.googleapis.com https://oauth2.googleapis.com https://*.googleusercontent.com https://*.mzstatic.com https://fonts.googleapis.com https://fonts.gstatic.com; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MyFLAC</title>
-<meta name="description" content="Nghe nhạc từ thư mục Google Drive công khai">
+<meta name="description" content="Nghe nhạc từ Google Drive">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -27,7 +27,7 @@ window.APP_CONFIG = {
   API_KEY: "AIzaSyCfmy71kacLw0xIGRbVTG5HTe2Y7TgOkwA",
   // OAuth Client ID (Google Auth Platform > Clients), xem HUONG-DAN.md. Có Client ID thì phải đăng nhập Google mới nghe được.
   CLIENT_ID: "90440970951-iuknfci4fjovrdaieihqhsahj7632q2q.apps.googleusercontent.com",
-  // Link thư mục Drive mặc định ("Anyone with the link"). Để trống nếu muốn mỗi người tự dán.
+  // Link thư mục Drive mặc định (không cần share công khai: app đọc bằng tài khoản đã đăng nhập). Để trống nếu muốn mỗi người tự dán.
   DEFAULT_FOLDER: "https://drive.google.com/drive/folders/1F9qxmhqOJ2t0LB0zU37pTcRWF96P8JwL",
   // Các thư viện chọn nhanh trong tab Link (cái đầu là mặc định). Thêm dòng { name: "...", link: "..." } nếu có thư mục khác.
   // world: khu nhạc của thư viện (nút chuyển J-pop / US-UK ở tab Song và Artist; hai khu không bao giờ trộn). Không ghi = khu đầu tiên.
@@ -1456,7 +1456,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["API key chưa bật Google Drive API. Vào Google Cloud bật Drive API cho project.", "The API key doesn't have the Google Drive API turned on. Turn on the Drive API for the project in Google Cloud.", "La clé API n'a pas l'API Google Drive activée. Activez l'API Drive pour le projet dans Google Cloud."],
     ["API key đang chặn trang này. Thêm địa chỉ trang vào phần giới hạn website của API key.", "The API key is blocking this page. Add this page's address to the API key's website restrictions.", "La clé API bloque cette page. Ajoutez l'adresse de la page aux restrictions de sites web de la clé API."],
     ["Google đang giới hạn lượt dùng. Đợi một lát rồi thử lại.", "Google is limiting usage. Wait a moment and try again.", "Google limite l'utilisation. Attendez un instant puis réessayez."],
-    ["Không mở được link này. Kiểm tra link và chắc là nó đang share “Anyone with the link”.", "Couldn't open this link. Check the link and make sure it's shared as “Anyone with the link”.", "Impossible d'ouvrir ce lien. Vérifiez le lien et assurez-vous qu'il est partagé en « Anyone with the link »."],
+    ["Không mở được link này. Kiểm tra link, và tài khoản Google đang đăng nhập có được xem thư mục đó không.", "Couldn't open this link. Check the link, and that the signed-in Google account may see that folder.", "Impossible d'ouvrir ce lien. Vérifiez le lien, et que le compte Google connecté a accès à ce dossier."],
     ["Không kết nối được Google. Kiểm tra mạng rồi thử lại.", "Couldn't reach Google. Check your connection and try again.", "Impossible de joindre Google. Vérifiez votre connexion puis réessayez."],
     ["thư viện trước", "previous library", "bibliothèque précédente"],
     ["1 bài từ Drive", "1 song from Drive", "1 morceau depuis Drive"],
@@ -1486,7 +1486,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Nhiều nghệ sĩ", "Various artists", "Artistes divers"],
     ["Đang đọc lại thư mục trên Drive…", "Reading the folder on Drive again…", "Nouvelle lecture du dossier sur Drive…"],
     ["Thư viện này trên Google Drive, cần đăng nhập Google ở trên trước.", "This library is on Google Drive: sign in with Google above first.", "Cette bibliothèque est sur Google Drive : connectez-vous d'abord avec Google ci-dessus."],
-    ["Không mở được thư viện này. Kiểm tra thư mục đó có share “Anyone with the link” chưa.", "Couldn't open this library. Check that the folder is shared as “Anyone with the link”.", "Impossible d'ouvrir cette bibliothèque. Vérifiez que le dossier est partagé en « Anyone with the link »."],
+    ["Không mở được thư viện này. Kiểm tra tài khoản Google đang đăng nhập có được xem thư mục đó không.", "Couldn't open this library. Check that the signed-in Google account may see that folder.", "Impossible d'ouvrir cette bibliothèque. Vérifiez que le compte Google connecté a accès à ce dossier."],
     ["Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. Bấm “Chọn file nhạc” → “Chọn tệp”, vào thư mục nhạc, bấm “Chọn” rồi chọn nhiều bài (chọn kèm ảnh bìa cũng được).", "Music on this device: no Google Drive, no sign-in. Tap “Choose music files” → “Choose Files”, go to your music folder, tap “Select” and pick several songs (cover pictures too if you like).", "Musique sur l'appareil : pas de Google Drive, pas de connexion. Touchez « Choisir des fichiers », allez dans votre dossier de musique, touchez « Sélectionner » et choisissez plusieurs morceaux (et les pochettes si vous voulez)."],
     ["Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. “Chọn cả thư mục” thì app nhớ thư mục đó (không chép nhạc), lần sau mở app chỉ cần bấm “Cho phép”. App đọc luôn các thư mục con và ảnh bìa.", "Music on this device: no Google Drive, no sign-in. With “Choose a whole folder” the app remembers that folder (nothing is copied), and next time you only tap “Allow”. The app also reads subfolders and cover pictures.", "Musique sur l'appareil : pas de Google Drive, pas de connexion. Avec « Choisir tout un dossier », l'app retient ce dossier (rien n'est copié), et la prochaine fois il suffit de toucher « Autoriser ». L'app lit aussi les sous-dossiers et les pochettes."],
     ["Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. Chọn từng file, hoặc chọn cả thư mục nhạc (app đọc luôn các thư mục con và ảnh bìa).", "Music on this device: no Google Drive, no sign-in. Pick single files, or a whole music folder (the app also reads subfolders and cover pictures).", "Musique sur l'appareil : pas de Google Drive, pas de connexion. Choisissez des fichiers, ou tout un dossier de musique (l'app lit aussi les sous-dossiers et les pochettes)."],
@@ -2093,7 +2093,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "22/12 #101";
+  const APP_VERSION = "22/12 #102";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2153,8 +2153,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   async function driveReason(r){ try { const j = await r.json(); return (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || ""; } catch(e){ return ""; } }
   async function api(path, params, forId){
     const qs = new URLSearchParams(Object.assign({ key: KEY, supportsAllDrives: "true" }, params));
+    const url = API + path + "?" + qs.toString(), opt = { headers: rkHeaders(forId) };
     let r;
-    try { r = await fetch(API + path + "?" + qs.toString(), { headers: rkHeaders(forId) }); }
+    // As the person (so the folders need not be shared with "anyone with the link"); when Drive says no to them, with the API key
+    try { r = await dfetch(url, opt); if (r.status === 403 && tokOk()) r = await fetch(url, opt); }
     catch(e){ throw { status: 0 }; }
     if (!r.ok){
       let reason = "";
@@ -2167,12 +2169,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const s = e && e.status, rs = (e && e.reason) || "";
     if (e && e.notAudio) return "Link này là 1 file nhưng không phải file nhạc.";
     if (e && e.bridgeMsg) return e.bridgeMsg;
-    if (s === 401) return "Phiên đăng nhập Google đã hết. Mở lại app hoặc đăng nhập lại ở tab Link.";
+    if (s === 401 || (s === 404 && NEED_SIGNIN && !tokOk())) return "Phiên đăng nhập Google đã hết. Mở lại app hoặc đăng nhập lại ở tab Link.";
     if (s === 400 && /keyInvalid|API_KEY_INVALID|badRequest/i.test(rs)) return "API key không đúng. Kiểm tra lại API key trong file index.html.";
     if (s === 403 && /accessNotConfigured|SERVICE_DISABLED/i.test(rs)) return "API key chưa bật Google Drive API. Vào Google Cloud bật Drive API cho project.";
     if (s === 403 && /referer|ipRefererBlocked|API_KEY_HTTP_REFERRER_BLOCKED/i.test(rs)) return "API key đang chặn trang này. Thêm địa chỉ trang vào phần giới hạn website của API key.";
     if (s === 403 && /rateLimit|userRateLimit|dailyLimit|quota/i.test(rs)) return "Google đang giới hạn lượt dùng. Đợi một lát rồi thử lại.";
-    if (s === 404 || (s === 403 && /forbidden|insufficient/i.test(rs))) return "Không mở được link này. Kiểm tra link và chắc là nó đang share “Anyone with the link”.";
+    if (s === 404 || (s === 403 && /forbidden|insufficient/i.test(rs))) return "Không mở được link này. Kiểm tra link, và tài khoản Google đang đăng nhập có được xem thư mục đó không.";
     if (!s) return "Không kết nối được Google. Kiểm tra mạng rồi thử lại.";
     return "Google báo lỗi (" + s + (rs ? " " + rs : "") + ").";
   }
@@ -3054,22 +3056,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     });
   }
 
-  // Fallback when the file has no cover: look the song up in Apple's public music catalog.
-  function guessFromFile(name){
-    return name.replace(/[_]+/g, " ").replace(/^\s*\d{1,3}\s*[-.)]?\s*/, "").replace(/\(.*?(official|lyric|audio|video|mv|hd|4k).*?\)|\[.*?\]/gi, "").trim();
-  }
-  async function lookupOnline(t, m){
-    const term = (m.artist && m.title) ? m.artist + " " + m.title : (m.title || guessFromFile(t.file));
-    if (!term || term.length < 2) return null;
-    try {
-      const r = await fetch("https://itunes.apple.com/search?" + new URLSearchParams({ term: term.slice(0, 100), media: "music", entity: "song", limit: "1" }));
-      if (!r.ok) return null;
-      const j = await r.json(); const x = j.results && j.results[0];
-      if (!x || !x.artworkUrl100) return null;
-      return { cover: x.artworkUrl100.replace(/100x100bb/, "600x600bb"), title: x.trackName || "", artist: x.artistName || "", album: x.collectionName || "", year: (x.releaseDate || "").slice(0, 4) };
-    } catch(e){ return null; }
-  }
-
   try { for (let i = localStorage.length - 1; i >= 0; i--){ const k = localStorage.key(i); if (k && k.startsWith("meta:")) localStorage.removeItem(k); } } catch(e){}
   /* A picture from inside the files (a folder without cover.jpg) is kept ONCE per picture ("ec:<key>"), not once per song:
      before 10/12 every song kept its own copy (~70 KB), an album or two of them filled the iPhone's small store
@@ -3251,12 +3237,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           m = { title: tags.title || "", artist: tags.artist || tags.albumArtist || "", aa: tags.albumArtist || "", album: tags.album || "", year: tags.year || "", cover, fmt: tags.fmt || { codec: t.ext, none: 1 }, lyr: tags.lyrics ? 1 : 2, v: 4 };
           if (cv) m.cv = cv; if (pl) m.pl = pl;
           if (tags.fav){ m.fav = 1; m.f5 = 1; } if (t.mt) m.mt = t.mt;
-          if (lite) for (const k of ["cover", "cv", "pl", "online", "ot"]) if (was[k] !== undefined && was[k] !== null) m[k] = was[k];
-          if (!m.cover && !t.folderCover && !lite){
-            m.ot = 1;
-            const o = await lookupOnline(t, m);
-            if (o){ m.cover = o.cover; m.online = true; if (!m.title && !m.artist){ m.title = o.title; m.artist = o.artist; m.album = m.album || o.album; m.year = m.year || o.year; } }
-          }
+          if (lite) for (const k of ["cover", "cv", "pl", "online"]) if (was[k] !== undefined && was[k] !== null) m[k] = was[k];
           metaFails = 0; showBlocked(false);
         } catch(e){
           if (isNetErr(e)){ // not this file's fault: put it back and wait before reading more
@@ -3331,26 +3312,72 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     return (x && x.album && !x.mixed) ? x.album : folderParts(g).album || g.split(" / ").pop();
   }
   const folderCoverUrls = new Map(); // image file id -> url
-  // Folder pictures come from Drive's own resized copy (a 13MB cover.png becomes ~100KB), never the full file.
+  // Folder pictures come from Drive's own resized copy (a 13MB cover.png becomes ~100KB); the full file only when that fails.
   function folderCoverUrl(ref, px){
     if (!ref) return null;
-    if (ref.local){
-      const small = (px || 600) < 400, k = ref.id + (small ? ":s" : ":l"), got = folderCoverUrls.get(k);
-      if (typeof got === "string" && got) return got;
-      if (got === undefined){ folderCoverUrls.set(ref.id + ":s", 1); folderCoverUrls.set(ref.id + ":l", 1); localCoverQ.push([ref, k]); localCoverPump(); }
-      const other = folderCoverUrls.get(ref.id + (small ? ":l" : ":s"));
-      return typeof other === "string" && other ? other : null; // the other size meanwhile
-    }
-    if (OFF_OK && offCov.has(ref.id) && swOn()) return REDIRECT + "offcover/" + ref.id + ((px || 600) < 400 ? "-s" : "-l");
+    const small = (px || 600) < 400;
+    if (ref.local) return madeCover(ref, small, localCoverAsk);
+    if (OFF_OK && offCov.has(ref.id) && swOn()) return REDIRECT + "offcover/" + ref.id + (small ? "-s" : "-l");
     if (ref.dead) return null;
-    if (ref.thumb && !ref.thumbBad){
+    if (ref.thumb && !ref.thumbBad && !(folder && thumbNo[folder.id] >= 6)){
       const u = ref.thumb.replace(/=[sw]\d+[^=/]*$/, "") + "=s" + (px || 600) + "-rj";
       return keptCover(ref, px || 600, u) || u;
     }
-    // No small copy from Drive: only the big player may download the picture itself, and only a light one
-    // (downloading many full pictures counts toward Google's limit).
-    if ((px || 600) < 500 || !(ref.size > 0 && ref.size <= 3 * 1048576)) return null;
-    return API + "/" + ref.id + "?" + new URLSearchParams({ alt: "media", key: KEY, supportsAllDrives: "true" }).toString();
+    return madeCover(ref, small, driveCoverAsk);
+  }
+  // A picture made in the app: asked for the first time it is needed, the other size stands in meanwhile
+  function madeCover(ref, small, ask){
+    const k = ref.id + (small ? ":s" : ":l"), got = folderCoverUrls.get(k);
+    if (got === undefined) ask(ref, k);
+    return (typeof got === "string" && got) || folderCoverStr(ref.id + (small ? ":l" : ":s"));
+  }
+  const folderCoverStr = k => { const u = folderCoverUrls.get(k); return typeof u === "string" && u ? u : null; };
+  /* #102 Pictures in a folder shared with nobody: Drive's small copy may not open without the person's Google login, so the
+     picture itself is downloaded with the sign-in pass, cut to a square in the two sizes the offline copies have and kept on
+     this device ("lcover/drive-<id>-<size>", see sw.js): downloaded once. When six pictures of a library needed this, its small
+     copies are no longer tried (no failing trips at each opening). */
+  const thumbNo = store.get("thumbNo", null) || {}; // library id -> pictures whose small copy did not open
+  const driveCoverQ = []; let driveCoverRun = 0;
+  function driveCoverAsk(ref, k){
+    folderCoverUrls.set(k, 1);
+    driveCoverQ.push([ref, k, folder && folder.id]);
+    driveCoverPump();
+  }
+  function driveCoverPump(){
+    while (driveCoverRun < 2 && driveCoverQ.length){
+      const [ref, k, lib] = driveCoverQ.pop(); // the newest asked first (what is on screen now)
+      driveCoverRun++;
+      driveCoverOne(ref, k, lib).catch(() => {}).then(() => {
+        if (!folderCoverStr(k)) folderCoverUrls.set(k, "");
+        driveCoverRun--; repaintCovers(ref); driveCoverPump();
+      });
+    }
+  }
+  const driveCoverJobs = new Map(); // picture id -> its download going on (both sizes come from one)
+  async function driveCoverOne(ref, k, lib){
+    const pk = lcoverOk ? "drive-" + ref.id + "-" + ref.size.toString(36) : "", s = k.slice(-1);
+    let b = pk && await lcoverOne(pk, s);
+    if (!b && tokOk() && ref.size <= 40 * 1048576){
+      let job = driveCoverJobs.get(ref.id);
+      if (!job) driveCoverJobs.set(ref.id, job = drivePicture(ref)
+        .then(async both => { if (pk) await lcoverPut(pk, both[0], both[1]); return both; })
+        .finally(() => driveCoverJobs.delete(ref.id)));
+      b = (await job)[s === "s" ? 0 : 1];
+      if (s === "s" && ref.thumbBad && lib && !(thumbNo[lib] >= 6)){ thumbNo[lib] = (thumbNo[lib] || 0) + 1; store.set("thumbNo", thumbNo); }
+    }
+    if (b) folderCoverUrls.set(k, URL.createObjectURL(b));
+  }
+  // An album picture downloaded from Drive, as squares of 300 px (lists) and 1200 px (player)
+  async function drivePicture(ref){
+    const r = await dfetch(API + "/" + ref.id + "?" + new URLSearchParams({ alt: "media", key: KEY, supportsAllDrives: "true" }).toString(), { headers: rkHeaders(ref.id) });
+    if (!r.ok) throw { status: r.status };
+    const data = new Uint8Array(await r.arrayBuffer()), mime = ref.ext === "png" ? "image/png" : "image/jpeg", out = [];
+    while (userBusy()) await sleep(200);
+    for (const M of [300, 1200]){
+      const u = await coverThumb({ data, mime }, M); if (!u) throw new Error("ảnh không đọc được");
+      out.push(await (await fetch(u)).blob());
+    }
+    return out;
   }
   // Drive's small picture, through sw.js, which keeps it on this device by picture id: shown at once next time,
   // and an old Drive link (they last some hours) no longer matters. Every device keeps every size (#69: iPhone kept only
@@ -3383,10 +3410,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
      kept as small in-memory JPEGs. Two at a time; the newest asked first (what is on screen now), and scrolling no longer
      holds them up. Before: one at a time, decoded on the main thread, once per size, and paused whenever the screen moved. */
   const localCoverQ = []; let localCoverRun = 0;
+  function localCoverAsk(ref){ folderCoverUrls.set(ref.id + ":s", 1); folderCoverUrls.set(ref.id + ":l", 1); localCoverQ.push(ref); localCoverPump(); } // both sizes at once
   function localCoverPump(){
     while (localCoverRun < 2 && localCoverQ.length){
-      const [ref] = localCoverQ.pop();
-      for (let i = localCoverQ.length - 1; i >= 0; i--) if (localCoverQ[i][0] === ref) localCoverQ.splice(i, 1); // both sizes at once
+      const ref = localCoverQ.pop();
       localCoverRun++;
       localCoverOne(ref).catch(() => {}).then(() => { localCoverRun--; localCoverPump(); });
     }
@@ -3430,14 +3457,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     } catch(e){ return ""; }
   }
   const lcoverUrl = (pk, s) => keptBase + "lcover/" + pk + "-" + s;
-  async function lcoverGet(pk){
-    try {
-      const c = await caches.open("covers-v1"), [a, b] = await Promise.all([c.match(lcoverUrl(pk, "s")), c.match(lcoverUrl(pk, "l"))]);
-      if (!a || !b) return null;
-      const out = await Promise.all([a.blob(), b.blob()]);
-      return out[0].size && out[1].size ? out : null;
-    } catch(e){ return null; }
+  async function lcoverOne(pk, s){
+    try { const r = await (await caches.open("covers-v1")).match(lcoverUrl(pk, s)), b = r && await r.blob(); return b && b.size ? b : null; } catch(e){ return null; }
   }
+  async function lcoverGet(pk){ const out = await Promise.all([lcoverOne(pk, "s"), lcoverOne(pk, "l")]); return out[0] && out[1] ? out : null; }
   let lcoverPuts = 0;
   async function lcoverPut(pk, bs, bl){
     try {
@@ -5584,7 +5607,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const ok = await openLink(f, false);
     sel.disabled = false;
     if (ok){ remember(); toast("Đang dùng: " + (f.name || $("folderName").textContent)); }
-    else $("setupErr").textContent = "Không mở được thư viện này. Kiểm tra thư mục đó có share “Anyone with the link” chưa.";
+    else $("setupErr").textContent = "Không mở được thư viện này. Kiểm tra tài khoản Google đang đăng nhập có được xem thư mục đó không.";
     linkShow();
   }
   $("useDefault").addEventListener("click", async () => { store.del("folder"); if (await openLink(defaultFolder, true)) linkPanel(false); });
@@ -6148,15 +6171,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   // the album picture, in two sizes (lists, player), so covers show without internet too
   async function offCoverGet(ref){
-    const r = await dfetch(API + "/" + ref.id + "?" + new URLSearchParams({ alt: "media", key: KEY, supportsAllDrives: "true" }).toString(), { headers: rkHeaders(ref.id) });
-    if (!r.ok) throw { status: r.status };
-    const data = new Uint8Array(await r.arrayBuffer()), mime = ref.mime || (ref.ext === "png" ? "image/png" : "image/jpeg");
-    while (userBusy()) await sleep(200);
-    const s = await coverThumb({ data, mime }, 300); if (!s) throw new Error("ảnh không đọc được");
-    const l = await coverThumb({ data, mime }, 1200); if (!l) throw new Error("ảnh không đọc được");
-    const c = await caches.open(OFF);
-    await c.put(offCoverKey(ref.id, "s"), new Response(await (await fetch(s)).blob(), { headers: { "Content-Type": "image/jpeg" } }));
-    await c.put(offCoverKey(ref.id, "l"), new Response(await (await fetch(l)).blob(), { headers: { "Content-Type": "image/jpeg" } }));
+    const [small, large] = await drivePicture(ref), c = await caches.open(OFF), h = { "Content-Type": "image/jpeg" };
+    await c.put(offCoverKey(ref.id, "s"), new Response(small, { headers: h }));
+    await c.put(offCoverKey(ref.id, "l"), new Response(large, { headers: h }));
     offCov.add(ref.id); offSave();
     repaintCovers(ref);
   }
@@ -9008,6 +9025,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const tk = auth && auth.tok;
     if (tk) try { fetch("https://oauth2.googleapis.com/revoke", { method: "POST", mode: "no-cors", keepalive: true, headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "token=" + encodeURIComponent(tk) }).catch(() => {}); } catch(e){}
     try { audio.pause(); } catch(e){}
+    // the Mac app also forgets the long-lasting Google key it keeps on the Mac
+    if (window.MHDNative && window.MHDNative.mac) try { window.webkit.messageHandlers.mhd.postMessage({ type: "signOut" }); } catch(e){}
     authSet(null); store.del("gstate");
     setTimeout(() => location.reload(), 150);
   });

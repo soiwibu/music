@@ -1,14 +1,14 @@
 # MyFLAC: hướng dẫn cài đặt
 
-App là 1 trang web (file `index.html`, `sw.js` và mấy file icon đi kèm). Nó đọc nhạc từ 1 thư mục Google Drive được share "Anyone with the link". Người nghe đăng nhập Google một lần (bước 2b) để Google không chặn tải nhạc.
+App là 1 trang web (file `index.html`, `sw.js` và mấy file icon đi kèm). Nó đọc nhạc từ 1 thư mục Google Drive bằng tài khoản Google của người nghe (đăng nhập một lần, bước 2b), nên thư mục không cần share công khai.
 
 ## Bước 1. Chuẩn bị thư mục nhạc
 1. Trên Google Drive, tạo 1 thư mục (vd: `Nhac`), bỏ file nhạc vào. Có thể chia thư mục con, app sẽ hiện thành từng nhóm.
 2. App phát được mp3, m4a, FLAC và Opus (Opus trên iPhone cần iOS 17 trở lên).
-3. Bấm chuột phải vào thư mục → **Share** → mục *General access* chọn **Anyone with the link** (quyền *Viewer*) → **Copy link**.
+3. Bấm chuột phải vào thư mục → **Share** → mục *General access* để **Restricted** → **Copy link**. Muốn cho ai nghe chung thì thêm Gmail của người đó vào ô *Add people* (quyền *Viewer*).
 
 ## Bước 2. Tạo API key Google (khoảng 5 phút, miễn phí)
-API key là cái "thẻ ra vào" để app được đọc danh sách bài trong thư mục công khai.
+API key là cái "thẻ ra vào" để app được dùng Google Drive.
 1. Vào https://console.cloud.google.com, đăng nhập Gmail của ông.
 2. Góc trên bên trái, bấm chọn project → **New Project** → đặt tên (vd `may-hat`) → **Create**.
 3. Ô tìm kiếm phía trên gõ **Google Drive API** → bấm vào → **Enable**.
@@ -66,6 +66,6 @@ Ngoài cách mở trang web, Android có app riêng "MyFLAC" (cùng giao diện,
 - Mã nguồn app ở thư mục `android/`. GitHub tự build mỗi lần đổi code (tab Actions). Khoá ký app KHÔNG để trên GitHub; mất khoá thì bản mới không cài đè được bản cũ.
 
 ## Lưu ý
-- Ai có link app (hoặc link thư mục) đều nghe được nhạc trong thư mục đó. Đừng để file riêng tư trong đó.
+- Thư mục nhạc để **Restricted** thì chỉ những Gmail được share mới nghe được, có link app cũng không mở được. Để "Anyone with the link" thì ai có link cũng tải được nhạc.
 - API key sẽ nằm công khai trong trang web. Vì vậy ở bước 2 phải khoá key chỉ cho Drive API và chỉ cho website của ông.
 - Google có giới hạn lượt tải miễn phí mỗi ngày, xài cá nhân và bạn bè thì dư sức.
