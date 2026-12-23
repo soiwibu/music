@@ -152,13 +152,14 @@ async function font(req){
 /* ---------- Album pictures (Drive's small copies, a few KB each), kept on this device by file ----------
    The page asks for ./cover/<picture id>?s=<px>&z=<file size>&u=<Drive's link>. Drive's links change every few hours,
    the picture does not: kept by id + size + px, it shows at once on the next opening and never needs a new link.
-   The page also keeps its Local folder pictures here (./lcover/<key>-s|-l, never fetched, only looked up).
+   The page also keeps its Local folder pictures here (./lcover/<key>-s|-l, never fetched, only looked up)
+   and, as ./lcover/drive-…, those of a Drive folder shared with nobody, which it downloads with the sign-in (#102).
    Room: big Drive pictures (player 1200 px, album page 600 px, ~100-250 KB each) are the last BIG_MAX used;
    the rest (list 144 px, grids 300 px, Local 240 + 600 px, 5-60 KB) up to 3000. */
 const COVERS = "covers-v1", BIG_MAX = 80;
 let coverPuts = 0;
 const touched = new Set();
-const isBig = url => /\/cover\//.test(url) && +(url.match(/-(\d+)$/) || [0, 0])[1] >= 500;
+const isBig = url => /\/lcover\/drive-.*-l$/.test(url) || /\/cover\//.test(url) && +(url.match(/-(\d+)$/) || [0, 0])[1] >= 500;
 async function cover(id, p){
   const key = self.registration.scope + "cover/" + id + "-" + (p.get("z") || "0") + "-" + (p.get("s") || "0");
   const u = p.get("u") || "";
