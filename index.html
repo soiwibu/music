@@ -6613,7 +6613,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   // 13/12: IE900 first shipped with preamp -11, the user wanted -5.5: an untouched copy follows (an edited one keeps its value)
   { const P = eq.profiles.find(x => x && x.bi === "ie900"); if (P && P.preamp === -11 && P.bands.length === 6 && P.bands[0].f === 26 && P.bands[5].f === 9580){ P.preamp = -5.5; store.set("peq", eq); } }
-  const eqSave = () => { store.set("peq", eq); sysPush(); linkPeqPaint(); };
+  // Cmd/Ctrl+Z undoes a PEQ change, Cmd+Shift+Z (or Ctrl+Y) redoes it (user 23/12). Every PEQ change ends in eqSave, so the
+  // history is snapshots of eq taken there; a slider drag saves many times and becomes one step (0.6 s quiet).
+  let eqHist = null, eqPos = 0, eqHT = 0;
+  const eqRec = () => { clearTimeout(eqHT); eqHT = 0; const s = JSON.stringify(eq);
+    if (!eqHist){ eqHist = [s]; eqPos = 0; return; }
+    if (s === eqHist[eqPos]) return;
+    eqHist.length = eqPos + 1; eqHist.push(s); if (eqHist.length > 100) eqHist.shift(); eqPos = eqHist.length - 1; };
+  const eqSave = () => { store.set("peq", eq); sysPush(); linkPeqPaint(); if (eqHist){ clearTimeout(eqHT); eqHT = setTimeout(eqRec, 600); } };
   // the PEQ row in the Link tab: on/off and the profile in use
   function linkPeqPaint(){
     if (!linkPeqOk) return; // (eqSave runs once while the saved PEQ is being read, before eqProf exists)
@@ -7176,6 +7183,24 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function eqOpen(){ eqCols = null; $("eqIos").hidden = !onIOS; ovShow($("eqSheet")); eqFill(true); eqDrawSoon(); }
   function eqClose(){ ovHide($("eqSheet")); if (tab === "peq") peqFill(); }
   $("eqBtn").addEventListener("click", eqOpen);
+  function eqUndo(back){
+    if (eqHT) eqRec();
+    if (!eqHist) return false;
+    const to = eqPos + (back ? -1 : 1); if (to < 0 || to >= eqHist.length) return true;
+    eqPos = to; eq = JSON.parse(eqHist[to]);
+    store.set("peq", eq); sysPush(); linkPeqPaint();
+    eqWire(); peqFill(); peqSync(); if (!$("eqSheet").hidden) eqFill();
+    return true;
+  }
+  document.addEventListener("keydown", e => {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+    const k = e.key.toLowerCase(); if (k !== "z" && k !== "y") return;
+    const t = e.target, tag = t && t.tagName;
+    if (t && (t.isContentEditable || tag === "TEXTAREA" || (tag === "INPUT" && !/^(range|checkbox|radio|button)$/.test(t.type)) || tag === "SELECT")) return; // typing: the box keeps its own undo
+    if ($("pgPeq").hidden && $("eqSheet").hidden) return;
+    if (eqUndo(k === "z" && !e.shiftKey)) e.preventDefault();
+  });
+  eqRec(); // the PEQ as it opened = the first step
   $("eqDone").addEventListener("click", eqClose);
   $("eqSheet").addEventListener("click", e => { if (e.target === $("eqSheet")) eqClose(); });
   $("eqOn").addEventListener("change", () => {
