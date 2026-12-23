@@ -570,8 +570,8 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
 .act-btn svg{width:22px;height:22px;fill:var(--tint);flex:none}
 .act-btn:active{background:var(--fill2)}
 .act-btn.cancel{justify-content:center;color:var(--tint);font-weight:600;margin-top:12px}
-.toast{position:fixed;left:50%;bottom:calc(var(--mini-h) + var(--tab-h) + env(safe-area-inset-bottom,0px) + 28px);z-index:90;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:999px;
-  background:rgba(28,28,30,.92);color:#fff;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+.toast{position:fixed;left:50%;bottom:calc(var(--mini-h) + var(--tab-h) + env(safe-area-inset-bottom,0px) + 28px);z-index:90;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:20px;
+  background:rgba(28,28,30,.92);color:#fff;font-size:14px;font-weight:500;width:max-content;box-sizing:border-box;text-align:center;
   opacity:0;transform:translate(-50%,10px);pointer-events:none;transition:opacity .2s,transform .2s}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .lyr-card{height:min(92dvh,860px)}
@@ -1623,7 +1623,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Yêu thích", "Favorite", "Favori"],
     ["Bỏ thích", "Unfavorite", "Retirer"],
     ["Đang lưu tim vào file nhạc trên Drive", "Saving hearts into the music files on Drive", "Enregistrement des cœurs dans les fichiers sur Drive"],
-    ["Chưa có quyền sửa file Drive: tim vẫn giữ trên máy này", "No permission to edit Drive files yet: hearts stay on this device", "Pas encore d'autorisation de modifier Drive : les cœurs restent sur cet appareil"],
+    ["Google chưa cho sửa file. Thả tim một bài nữa, rồi tick ô cho sửa file Google Drive", "Google has not allowed editing yet. Heart one more song, then tick the box to edit Google Drive files", "Google n'a pas encore autorisé la modification. Aimez un autre titre, puis cochez la case pour modifier les fichiers Google Drive"],
+    ["Trang Google bị đóng giữa chừng, tim chưa lưu vào Drive. Thả tim một bài nữa để mở lại", "The Google page was closed, hearts are not saved to Drive yet. Heart one more song to open it again", "La page Google a été fermée, les cœurs ne sont pas encore sur Drive. Aimez un autre titre pour la rouvrir"],
+    ["App Mac này cũ quá nên chưa lưu tim được. Cập nhật app Mac rồi thử lại", "This Mac app is too old to save hearts. Update the Mac app, then try again", "Cette app Mac est trop ancienne pour enregistrer les cœurs. Mettez-la à jour, puis réessayez"],
     ["Chưa có bài yêu thích", "No favorites yet", "Aucun favori pour l'instant"],
     ["Vuốt một bài từ phải qua trái, hoặc bấm trái tim trong trình phát.", "Swipe a song from right to left, or tap the heart in the player.", "Balayez un morceau de droite à gauche, ou touchez le cœur dans le lecteur."],
     ["Bài này không lưu tim được", "This song can't be hearted", "Impossible d'ajouter un cœur à ce morceau"],
@@ -1641,6 +1643,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     [/^Google báo lỗi \((.*)\)\.$/, m => "Google reported an error (" + m[1] + ").", m => "Google a signalé une erreur (" + m[1] + ")."],
     [/^Đã xem (\d+) thư mục, thấy (\d+) bài\.$/, m => "Looked through " + pl(m[1], "folder") + ", found " + pl(m[2], "song") + ".", m => plf(m[1], "dossier") + " parcouru" + (m[1] > 1 ? "s" : "") + ", " + plf(m[2], "morceau", "morceaux") + " trouvé" + (m[2] > 1 ? "s" : "") + "."],
     [/^Đang cập nhật… (\d+) bài$/, m => "Updating… " + pl(m[1], "song"), m => "Mise à jour… " + plf(m[1], "morceau", "morceaux")],
+    [/^Google đang bận, còn (\d+) thư mục chưa đọc được\. Lát nữa app tự đọc lại\.$/, m => "Google is busy, " + pl(m[1], "folder") + " not read yet. The app will try again shortly.", m => "Google est occupé, " + plf(m[1], "dossier") + " pas encore lu" + (m[1] > 1 ? "s" : "") + ". L'app réessaiera bientôt."],
     [/^Đã cập nhật: (\d+) bài(?: \(thêm (\d+)\))?$/, m => "Updated: " + pl(m[1], "song") + (m[2] ? " (" + m[2] + " new)" : ""), m => "Mis à jour : " + plf(m[1], "morceau", "morceaux") + (m[2] ? " (" + m[2] + " nouveau" + (m[2] > 1 ? "x" : "") + ")" : "")],
     [/^(\d+) bài$/, m => pl(m[1], "song"), m => plf(m[1], "morceau", "morceaux")],
     [/^(\d+) \/ (\d+) bài$/, m => m[1] + " / " + pl(m[2], "song"), m => m[1] + " / " + plf(m[2], "morceau", "morceaux")],
@@ -2020,7 +2023,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function signIn(quiet, write){
     const s = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
     const t = cur >= 0 ? tracks[cur] : null;
-    const w = !!write || !!(auth && auth.w);
+    const w = !!write || !!(auth && (auth.w || (auth.hw && !quiet))); // (hw: had the right to change files before the sign-in ran out)
     store.set("gstate", { s, quiet: !!quiet, w: w ? 1 : 0, ask: write ? 1 : 0, resume: { id: t ? t.id : "", pos: t && audio.src && !isSilent() ? Math.floor(audio.currentTime || 0) : 0, tab, artist: artistOpen || "" } });
     const q = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: REDIRECT, response_type: "token", scope: SCOPE + (w ? " " + SCOPE_W : ""), include_granted_scopes: "true", state: s });
     if (quiet) q.set("prompt", "none"); else if (write) q.set("prompt", "consent");
@@ -2091,7 +2094,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "22/12 #102";
+  const APP_VERSION = "23/12 #108";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2243,19 +2246,26 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     for (const t of here){ t.folderCover = pic; out.push(t); }
     if (folders) folders.set(job.id, { images, kids: items.filter(f => f.mimeType === FOLDER_MIME).map(f => f.id), bare: pic ? null : here });
   }
+  // A folder Google was too busy for is asked again a few times (its songs were silently missing before)
+  async function listSure(id, root){
+    for (const wait of [1000, 3000, 6000, 0]){
+      try { return await listOne(id); }
+      catch(e){ if (!wait || !isNetErr(e) || (root && !e.status) || navigator.onLine === false) throw e; await sleep(wait); }
+    }
+  }
   // Read the linked folder and every folder inside it, however deep, a few folders at a time.
   async function listTree(rootId, onProgress, quiet){ // quiet: a library that is not the one on screen (its age is not the screen's)
-    const out = [], queue = [{ id: rootId, path: "", depth: 0 }], folders = new Map();
+    const out = [], missed = [], queue = [{ id: rootId, path: "", depth: 0 }], folders = new Map();
     let active = 0, seen = 0, rootErr = null, partial = false;
     await new Promise(resolve => {
       const pump = () => {
         while (active < 6 && queue.length){
           const job = queue.shift(); active++;
-          listOne(job.id).then(items => {
+          listSure(job.id, job.depth === 0).then(items => {
             seen++; if (onProgress) onProgress(seen, out.length);
             addFolder(job, items, out, folders);
             if (job.depth < 20) for (const f of items) if (f.mimeType === FOLDER_MIME){ parentOf[f.id] = job.id; queue.push({ id: f.id, path: job.path ? job.path + " / " + f.name : f.name, depth: job.depth + 1 }); }
-          }).catch(e => { if (job.depth === 0) rootErr = e; else partial = true; })
+          }).catch(e => { if (job.depth === 0) rootErr = e; else { partial = true; if (isNetErr(e)) missed.push(job.path); } })
             .finally(() => { active--; if (rootErr || (!queue.length && !active)) resolve(); else pump(); });
         }
       };
@@ -2263,8 +2273,15 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     });
     if (rootErr) throw rootErr;
     coversFromSubfolders(folders);
-    out.sc = 1; if (!quiet) libAt = Date.now(); if (partial) out.partial = 1;
+    out.sc = 1; if (!quiet) libAt = missed.length ? 0 : Date.now(); if (partial) out.partial = 1;
+    if (missed.length) out.missed = missed; // folders to read again: this list is not complete (libAt 0 = old)
     return out;
+  }
+  let listTries = 0;
+  function listRetry(f, list){
+    if (!list.missed){ listTries = 0; return; }
+    logp("Danh sách bài: " + list.missed.length + " thư mục chưa đọc được, lát nữa đọc lại");
+    if (listTries++ < 5) setTimeout(() => { if (folder && folder.id === f.id) refreshLink(f, false); }, 60000);
   }
 
   /* The song list is remembered on this device (names, folders, covers: a few hundred KB, no music),
@@ -2280,7 +2297,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       const rk = {}; for (const t of list) for (const x of [t.id].concat(chainOf(t.id))) if (resourceKeys[x]) rk[x] = resourceKeys[x];
       const par = {}; for (const x of Object.keys(rk)) if (parentOf[x]) par[x] = parentOf[x];
       const rows = list.map(keep);
-      kv.set(this.k(id), JSON.stringify({ v: 2, sc: list.sc ? 1 : 0, at: Date.now(), name, rk, par, covers, rows }));
+      kv.set(this.k(id), JSON.stringify({ v: 2, sc: list.sc ? 1 : 0, at: folder && folder.id === id ? libAt : Date.now(), name, rk, par, covers, rows }));
     }
   };
   function chainOf(id){ const out = []; let x = parentOf[id], g = 0; while (x && g++ < 24){ out.push(x); x = parentOf[x]; } return out; }
@@ -2361,6 +2378,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       $("folderName").textContent = got.name;
       useTracks(got.list);
       libCache.set(f.id, got.name, libList());
+      listRetry(f, got.list);
       if (OFF_OK) offSync(f.id, got.list);
       if (!libN()){ showEmpty("Thư mục này chưa có bài nào", "Bỏ file nhạc vào thư mục trên Drive rồi mở lại."); return true; }
       render();
@@ -2378,7 +2396,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     try {
       const got = await readLink(f, loud ? (n, songs) => setCount("Đang cập nhật… " + songs + " bài") : null);
       if (!folder || folder.id !== f.id || worldEmpty) return false;
-      const before = libN();
+      const before = libN(), missed = got.list.missed;
+      if (missed){ // the songs of a folder that could not be read this time stay in the list
+        const here = new Set(got.list.map(t => t.id));
+        for (const t of libList()) if (!here.has(t.id) && missed.some(p => t.group === p || t.group.startsWith(p + " / "))) got.list.push(t);
+      }
+      listRetry(f, got.list);
       // nothing changed on Drive (the usual case): keep the list on screen as it is, no redraw (#90)
       const sig = l => l.map(t => t.id + "\u0001" + t.group + "\u0001" + (t.folderCover ? t.folderCover.id : "") + "\u0001" + (t.mt || 0)).sort().join("\u0002");
       if (!loud && got.name === $("folderName").textContent && got.list.length === before && sig(got.list) === sig(libList())){
@@ -2392,7 +2415,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       libCache.set(f.id, got.name, libList());
       if (OFF_OK) offSync(f.id, got.list);
       if (!libN()) showEmpty("Thư mục này chưa có bài nào", "Bỏ file nhạc vào thư mục trên Drive rồi mở lại."); else { render(); queueMeta(); }
-      if (loud) setCount("Đã cập nhật: " + libN() + " bài" + (libN() > before ? " (thêm " + (libN() - before) + ")" : ""));
+      if (loud) setCount(missed ? "Google đang bận, còn " + missed.length + " thư mục chưa đọc được. Lát nữa app tự đọc lại." : "Đã cập nhật: " + libN() + " bài" + (libN() > before ? " (thêm " + (libN() - before) + ")" : ""));
       return true;
     } catch(e){
       if (loud) $("setupErr").textContent = errText(e);
@@ -3128,8 +3151,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const isNetErr = e => e instanceof TypeError || !!(e && (e.status === 0 || e.status === 429 || e.status >= 500 || (e.status === 403 && (!e.reason || /rate|limit/i.test(e.reason)))));
 
   /* Song info (title, artist, quality…) comes from the first few KB of each file, read gently:
-     songs on screen first (2 at a time), the rest one by one with a pause in between,
-     and a long wait when Google refuses. Each song is read once; the result stays on this device. */
+     songs on screen first, then one song of every folder (its artist and album stand for the folder's other songs until
+     they are read), then the rest: 2 at a time, songs read before one by one, with a pause in between, and a long wait
+     when Google refuses. Each song is read once; the result stays on this device. */
   let metaQueue = [], metaFront = [], fmtFront = [], metaBusy = 0, metaWaitUntil = 0, metaFails = 0, metaTimer = null, renderTimer = null;
   const metaNow = new Set(); // songs being read right now
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -3161,7 +3185,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (first !== undefined && tracks[first] && !tracks[first].meta){ metaFront = metaFront.filter(i => i !== first); metaFront.unshift(first); }
     const seen = new Set();
     const unread = view.concat(Array.from({ length: libN() }, (_, i) => i)).filter(i => { if (seen.has(i) || !tracks[i] || tracks[i].meta) return false; seen.add(i); return true; });
-    metaQueue = unread.concat(Array.from({ length: libN() }, (_, i) => i).filter(i => tracks[i] && tracks[i].meta && tracks[i].meta.stale)); // songs kept from before last
+    const known = new Set(); for (const t of tracks) if (t.meta) known.add(t.group);
+    const firsts = unread.filter(i => { const g = tracks[i].group; if (known.has(g)) return false; known.add(g); return true; });
+    metaQueue = Array.from(new Set(firsts.concat(unread))).concat(Array.from({ length: libN() }, (_, i) => i).filter(i => tracks[i] && tracks[i].meta && tracks[i].meta.stale)); // songs kept from before last
     kickMeta();
   }
   function wantMeta(i, on){
@@ -3182,9 +3208,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     }
     while (metaFront.length){ const i = metaFront.shift(); if (free(i)) return { i, front: true }; }
     while (fmtFront.length){ const i = fmtFront.shift(); if (rowNeedsFmt(tracks[i]) && !metaNow.has(i)) return { i, front: true, fmt: true }; }
-    if (metaBusy > 1) return null; // songs nobody is looking at: one at a time is plenty
-    while (metaQueue.length){ const i = metaQueue.shift(); if (free(i)) return { i, front: false }; }
-    return null;
+    while (metaQueue.length && !free(metaQueue[0])) metaQueue.shift();
+    if (!metaQueue.length) return null;
+    const t = tracks[metaQueue[0]];
+    if (metaBusy > 1 && (t.meta || t.local)) return null; // read before, or on this device: one at a time is plenty
+    return { i: metaQueue.shift(), front: false };
   }
   async function metaTrouble(t){
     if (Date.now() < metaWaitUntil) return; // another reader already decided how long to wait
@@ -3198,6 +3226,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       logp("Đọc thông tin bài: Google đang chặn tải, chờ " + min + " phút rồi đọc tiếp");
     } else logp("Đọc thông tin bài: không kết nối được Google, chờ 1 phút");
     kickMeta();
+  }
+  // The pause after a song. A window behind others (Mac) gets its timers held back, up to half a minute each: the next
+  // songs then go without a pause (a library took hours to read there, #103).
+  let metaNoRest = 0;
+  async function metaRest(ms){
+    if (metaNoRest > 0){ metaNoRest--; return; }
+    const t0 = Date.now(); await sleep(ms);
+    if (Date.now() - t0 > ms + 2000) metaNoRest = 60;
   }
   async function metaWorker(){
     metaBusy++;
@@ -3220,6 +3256,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           continue;
         }
         let m = { title: "", artist: "", album: "", year: "", cover: null }, lyrRead = "";
+        const again = !!t.meta;
         metaNow.add(i);
         try {
           const was = t.meta && t.meta.stale ? t.meta : null, lite = !!(was && was.lite); // (#91: read again only for its heart: the picture stays)
@@ -3255,7 +3292,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           if (i === cur){ if (lyrRead && plainLyrics(lyrRead)) lyrKeep(t.id, lyrRead); showNow(t); }
           rowChanged(i);
         }
-        await sleep(t.local ? (job.front ? 20 : 80) : job.front ? 150 : 1000);
+        await metaRest(t.local ? (job.front ? 20 : 80) : job.front ? 150 : again ? 1000 : 250);
       }
     } finally { metaBusy--; }
   }
@@ -3285,8 +3322,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!groupInfo){
       groupInfo = new Map();
       for (const o of tracks){
-        if (!o.meta) continue; let x = groupInfo.get(o.group); if (!x) groupInfo.set(o.group, x = { artist: "", album: "", mixed: false });
-        x.artist = x.artist || mainArtist(o.meta.artist, o.meta.aa);
+        if (!o.meta) continue; let x = groupInfo.get(o.group); if (!x) groupInfo.set(o.group, x = { artist: "", album: "", mixed: false, many: false });
+        const a = mainArtist(o.meta.artist, o.meta.aa);
+        if (a){ if (!x.artist) x.artist = a; else if (akey(x.artist) !== akey(a)) x.many = true; }
         if (o.meta.album){ if (!x.album) x.album = o.meta.album; else if (akey(x.album) !== akey(o.meta.album)) x.mixed = true; }
       }
     }
@@ -5132,6 +5170,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     opts = opts || {};
     pageScroll[shownPage] = pageY();
     tab = next;
+    if (tab === "artist" && artistOpen){ if (artistsDirty) buildArtists(); if (!artistMap.has(artistOpen)) artistOpen = null; }
     const id = curPage(), pg = $(id); shownPage = id;
     for (const el of document.querySelectorAll(".pg")) if (el.hidden !== (el.id !== id)) el.hidden = el.id !== id;
     const tabOn = tab === "peq" ? "link" : tab; // the PEQ page lives inside the Link tab
@@ -5172,13 +5211,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   });
 
   // Artists come from the song tags (ARTIST); songs not read yet use the folder name "Artist - Album".
-  const UNKNOWN_ARTIST = "Không rõ nghệ sĩ";
+  const UNKNOWN_ARTIST = "Không rõ nghệ sĩ", READING_ARTIST = "Đang đọc thông tin…";
   const albumOf = t => (t.meta && t.meta.album) || (t.group ? folderParts(t.group).album : "");
-  // the song's main artist only (see mainArtist); a file with no tags at all: the "Artist - " of its folder's name
+  // the song's main artist only (see mainArtist); a file with no tags at all: the "Artist - " of its folder's name.
+  // Not read yet: the artist of the songs already read in its folder (when they all have the same one), else the
+  // folder's name, else "being read": every song is always under some name, none is left out (#90 hid them)
   function artistOf(t){
-    const m = t.meta || {};
-    const a = mainArtist(m.artist, m.aa) || (t.group ? folderParts(t.group).artist : "");
-    return a || UNKNOWN_ARTIST;
+    const m = t.meta || {}, g = !t.meta && t.group ? groupOf(t.group) : null;
+    return mainArtist(m.artist, m.aa) || (g && !g.many && g.artist) || (t.group ? folderParts(t.group).artist : "") || (t.meta ? UNKNOWN_ARTIST : READING_ARTIST);
   }
   let artistAlias = new Map();
   // the artist a song is shown under (album tiles and the Favorite tab follow the Artist tab)
@@ -5187,16 +5227,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const map = new Map(), n = libN();
     tracks.forEach((t, i) => {
       if (i >= n) return; // the library playing in the background is not on screen
-      // a song not read yet whose artist can't be known yet waits (#90: they all showed under "Không rõ nghệ sĩ"
-      // until read, although their files name the artist); it joins its artist the moment it is read
-      if (!t.meta && !(t.group && folderParts(t.group).artist)) return;
       const name = artistOf(t), k = akey(name);
       let a = map.get(k);
       if (!a){ a = { key: k, name, songs: [], spell: new Map() }; map.set(k, a); }
       a.songs.push(i);
       a.spell.set(name, (a.spell.get(name) || 0) + 1);
     });
-    const col = new Intl.Collator("vi", { numeric: true, sensitivity: "base" }), unk = akey(UNKNOWN_ARTIST);
+    const col = new Intl.Collator("vi", { numeric: true, sensitivity: "base" }), last = [akey(UNKNOWN_ARTIST), akey(READING_ARTIST)];
     for (const a of map.values()){ let best = 0; for (const [sp, n] of a.spell) if (n > best){ best = n; a.name = sp; } a.spell = null; }
     // A shared name ("지코 (ZICO) & 幾田りら", "League of Legends Music, 幾田りら & ケビン・ペンキン": duets whose album artist
     // is the shared name too) goes to the one of them who has songs of their own here (the user, 11/12: both under
@@ -5211,7 +5248,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       to.songs = Array.from(new Set(to.songs.concat(a.songs))).sort((x, y) => x - y);
       map.delete(a.key); artistAlias.set(a.key, to.name);
     }
-    artistList = Array.from(map.values()).sort((x, y) => (x.key === unk) - (y.key === unk) || col.compare(x.name, y.name));
+    artistList = Array.from(map.values()).sort((x, y) => last.indexOf(x.key) - last.indexOf(y.key) || col.compare(x.name, y.name));
     artistMap = map; artistsDirty = false;
   }
   function emptyNote(title, body){
@@ -5528,10 +5565,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     artistTimer = setTimeout(() => {
       artistTimer = null;
       if (tab !== "artist") return;
+      if (userBusy()){ artistsChanged(); return; }
       if (!artistOpen){ artistGrid(); return; }
       if (artistsDirty) buildArtists();
       const a = artistMap.get(artistOpen);
-      if (!a || songsSig(a) !== artistPageWas) artistPage();
+      if (!a) closeArtist(); // (the last song being read has gone to its artist)
+      else if (songsSig(a) !== artistPageWas) artistPage();
     }, 1500);
   }
   // Read the folder on Drive again, for music added since
@@ -6526,15 +6565,25 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const pk = list => list.map(([f, g, q]) => ({ type: "peaking", f, g, q }));
   const EQ_BUILTIN = [
     { bi: "hd480", name: "HD560S → HD480 Pro (v2)", preamp: -11, bands: pk([[24, 10.6, 0.55], [112, 1.5, 2.01], [210, -1, 1.29], [550, 1.1, 1.57], [1400, -1, 2.43], [4420, -4, 2.99], [5770, -1.7, 3.84]]) },
+    { bi: "hd480m", name: "HD560S → HD480 Pro (v3 Measured)", preamp: -10, bands: pk([[24, 9.2, 0.47], [65, -1.8, 4], [113, 2.4, 1.46], [170, -3.2, 1.27], [1220, -1.3, 2.77], [1890, -2.6, 1.85], [4050, -3.1, 4.56], [4520, -4.9, 3.58], [13000, -2.7, 0.4]]) },
     { bi: "hd600", name: "HD560S → HD600 (Vocal Plus)", preamp: -11, bands: pk([[21, -4.8, 0.47], [160, 1.3, 0.62], [1010, -0.8, 2.93], [1800, 1.2, 0.9], [2360, -1.1, 5], [3880, 2.7, 2.61], [4310, -6, 5], [8960, -2.8, 5], [10570, 4.8, 4.42]]) },
+    { bi: "hd600m", name: "HD560S → HD600 (v2 Measured)", preamp: -11.3, bands: pk([[24, -3.4, 0.4], [141, -0.3, 1.08], [141, 2.5, 0.51], [996, -0.5, 3.47], [3620, 2.2, 3.17], [4390, -3.2, 5], [8030, -1.9, 1.56], [11580, 3.6, 0.91]]) },
     { bi: "hd660s2", name: "HD560S → HD660S2 (v3 Keep Bass)", preamp: -11, bands: pk([[40, 1, 0.5], [240, 1, 0.79], [2440, -2.3, 0.74], [4520, -5.8, 5], [5420, 3, 4.85], [8360, -5.1, 2.05], [10360, 6.5, 3.54]]) },
-    { bi: "hdb630", name: "HD560S → HDB 630 (Deep Bass)", preamp: -11, bands: pk([[26, 10, 0.5], [82, 2, 1.6], [410, 0.4, 2], [1500, 1.5, 0.8], [2730, -4, 2.5], [4000, 1, 1.5], [5600, -2, 3], [8230, -3, 3], [9500, 3, 1.07]]) },
+    { bi: "hd660s2m", name: "HD560S → HD660S2 (v4 Measured)", preamp: -10.5, bands: pk([[33, -1.2, 0.67], [65, -0.5, 1.04], [243, 1.1, 0.78], [1090, -0.6, 1.62], [2440, -3.1, 1.33], [4470, -6.3, 4.09], [7610, -2.5, 2.91]]) },
+    { bi: "hdb630", name: "HD560S → HDB 630 (Deep Bass)", preamp: -13, bands: pk([[26, 10, 0.5], [82, 2, 1.6], [410, 0.4, 2], [1500, 1.5, 0.8], [2730, -4, 2.5], [4000, 1, 1.5], [5600, -2, 3], [8230, -3, 3], [9500, 3, 1.07]]) },
+    // (the Deep Bass one above went from -11 to -13 dB in #104, as the user asked: as loud as this one, to compare)
+    // The "Measured" ones (22/12 #103-#106): fitted to the difference between the two headphones measured on the same rig (squig.link,
+    // AutoEq), each as loud as the older one beside it. Rigs: hd480m 6, hd600m 12, hd660s2m 9, hdb630m 7 (noise cancelling on), ie600m 16,
+    // ie900m 15 (IE 200 with its tips pushed all the way in)
+    { bi: "hdb630m", name: "HD560S → HDB 630 (v2 Measured)", preamp: -9.1, bands: pk([[21, 4.8, 1.36], [30, 4.2, 0.4], [155, -2.7, 0.74], [584, -1.6, 1.51], [1440, -4.8, 0.76], [2650, -4.0, 2.9], [4410, -4.6, 3.01], [5950, -5.4, 2.92], [9610, -5.8, 1.76]]) },
     { bi: "ie600", name: "IE200 → IE600", preamp: -5.5, bands: pk([[15, 4.8, 0.35], [120, 0.7, 0.5], [870, -0.4, 1.3], [2220, 0.8, 2.1], [5700, 2.4, 2.6], [6020, -5.6, 5], [7980, -3, 5], [9110, 4.4, 2]]) },
+    { bi: "ie600m", name: "IE200 → IE600 (v2 Measured)", preamp: -3.8, bands: pk([[20, 1.2, 2.04], [26, 1.5, 0.72], [299, -1.1, 0.42], [667, -1, 0.76], [1180, -1, 1.57], [3610, -1.5, 2.3], [5990, -2.3, 4.84], [7370, -1.4, 2.11], [9830, 2.8, 3.06]]) },
     // 29/11: the user's EasyEffects files IE200_to_IE600_Neutral(.json) and ..._Neutral_WarmVocal (Bell = Parametric, input gain = preamp)
     { bi: "ie600n", name: "IE200 → IE600 (Neutral)", preamp: -4, bands: pk([[1300, -0.7, 1.08], [4640, 3.9, 0.86], [6160, -3.7, 4.17], [7820, -1.8, 5], [12210, -1.5, 1.49]]) },
     { bi: "ie600nwv", name: "IE200 → IE600 (Neutral WarmVocal)", preamp: -3.2, bands: pk([[160, 1.5, 0.9], [1700, 1.6, 0.9], [4640, 2.8, 0.86], [6160, -3.7, 4.17], [7820, -1.8, 5], [12210, -1, 1.49]]) },
     // 13/12: the user's own IE200_to_IE900 (6 Bell bands from measurements), preamp -5.5 dB as the user asked (first -11)
-    { bi: "ie900", name: "IE200 → IE900", preamp: -5.5, bands: pk([[26, 1, 0.4], [184, 0.6, 1.61], [2520, -2.4, 2.42], [3390, -3.6, 1.68], [5300, 2, 3], [9580, -2, 3.89]]) }
+    { bi: "ie900", name: "IE200 → IE900", preamp: -5.5, bands: pk([[26, 1, 0.4], [184, 0.6, 1.61], [2520, -2.4, 2.42], [3390, -3.6, 1.68], [5300, 2, 3], [9580, -2, 3.89]]) },
+    { bi: "ie900m", name: "IE200 → IE900 (v2 Measured)", preamp: -5.7, bands: pk([[39, 1.5, 0.4], [160, 0.4, 2.9], [1740, 1.5, 1], [3000, -5.4, 0.93], [5470, 2.9, 2.14], [10530, 0.6, 2.08]]) }
   ];
   // The examples earlier versions started with: on the first open after this update the untouched ones give way to the built-in profiles.
   const EQ_OLD = [
@@ -6545,6 +6594,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     { name: "Nghe nhỏ tiếng", preamp: -5, bands: [{ type: "lowshelf", f: 90, g: 5, q: 0.7 }, { type: "highshelf", f: 10000, g: 3, q: 0.7 }] }
   ];
   const profName = (i = eq.cur) => (eq.profiles[i] && eq.profiles[i].name) || "Profile " + (i + 1);
+  // the ones the user listens to most (22/12 #106) wear a star in every list; the name itself stays as it is
+  const EQ_STAR = new Set(["hdb630", "hdb630m", "ie600", "ie600m", "ie900", "ie900m", "hd660s2", "hd660s2m"]);
+  const profLabel = (i = eq.cur) => (eq.profiles[i] && EQ_STAR.has(eq.profiles[i].bi) ? "⭐ " : "") + profName(i);
   const bandKey = b => [b.type, +b.f, NO_GAIN[b.type] ? 0 : +(b.g || 0), +(+b.q || 0).toFixed(2), b.off ? 1 : 0].join(",");
   const profKey = P => [P.name || "", +(P.preamp || 0), (P.bands || []).map(bandKey).join(";")].join("|");
   const builtinCopy = B => JSON.parse(JSON.stringify(B));
@@ -6561,14 +6613,22 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // v3 (27/11 #32): shelves now follow their Q like Equaliser. Before, the browser's shelf ignored Q and always sounded like
   // Q 0.71, so the shelves already saved get Q 0.71: they keep sounding exactly as they did.
   if (eq.v === 2){ for (const P of eq.profiles) for (const b of (P && P.bands) || []) if (b.type === "lowshelf" || b.type === "highshelf") b.q = 0.71; eq.v = 3; store.set("peq", eq); }
-  // Built-in profiles added by an update join the saved list once (after the other built-in ones); one the user deleted stays gone.
+  // Built-in profiles added by an update join the saved list once, each next to the built-in one before it (so a new version
+  // sits beside the old one, to compare); one the user deleted stays gone.
   {
     const known = new Set(Array.isArray(eq.bis) ? eq.bis : ["hd480", "hd600", "hd660s2", "hdb630", "ie600"].concat(eq.profiles.map(P => P && P.bi).filter(Boolean)));
     const add = EQ_BUILTIN.filter(B => !known.has(B.bi));
     if (add.length || !Array.isArray(eq.bis)){
       const curP = eq.profiles[eq.cur];
-      let at = 0; eq.profiles.forEach((P, i) => { if (P && P.bi) at = i + 1; });
-      eq.profiles.splice(at, 0, ...add.map(builtinCopy));
+      if (!known.has("ie600m")){ // 22/12 #104, once: an untouched Deep Bass follows its new preamp (an edited one keeps its value)
+        const P = eq.profiles.find(x => x && x.bi === "hdb630");
+        if (P && P.preamp === -11 && profKey({ ...P, preamp: -13 }) === profKey(builtinOf(P))) P.preamp = -13;
+      }
+      for (const B of add){
+        const before = EQ_BUILTIN.slice(0, EQ_BUILTIN.indexOf(B)).map(x => x.bi);
+        let at = 0, k = -1; eq.profiles.forEach((P, i) => { const j = P ? before.indexOf(P.bi) : -1; if (j > k){ k = j; at = i + 1; } });
+        eq.profiles.splice(at, 0, builtinCopy(B));
+      }
       eq.cur = Math.max(0, eq.profiles.indexOf(curP));
       eq.bis = EQ_BUILTIN.map(B => B.bi);
       store.set("peq", eq);
@@ -6576,7 +6636,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   // 13/12: IE900 first shipped with preamp -11, the user wanted -5.5: an untouched copy follows (an edited one keeps its value)
   { const P = eq.profiles.find(x => x && x.bi === "ie900"); if (P && P.preamp === -11 && P.bands.length === 6 && P.bands[0].f === 26 && P.bands[5].f === 9580){ P.preamp = -5.5; store.set("peq", eq); } }
-  const eqSave = () => { store.set("peq", eq); sysPush(); linkPeqPaint(); };
+  // Cmd/Ctrl+Z undoes a PEQ change, Cmd+Shift+Z (or Ctrl+Y) redoes it (user 23/12). Every PEQ change ends in eqSave, so the
+  // history is snapshots of eq taken there; a slider drag saves many times and becomes one step (0.6 s quiet).
+  let eqHist = null, eqPos = 0, eqHT = 0;
+  const eqRec = () => { clearTimeout(eqHT); eqHT = 0; const s = JSON.stringify(eq);
+    if (!eqHist){ eqHist = [s]; eqPos = 0; return; }
+    if (s === eqHist[eqPos]) return;
+    eqHist.length = eqPos + 1; eqHist.push(s); if (eqHist.length > 100) eqHist.shift(); eqPos = eqHist.length - 1; };
+  const eqSave = () => { store.set("peq", eq); sysPush(); linkPeqPaint(); if (eqHist){ clearTimeout(eqHT); eqHT = setTimeout(eqRec, 600); } };
   // the PEQ row in the Link tab: on/off and the profile in use
   function linkPeqPaint(){
     if (!linkPeqOk) return; // (eqSave runs once while the saved PEQ is being read, before eqProf exists)
@@ -6678,8 +6745,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // list, the current one too, counts as a new pick (a dropdown says nothing when the option already showing is picked).
   function eqOpts(sel){
     const frag = document.createDocumentFragment(), ph = document.createElement("option");
-    ph.value = ""; ph.disabled = true; ph.hidden = true; ph.textContent = profName(); frag.append(ph);
-    eq.profiles.forEach((x, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = profName(i); frag.append(o); });
+    ph.value = ""; ph.disabled = true; ph.hidden = true; ph.textContent = profLabel(); frag.append(ph);
+    eq.profiles.forEach((x, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = profLabel(i); frag.append(o); });
     sel.replaceChildren(frag); sel.selectedIndex = 0;
   }
 
@@ -7139,6 +7206,24 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function eqOpen(){ eqCols = null; $("eqIos").hidden = !onIOS; ovShow($("eqSheet")); eqFill(true); eqDrawSoon(); }
   function eqClose(){ ovHide($("eqSheet")); if (tab === "peq") peqFill(); }
   $("eqBtn").addEventListener("click", eqOpen);
+  function eqUndo(back){
+    if (eqHT) eqRec();
+    if (!eqHist) return false;
+    const to = eqPos + (back ? -1 : 1); if (to < 0 || to >= eqHist.length) return true;
+    eqPos = to; eq = JSON.parse(eqHist[to]);
+    store.set("peq", eq); sysPush(); linkPeqPaint();
+    eqWire(); peqFill(); peqSync(); if (!$("eqSheet").hidden) eqFill();
+    return true;
+  }
+  document.addEventListener("keydown", e => {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+    const k = e.key.toLowerCase(); if (k !== "z" && k !== "y") return;
+    const t = e.target, tag = t && t.tagName;
+    if (t && (t.isContentEditable || tag === "TEXTAREA" || (tag === "INPUT" && !/^(range|checkbox|radio|button)$/.test(t.type)) || tag === "SELECT")) return; // typing: the box keeps its own undo
+    if ($("pgPeq").hidden && $("eqSheet").hidden) return;
+    if (eqUndo(k === "z" && !e.shiftKey)) e.preventDefault();
+  });
+  eqRec(); // the PEQ as it opened = the first step
   $("eqDone").addEventListener("click", eqClose);
   $("eqSheet").addEventListener("click", e => { if (e.target === $("eqSheet")) eqClose(); });
   $("eqOn").addEventListener("change", () => {
@@ -7176,7 +7261,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (v === "" || !eqPick(Number(v))){ $("eqProfile").selectedIndex = 0; return; }
     eqSave(); eqWire(); eqFill(); if (tab === "peq") peqFill();
   });
-  $("eqName").addEventListener("input", () => { eqProf().name = $("eqName").value; eqSave(); const nm = profName(); for (const o of [$("eqProfile").options[0], $("eqProfile").options[eq.cur + 1]]) if (o) o.textContent = nm; });
+  $("eqName").addEventListener("input", () => { eqProf().name = $("eqName").value; eqSave(); const nm = profLabel(); for (const o of [$("eqProfile").options[0], $("eqProfile").options[eq.cur + 1]]) if (o) o.textContent = nm; });
   $("eqNew").addEventListener("click", () => {
     const copy = JSON.parse(JSON.stringify(eqProf())); let n = 1; delete copy.bi;
     while (eq.profiles.some(x => x.name === myProf() + n)) n++;
@@ -7313,7 +7398,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   }
   function peqChips(){
     eqOpts($("peqProfSel"));
-    $("peqProfLbl").textContent = profName();
+    $("peqProfLbl").textContent = profLabel();
   }
   function peqPreFill(){ const P = eqProf(), r = $("peqPre"); r.value = P.preamp || 0; peqFillRange(r); $("peqPreV").textContent = dbLabel(P.preamp || 0); }
 
@@ -7624,7 +7709,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   $("peqAuto").addEventListener("click", peqAutoPre);
   $("peqName").addEventListener("input", () => {
     const P = eqProf(); P.name = $("peqName").value; peqSaveSoon();
-    const nm = profName(), sel = $("peqProfSel"); for (const o of [sel.options[0], sel.options[eq.cur + 1]]) if (o) o.textContent = nm; $("peqProfLbl").textContent = nm;
+    const nm = profLabel(), sel = $("peqProfSel"); for (const o of [sel.options[0], sel.options[eq.cur + 1]]) if (o) o.textContent = nm; $("peqProfLbl").textContent = nm;
   });
   $("peqName").addEventListener("change", () => peqSync());
   $("peqName").addEventListener("keydown", e => { if (e.key === "Enter") $("peqName").blur(); });
@@ -7730,7 +7815,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       c.type = "button"; c.className = "pq3-card" + (i === eq.cur ? " cur" : ""); c.setAttribute("aria-pressed", i === eq.cur ? "true" : "false");
       c.innerHTML = '<svg viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"><path class="z" d="M0 ' + m.mid + 'H100"/><path class="a" d="' + m.area + '"/><path class="c" d="' + m.line + '"/></svg>'
         + '<span class="nm" data-notr></span><span class="ck" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.4 2.4 4.6-5"/></svg></span>';
-      c.querySelector(".nm").textContent = profName(i);
+      c.querySelector(".nm").textContent = profLabel(i);
       c.addEventListener("click", () => pq3Use(i));
       frag.append(c);
     });
@@ -7826,7 +7911,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     toast((front ? "Phát tiếp theo: " : "Đã thêm vào hàng chờ: ") + nameOf(t));
   }
   let toastT = null;
-  function toast(msg){ const el = $("toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2200); }
+  function toast(msg){ const el = $("toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), Math.max(2200, el.textContent.length * 65)); } // (long ones: time to read)
 
   function qRow(i, kind, pos){
     const t = tracks[i], li = document.createElement("li");
@@ -8047,10 +8132,16 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     logp("Yêu thích: xin Google quyền sửa file Drive");
     setTimeout(() => signIn(false, true), 700); // (the heart shows first)
   }
-  function favAuthBack(granted){
+  function favAuthBack(granted, err){ // err: Google's page gave no answer (closed, cancelled)
     const n = Object.keys(favInit()).length;
     if (granted){ logp("Yêu thích: Google đã cho quyền sửa file"); if (n) setTimeout(() => toast("Đang lưu tim vào file nhạc trên Drive"), 900); favKick(3000); }
-    else { logp("Yêu thích: chưa có quyền sửa file Drive"); setTimeout(() => toast("Chưa có quyền sửa file Drive: tim vẫn giữ trên máy này"), 900); }
+    else {
+      const mac = window.MHDNative && window.MHDNative.mac ? window.MHDNative.build || 0 : 0;
+      logp("Yêu thích: chưa có quyền sửa file Drive (" + (err || "Google không đưa quyền này") + (mac ? ", app Mac " + mac : "") + ")");
+      setTimeout(() => toast(mac && mac < 55 ? "App Mac này cũ quá nên chưa lưu tim được. Cập nhật app Mac rồi thử lại" // (55: the first one that can ask for it)
+        : err ? "Trang Google bị đóng giữa chừng, tim chưa lưu vào Drive. Thả tim một bài nữa để mở lại"
+        : "Google chưa cho sửa file. Thả tim một bài nữa, rồi tick ô cho sửa file Google Drive"), 900);
+    }
   }
 
   function favKick(ms){
@@ -8893,7 +8984,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (document.hidden){ if (verNew && !MAC_APP && (audio.paused || isSilent()) && !localTracks.length && !ka.on) location.reload(); return; }
     if (verNew) verApply(true); else if (Date.now() - verAt > 60000) verCheck();
   });
-  window.addEventListener("focus", () => { if (!verNew && Date.now() - verAt > 10 * 60000) verCheck(); });
+  window.addEventListener("focus", () => { if (!verNew && Date.now() - verAt > 60000) verCheck(); }); // Mac/desktop: back to the window = check again
+  window.addEventListener("online", () => { if (!verNew) verCheck(); }); // opened with no network: check once it is back
   window.addEventListener("blur", () => { if (verNew){ clearTimeout(verT); verT = setTimeout(verApply, 1500); } });
   audio.addEventListener("pause", () => { if (verNew){ clearTimeout(verT); verT = setTimeout(verApply, MAC_APP ? 3000 : 21000); } });
   setInterval(() => { if (!document.hidden && !verNew && Date.now() - verAt > 30 * 60000) verCheck(); }, 60000);
@@ -8947,7 +9039,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       "Mở từ icon ngoài màn hình chính: " + ((navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches)) ? "có" : "không"),
       "Mạng: " + (navigator.onLine ? "có" : "không"),
       "Thư viện: " + (!folder ? "chưa mở" : folder.local ? "Local (" + localTracks.length + " bài; lưu vào app " + (store.get("localSave", false) ? "bật" : "tắt") + ", đã lưu " + kept().n + " bài " + mb(kept().bytes) + (FSA ? ", nhớ " + (kept().dirs || []).length + " thư mục, chờ cho phép " + localNeed.length : "") + ")" : $("folderName").textContent),
-      "Đăng nhập Google: " + (!NEED_SIGNIN ? "chưa cài" : tokOk() ? "có (còn " + Math.round((auth.exp - Date.now()) / 60000) + " phút)" : auth && auth.had ? "hết hạn" : "chưa"),
+      "Đăng nhập Google: " + (!NEED_SIGNIN ? "chưa cài" : tokOk() ? "có (còn " + Math.round((auth.exp - Date.now()) / 60000) + " phút" + (auth.w ? ", được sửa file" : ", chỉ xem") + ")" : auth && auth.had ? "hết hạn" : "chưa"),
       "Trợ lý phát nhạc: " + (swOn() ? "đang chạy" : swPending ? "đang khởi động" : "không có"),
       (SYS_OK ? "PEQ cả máy: " + (eq.sys ? "bật, " + sysMode() : "tắt") + " " + JSON.stringify(sysSt || {}) + "\n" : "") +
       "EQ: " + (eq.on ? "bật" : "tắt") + (sysCovers() ? " (PEQ cả máy đang làm thay)" : "") + ", " + (!eqAudio.ctx ? "chưa chạy" : (eqAudio.wn ? "bộ lọc theo công thức Equaliser" : "bộ lọc của trình duyệt") + " " + eqAudio.ctx.sampleRate + " Hz, " + eqAudio.ctx.state + (eqClk.last ? ", đồng hồ x" + eqClk.last.toFixed(3) + (eqClk.song ? ", bài x" + eqClk.song.toFixed(3) : "") : "")) + ", âm lượng " + vol.value + "%",
@@ -9082,14 +9174,14 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const back = authReturn(); // just came back from Google's page
     if (back && back.err) logp("Google: " + (back.quiet ? "tự lấy phiên mới" : "đăng nhập") + " không được (" + back.err + ")");
     // asked for the right to change files and it was refused: the hearts wait in the app, the old pass goes on
-    if (back && back.err && back.askW){ favAuthBack(false); if (tokOk()) back.err = ""; }
+    if (back && back.err && back.askW){ favAuthBack(false, back.err); if (tokOk()) back.err = ""; }
     // a quiet renewal that also asked for that right failed (taken back in the Google account): once more without it
     if (back && back.err && back.quiet && back.wantW && auth && auth.w && navigator.onLine !== false){
-      authSet(Object.assign({}, auth, { w: 0 })); logp("Google: quyền sửa file không còn, lấy phiên chỉ xem"); signIn(true); return;
+      authSet(Object.assign({}, auth, { w: 0, hw: 1 })); logp("Google: quyền sửa file không còn, lấy phiên chỉ xem"); signIn(true); return;
     }
     if (back && back.tok){
       const known = !!(auth && auth.email);
-      authSet(Object.assign({}, auth || {}, { tok: back.tok, exp: back.exp, had: 1, w: back.w ? 1 : 0 }));
+      authSet(Object.assign({}, auth || {}, { tok: back.tok, exp: back.exp, had: 1, w: back.w ? 1 : 0, hw: back.quiet && !back.w && auth && auth.hw ? 1 : 0 }));
       if (back.askW) favAuthBack(back.w);
       if (!known || !back.quiet) whoAmI();
     }
