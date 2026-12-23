@@ -1584,6 +1584,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Phiên Google (1 tiếng) vừa hết. App tự lấy phiên mới khi nhạc dừng, hoặc bấm nút dưới đây.", "Your Google session (1 hour) just ran out. The app gets a new one by itself once the music stops, or tap the button below.", "Votre session Google (1 heure) vient d'expirer. L'app en reprend une toute seule dès que la musique s'arrête, ou touchez le bouton ci-dessous."],
     ["Đang đăng nhập Google…", "Signing in to Google…", "Connexion à Google…"],
     ["Mở tab Link ở dưới cùng, dán link thư mục Google Drive để bắt đầu.", "Open the Link tab at the bottom and paste a Google Drive folder link to start.", "Ouvrez l'onglet Link en bas et collez le lien d'un dossier Google Drive pour commencer."],
+    ["Đã tắt PEQ vì âm thanh bị lệch tông. Bấm Phát để nghe tiếp.", "PEQ was turned off because the sound went off pitch. Press Play to go on.", "Le PEQ a été désactivé car le son était désaccordé. Touchez Lecture pour continuer."],
     ["Đã mở lại app. Bấm Phát để nghe tiếp.", "The app was reopened. Press Play to go on.", "L'app a été rouverte. Touchez Lecture pour continuer."],
     // PEQ for the whole phone (Android app)
     ["Áp dụng cho cả máy", "Apply to the whole phone", "Appliquer à tout le téléphone"],
@@ -2094,7 +2095,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "23/12 #111";
+  const APP_VERSION = "23/12 #112";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -7050,10 +7051,11 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   }
   /* Pitch check (#65): the sound engine's clock must keep time with the real clock. If the device changes its sample rate
      under a running engine (Hi-Res songs, headphones or a DAC switching), the engine can go on at the old rate: everything
-     then sounds higher (or lower) although the song's time looks right. A drift over 5% for 15 s while a song plays on screen,
-     that over those 15 s is one standard rate played as another (44.1 as 48 kHz: x1.088, 48 as 44.1: x0.919, x2, x0.5…),
-     is taken as that; the app then reopens on the same song and second, which starts a new engine at the device's rate.
-     Any other drift (a busy Mac or a device switching holds the clock up for a moment) is only noted in the details. */
+     then sounds higher (or lower) although the song's time looks right. A drift over 5% while a song plays on screen that stays the same
+     look after look (15 s when fast, 30 s when slow: a clock held up by a busy Mac is slow too, never fast) and is one standard
+     rate played as another (44.1 as 48 kHz: x1.088, 48 as 44.1: x0.919, x2, x0.5…) is taken as that; the app then reopens on the
+     same song and second, which starts a new engine at the device's rate. Again within 10 minutes: it reopens with PEQ off, the
+     song then plays without the engine. Any other drift is only noted in the details. */
   const eqClk = { c: 0, w: 0, bad: 0, said: 0, noted: 0 };
   let eqRun = null; // where the odd looks in a row started
   const RATE_MIX = (() => { const R = [22050, 24000, 44100, 48000, 88200, 96000, 176400, 192000], m = [];
@@ -7075,26 +7077,29 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const from = Object.assign({}, eqClk); // where this look started
     Object.assign(eqClk, { c: ct, w: now, a: at, el, d: Date.now(), last: r, song: ra });
     if (dw > 9 || audio.seeking || audio.readyState < 3){ eqClk.bad = 0; return; } // timers held up, or the song waiting: not a fair measure
-    // A wrong rate is at least 8.8% off (44.1 against 48 kHz): a 5 s look more than 5% off is odd; three in a row are weighed.
+    // A wrong rate is at least 8.8% off (44.1 against 48 kHz): a 5 s look more than 5% off is odd; several in a row are weighed.
     // (the song's time is only taken when it runs fast: one that waits for data runs slow for good reasons)
     const off = (r > 1.05 ? r < 2.5 : r < 0.95 && r > 0.4) || (ra > 1.05 && ra < 2.5); // (a stalled engine, near 0, is eqWatch's business)
     if (!off){ eqClk.bad = 0; return; }
-    if (!eqClk.bad++) eqRun = from;
-    if (eqClk.bad < 3) return;
-    // the whole 15 s at once (a step of currentTime is then under 1%): the clock or the song must sit on a rate mix-up
+    const x = r > 1.05 || r < 0.95 ? r : ra; // the one that is off
+    if (!eqClk.bad++) eqRun = Object.assign(from, { lo: x, hi: x });
+    eqRun.lo = Math.min(eqRun.lo, x); eqRun.hi = Math.max(eqRun.hi, x);
+    if (eqClk.bad < (x < 1 ? 6 : 3)) return;
+    // all of it at once (a step of currentTime is then under 1%): the clock or the song must sit on a rate mix-up
     const u = eqRun, T = (now - u.w) / 1000, R = (ct - u.c) / T;
     const RA = u.el === el && seekAt < u.d ? (at - u.a) / T / (audio.playbackRate || 1) : 1;
     eqClk.bad = 0;
     const t = tracks[cur], sr = t && t.meta && t.meta.fmt && t.meta.fmt.rate;
     const said = "EQ: đồng hồ âm thanh chạy x" + R.toFixed(3) + ", bài chạy x" + RA.toFixed(3) + " trong " + Math.round(T) + " giây (bộ xử lý " + c.sampleRate + " Hz" + (sr ? ", bài " + sr + " Hz" : "") + ")";
-    if (!rateMix(R) && !(RA > 1.05 && rateMix(RA))){
+    if (u.hi - u.lo > 0.06 || !rateMix(R) && !(RA > 1.05 && rateMix(RA))){
       if (Date.now() - eqClk.noted > 600000){ eqClk.noted = Date.now(); logp(said + ": chập chờn, không phải lệch tông"); }
       return;
     }
     if (Date.now() - eqClk.said < 600000) return; // (said already: once every 10 minutes is enough)
     logp(said + ": lệch tông");
-    const was = sessAt("toneFix");
-    if (Date.now() - was < 600000 || localLost()){ eqClk.said = Date.now(); setState("Âm thanh có thể đang bị lệch tông. Tắt app rồi mở lại giúp tui nha.", true); return; }
+    const again = Date.now() - sessAt("toneFix") < 600000;
+    if (localLost() || again && !eq.on){ eqClk.said = Date.now(); setState("Âm thanh có thể đang bị lệch tông. Tắt app rồi mở lại giúp tui nha.", true); return; }
+    if (again){ eq.on = false; eqSave(); sessMark("toneOff"); } // the new engine is off too: without PEQ there is none
     sessMark("toneFix");
     saveLast(); audio.pause();
     toast("Âm thanh bị lệch tông, đang mở lại app…");
@@ -9272,7 +9277,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       const dur = (tracks[li].meta && tracks[li].meta.fmt && tracks[li].meta.fmt.dur) || 0;
       if (pos > 3){ $("tCur").textContent = fmt(pos); if (dur > pos){ $("tDur").textContent = fmt(dur); const f = pos / dur; $("seek").value = Math.round(f * 1000); setRange($("seek"), f); miniProg(f); } }
       setState(""); render(); // no "press Play to go on from 0:40" line (user asked to remove it)
-      if (Date.now() - Math.max(sessAt("revived"), sessAt("toneFix")) < 15000) setTimeout(() => toast("Đã mở lại app. Bấm Phát để nghe tiếp."), 600);
+      if (Date.now() - Math.max(sessAt("revived"), sessAt("toneFix")) < 15000) setTimeout(() => toast(Date.now() - sessAt("toneOff") < 15000 ? "Đã tắt PEQ vì âm thanh bị lệch tông. Bấm Phát để nghe tiếp." : "Đã mở lại app. Bấm Phát để nghe tiếp."), 600);
       // the song gets made ready in the helper, so Play starts right away
       const t = tracks[li];
       if (!t.local && !offHas(t) && swOn() && !swBroken) setTimeout(() => { if (cur >= 0 && tracks[cur] === t && !audio.src) warmUp(t); }, 1500);
