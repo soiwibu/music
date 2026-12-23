@@ -2091,7 +2091,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "22/12 #102";
+  const APP_VERSION = "22/12 #103";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -6958,16 +6958,17 @@ registerProcessor("peq-biquads", PeqBiquads);`;
      that over those 15 s is one standard rate played as another (44.1 as 48 kHz: x1.088, 48 as 44.1: x0.919, x2, x0.5…),
      is taken as that; the app then reopens on the same song and second, which starts a new engine at the device's rate.
      Any other drift (a busy Mac or a device switching holds the clock up for a moment) is only noted in the details. */
-  const eqClk = { c: 0, w: 0, bad: 0, said: 0, noted: 0, run: null };
+  const eqClk = { c: 0, w: 0, bad: 0, said: 0, noted: 0 };
+  let eqRun = null; // where the odd looks in a row started
   const RATE_MIX = (() => { const R = [22050, 24000, 44100, 48000, 88200, 96000, 176400, 192000], m = [];
-    for (const a of R) for (const b of R){ const x = a / b; if (x > 0.4 && x < 2.5 && x !== 1 && !m.some(y => Math.abs(y / x - 1) < 0.002)) m.push(x); }
+    for (const a of R) for (const b of R){ const x = a / b; if (x > 0.4 && x < 2.5 && x !== 1) m.push(x); }
     return m; })();
   const rateMix = x => RATE_MIX.some(y => Math.abs(x / y - 1) < 0.015);
   // headphones, a DAC or AirPods in or out: start a fresh look right away
-  try { if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener("devicechange", () => { eqClk.w = 0; eqClk.bad = 0; eqClk.run = null; }); } catch(e){}
+  try { if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener("devicechange", () => { eqClk.w = 0; eqClk.bad = 0; }); } catch(e){}
   function eqClock(){
     const c = eqAudio.ctx;
-    if (!c || c.state !== "running" || document.hidden || audio.paused || isSilent()){ eqClk.w = 0; eqClk.bad = 0; eqClk.run = null; return; }
+    if (!c || c.state !== "running" || document.hidden || audio.paused || isSilent()){ eqClk.w = 0; eqClk.bad = 0; return; }
     // (not getOutputTimestamp: Safari's engine gives a wrong pair there. currentTime moves in steps of at most ~0.1 s: 2% of 5 s)
     const now = performance.now(), ct = c.currentTime, at = audio.currentTime, el = attempt;
     if (!eqClk.w){ Object.assign(eqClk, { c: ct, w: now, a: at, el, d: Date.now() }); return; }
@@ -6975,19 +6976,19 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const r = (ct - eqClk.c) / dw, sameSong = eqClk.el === el && Date.now() - seekAt > dw * 1000 + 500;
     // the song's own time too: a song running fast ("nightcore": higher and quicker) shows there (#68)
     const ra = sameSong ? (at - eqClk.a) / dw / (audio.playbackRate || 1) : 1;
-    const from = { c: eqClk.c, w: eqClk.w, a: eqClk.a, el: eqClk.el, d: eqClk.d }; // where this look started
+    const from = Object.assign({}, eqClk); // where this look started
     Object.assign(eqClk, { c: ct, w: now, a: at, el, d: Date.now(), last: r, song: ra });
-    if (dw > 9 || audio.seeking || audio.readyState < 3){ eqClk.bad = 0; eqClk.run = null; return; } // timers held up, or the song waiting: not a fair measure
+    if (dw > 9 || audio.seeking || audio.readyState < 3){ eqClk.bad = 0; return; } // timers held up, or the song waiting: not a fair measure
     // A wrong rate is at least 8.8% off (44.1 against 48 kHz): a 5 s look more than 5% off is odd; three in a row are weighed.
     // (the song's time is only taken when it runs fast: one that waits for data runs slow for good reasons)
     const off = (r > 1.05 ? r < 2.5 : r < 0.95 && r > 0.4) || (ra > 1.05 && ra < 2.5); // (a stalled engine, near 0, is eqWatch's business)
-    if (!off){ eqClk.bad = 0; eqClk.run = null; return; }
-    if (!eqClk.bad++) eqClk.run = from;
+    if (!off){ eqClk.bad = 0; return; }
+    if (!eqClk.bad++) eqRun = from;
     if (eqClk.bad < 3) return;
     // the whole 15 s at once (a step of currentTime is then under 1%): the clock or the song must sit on a rate mix-up
-    const u = eqClk.run, T = (now - u.w) / 1000, R = (ct - u.c) / T;
+    const u = eqRun, T = (now - u.w) / 1000, R = (ct - u.c) / T;
     const RA = u.el === el && seekAt < u.d ? (at - u.a) / T / (audio.playbackRate || 1) : 1;
-    eqClk.bad = 0; eqClk.run = null;
+    eqClk.bad = 0;
     const t = tracks[cur], sr = t && t.meta && t.meta.fmt && t.meta.fmt.rate;
     const said = "EQ: đồng hồ âm thanh chạy x" + R.toFixed(3) + ", bài chạy x" + RA.toFixed(3) + " trong " + Math.round(T) + " giây (bộ xử lý " + c.sampleRate + " Hz" + (sr ? ", bài " + sr + " Hz" : "") + ")";
     if (!rateMix(R) && !(RA > 1.05 && rateMix(RA))){

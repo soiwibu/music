@@ -416,6 +416,28 @@ final class SelfTest {
                  log: JSON.parse(localStorage.getItem("plog") || "[]").slice(-14) };
         """, done)
     }
+    /// plays the song with the page's PEQ on: 25 s as it is (the pitch check must stay quiet), then with its engine's clock
+    /// made to run like 44.1 kHz music at 48 kHz: the app must reopen on its own, with the Local music still there
+    private static let toneJS = """
+        const S = ms => new Promise(r => setTimeout(r, ms)), $ = id => document.getElementById(id);
+        const log = () => JSON.parse(localStorage.getItem("plog") || "[]").filter(l => /đồng hồ âm thanh/.test(l));
+        const n0 = log().length, on = $("eqOn"); if (!on.checked) on.click();
+        const start = () => { const a = [...document.querySelectorAll("audio")].find(x => !x.paused); if (a) a.currentTime = 1; }; // (a 40 s song)
+        document.querySelector(".js-play").click(); await S(1500); start(); await S(25000);
+        $("diagOpen").click(); await S(500);
+        const res = { clock: ($("diagText").textContent.match(/EQ: bật[^\\n]*/) || [""])[0], odd: log().slice(n0), reopened: !!sessionStorage.getItem("toneFix"),
+                      playing: [...document.querySelectorAll("audio")].some(a => !a.paused && a.currentTime > 0) };
+        const P = BaseAudioContext.prototype, d = Object.getOwnPropertyDescriptor(P, "currentTime"), o0 = new WeakMap();
+        Object.defineProperty(P, "currentTime", { configurable: true, get(){ const o = d.get.call(this); if (!o0.has(this)) o0.set(this, o); return o + (o - o0.get(this)) * (48 / 44.1 - 1); } });
+        start(); return res;
+        """
+    private func toneCheck(_ done: @escaping () -> Void) {
+        js(SelfTest.toneJS) { v in
+            self.note("tone", v ?? "nil")
+            self.after(32) { self.localState { v in self.note("localAfterTone", v ?? "nil"); done() } }
+        }
+    }
+
     func localKeep() {
         let play = """
         const S = ms => new Promise(r => setTimeout(r, ms)), $ = id => document.getElementById(id);
@@ -445,7 +467,9 @@ final class SelfTest {
                             self.app.reload()
                             self.after(8) { self.localState { v in
                                 self.note("localAfterReload", v ?? "nil")
-                                // 4. "Bỏ danh sách Local": forgotten, so the next start shows the screen to pick music
+                                // 4. the pitch check, on this Mac's own sound engine
+                                self.toneCheck {
+                                // 5. "Bỏ danh sách Local": forgotten, so the next start shows the screen to pick music
                                 self.js("const b = document.getElementById('localClear'); b.click(); await new Promise(r => setTimeout(r, 400)); if (b.dataset.sure) b.click(); await new Promise(r => setTimeout(r, 1500)); return 1") { _ in
                                     self.app.reload()
                                     self.after(8) { self.localState { v in
@@ -454,6 +478,7 @@ final class SelfTest {
                                         self.note("dacLog", self.app.dac.log)
                                         self.shot("L2-after-forget") { self.flush(); NSApp.terminate(nil) }
                                     } }
+                                }
                                 }
                             } }
                         }

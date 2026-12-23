@@ -49,7 +49,7 @@ jobs:
           for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:8080/ && break; sleep 0.5; done
           MYFLAC_SELFTEST=$PWD/ci-out/local/local.json MYFLAC_SCENARIO=local MYFLAC_LOCAL_DIR="$L" MYFLAC_START_URL=http://127.0.0.1:8080/ \
             out/MyFLAC.app/Contents/MacOS/MyFLAC > ci-out/local/app.log 2>&1 & A=$!
-          for i in $(seq 1 200); do kill -0 $A 2>/dev/null || break; sleep 1; done
+          for i in $(seq 1 270); do kill -0 $A 2>/dev/null || break; sleep 1; done
           kill $A 2>/dev/null || true
           # the output device changing its sample rate (a song of another rate) must not change any player's speed
           MYFLAC_SELFTEST=$PWD/ci-out/local/dac.json MYFLAC_SCENARIO=dac MYFLAC_START_URL=http://127.0.0.1:8080/ \

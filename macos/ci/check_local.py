@@ -7,6 +7,7 @@ import json, sys
 j = json.load(open(sys.argv[1]))
 d = lambda k: j.get(k) if isinstance(j.get(k), dict) else {}
 p, u, r, f = d("localPlayed"), d("localAfterUpdate"), d("localAfterReload"), d("localAfterForget")
+tone, t = d("tone"), d("localAfterTone")
 
 def sec(s):
     try:
@@ -28,14 +29,19 @@ checks = {
     "app handed the folder back by itself": bool(j.get("localRefilled")) and not j.get("localRefillNoPanel"),
     "after ⌘R: same folder, song and spot": same(r),
     "after ⌘R: nothing plays by itself": r.get("playing") is False,
+    "PEQ on for 25 s: plays, the pitch check stays quiet": tone.get("playing") is True and tone.get("odd") == [] and tone.get("reopened") is False,
+    "a wrong pitch: the app reopened by itself, Local music and song still there, paused where it was":
+        any("lệch tông" in l for l in t.get("log") or []) and t.get("rows") == p.get("rows") and t.get("title") == p.get("title")
+        and 14 <= sec(t.get("tCur")) <= 32 and t.get("playing") is False,
     "\"Bỏ danh sách Local\": forgotten": f.get("rows") == 0 and j.get("localPicksLeft") == 0,
 }
-for k in ("localPlayed", "localAfterUpdate", "localAfterReload", "localAfterForget"):
+for k in ("localPlayed", "localAfterUpdate", "localAfterReload", "localAfterTone", "localAfterForget"):
     v = d(k); print(k + ":", json.dumps({x: v.get(x) for x in ("folder", "rows", "title", "tCur", "playing", "empty", "last")}, ensure_ascii=False))
+print("tone:", json.dumps(tone, ensure_ascii=False))
 print("app:", json.dumps({k: j.get(k) for k in ("localRefillCount", "localRefilled", "localRefillNoPanel", "localPicksLeft", "dacLog")}, ensure_ascii=False))
 bad = [k for k, v in checks.items() if not v]
 for k, v in checks.items(): print(("PASS " if v else "FAIL ") + k)
 if bad:
-    for k in ("localAfterUpdate", "localAfterForget"):
+    for k in ("localAfterUpdate", "localAfterTone", "localAfterForget"):
         print(k, "log:", json.dumps(d(k).get("log"), ensure_ascii=False)[:3000])
 sys.exit(1 if bad else 0)
