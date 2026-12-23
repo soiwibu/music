@@ -35,4 +35,4 @@ class H(M.H):
         if getattr(self, "_raw", None): self.wfile = self._raw; self._raw = None
         try: super().handle_one_request()
         except (BrokenPipeError, ConnectionResetError): self.close_connection = True
-http.server.ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
+http.server.ThreadingHTTPServer(("", PORT), H).serve_forever()

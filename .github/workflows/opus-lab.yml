@@ -39,6 +39,7 @@ jobs:
         run: |
           git worktree add ../old origin/main
           python3 lab/server.py 8080 $PWD $PWD/s 2> out/new.log & python3 lab/server.py 8081 $PWD/../old $PWD/s 2> out/old.log &
+          for P in 8080 8081; do for i in $(seq 1 120); do curl -s -m 2 -o /dev/null http://localhost:$P/ && break; sleep 0.5; done; done
           sudo safaridriver --enable; safaridriver -p 4444 & sleep 3
           [ "${{ matrix.kind }}" = ios ] && { xcrun simctl list devices available | grep -i iphone | head -5; U=$(xcrun simctl list devices available | grep -i 'iphone' | head -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $U; xcrun simctl bootstatus $U -b | tail -1; }
           python3 lab/drive.py ${{ matrix.kind }} out/res.json s || true
