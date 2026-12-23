@@ -1641,6 +1641,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     [/^Google báo lỗi \((.*)\)\.$/, m => "Google reported an error (" + m[1] + ").", m => "Google a signalé une erreur (" + m[1] + ")."],
     [/^Đã xem (\d+) thư mục, thấy (\d+) bài\.$/, m => "Looked through " + pl(m[1], "folder") + ", found " + pl(m[2], "song") + ".", m => plf(m[1], "dossier") + " parcouru" + (m[1] > 1 ? "s" : "") + ", " + plf(m[2], "morceau", "morceaux") + " trouvé" + (m[2] > 1 ? "s" : "") + "."],
     [/^Đang cập nhật… (\d+) bài$/, m => "Updating… " + pl(m[1], "song"), m => "Mise à jour… " + plf(m[1], "morceau", "morceaux")],
+    [/^Google đang bận, còn (\d+) thư mục chưa đọc được\. Lát nữa app tự đọc lại\.$/, m => "Google is busy, " + pl(m[1], "folder") + " not read yet. The app will try again shortly.", m => "Google est occupé, " + plf(m[1], "dossier") + " pas encore lu" + (m[1] > 1 ? "s" : "") + ". L'app réessaiera bientôt."],
     [/^Đã cập nhật: (\d+) bài(?: \(thêm (\d+)\))?$/, m => "Updated: " + pl(m[1], "song") + (m[2] ? " (" + m[2] + " new)" : ""), m => "Mis à jour : " + plf(m[1], "morceau", "morceaux") + (m[2] ? " (" + m[2] + " nouveau" + (m[2] > 1 ? "x" : "") + ")" : "")],
     [/^(\d+) bài$/, m => pl(m[1], "song"), m => plf(m[1], "morceau", "morceaux")],
     [/^(\d+) \/ (\d+) bài$/, m => m[1] + " / " + pl(m[2], "song"), m => m[1] + " / " + plf(m[2], "morceau", "morceaux")],
@@ -2091,7 +2092,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "22/12 #102";
+  const APP_VERSION = "22/12 #103";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2243,19 +2244,26 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     for (const t of here){ t.folderCover = pic; out.push(t); }
     if (folders) folders.set(job.id, { images, kids: items.filter(f => f.mimeType === FOLDER_MIME).map(f => f.id), bare: pic ? null : here });
   }
+  // A folder Google was too busy for is asked again a few times (its songs were silently missing before)
+  async function listSure(id, root){
+    for (const wait of [1000, 3000, 6000, 0]){
+      try { return await listOne(id); }
+      catch(e){ if (!wait || !isNetErr(e) || (root && !e.status) || navigator.onLine === false) throw e; await sleep(wait); }
+    }
+  }
   // Read the linked folder and every folder inside it, however deep, a few folders at a time.
   async function listTree(rootId, onProgress, quiet){ // quiet: a library that is not the one on screen (its age is not the screen's)
-    const out = [], queue = [{ id: rootId, path: "", depth: 0 }], folders = new Map();
+    const out = [], missed = [], queue = [{ id: rootId, path: "", depth: 0 }], folders = new Map();
     let active = 0, seen = 0, rootErr = null, partial = false;
     await new Promise(resolve => {
       const pump = () => {
         while (active < 6 && queue.length){
           const job = queue.shift(); active++;
-          listOne(job.id).then(items => {
+          listSure(job.id, job.depth === 0).then(items => {
             seen++; if (onProgress) onProgress(seen, out.length);
             addFolder(job, items, out, folders);
             if (job.depth < 20) for (const f of items) if (f.mimeType === FOLDER_MIME){ parentOf[f.id] = job.id; queue.push({ id: f.id, path: job.path ? job.path + " / " + f.name : f.name, depth: job.depth + 1 }); }
-          }).catch(e => { if (job.depth === 0) rootErr = e; else partial = true; })
+          }).catch(e => { if (job.depth === 0) rootErr = e; else { partial = true; if (isNetErr(e)) missed.push(job.path); } })
             .finally(() => { active--; if (rootErr || (!queue.length && !active)) resolve(); else pump(); });
         }
       };
@@ -2263,8 +2271,15 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     });
     if (rootErr) throw rootErr;
     coversFromSubfolders(folders);
-    out.sc = 1; if (!quiet) libAt = Date.now(); if (partial) out.partial = 1;
+    out.sc = 1; if (!quiet) libAt = missed.length ? 0 : Date.now(); if (partial) out.partial = 1;
+    if (missed.length) out.missed = missed; // folders to read again: this list is not complete (libAt 0 = old)
     return out;
+  }
+  let listTries = 0;
+  function listRetry(f, list){
+    if (!list.missed){ listTries = 0; return; }
+    logp("Danh sách bài: " + list.missed.length + " thư mục chưa đọc được, lát nữa đọc lại");
+    if (listTries++ < 5) setTimeout(() => { if (folder && folder.id === f.id) refreshLink(f, false); }, 60000);
   }
 
   /* The song list is remembered on this device (names, folders, covers: a few hundred KB, no music),
@@ -2280,7 +2295,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       const rk = {}; for (const t of list) for (const x of [t.id].concat(chainOf(t.id))) if (resourceKeys[x]) rk[x] = resourceKeys[x];
       const par = {}; for (const x of Object.keys(rk)) if (parentOf[x]) par[x] = parentOf[x];
       const rows = list.map(keep);
-      kv.set(this.k(id), JSON.stringify({ v: 2, sc: list.sc ? 1 : 0, at: Date.now(), name, rk, par, covers, rows }));
+      kv.set(this.k(id), JSON.stringify({ v: 2, sc: list.sc ? 1 : 0, at: folder && folder.id === id ? libAt : Date.now(), name, rk, par, covers, rows }));
     }
   };
   function chainOf(id){ const out = []; let x = parentOf[id], g = 0; while (x && g++ < 24){ out.push(x); x = parentOf[x]; } return out; }
@@ -2361,6 +2376,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       $("folderName").textContent = got.name;
       useTracks(got.list);
       libCache.set(f.id, got.name, libList());
+      listRetry(f, got.list);
       if (OFF_OK) offSync(f.id, got.list);
       if (!libN()){ showEmpty("Thư mục này chưa có bài nào", "Bỏ file nhạc vào thư mục trên Drive rồi mở lại."); return true; }
       render();
@@ -2378,7 +2394,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     try {
       const got = await readLink(f, loud ? (n, songs) => setCount("Đang cập nhật… " + songs + " bài") : null);
       if (!folder || folder.id !== f.id || worldEmpty) return false;
-      const before = libN();
+      const before = libN(), missed = got.list.missed;
+      if (missed){ // the songs of a folder that could not be read this time stay in the list
+        const here = new Set(got.list.map(t => t.id));
+        for (const t of libList()) if (!here.has(t.id) && missed.some(p => t.group === p || t.group.startsWith(p + " / "))) got.list.push(t);
+      }
+      listRetry(f, got.list);
       // nothing changed on Drive (the usual case): keep the list on screen as it is, no redraw (#90)
       const sig = l => l.map(t => t.id + "\u0001" + t.group + "\u0001" + (t.folderCover ? t.folderCover.id : "") + "\u0001" + (t.mt || 0)).sort().join("\u0002");
       if (!loud && got.name === $("folderName").textContent && got.list.length === before && sig(got.list) === sig(libList())){
@@ -2392,7 +2413,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       libCache.set(f.id, got.name, libList());
       if (OFF_OK) offSync(f.id, got.list);
       if (!libN()) showEmpty("Thư mục này chưa có bài nào", "Bỏ file nhạc vào thư mục trên Drive rồi mở lại."); else { render(); queueMeta(); }
-      if (loud) setCount("Đã cập nhật: " + libN() + " bài" + (libN() > before ? " (thêm " + (libN() - before) + ")" : ""));
+      if (loud) setCount(missed ? "Google đang bận, còn " + missed.length + " thư mục chưa đọc được. Lát nữa app tự đọc lại." : "Đã cập nhật: " + libN() + " bài" + (libN() > before ? " (thêm " + (libN() - before) + ")" : ""));
       return true;
     } catch(e){
       if (loud) $("setupErr").textContent = errText(e);
@@ -3128,8 +3149,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const isNetErr = e => e instanceof TypeError || !!(e && (e.status === 0 || e.status === 429 || e.status >= 500 || (e.status === 403 && (!e.reason || /rate|limit/i.test(e.reason)))));
 
   /* Song info (title, artist, quality…) comes from the first few KB of each file, read gently:
-     songs on screen first (2 at a time), the rest one by one with a pause in between,
-     and a long wait when Google refuses. Each song is read once; the result stays on this device. */
+     songs on screen first, then one song of every folder (its artist and album stand for the folder's other songs until
+     they are read), then the rest: 2 at a time, songs read before one by one, with a pause in between, and a long wait
+     when Google refuses. Each song is read once; the result stays on this device. */
   let metaQueue = [], metaFront = [], fmtFront = [], metaBusy = 0, metaWaitUntil = 0, metaFails = 0, metaTimer = null, renderTimer = null;
   const metaNow = new Set(); // songs being read right now
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -3161,7 +3183,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (first !== undefined && tracks[first] && !tracks[first].meta){ metaFront = metaFront.filter(i => i !== first); metaFront.unshift(first); }
     const seen = new Set();
     const unread = view.concat(Array.from({ length: libN() }, (_, i) => i)).filter(i => { if (seen.has(i) || !tracks[i] || tracks[i].meta) return false; seen.add(i); return true; });
-    metaQueue = unread.concat(Array.from({ length: libN() }, (_, i) => i).filter(i => tracks[i] && tracks[i].meta && tracks[i].meta.stale)); // songs kept from before last
+    const known = new Set(); for (const t of tracks) if (t.meta) known.add(t.group);
+    const firsts = unread.filter(i => { const g = tracks[i].group; if (known.has(g)) return false; known.add(g); return true; });
+    metaQueue = Array.from(new Set(firsts.concat(unread))).concat(Array.from({ length: libN() }, (_, i) => i).filter(i => tracks[i] && tracks[i].meta && tracks[i].meta.stale)); // songs kept from before last
     kickMeta();
   }
   function wantMeta(i, on){
@@ -3182,9 +3206,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     }
     while (metaFront.length){ const i = metaFront.shift(); if (free(i)) return { i, front: true }; }
     while (fmtFront.length){ const i = fmtFront.shift(); if (rowNeedsFmt(tracks[i]) && !metaNow.has(i)) return { i, front: true, fmt: true }; }
-    if (metaBusy > 1) return null; // songs nobody is looking at: one at a time is plenty
-    while (metaQueue.length){ const i = metaQueue.shift(); if (free(i)) return { i, front: false }; }
-    return null;
+    while (metaQueue.length && !free(metaQueue[0])) metaQueue.shift();
+    if (!metaQueue.length) return null;
+    const t = tracks[metaQueue[0]];
+    if (metaBusy > 1 && (t.meta || t.local)) return null; // read before, or on this device: one at a time is plenty
+    return { i: metaQueue.shift(), front: false };
   }
   async function metaTrouble(t){
     if (Date.now() < metaWaitUntil) return; // another reader already decided how long to wait
@@ -3198,6 +3224,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       logp("Đọc thông tin bài: Google đang chặn tải, chờ " + min + " phút rồi đọc tiếp");
     } else logp("Đọc thông tin bài: không kết nối được Google, chờ 1 phút");
     kickMeta();
+  }
+  // The pause after a song. A window behind others (Mac) gets its timers held back, up to half a minute each: the next
+  // songs then go without a pause (a library took hours to read there, #103).
+  let metaNoRest = 0;
+  async function metaRest(ms){
+    if (metaNoRest > 0){ metaNoRest--; return; }
+    const t0 = Date.now(); await sleep(ms);
+    if (Date.now() - t0 > ms + 2000) metaNoRest = 60;
   }
   async function metaWorker(){
     metaBusy++;
@@ -3220,6 +3254,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           continue;
         }
         let m = { title: "", artist: "", album: "", year: "", cover: null }, lyrRead = "";
+        const again = !!t.meta;
         metaNow.add(i);
         try {
           const was = t.meta && t.meta.stale ? t.meta : null, lite = !!(was && was.lite); // (#91: read again only for its heart: the picture stays)
@@ -3255,7 +3290,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           if (i === cur){ if (lyrRead && plainLyrics(lyrRead)) lyrKeep(t.id, lyrRead); showNow(t); }
           rowChanged(i);
         }
-        await sleep(t.local ? (job.front ? 20 : 80) : job.front ? 150 : 1000);
+        await metaRest(t.local ? (job.front ? 20 : 80) : job.front ? 150 : again ? 1000 : 250);
       }
     } finally { metaBusy--; }
   }
@@ -3285,8 +3320,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!groupInfo){
       groupInfo = new Map();
       for (const o of tracks){
-        if (!o.meta) continue; let x = groupInfo.get(o.group); if (!x) groupInfo.set(o.group, x = { artist: "", album: "", mixed: false });
-        x.artist = x.artist || mainArtist(o.meta.artist, o.meta.aa);
+        if (!o.meta) continue; let x = groupInfo.get(o.group); if (!x) groupInfo.set(o.group, x = { artist: "", album: "", mixed: false, many: false });
+        const a = mainArtist(o.meta.artist, o.meta.aa);
+        if (a){ if (!x.artist) x.artist = a; else if (akey(x.artist) !== akey(a)) x.many = true; }
         if (o.meta.album){ if (!x.album) x.album = o.meta.album; else if (akey(x.album) !== akey(o.meta.album)) x.mixed = true; }
       }
     }
@@ -5118,6 +5154,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     opts = opts || {};
     pageScroll[shownPage] = pageY();
     tab = next;
+    if (tab === "artist" && artistOpen){ if (artistsDirty) buildArtists(); if (!artistMap.has(artistOpen)) artistOpen = null; }
     const id = curPage(), pg = $(id); shownPage = id;
     for (const el of document.querySelectorAll(".pg")) if (el.hidden !== (el.id !== id)) el.hidden = el.id !== id;
     const tabOn = tab === "peq" ? "link" : tab; // the PEQ page lives inside the Link tab
@@ -5158,13 +5195,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   });
 
   // Artists come from the song tags (ARTIST); songs not read yet use the folder name "Artist - Album".
-  const UNKNOWN_ARTIST = "Không rõ nghệ sĩ";
+  const UNKNOWN_ARTIST = "Không rõ nghệ sĩ", READING_ARTIST = "Đang đọc thông tin…";
   const albumOf = t => (t.meta && t.meta.album) || (t.group ? folderParts(t.group).album : "");
-  // the song's main artist only (see mainArtist); a file with no tags at all: the "Artist - " of its folder's name
+  // the song's main artist only (see mainArtist); a file with no tags at all: the "Artist - " of its folder's name.
+  // Not read yet: the artist of the songs already read in its folder (when they all have the same one), else the
+  // folder's name, else "being read": every song is always under some name, none is left out (#90 hid them)
   function artistOf(t){
-    const m = t.meta || {};
-    const a = mainArtist(m.artist, m.aa) || (t.group ? folderParts(t.group).artist : "");
-    return a || UNKNOWN_ARTIST;
+    const m = t.meta || {}, g = !t.meta && t.group ? groupOf(t.group) : null;
+    return mainArtist(m.artist, m.aa) || (g && !g.many && g.artist) || (t.group ? folderParts(t.group).artist : "") || (t.meta ? UNKNOWN_ARTIST : READING_ARTIST);
   }
   let artistAlias = new Map();
   // the artist a song is shown under (album tiles and the Favorite tab follow the Artist tab)
@@ -5173,16 +5211,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const map = new Map(), n = libN();
     tracks.forEach((t, i) => {
       if (i >= n) return; // the library playing in the background is not on screen
-      // a song not read yet whose artist can't be known yet waits (#90: they all showed under "Không rõ nghệ sĩ"
-      // until read, although their files name the artist); it joins its artist the moment it is read
-      if (!t.meta && !(t.group && folderParts(t.group).artist)) return;
       const name = artistOf(t), k = akey(name);
       let a = map.get(k);
       if (!a){ a = { key: k, name, songs: [], spell: new Map() }; map.set(k, a); }
       a.songs.push(i);
       a.spell.set(name, (a.spell.get(name) || 0) + 1);
     });
-    const col = new Intl.Collator("vi", { numeric: true, sensitivity: "base" }), unk = akey(UNKNOWN_ARTIST);
+    const col = new Intl.Collator("vi", { numeric: true, sensitivity: "base" }), last = [akey(UNKNOWN_ARTIST), akey(READING_ARTIST)];
     for (const a of map.values()){ let best = 0; for (const [sp, n] of a.spell) if (n > best){ best = n; a.name = sp; } a.spell = null; }
     // A shared name ("지코 (ZICO) & 幾田りら", "League of Legends Music, 幾田りら & ケビン・ペンキン": duets whose album artist
     // is the shared name too) goes to the one of them who has songs of their own here (the user, 11/12: both under
@@ -5197,7 +5232,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       to.songs = Array.from(new Set(to.songs.concat(a.songs))).sort((x, y) => x - y);
       map.delete(a.key); artistAlias.set(a.key, to.name);
     }
-    artistList = Array.from(map.values()).sort((x, y) => (x.key === unk) - (y.key === unk) || col.compare(x.name, y.name));
+    artistList = Array.from(map.values()).sort((x, y) => last.indexOf(x.key) - last.indexOf(y.key) || col.compare(x.name, y.name));
     artistMap = map; artistsDirty = false;
   }
   function emptyNote(title, body){
@@ -5514,10 +5549,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     artistTimer = setTimeout(() => {
       artistTimer = null;
       if (tab !== "artist") return;
+      if (userBusy()){ artistsChanged(); return; }
       if (!artistOpen){ artistGrid(); return; }
       if (artistsDirty) buildArtists();
       const a = artistMap.get(artistOpen);
-      if (!a || songsSig(a) !== artistPageWas) artistPage();
+      if (!a) closeArtist(); // (the last song being read has gone to its artist)
+      else if (songsSig(a) !== artistPageWas) artistPage();
     }, 1500);
   }
   // Read the folder on Drive again, for music added since
