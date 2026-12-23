@@ -49,9 +49,9 @@ final class SysPeqTest {
         var live = false
         if #available(macOS 14.2, *) {
             env["processes"] = CA.objects(CA.system, kAudioHardwarePropertyProcessObjectList).map { id -> [String: Any] in
-                ["id": id, "pid": CA.get(id, kAudioProcessPropertyPID, kAudioObjectPropertyScopeGlobal, pid_t(0)) ?? -1,
+                ["id": id, "pid": CA.get(id, kAudioProcessPropertyPID, pid_t(0)) ?? -1,
                  "bundle": CA.string(id, kAudioProcessPropertyBundleID) ?? "",
-                 "out": (CA.get(id, kAudioProcessPropertyIsRunningOutput, kAudioObjectPropertyScopeGlobal, UInt32(0)) ?? 0) != 0]
+                 "out": (CA.get(id, kAudioProcessPropertyIsRunningOutput, UInt32(0)) ?? 0) != 0]
             }
             env["own"] = TapIO.ownProcess(); env["pid"] = getpid()
             live = (perm == "granted" || perm == "nospi") && DacRate.outputDevice() != nil
@@ -59,6 +59,8 @@ final class SysPeqTest {
         env["live"] = live
         note("env", env)
         steps.append { done in self.offline(); done() }
+        steps.append { done in self.volGuard(); done() }
+        steps.append { done in self.guardSwitch(done) }
         steps.append { done in self.pageBoxes(done) }
         if live, #available(macOS 14.2, *) {
             steps.append { done in self.tones(global: true, key: "base", Self.liveFreqs, done) }
@@ -121,6 +123,92 @@ final class SysPeqTest {
         }
         let a = 2 * sqrt(re * re + im * im) / ws
         return a > 0 ? 20 * log10(a) : -200
+    }
+
+    /// No loud jump in the ears (OutputGuard.swift): which outputs count as worn, the PEQ's slow rise on a new output,
+    /// and (where this Mac's output has a volume macOS can set) lowering it to the cap and leaving a lower one alone.
+    private func volGuard() {
+        typealias K = OutputGuard.Kind
+        let cases: [(UInt32, UInt32?, String, K)] = [
+            (kAudioDeviceTransportTypeBluetooth, nil, "AirPods Pro", .ears),
+            (kAudioDeviceTransportTypeBluetoothLE, nil, "Galaxy Buds", .ears),
+            (kAudioDeviceTransportTypeBluetooth, nil, "JBL Flip Speaker", .speakers),
+            (kAudioDeviceTransportTypeUSB, nil, "FiiO K7", .ears),
+            (kAudioDeviceTransportTypeBuiltIn, 0x6864_706E, "Built-in Output", .ears),
+            (kAudioDeviceTransportTypeBuiltIn, 0x6973_706B, "Built-in Output", .speakers),
+            (kAudioDeviceTransportTypeBuiltIn, nil, "External Headphones", .ears),
+            (kAudioDeviceTransportTypeBuiltIn, nil, "MacBook Pro Speakers", .speakers),
+            (kAudioDeviceTransportTypeHDMI, nil, "LG TV", .speakers),
+            (kAudioDeviceTransportTypeAirPlay, nil, "Living room", .speakers),
+            (kAudioDeviceTransportTypeVirtual, nil, "Apple Virtual Sound Device", .speakers),
+        ]
+        note("guardKinds", cases.map { c in [c.2, OutputGuard.kind(transport: c.0, dataSource: c.1, name: c.2).rawValue, c.3.rawValue] })
+        // the slow rise: a steady tone through an engine made for a new output
+        let fs = 48000.0, eng = PeqEngine(fs: fs, rampIn: 1.5)
+        eng.post([], preampDB: 0, fade: false)
+        let total = Int(fs * 2.0), blk = 512
+        var x = [Float](repeating: 0, count: blk * 2), y = [Float](repeating: 0, count: blk * 2), out: [Float] = []
+        var i = 0
+        while i < total {
+            let n = min(blk, total - i)
+            for j in 0..<n { let v = Float(0.25 * sin(2 * Double.pi * 1000 * Double(i + j) / fs)); x[2 * j] = v; x[2 * j + 1] = v }
+            x.withUnsafeBufferPointer { xp in y.withUnsafeMutableBufferPointer { yp in
+                eng.render(n, xp.baseAddress!, 2, xp.baseAddress! + 1, 2, yp.baseAddress!, 2, yp.baseAddress! + 1, 2)
+            } }
+            for j in 0..<n { out.append(y[2 * j]) }
+            i += n
+        }
+        func at(_ t: Double) -> Double { // level (dB vs the tone) over 20 ms around t
+            let a = max(0, Int((t - 0.01) * fs)), b = min(out.count, Int((t + 0.01) * fs))
+            return Self.level(Array(out[a..<b]), 1000, fs) - 20 * log10(0.25)
+        }
+        note("guardRamp", ["0.05": at(0.05), "0.375": at(0.375), "0.75": at(0.75), "1.125": at(1.125), "1.6": at(1.6), "1.9": at(1.9)])
+        // the volume: only where this Mac's output lets macOS set it
+        guard let d = DacRate.outputDevice() else { note("guardLive", "no output"); return }
+        let g = app.outGuard, els = OutputGuard.volumeElements(d)
+        var live: [String: Any] = ["device": DacRate.name(d), "elements": els, "asIs": g.check(d, why: "CI as it is")]
+        if let el = els.first, let orig = OutputGuard.volume(d, el) {
+            g.testEars = true
+            OutputGuard.setVolume(d, el, 0.9)
+            live["loud"] = g.check(d, why: "CI loud"); live["afterLoud"] = OutputGuard.volume(d, el) ?? -1
+            OutputGuard.setVolume(d, el, 0.3)
+            live["quiet"] = g.check(d, why: "CI quiet"); live["afterQuiet"] = OutputGuard.volume(d, el) ?? -1
+            g.testEars = false
+            OutputGuard.setVolume(d, el, orig)
+            live["restored"] = OutputGuard.volume(d, el) ?? -1; live["orig"] = orig
+        }
+        note("guardLive", live)
+    }
+
+    /// The real path: the Mac's output really changes (to a second output made here around the same sound device, then
+    /// back), and the app must notice it by itself and look at the new output.
+    private func guardSwitch(_ done: @escaping () -> Void) {
+        guard let orig = DacRate.outputDevice(), let uid = CA.string(orig, kAudioDevicePropertyDeviceUID) else { note("guardSwitch", "no output"); done(); return }
+        let desc: [String: Any] = [kAudioAggregateDeviceNameKey: "MyFLAC CI Headphones", kAudioAggregateDeviceUIDKey: "io.github.soiwibu.myflac.ci-hp",
+                                   kAudioAggregateDeviceMainSubDeviceKey: uid, kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: uid]]]
+        var agg = AudioObjectID(0)
+        let st = AudioHardwareCreateAggregateDevice(desc as CFDictionary, &agg)
+        guard st == noErr, agg != 0 else { note("guardSwitch", "could not make a second output (\(st))"); done(); return }
+        func setDefault(_ d: AudioObjectID) -> OSStatus {
+            var a = CA.addr(kAudioHardwarePropertyDefaultOutputDevice), x = d
+            return AudioObjectSetPropertyData(CA.system, &a, 0, nil, UInt32(MemoryLayout<AudioObjectID>.size), &x)
+        }
+        let before = app.outGuard.log.count
+        app.outGuard.testEars = true
+        t.after(0.5) {
+            let s1 = setDefault(agg)
+            self.t.after(1.5) {
+                let seen = Array(self.app.outGuard.log.dropFirst(before))
+                self.app.outGuard.testEars = false // (the way back is to this Mac's own output, as it is: its volume stays)
+                let s2 = setDefault(orig)
+                self.t.after(1.5) {
+                    let back = Array(self.app.outGuard.log.dropFirst(before + seen.count))
+                    AudioHardwareDestroyAggregateDevice(agg)
+                    self.note("guardSwitch", ["setTo": s1, "setBack": s2, "seen": seen, "back": back, "nowDefault": DacRate.outputDevice() == orig])
+                    self.t.after(0.5) { done() }
+                }
+            }
+        }
     }
 
     /// a tone through a fresh engine (both channels), what comes out at the end
@@ -361,8 +449,8 @@ final class SysPeqTest {
     @available(macOS 14.2, *)
     static func playing() -> [[String: Any]] {
         CA.objects(CA.system, kAudioHardwarePropertyProcessObjectList).compactMap { id -> [String: Any]? in
-            guard (CA.get(id, kAudioProcessPropertyIsRunningOutput, kAudioObjectPropertyScopeGlobal, UInt32(0)) ?? 0) != 0 else { return nil }
-            return ["id": id, "pid": CA.get(id, kAudioProcessPropertyPID, kAudioObjectPropertyScopeGlobal, pid_t(0)) ?? -1,
+            guard (CA.get(id, kAudioProcessPropertyIsRunningOutput, UInt32(0)) ?? 0) != 0 else { return nil }
+            return ["id": id, "pid": CA.get(id, kAudioProcessPropertyPID, pid_t(0)) ?? -1,
                     "bundle": CA.string(id, kAudioProcessPropertyBundleID) ?? ""]
         }
     }

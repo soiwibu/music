@@ -139,11 +139,16 @@ final class PeqEngine {
     // preamp (linear), gliding to its target (12 ms, as the page's preamp)
     private var gain = 0.0, target = 0.0
     private let glide: Double
+    // a slow rise from quiet after the output changed (headphones plugged in, AirPods connected): from -30 dB to the
+    // set level, even steps to the ear (dB), so a loud new output never starts at full level
+    private var rampLeft = 0, rampLen = 0
     /// how many times a filter ran away and was started again (for the CI log)
     private(set) var resets = 0
 
-    init(fs: Double) {
+    /// rampIn: seconds of slow rise from quiet at the start (0: the usual 12 ms glide from silence)
+    init(fs: Double, rampIn: Double = 0) {
         self.fs = fs
+        rampLen = max(0, Int(fs * rampIn)); rampLeft = rampLen
         F = max(64, Int((fs * 0.05).rounded()))
         glide = 1 - exp(-1 / (0.012 * fs))
         func mem(_ c: Int) -> UnsafeMutablePointer<Double> { let p = UnsafeMutablePointer<Double>.allocate(capacity: c); p.initialize(repeating: 0, count: c); return p }
@@ -156,8 +161,6 @@ final class PeqEngine {
         for p in [k, s, ok, os_, pk, bk, mk, w, v, gArr, wl, wr] { p.deallocate() }
         lock.deallocate()
     }
-
-    var sampleRate: Double { fs }
 
     /// main thread: new numbers (5 per band) and preamp (dB). fade: a whole new set (fades over 50 ms); else swapped in place.
     /// The first set an engine gets starts from silence and glides up (no click when the whole Mac's sound comes through it).
@@ -227,6 +230,11 @@ final class PeqEngine {
             // the preamp's glide, the same for both channels
             var g = gain
             for i in 0..<len { g += (target - g) * glide; gArr[i] = g }
+            if rampLeft > 0 {
+                for i in 0..<len where rampLeft > 0 {
+                    gArr[i] *= pow(10, -1.5 * Double(rampLeft) / Double(rampLen)); rampLeft -= 1
+                }
+            }
             gain = abs(g - target) < 1e-9 ? target : g
             let f0 = fade
             for c in 0..<2 {

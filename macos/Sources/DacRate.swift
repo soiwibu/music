@@ -29,41 +29,15 @@ final class DacRate {
         host?.web.evaluateJavaScript("window.__mhdDac && window.__mhdDac(\(jsString(m)))", completionHandler: nil)
     }
 
-    private static func addr(_ sel: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
-        AudioObjectPropertyAddress(mSelector: sel, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-    }
     static func outputDevice() -> AudioDeviceID? {
-        var a = addr(kAudioHardwarePropertyDefaultOutputDevice)
-        var id = AudioDeviceID(0), size = UInt32(MemoryLayout<AudioDeviceID>.size)
-        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &a, 0, nil, &size, &id) == noErr, id != kAudioObjectUnknown else { return nil }
-        return id
+        CA.get(CA.system, kAudioHardwarePropertyDefaultOutputDevice, CA.unknown).flatMap { $0 == CA.unknown ? nil : $0 }
     }
-    static func nominal(_ d: AudioDeviceID) -> Double {
-        var a = addr(kAudioDevicePropertyNominalSampleRate)
-        var r = Float64(0), size = UInt32(MemoryLayout<Float64>.size)
-        return AudioObjectGetPropertyData(d, &a, 0, nil, &size, &r) == noErr ? r : 0
-    }
+    static func nominal(_ d: AudioDeviceID) -> Double { CA.get(d, kAudioDevicePropertyNominalSampleRate, Float64(0)) ?? 0 }
     static func available(_ d: AudioDeviceID) -> [AudioValueRange] {
-        var a = addr(kAudioDevicePropertyAvailableNominalSampleRates)
-        var size = UInt32(0)
-        guard AudioObjectGetPropertyDataSize(d, &a, 0, nil, &size) == noErr, size >= UInt32(MemoryLayout<AudioValueRange>.size) else { return [] }
-        var v = [AudioValueRange](repeating: AudioValueRange(mMinimum: 0, mMaximum: 0), count: Int(size) / MemoryLayout<AudioValueRange>.size)
-        guard AudioObjectGetPropertyData(d, &a, 0, nil, &size, &v) == noErr else { return [] }
-        return v
+        CA.list(d, kAudioDevicePropertyAvailableNominalSampleRates, AudioValueRange(mMinimum: 0, mMaximum: 0))
     }
-    static func transport(_ d: AudioDeviceID) -> UInt32 {
-        var a = addr(kAudioDevicePropertyTransportType)
-        var t = UInt32(0), size = UInt32(MemoryLayout<UInt32>.size)
-        return AudioObjectGetPropertyData(d, &a, 0, nil, &size, &t) == noErr ? t : 0
-    }
-    static func name(_ d: AudioDeviceID) -> String {
-        var a = addr(kAudioObjectPropertyName)
-        var n: Unmanaged<CFString>? = nil
-        var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
-        let st = withUnsafeMutablePointer(to: &n) { AudioObjectGetPropertyData(d, &a, 0, nil, &size, $0) }
-        guard st == noErr, let s = n?.takeRetainedValue() else { return "?" }
-        return s as String
-    }
+    static func transport(_ d: AudioDeviceID) -> UInt32 { CA.get(d, kAudioDevicePropertyTransportType, UInt32(0)) ?? 0 }
+    static func name(_ d: AudioDeviceID) -> String { CA.string(d, kAudioObjectPropertyName) ?? "?" }
 
     /// the device's rate for a song of `hz`, or nil to leave the device as it is
     static func pick(_ hz: Double, _ ranges: [AudioValueRange]) -> Double? {
@@ -91,7 +65,7 @@ final class DacRate {
         let now = nominal(d), ranges = available(d)
         guard let r = pick(hz, ranges) else { return "bài " + khz(hz) + ", " + nm + " không có tần số hợp: để nguyên " + khz(now) }
         if abs(now - r) < 0.5 { return "bài " + khz(hz) + ", " + nm + " đã ở " + khz(r) }
-        var a = addr(kAudioDevicePropertyNominalSampleRate)
+        var a = CA.addr(kAudioDevicePropertyNominalSampleRate)
         var v = Float64(r)
         let st = AudioObjectSetPropertyData(d, &a, 0, nil, UInt32(MemoryLayout<Float64>.size), &v)
         if st != noErr { return "bài " + khz(hz) + ", " + nm + ": không đổi được (" + String(st) + "), vẫn " + khz(now) }

@@ -19,6 +19,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     let dac = DacRate()
     /// "Áp dụng cho cả máy Mac": the whole Mac's sound through MyFLAC's PEQ (SysPeq.swift)
     let sysPeq = SysPeq()
+    /// no loud jump in the ears when the sound moves to headphones (OutputGuard.swift)
+    let outGuard = OutputGuard()
     var selfTest: SelfTest?
     var firstLoad = true
     /// No grey title bar: the page's own background runs up to the top edge, the three window buttons sit on it,
@@ -51,6 +53,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         dac.host = self
         sysPeq.host = self
         sysPeq.start()
+        outGuard.host = self
+        outGuard.start()
         if let out = ENV["MYFLAC_SELFTEST"], !out.isEmpty { selfTest = SelfTest(app: self, out: out) }
         web.load(URLRequest(url: startURL))
         updater.start()
@@ -290,8 +294,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             var u: URL? = nil
             if let b = e["b"] as? Data {
                 var stale = false
-                if let v = try? URL(resolvingBookmarkData: b, options: [.withSecurityScope, .withoutUI], relativeTo: nil, bookmarkDataIsStale: &stale) { u = v }
-                else if let v = try? URL(resolvingBookmarkData: b, options: [.withoutUI], relativeTo: nil, bookmarkDataIsStale: &stale) { u = v }
+                for o: URL.BookmarkResolutionOptions in [[.withSecurityScope, .withoutUI], .withoutUI] where u == nil {
+                    u = try? URL(resolvingBookmarkData: b, options: o, relativeTo: nil, bookmarkDataIsStale: &stale)
+                }
                 if let v = u, stale || v.standardizedFileURL.path != p {
                     var n: [String: Any] = ["p": v.standardizedFileURL.path]; if let nb = bookmark(v) { n["b"] = nb }
                     keep.append(n); out.append(v); changed = true; continue

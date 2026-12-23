@@ -1,1 +1,1 @@
-An toàn hơn: app Mac chỉ nhận lệnh từ chính trang MyFLAC và chặn mọi khung web lạ; bấm Đăng xuất là app quên luôn khóa đăng nhập Google đã lưu trên máy. PEQ cho cả máy Mac cũng tự dựng lại khi macOS đưa âm thanh qua quá chậm (ví dụ lúc DAC đổi tần số mẫu), để không bị rè hay câm.
+Bản dọn dẹp bên trong: gộp những đoạn code bị lặp ở phần loa, tai nghe, DAC và PEQ cả máy cho gọn. Cách dùng và âm thanh giữ y như cũ.
