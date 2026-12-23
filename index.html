@@ -570,8 +570,8 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
 .act-btn svg{width:22px;height:22px;fill:var(--tint);flex:none}
 .act-btn:active{background:var(--fill2)}
 .act-btn.cancel{justify-content:center;color:var(--tint);font-weight:600;margin-top:12px}
-.toast{position:fixed;left:50%;bottom:calc(var(--mini-h) + var(--tab-h) + env(safe-area-inset-bottom,0px) + 28px);z-index:90;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:999px;
-  background:rgba(28,28,30,.92);color:#fff;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+.toast{position:fixed;left:50%;bottom:calc(var(--mini-h) + var(--tab-h) + env(safe-area-inset-bottom,0px) + 28px);z-index:90;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:20px;
+  background:rgba(28,28,30,.92);color:#fff;font-size:14px;font-weight:500;width:max-content;box-sizing:border-box;text-align:center;
   opacity:0;transform:translate(-50%,10px);pointer-events:none;transition:opacity .2s,transform .2s}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .lyr-card{height:min(92dvh,860px)}
@@ -1623,7 +1623,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Yêu thích", "Favorite", "Favori"],
     ["Bỏ thích", "Unfavorite", "Retirer"],
     ["Đang lưu tim vào file nhạc trên Drive", "Saving hearts into the music files on Drive", "Enregistrement des cœurs dans les fichiers sur Drive"],
-    ["Chưa có quyền sửa file Drive: tim vẫn giữ trên máy này", "No permission to edit Drive files yet: hearts stay on this device", "Pas encore d'autorisation de modifier Drive : les cœurs restent sur cet appareil"],
+    ["Google chưa cho sửa file. Thả tim một bài nữa, rồi tick ô cho sửa file Google Drive", "Google has not allowed editing yet. Heart one more song, then tick the box to edit Google Drive files", "Google n'a pas encore autorisé la modification. Aimez un autre titre, puis cochez la case pour modifier les fichiers Google Drive"],
+    ["Trang Google bị đóng giữa chừng, tim chưa lưu vào Drive. Thả tim một bài nữa để mở lại", "The Google page was closed, hearts are not saved to Drive yet. Heart one more song to open it again", "La page Google a été fermée, les cœurs ne sont pas encore sur Drive. Aimez un autre titre pour la rouvrir"],
+    ["App Mac này cũ quá nên chưa lưu tim được. Cập nhật app Mac rồi thử lại", "This Mac app is too old to save hearts. Update the Mac app, then try again", "Cette app Mac est trop ancienne pour enregistrer les cœurs. Mettez-la à jour, puis réessayez"],
     ["Chưa có bài yêu thích", "No favorites yet", "Aucun favori pour l'instant"],
     ["Vuốt một bài từ phải qua trái, hoặc bấm trái tim trong trình phát.", "Swipe a song from right to left, or tap the heart in the player.", "Balayez un morceau de droite à gauche, ou touchez le cœur dans le lecteur."],
     ["Bài này không lưu tim được", "This song can't be hearted", "Impossible d'ajouter un cœur à ce morceau"],
@@ -2021,7 +2023,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function signIn(quiet, write){
     const s = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
     const t = cur >= 0 ? tracks[cur] : null;
-    const w = !!write || !!(auth && auth.w);
+    const w = !!write || !!(auth && (auth.w || (auth.hw && !quiet))); // (hw: had the right to change files before the sign-in ran out)
     store.set("gstate", { s, quiet: !!quiet, w: w ? 1 : 0, ask: write ? 1 : 0, resume: { id: t ? t.id : "", pos: t && audio.src && !isSilent() ? Math.floor(audio.currentTime || 0) : 0, tab, artist: artistOpen || "" } });
     const q = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: REDIRECT, response_type: "token", scope: SCOPE + (w ? " " + SCOPE_W : ""), include_granted_scopes: "true", state: s });
     if (quiet) q.set("prompt", "none"); else if (write) q.set("prompt", "consent");
@@ -2092,7 +2094,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "23/12 #107";
+  const APP_VERSION = "23/12 #108";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -7895,7 +7897,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     toast((front ? "Phát tiếp theo: " : "Đã thêm vào hàng chờ: ") + nameOf(t));
   }
   let toastT = null;
-  function toast(msg){ const el = $("toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2200); }
+  function toast(msg){ const el = $("toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), Math.max(2200, el.textContent.length * 65)); } // (long ones: time to read)
 
   function qRow(i, kind, pos){
     const t = tracks[i], li = document.createElement("li");
@@ -8116,10 +8118,16 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     logp("Yêu thích: xin Google quyền sửa file Drive");
     setTimeout(() => signIn(false, true), 700); // (the heart shows first)
   }
-  function favAuthBack(granted){
+  function favAuthBack(granted, err){ // err: Google's page gave no answer (closed, cancelled)
     const n = Object.keys(favInit()).length;
     if (granted){ logp("Yêu thích: Google đã cho quyền sửa file"); if (n) setTimeout(() => toast("Đang lưu tim vào file nhạc trên Drive"), 900); favKick(3000); }
-    else { logp("Yêu thích: chưa có quyền sửa file Drive"); setTimeout(() => toast("Chưa có quyền sửa file Drive: tim vẫn giữ trên máy này"), 900); }
+    else {
+      const mac = window.MHDNative && window.MHDNative.mac ? window.MHDNative.build || 0 : 0;
+      logp("Yêu thích: chưa có quyền sửa file Drive (" + (err || "Google không đưa quyền này") + (mac ? ", app Mac " + mac : "") + ")");
+      setTimeout(() => toast(mac && mac < 55 ? "App Mac này cũ quá nên chưa lưu tim được. Cập nhật app Mac rồi thử lại" // (55: the first one that can ask for it)
+        : err ? "Trang Google bị đóng giữa chừng, tim chưa lưu vào Drive. Thả tim một bài nữa để mở lại"
+        : "Google chưa cho sửa file. Thả tim một bài nữa, rồi tick ô cho sửa file Google Drive"), 900);
+    }
   }
 
   function favKick(ms){
@@ -9017,7 +9025,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       "Mở từ icon ngoài màn hình chính: " + ((navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches)) ? "có" : "không"),
       "Mạng: " + (navigator.onLine ? "có" : "không"),
       "Thư viện: " + (!folder ? "chưa mở" : folder.local ? "Local (" + localTracks.length + " bài; lưu vào app " + (store.get("localSave", false) ? "bật" : "tắt") + ", đã lưu " + kept().n + " bài " + mb(kept().bytes) + (FSA ? ", nhớ " + (kept().dirs || []).length + " thư mục, chờ cho phép " + localNeed.length : "") + ")" : $("folderName").textContent),
-      "Đăng nhập Google: " + (!NEED_SIGNIN ? "chưa cài" : tokOk() ? "có (còn " + Math.round((auth.exp - Date.now()) / 60000) + " phút)" : auth && auth.had ? "hết hạn" : "chưa"),
+      "Đăng nhập Google: " + (!NEED_SIGNIN ? "chưa cài" : tokOk() ? "có (còn " + Math.round((auth.exp - Date.now()) / 60000) + " phút" + (auth.w ? ", được sửa file" : ", chỉ xem") + ")" : auth && auth.had ? "hết hạn" : "chưa"),
       "Trợ lý phát nhạc: " + (swOn() ? "đang chạy" : swPending ? "đang khởi động" : "không có"),
       (SYS_OK ? "PEQ cả máy: " + (eq.sys ? "bật, " + sysMode() : "tắt") + " " + JSON.stringify(sysSt || {}) + "\n" : "") +
       "EQ: " + (eq.on ? "bật" : "tắt") + (sysCovers() ? " (PEQ cả máy đang làm thay)" : "") + ", " + (!eqAudio.ctx ? "chưa chạy" : (eqAudio.wn ? "bộ lọc theo công thức Equaliser" : "bộ lọc của trình duyệt") + " " + eqAudio.ctx.sampleRate + " Hz, " + eqAudio.ctx.state + (eqClk.last ? ", đồng hồ x" + eqClk.last.toFixed(3) + (eqClk.song ? ", bài x" + eqClk.song.toFixed(3) : "") : "")) + ", âm lượng " + vol.value + "%",
@@ -9152,14 +9160,14 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const back = authReturn(); // just came back from Google's page
     if (back && back.err) logp("Google: " + (back.quiet ? "tự lấy phiên mới" : "đăng nhập") + " không được (" + back.err + ")");
     // asked for the right to change files and it was refused: the hearts wait in the app, the old pass goes on
-    if (back && back.err && back.askW){ favAuthBack(false); if (tokOk()) back.err = ""; }
+    if (back && back.err && back.askW){ favAuthBack(false, back.err); if (tokOk()) back.err = ""; }
     // a quiet renewal that also asked for that right failed (taken back in the Google account): once more without it
     if (back && back.err && back.quiet && back.wantW && auth && auth.w && navigator.onLine !== false){
-      authSet(Object.assign({}, auth, { w: 0 })); logp("Google: quyền sửa file không còn, lấy phiên chỉ xem"); signIn(true); return;
+      authSet(Object.assign({}, auth, { w: 0, hw: 1 })); logp("Google: quyền sửa file không còn, lấy phiên chỉ xem"); signIn(true); return;
     }
     if (back && back.tok){
       const known = !!(auth && auth.email);
-      authSet(Object.assign({}, auth || {}, { tok: back.tok, exp: back.exp, had: 1, w: back.w ? 1 : 0 }));
+      authSet(Object.assign({}, auth || {}, { tok: back.tok, exp: back.exp, had: 1, w: back.w ? 1 : 0, hw: back.quiet && !back.w && auth && auth.hw ? 1 : 0 }));
       if (back.askW) favAuthBack(back.w);
       if (!known || !back.quiet) whoAmI();
     }
