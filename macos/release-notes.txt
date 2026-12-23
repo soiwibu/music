@@ -1,1 +1,1 @@
-Bảo vệ tai khi đổi sang tai nghe: khi âm thanh chuyển sang tai nghe (cắm dây, AirPods, tai nghe Bluetooth, DAC USB) mà macOS đang để to hơn một nửa, app hạ ngay xuống một nửa; muốn to hơn thì vặn lên lại như thường. Loa, TV, AirPlay để nguyên. Nếu đang bật PEQ cho cả máy Mac, trên tai nghe mới âm thanh bắt đầu nhỏ rồi to dần trong 1,5 giây. Không có gì tự phát nhạc.
+Bản dọn dẹp bên trong: gộp những đoạn code bị lặp ở phần loa, tai nghe, DAC và PEQ cả máy cho gọn. Cách dùng và âm thanh giữ y như cũ.
