@@ -16,7 +16,7 @@ jobs:
           mkdir -p s; for x in "one 200 1" "two 200 2" "pic 60 3" "short 12 4"; do set -- $x; python3 lab/gen.py s/$1.wav $2 $3 & done; wait
           python3 -c "import os; open('s/p.jpg','wb').write(open('macos/ci/media/cb.jpg','rb').read() + os.urandom(3000000))"
           for f in one two short; do opusenc --quiet --bitrate 160 --title $f --artist A --album B s/$f.wav s/$f.opus; done
-          opusenc --quiet --bitrate 160 --title pic --artist A --album B --picture s/p.jpg s/pic.wav s/pic.opus; ls -la s; rm s/*.wav
+          opusenc --quiet --bitrate 160 --title pic --artist A --album B --picture s/p.jpg s/pic.wav s/pic.opus; sudo apt-get install -y -q flac > /dev/null; flac -s --padding=8192 -T TITLE=big -T ARTIST=A -T ALBUM=B --picture=s/p.jpg s/one.wav -o s/big.flac; flac -s -T TITLE=thin -T ARTIST=A -T ALBUM=B s/two.wav -o s/thin.flac; ls -la s; rm s/*.wav
       - uses: actions/upload-artifact@v4
         with: { name: songs, path: s }
   lab:

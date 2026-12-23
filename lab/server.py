@@ -7,9 +7,11 @@ import mock_drive as M, http.server, urllib.parse
 F = M.FOLDER
 M.TREE.clear()
 M.TREE.update({"TESTROOT0000": {"name": "T", "mimeType": F, "parent": None}, "ALBUMB000000": {"name": "Album B", "mimeType": F, "parent": "TESTROOT0000"}})
-for n, f in enumerate(["one", "two", "pic", "short"]):
-    p = os.path.join(DIR, f + ".opus")
-    M.TREE["song%s000000" % f.ljust(5, "x")] = {"name": "0%d %s.opus" % (n + 1, f), "mimeType": "audio/ogg", "parent": "ALBUMB000000", "path": p, "size": os.path.getsize(p)}
+for n, f in enumerate(["one.opus", "two.opus", "pic.opus", "short.opus", "big.flac", "thin.flac"]):
+    p = os.path.join(DIR, f)
+    f, ext = f.split(".")
+    if not os.path.exists(p): continue
+    M.TREE["song%s000000" % f.ljust(5, "x")] = {"name": "0%d %s.%s" % (n + 1, f, ext), "mimeType": "audio/ogg" if ext == "opus" else "application/x-flac", "parent": "ALBUMB000000", "path": p, "size": os.path.getsize(p)}
 M.TREE["coverB000000"] = {"name": "cover.jpg", "mimeType": "image/jpeg", "parent": "ALBUMB000000", "path": os.path.join(M.MEDIA, "cb.jpg"), "size": 1000}
 BPS, LAT = float(os.environ.get("BPS", "1.5e6")), float(os.environ.get("LAT", "0.6"))
 DRIVER = b"<script>" + open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "driver.js"), "rb").read() + b"</script>"

@@ -6,7 +6,7 @@
   const row = n => [...document.querySelectorAll(".row")].find(x => new RegExp(n).test(x.textContent));
   for (let i = 0; i < 200 && !row("short"); i++) await S(100);
   await S(5000);
-  for (const n of ["onexx", "twoxx", "picxx", "short"]) navigator.serviceWorker.controller.postMessage({ type: "forget", id: "song" + n + "000000" });
+  for (const n of ["onexx", "twoxx", "picxx", "short", "bigxx", "thinx"]) navigator.serviceWorker.controller.postMessage({ type: "forget", id: "song" + n + "000000" });
   const R = { trace: [] }, live = () => [...document.querySelectorAll("audio")].find(x => !x.paused && /stream/.test(x.currentSrc));
   const t00 = performance.now(); let last = "";
   setInterval(() => { const a = live(), k = [$("npTitle").textContent, a ? Math.floor(a.currentTime) : -1, $("tCur").textContent, $("tDur").textContent].join("|");
@@ -21,6 +21,7 @@
     await S(41000); // the next song must have followed by itself
     R.after = $("npTitle").textContent + " " + (live() ? live().currentTime : "stopped");
     R.tapPic = await tap("pic"); await S(3000); R.pic = $("npTitle").textContent + " " + (live() ? live().currentTime + "/" + live().duration : "stopped");
+    R.tapThin = await tap("thin"); await S(3000); R.tapBig = await tap("big"); await S(3000); R.big = live() ? live().currentTime + "/" + live().duration : "stopped";
   } catch (e){ R.err = String(e); }
   R.log = localStorage.getItem("plog"); R.noCaf = localStorage.getItem("noCaf");
   const el = live(); if (el) el.pause();
