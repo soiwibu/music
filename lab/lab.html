@@ -1,4 +1,6 @@
 <!DOCTYPE html><meta name=viewport content="width=device-width"><button id=go style="font-size:40px;padding:40px">go</button><script>
+const say = (name, v) => fetch("/report?" + name, { method: "POST", body: JSON.stringify(v) });
+window.onerror = (m, f, l) => say("error", [m, l]); window.onunhandledrejection = e => say("error", String(e.reason));
 const S = ms => new Promise(r => setTimeout(r, ms));
 let ctx, an, el;
 const hz = () => { const d = new Float32Array(an.frequencyBinCount); an.getFloatFrequencyData(d); let b = 0; for (let i = 100; i < d.length; i++) if (d[i] > d[b] || b < 100) b = i; return b * ctx.sampleRate / an.fftSize; };
@@ -27,4 +29,14 @@ go.onclick = async () => {
   await new Promise(r => { el.addEventListener("ended", r, { once: true }); setTimeout(r, 20000); });
   R.endAfter = Math.round(performance.now() - t1); R.endAt = el.currentTime; R.done = 1;
 };
+(async () => {
+  say("start", { sw: !!navigator.serviceWorker, ua: navigator.userAgent });
+  await window.ready;
+  const size = await (await fetch("/sizes")).json();
+  for (const [name, f, q, seeks] of [["quick", "one", 1, [100, 30.25, 170.5]], ["whole", "two", 0, [100, 30.25, 170.5]], ["quickpic", "pic", 1, [20]], ["wholepic", "pic", 0, []], ["short", "short", 1, [5]]]){
+    setup("song" + f.padEnd(5, "x") + "000000", size[f], q); window.seeks = seeks;
+    await Promise.race([go.onclick(), S(110000)]); await say(name, window.R);
+  }
+  el.pause(); location.href = "http://localhost:8080/?lab";
+})();
 </script>

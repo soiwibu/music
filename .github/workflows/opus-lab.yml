@@ -36,15 +36,22 @@ jobs:
           afinfo s/q.caf | tee out/afinfo.txt; afinfo s/w.caf | tail -15
           afconvert -f WAVE -d LEI16 s/q.caf s/q.wav; afconvert -f WAVE -d LEI16 s/w.caf s/w.wav; md5 s/q.wav s/w.wav | tee out/md5.txt; ls -la s/*.wav
       - name: Safari
+        env: { OUT: out }
         run: |
           git worktree add ../old origin/main
           python3 lab/server.py 8080 $PWD $PWD/s 2> out/new.log & python3 lab/server.py 8081 $PWD/../old $PWD/s 2> out/old.log &
           for P in 8080 8081; do for i in $(seq 1 120); do curl -s -m 2 -o /dev/null http://localhost:$P/ && break; sleep 0.5; done; done
-          sudo safaridriver --enable; safaridriver -p 4444 & sleep 3
-          [ "${{ matrix.kind }}" = ios ] && { xcrun simctl list devices available | grep -i iphone | head -5; U=$(xcrun simctl list devices available | grep -i 'iphone' | head -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $U; xcrun simctl bootstatus $U -b | tail -1; }
-          python3 lab/drive.py ${{ matrix.kind }} out/res.json s || true
-          for b in out/*.b64; do base64 -d -i $b -o $b.png || true; rm $b; done
-          cat out/new.log
+          mkdir -p Lab.app; cp lab/Info.plist Lab.app/
+          if [ "${{ matrix.kind }}" = ios ]; then
+            xcrun -sdk iphonesimulator swiftc -parse-as-library -target x86_64-apple-ios16.0-simulator lab/app.swift -o Lab.app/Lab
+            U=$(xcrun simctl list devices available | grep -i 'iphone' | head -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $U; xcrun simctl bootstatus $U -b | tail -1
+            xcrun simctl install $U Lab.app; xcrun simctl launch $U lab.opus
+          else
+            mkdir -p M.app/Contents/MacOS; cp lab/Info.plist M.app/Contents/; swiftc -parse-as-library lab/app.swift -o M.app/Contents/MacOS/Lab; codesign --force --sign - M.app; open M.app
+          fi
+          for i in $(seq 1 480); do grep -q '^8081 app' out/report.txt 2>/dev/null && break; sleep 1; done
+          [ "${{ matrix.kind }}" = ios ] && xcrun simctl io $U screenshot out/screen.png || screencapture -x out/screen.png || true
+          echo ==REPORT; cat out/report.txt; echo ==NEW; cat out/new.log; echo ==OLD; cat out/old.log
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'lab-${{ matrix.kind }}', path: out }
