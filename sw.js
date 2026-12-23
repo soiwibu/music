@@ -8,7 +8,7 @@
    When the app asks people to sign in with Google, songs are downloaded with that sign-in (the page hands over the pass;
    after the worker restarts it asks the page again). Without a pass it uses the API key, as before.
    Opus songs on iPhone (?w=caf or ?w=1 for WebM): the worker puts the same Opus sound into Apple's CAF box (or WebM) and
-   keeps the last 3 songs in memory (nothing is stored on the phone). As CAF the song starts while it downloads (#103).
+   keeps the last 3 songs in memory (nothing is stored on the phone). As CAF the song starts while it downloads (#110).
    iPhone shows the wrong length for Ogg Opus and seeks wrong, and its Ogg/WebM player can't be reached by the EQ.
    FLAC for Apple's player (?w=fcaf, #74): the same FLAC sound in Apple's CAF box, which it seeks exactly. */
 const API = "https://www.googleapis.com/drive/v3/files/";
@@ -290,9 +290,10 @@ async function stream(id, p, req, e){
   const flac = p.get("f") === "1", audioAt = Number(p.get("a")) || 0;
   const wp = partial && start === 0 ? warms.get(id) : null;
   const head = wp ? await wp : null;
-  // the song kept in memory (see memFor): any part already here, or arriving within a moment, comes from there
-  // (a new one only when a player asks for a real part of the song, not for a short check of a few bytes)
-  const mem = partial ? memFor(id, size, key, rk, p, head, at.to - start >= 1048576) : null;
+  // the song kept in memory (see memFor): any part already here, or arriving within a moment, comes from there (a new one
+  // only for a player or a real part of the song, not for the page's short checks. Apple's player first asks for 2 bytes:
+  // the download starts right there, one trip to Drive less before the sound, #110)
+  const mem = partial ? memFor(id, size, key, rk, p, head, /^(audio|video)$/.test(req.destination) || at.to - start >= 1048576) : null;
   if (mem && memServe(mem, start)){
     const body = memStream(mem, start, end);
     return partial206(flac ? await patched(body, id, start, audioAt, key, rk, tk) : body, type, start, end, size);
@@ -447,9 +448,13 @@ function memFor(id, size, key, rk, p, head, make){
   while (mems.size && (mems.size >= MEM_KEEP || used > all)){
     const [k, old] = mems.entries().next().value; used -= old.size; memDrop(k);
   }
-  m = { id, size, buf: null, segs: [], got: 0, cur: -1, segEnd: 0, wants: [], jump: false, rd: null, done: false, failed: false, stop: false, wake: [] };
+  m = { id, size, buf: null, segs: [], got: 0, cur: -1, segEnd: 0, wants: [], jump: false, rd: null, done: false, failed: false, stop: false, wake: [],
+    walk: p.get("f") === "1" ? { p: 0, pics: [] } : null, pre: null };
   try { m.buf = new Uint8Array(size); } catch (e){ return null; }
   if (head && head.length){ const n = Math.min(head.length, size); m.buf.set(head.subarray(0, n)); memAdd(m, 0, n); }
+  const audioAt = Number(p.get("a")) || 0; // (known from the song's tags)
+  if (m.walk && audioAt > 2 * TEE && audioAt < size){ const from = audioAt - 65536; m.pre = { from, to: audioAt, up: again(id, key, rk, p)(from, size - 1) }; m.pre.up.catch(() => {}); } // (a little before: other blocks may follow the picture)
+  memPics(m);
   mems.set(id, m); warms.delete(id);
   memRun(m, key, rk, p);
   return m;
@@ -458,7 +463,7 @@ function memDrop(id){ // let go of a song kept in memory
   const m = mems.get(id); if (!m) return;
   mems.delete(id); m.stop = true; m.buf = null;
   if (m.rd) m.rd.cancel().catch(() => {});
-  memPing(m); if (fcafSaid.delete(id)) fcafTell("fcafGone", id);
+  memPre(m); memPing(m); if (fcafSaid.delete(id)) fcafTell("fcafGone", id);
 }
 function memAdd(m, a, b){ // bytes a..b-1 are here now
   const s = m.segs; s.push([a, b]); s.sort((x, y) => x[0] - y[0]);
@@ -467,6 +472,30 @@ function memAdd(m, a, b){ // bytes a..b-1 are here now
   m.segs = out; m.got = out.length && out[0][0] === 0 ? out[0][1] : 0;
 }
 function memAvail(m, pos){ for (const x of m.segs){ if (x[0] <= pos && pos < x[1]) return x[1]; if (x[0] > pos) break; } return -1; } // end of the part here that holds pos
+/* Album pictures inside a FLAC (often several MB, before the music) reach the player as empty padding anyway: they count as
+   here at once, and the download goes on right after them (#110). When the page knows where the music starts, that part
+   is asked for together with the song's first bytes (pre). m.walk: how far the file's blocks were followed */
+function memPics(m){
+  for (let w; (w = m.walk) && memAvail(m, w.p) >= w.p + 4;){
+    const b = m.buf, p = w.p;
+    if (!p){ if (isFlac(b)) w.p = 4; else m.walk = null; continue; }
+    const next = p + 4 + ((b[p + 1] << 16) | (b[p + 2] << 8) | b[p + 3]);
+    if (next >= m.size){ m.walk = null; break; }
+    if ((b[p] & 0x7f) === 6){
+      w.pics.push(p); memAdd(m, p + 4, next);
+      if (next > m.cur + TEE){ m.jump = true; if (m.rd) m.rd.cancel().catch(() => {}); }
+    }
+    w.p = next;
+    if (b[p] & 0x80){ maps.set(m.id, { pics: w.pics, end: next }); m.walk = null; if (!m.jump) memPre(m); }
+  }
+}
+function memPre(m, pos){ // the part asked for early, if it can go on from pos (keepOn passes over the bytes before); else it is dropped
+  const x = m.pre;
+  if (x && pos < x.from) return null; // the song's first bytes: not yet
+  m.pre = null;
+  if (x && pos <= x.to) return x.up;
+  if (x) x.up.then(r => r.body && r.body.cancel()).catch(() => {});
+}
 function memGap(m){ // the next part to download: from where the player asked last (a seek), the seek before, …, else from the start
   for (const from of m.wants.concat(0)){
     let pos = from;
@@ -525,7 +554,7 @@ async function memRun(m, key, rk, p){
       const gap = memGap(m);
       if (!gap) break;
       m.jump = false; m.cur = gap[0]; m.segEnd = gap[1]; m.rt0 = 0;
-      const rd = keepOn(ask(gap[0], gap[1] - 1), gap[0], gap[1] - 1, ask, 0).getReader();
+      const rd = keepOn(memPre(m, gap[0]) || ask(gap[0], gap[1] - 1), gap[0], gap[1] - 1, ask, 0).getReader();
       m.rd = rd;
       try {
         for (;;){
@@ -534,6 +563,7 @@ async function memRun(m, key, rk, p){
           if (done || !m.buf) break;
           const n = Math.min(value.length, m.segEnd - m.cur); if (n <= 0) break;
           m.buf.set(n < value.length ? value.subarray(0, n) : value, m.cur); memAdd(m, m.cur, m.cur + n); m.cur += n;
+          memPics(m);
           const now = Date.now(); if (!m.rt0){ m.rt0 = now; m.rn = 0; } m.rn += n; // download speed, for memServe
           if (now - m.rt0 >= 1000){ const r = m.rn * 1000 / (now - m.rt0); m.bps = m.bps ? 0.6 * m.bps + 0.4 * r : r; m.rt0 = now; m.rn = 0; }
           memPing(m);
@@ -543,7 +573,7 @@ async function memRun(m, key, rk, p){
     }
     if (!m.buf) return;
     m.done = true;
-  } finally { m.running = false; }
+  } finally { m.running = false; memPre(m); }
   memPing(m);
   if (m.done && p && p.get("ap") === "1") fcafReady(m.id, m.size, p);
 }
@@ -605,7 +635,7 @@ async function boxStream(id, key, rk, tk, range, kind){
   return answer(range, w.length, kind === "caf" ? "audio/x-caf" : "audio/webm", (start, end) => w.slice(start, end + 1));
 }
 
-/* ---------- Opus on Apple's player, started at once (?w=caf&q=1, #103) ----------
+/* ---------- Opus on Apple's player, started at once (?w=caf&q=1, #110) ----------
    A CAF says in its first bytes how big every packet is, which is only known once the whole song is here: that is why the
    first tap on an Opus song used to wait for all of it. Opus allows a packet to be padded (the player throws the padding
    away, the sound stays the same to the bit), so here every packet is padded to the same size. How many packets there are
