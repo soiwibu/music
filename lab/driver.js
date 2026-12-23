@@ -28,3 +28,4 @@
   await say("app", R);
   if (NEW) location.href = "http://localhost:8081/?lab";
 })();
+
