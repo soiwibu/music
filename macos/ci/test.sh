@@ -8,7 +8,8 @@ APPS="$HOME/TestApps"; rm -rf "$APPS"; mkdir -p "$APPS"; cp -R out/MyFLAC.app "$
 SIZE=$(stat -f %z out-next/MyFLAC.zip); SHA=$(shasum -a 256 out-next/MyFLAC.zip | cut -d' ' -f1)
 echo "{\"build\": $NEXT, \"version\": \"test\", \"notes\": \"CI\", \"url\": \"http://127.0.0.1:8099/MyFLAC.zip\", \"size\": $SIZE, \"sha256\": \"$SHA\"}" > out-next/latest.json
 python3 macos/ci/mock.py 8099 out-next 2> "$R/mock.log" & MOCK=$!
-sleep 1
+# (Python looks its own address up before it listens: over 15 s on some CI Macs, and the app's calls ran out meanwhile)
+T0=$SECONDS; for i in $(seq 1 120); do curl -s -m 2 -o /dev/null http://127.0.0.1:8099/ && break; sleep 0.5; done; echo "test server ready after $((SECONDS - T0)) s"
 MYFLAC_SELFTEST="$R/selftest.json" MYFLAC_TOKEN_URL=http://127.0.0.1:8099/token MYFLAC_UPDATE_URL=http://127.0.0.1:8099/latest.json \
   "$APPS/MyFLAC.app/Contents/MacOS/MyFLAC" > "$R/app.log" 2>&1 & APP=$!
 for i in $(seq 1 150); do kill -0 $APP 2>/dev/null || break; sleep 1; done
