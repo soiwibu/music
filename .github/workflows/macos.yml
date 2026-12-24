@@ -37,7 +37,7 @@ jobs:
           kill $A 2>/dev/null || true; kill $M 2>/dev/null || true
           (cd ci-out && zip -q -r explore.zip explore)
           python3 -c "import json; j=json.load(open('ci-out/explore/explore.json')); print(json.dumps({k: v for k, v in j.items() if k != 'explore'}, ensure_ascii=False)[:3000])" || true
-      - name: Local music folder kept (web update, reload, forget), DAC rate, full screen player
+      - name: Local music folder kept (web update, reload, forget)
         if: always()
         run: |
           mkdir -p ci-out/local
@@ -55,17 +55,11 @@ jobs:
           MYFLAC_SELFTEST=$PWD/ci-out/local/dac.json MYFLAC_SCENARIO=dac MYFLAC_START_URL=http://127.0.0.1:8080/ \
             out/MyFLAC.app/Contents/MacOS/MyFLAC > ci-out/local/app-dac.log 2>&1 & A=$!
           for i in $(seq 1 240); do kill -0 $A 2>/dev/null || break; sleep 1; done
-          kill $A 2>/dev/null || true
-          # the full screen player: the window covers the whole screen in one motion and comes back as it was
-          MYFLAC_SELFTEST=$PWD/ci-out/local/full.json MYFLAC_SCENARIO=full MYFLAC_START_URL=http://127.0.0.1:8080/ \
-            out/MyFLAC.app/Contents/MacOS/MyFLAC > ci-out/local/app-full.log 2>&1 & A=$!
-          for i in $(seq 1 90); do kill -0 $A 2>/dev/null || break; sleep 1; done
           kill $A 2>/dev/null || true; kill $M 2>/dev/null || true
           (cd ci-out && zip -q -r local.zip local)
           R=0
           python3 macos/ci/check_local.py ci-out/local/local.json || R=1
           python3 macos/ci/check_dac.py ci-out/local/dac.json || R=1
-          python3 macos/ci/check_full.py ci-out/local/full.json || R=1
           exit $R
       - name: Whole-Mac PEQ (math vs the page, the switch, then real sound through it)
         if: always()
@@ -124,6 +118,18 @@ jobs:
           done
           (cd ci-out && zip -q -r perf.zip perf)
           python3 macos/ci/check_perf.py ci-out/perf
+      - name: Full screen player (the window covers the whole screen in one motion and comes back as it was)
+        if: always()
+        run: |
+          mkdir -p ci-out/full
+          rm -rf "$HOME/Library/WebKit/io.github.soiwibu.myflac" # (the steps before may have left another library open)
+          python3 macos/ci/mock_drive.py 8080 2> ci-out/full/mock.log & M=$!
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:8080/ && break; sleep 0.5; done
+          MYFLAC_SELFTEST=$PWD/ci-out/full/full.json MYFLAC_SCENARIO=full MYFLAC_START_URL=http://127.0.0.1:8080/ \
+            out/MyFLAC.app/Contents/MacOS/MyFLAC > ci-out/full/app.log 2>&1 & A=$!
+          for i in $(seq 1 90); do kill -0 $A 2>/dev/null || break; sleep 1; done
+          kill $A 2>/dev/null || true; kill $M 2>/dev/null || true
+          python3 macos/ci/check_full.py ci-out/full/full.json
       - name: Keep the build and test results (pre-release named after the branch)
         if: always()
         env:
