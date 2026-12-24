@@ -1,1 +1,1 @@
-Bản dọn dẹp bên trong: gộp những đoạn code bị lặp ở phần loa, tai nghe, DAC và PEQ cả máy cho gọn. Cách dùng và âm thanh giữ y như cũ.
+Mở trình phát toàn màn hình nhanh và mượt hơn: bấm một cái là bìa phóng thẳng ra cả màn hình, không còn phải chờ cửa sổ của macOS phóng to trước. Lúc thu nhỏ cũng vậy, bìa bay về chỗ cũ trong một nhịp.

@@ -37,7 +37,7 @@ jobs:
           kill $A 2>/dev/null || true; kill $M 2>/dev/null || true
           (cd ci-out && zip -q -r explore.zip explore)
           python3 -c "import json; j=json.load(open('ci-out/explore/explore.json')); print(json.dumps({k: v for k, v in j.items() if k != 'explore'}, ensure_ascii=False)[:3000])" || true
-      - name: Local music folder kept (web update, reload, forget)
+      - name: Local music folder kept (web update, reload, forget), DAC rate, full screen player
         if: always()
         run: |
           mkdir -p ci-out/local
@@ -55,11 +55,17 @@ jobs:
           MYFLAC_SELFTEST=$PWD/ci-out/local/dac.json MYFLAC_SCENARIO=dac MYFLAC_START_URL=http://127.0.0.1:8080/ \
             out/MyFLAC.app/Contents/MacOS/MyFLAC > ci-out/local/app-dac.log 2>&1 & A=$!
           for i in $(seq 1 240); do kill -0 $A 2>/dev/null || break; sleep 1; done
+          kill $A 2>/dev/null || true
+          # the full screen player: the window covers the whole screen in one motion and comes back as it was
+          MYFLAC_SELFTEST=$PWD/ci-out/local/full.json MYFLAC_SCENARIO=full MYFLAC_START_URL=http://127.0.0.1:8080/ \
+            out/MyFLAC.app/Contents/MacOS/MyFLAC > ci-out/local/app-full.log 2>&1 & A=$!
+          for i in $(seq 1 90); do kill -0 $A 2>/dev/null || break; sleep 1; done
           kill $A 2>/dev/null || true; kill $M 2>/dev/null || true
           (cd ci-out && zip -q -r local.zip local)
           R=0
           python3 macos/ci/check_local.py ci-out/local/local.json || R=1
           python3 macos/ci/check_dac.py ci-out/local/dac.json || R=1
+          python3 macos/ci/check_full.py ci-out/local/full.json || R=1
           exit $R
       - name: Whole-Mac PEQ (math vs the page, the switch, then real sound through it)
         if: always()

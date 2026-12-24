@@ -821,6 +821,10 @@ body.np-full .np-full-btn .fs-out{display:block}
   body.np-fly .now>.cover-box{z-index:1}
   body.np-fly .now>*{transform-origin:0 0;will-change:transform,opacity}
   body.np-fly .now.has-lyr .now-bg{bottom:0;height:auto} /* the backdrop is the panel, not the room its lyrics card scrolls in */
+  /* the Mac app, on the way: only the player is there, the rest is seen through (a picture of the window stands behind) */
+  html.np-see{background:none}
+  html.np-see body{visibility:hidden}
+  html.np-see .now{visibility:visible}
   main.lib.relay{animation:libIn .3s ease-out}
 }
 @keyframes npShrink{from{opacity:1;transform:none}to{opacity:0;transform:translateY(18px) scale(.9)}}
@@ -2093,7 +2097,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "24/12 #113";
+  const APP_VERSION = "24/12 #114";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -4742,10 +4746,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   /* Going in and out on a wide window (24/12, the user asked): the cover itself grows from the side player into the big one
      and shrinks back; the controls travel along and the backdrop grows from the panel to the window. All of it plays in the
      full screen layout and moves only transform/opacity. The browser's own full screen comes with it, and a new window size on the
-     way aims the flight again from where things are. A Mac plays its own window animation and does not draw the page
-     meanwhile, so there the two take turns: the window grows, then the cover; the cover flies home, then the window shrinks. */
+     way aims the flight again from where things are. A Mac browser plays its own window animation and does not draw the page
+     meanwhile, so there the two take turns: the window grows, then the cover; the cover flies home, then the window shrinks.
+     The Mac app needs no window animation: see npNative. */
   const npParts = [[nowEl.querySelector(".cover-box")], [nowEl.querySelector(".np-side")], nowEl.querySelectorAll(".now-bg")];
-  let npFlight = null; // { on, from, to: [x, y, width, height] of each part, ms, anims, then, timer }
+  let npFlight = null; // { on, from, to: [x, y, width, height] of each part, ms, anims, then, back, timer }
   function npRects(){ // where the layout puts the parts (no flight running)
     const [[box], [side]] = npParts, b = box.getBoundingClientRect(), s = side.getBoundingClientRect(), n = nowEl.getBoundingClientRect(), w = $("cover").offsetWidth;
     return [[b.left + (b.width - w) / 2, b.top + (b.height - w) / 2, w, w], [s.left, s.top, s.width, s.width], [n.left, n.top, n.width, n.height]];
@@ -4760,14 +4765,16 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     clearTimeout(npFlight.timer); npFlight.anims.forEach(a => a.cancel()); npFlight = null;
     document.body.classList.remove("np-fly");
   }
-  function npFly(on, from, ms, then){
+  // o (the Mac app): to = where to go instead of the side player's place; hold = stay there when done and call this (npFlight.back ends it); drawn = called once it stands at the start, which shows it
+  function npFly(on, from, ms, then, o){
     const B = document.body, css = getComputedStyle(nowEl), side = npParts[1][0], lyr = $("lcWrap"), soft = [side, lyr, npFullBtn], again = !!npFlight && npFlight.anims[0].playState !== "paused"; // (again: aimed anew on the way)
     const dim = again && css.backgroundColor, op = soft.map(el => again ? getComputedStyle(el).opacity : on && el !== side ? 0 : 1);
     npLand();
     B.classList.add("np-full", "np-fly");
     const full = npRects(), base = css.backgroundColor, anims = []; let to = full;
     const l = lyr.getBoundingClientRect(), off = [l.left - full[1][0], l.top - full[1][1]]; // the lyrics card moves as one with the controls
-    if (!on){ const y = nowEl.scrollTop; B.classList.remove("np-full"); to = npRects(); B.classList.add("np-full"); nowEl.scrollTop = y; }
+    if (o && o.to) to = o.to;
+    else if (!on){ const y = nowEl.scrollTop; B.classList.remove("np-full"); to = npRects(); B.classList.add("np-full"); nowEl.scrollTop = y; }
     const run = (el, frames, easing) => anims.push(el.animate(frames, { duration: ms, easing, fill: "both" }));
     const move = (el, i, dx, dy) => run(el, [from, to].map(at => {
       const r = at[i], s = full[i], x = r[2] / s[2], y = r[3] / s[3];
@@ -4779,36 +4786,85 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     soft.forEach((el, i) => run(el, on ? [{ opacity: op[i] }, { opacity: op[i], offset: .3 }, { opacity: 1, offset: .8 }, { opacity: 1 }]
       : [{ opacity: op[i] }, { opacity: 0, offset: el === side ? .75 : .35 }, { opacity: 0 }], "linear"));
     run(nowEl, [{ backgroundColor: dim || (on ? "transparent" : base) }, { backgroundColor: on ? base : "transparent" }], "ease-out"); // the page behind goes dark, or comes back
-    const land = () => { npLand(); then(); if (!on) for (const el of soft) el.animate([{ opacity: 0 }, {}], 220); };
+    const back = () => { npLand(); then(); if (!on) for (const el of soft) el.animate([{ opacity: 0 }, {}], 220); };
+    const land = o && o.hold ? () => { clearTimeout(npFlight.timer); o.hold(); } : back;
     anims[0].onfinish = land;
-    npFlight = { on, from, to, ms, anims, then, timer: setTimeout(land, ms + 600) }; // (the timer: in case the window gets hidden on the way)
+    const f = npFlight = { on, from, to, ms, anims, then, back, timer: setTimeout(land, ms + 600) }; // (the timer: in case the window gets hidden on the way)
     if (!again){ // the big picture is first drawn standing still at the start: drawing it on the way would skip the first steps
       anims.forEach(a => a.pause());
-      requestAnimationFrame(() => requestAnimationFrame(() => anims.forEach(a => { if (a.playState === "paused") a.play(); })));
+      const go = () => { if (npFlight !== f) return; anims.forEach(a => a.play()); clearTimeout(f.timer); f.timer = setTimeout(land, ms + 600); };
+      requestAnimationFrame(() => requestAnimationFrame(() => { if (o && o.drawn){ o.drawn(); npSteady(go); } else go(); }));
     }
+  }
+  function npSteady(then){ // once frames come evenly again (the window has just changed), at most .4 s later
+    const s = performance.now(); let l = s, n = 0;
+    requestAnimationFrame(function f(){ const t = performance.now(); n = t - l < 40 ? n + 1 : 0; l = t; if (n > 1 || t - s > 400) then(); else requestAnimationFrame(f); });
   }
   let npWait = 0, npWas = "", npOutT = 0;
   const winSize = () => innerWidth + "x" + innerHeight;
+  function npDone(on){
+    document.body.classList.toggle("np-full", on);
+    npFullBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    npFullBtn.setAttribute("aria-label", on ? "Thu nhỏ lại" : "Phóng to toàn màn hình"); npFullBtn.title = on ? "Thu nhỏ" : "Phóng to";
+    if (!on && deskMQ.matches && nowEl.classList.contains("open")) sheet(false); // opened upright, shrunk sideways: let the page go again
+  }
   function npFull(on, ready){
-    const B = document.body;
-    if (on === (npFlight ? npFlight.on : B.classList.contains("np-full"))) return;
+    if (npBusy){ npWant = on; return; }
+    if (on === (npFlight ? npFlight.on : document.body.classList.contains("np-full"))) return;
     clearTimeout(npOutT);
-    const turns = fsCan && isApple() && deskMQ.matches && moveOK();
+    const fly = deskMQ.matches && moveOK(), native = npHome || (npApp && on && fly), turns = !native && fsCan && isApple() && fly;
     if (on && turns && !ready && !fsEl()){
       if (!npWait){ npWait = setTimeout(npReady, 2500); npWas = winSize(); fsGo(true); } // (the timer: a full screen that never comes)
       return;
     }
-    const done = () => {
-      B.classList.toggle("np-full", on);
-      if (!on && deskMQ.matches && nowEl.classList.contains("open")) sheet(false); // opened upright, shrunk sideways: let the page go again
-      if (!on && turns) npOutT = setTimeout(fsGo, 240, false); // (once the controls are back)
-    };
-    if (deskMQ.matches && moveOK()) npFly(on, npSeen(), on ? 520 : 420, done);
-    else { npLand(); done(); }
-    npFullBtn.setAttribute("aria-pressed", on ? "true" : "false");
-    npFullBtn.setAttribute("aria-label", on ? "Thu nhỏ lại" : "Phóng to toàn màn hình"); npFullBtn.title = on ? "Thu nhỏ" : "Phóng to";
-    if (!ready && !turns) fsGo(on);
+    if (native) npNative(on);
+    else if (fly) npFly(on, npSeen(), on ? 520 : 420, () => { npDone(on); if (!on && turns) npOutT = setTimeout(fsGo, 240, false); }); // (once the controls are back)
+    else { npLand(); npDone(on); }
+    if (!ready && !turns && !native) fsGo(on);
   }
+  /* The Mac app (macos/Sources/FullWindow.swift): its window covers the whole screen in one go, see-through, with a picture of
+     the window as it was behind it. The player then grows from its place in that picture to the whole screen, one single
+     motion right from the click, and flies back into it when leaving. The app and the page answer each other step by step. */
+  const npApp = window.MHDNative && MHDNative.full ? (step, more) => MHDNative.full(Object.assign({ step }, more)) : null;
+  let npBusy = 0, npWant = false, npHome = null; // a step under way; what was asked last; the side player's parts, as places on the whole screen
+  function npHold(){ // no answer for this long: both go back to the normal window
+    clearTimeout(npBusy);
+    npBusy = setTimeout(() => { npBusy = 0; npHome = null; npSee(false); npLand(); npDone(false); npApp("cancel"); }, 4000);
+  }
+  function npNative(on){
+    npWant = on; npHold();
+    if (on){ npHome = npRects(); npApp("in", { h: innerHeight }); } else npApp("out");
+  }
+  function npIdle(){
+    clearTimeout(npBusy); npBusy = 0;
+    npSee(false); npFull(npWant); // asked for the other way meanwhile
+  }
+  const npSee = on => de.classList.toggle("np-see", on);
+  function npSized(w, h, then){ // once the page has the window's new size (a title bar may take a little of the height)
+    const ok = () => innerWidth === Math.round(w) && Math.abs(innerHeight - h) < 60, go = () => { clearTimeout(t); removeEventListener("resize", see); then(); }, see = () => { if (ok()) go(); };
+    const t = setTimeout(go, 500);
+    addEventListener("resize", see); see();
+  }
+  if (npApp) window.__mhdFull = (step, x, y, top, w, h) => {
+    if (!npBusy) return;
+    npHold();
+    if (step === "in" && top < 0){ npHome = null; npFly(true, npSeen(), 520, () => { npDone(true); npIdle(); }); } // macOS's own full screen is on: only the cover has to move
+    else if (step === "in") npSized(w, h, () => {
+      de.style.setProperty("--sat", top + "px"); npSee(true);
+      npHome = npHome.map(r => [r[0] + x, r[1] + y, r[2], r[3]]);
+      npFly(true, npHome, 560, () => { npDone(true); npApp("landed"); npIdle(); }, { drawn: () => npApp("shown") });
+    });
+    else if (step === "out"){
+      npSee(true);
+      npFly(false, npSeen(), 460, () => npDone(false), { to: npHome, hold: () => {
+        const p = npHome[2]; npApp("shrink", { x: p[0], y: p[1], w: p[2], h: p[3] });
+      } });
+    }
+    else if (step === "back") npSized(x, y, () => {
+      de.style.setProperty("--sat", top + "px"); npHome = null; npSee(false); npFlight.back();
+      requestAnimationFrame(() => requestAnimationFrame(() => { npApp("shown"); npIdle(); }));
+    });
+  };
   function npReady(){ if (npWait){ clearTimeout(npWait); npWait = 0; npFull(true, true); } }
   function fsGo(on){
     if (on ? !fsCan || fsEl() : !fsEl()) return;
@@ -4819,7 +4875,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   window.addEventListener("resize", () => {
     if (npWait && fsEl()){ clearTimeout(npWait); npWait = setTimeout(npReady, 80); } // the window has grown (this comes twice in a row)
-    const f = npFlight; if (!f) return;
+    const f = npFlight; if (!f || npBusy) return;
     if (deskMQ.matches) npFly(f.on, npSeen(), Math.max(240, f.ms - (f.anims[0].currentTime || 0)), f.then); else { npLand(); f.then(); }
   });
   npFullShow();
