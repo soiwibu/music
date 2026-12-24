@@ -755,7 +755,6 @@ body.offline .row:not(.got){opacity:.38}
   .np-min-btn svg{width:24px;height:24px;fill:currentColor}
   .now:hover .np-min-btn,.np-min-btn:focus-visible{opacity:1}
   .np-min-btn:active{transform:scale(.9)}
-  .now.pop{animation:npPop .34s cubic-bezier(.32,.72,0,1)}
   body.np-min{--tab-h:64px;--mini-w:min(420px,38vw)}
   body.np-min .layout{grid-template-columns:minmax(0,1fr)}
   body.np-min .now{display:none}
@@ -788,11 +787,10 @@ body.np-full .np-full-btn .fs-out{display:block}
   body.np-full .now{--fc:min(44vw,calc(100dvh - 2 * var(--fpy)));--fpy:clamp(28px,7dvh,80px);
     position:fixed;inset:0;z-index:60;max-height:none;border-radius:0;overflow:auto;overscroll-behavior:contain;
     display:grid;grid-template-columns:var(--fc) minmax(0,520px);align-items:center;align-content:center;justify-content:center;column-gap:clamp(40px,6vw,104px);
-    padding:max(var(--fpy),var(--sat)) max(clamp(32px,6vw,96px),env(safe-area-inset-right,0px)) max(var(--fpy),env(safe-area-inset-bottom,0px)) max(clamp(32px,6vw,96px),env(safe-area-inset-left,0px));
-    animation:npFull .36s cubic-bezier(.32,.72,0,1)}
+    padding:max(var(--fpy),var(--sat)) max(clamp(32px,6vw,96px),env(safe-area-inset-right,0px)) max(var(--fpy),env(safe-area-inset-bottom,0px)) max(clamp(32px,6vw,96px),env(safe-area-inset-left,0px))}
   body.np-full .now>.cover-box{grid-column:1;grid-row:1;width:var(--fc);height:var(--fc);min-height:0;flex:none}
   body.np-full .now>.np-side{grid-column:2;grid-row:1;gap:clamp(16px,3dvh,28px)}
-  body.np-full .cover{border-radius:18px;box-shadow:0 40px 90px -20px rgba(0,0,0,.7),0 0 0 .5px rgba(255,255,255,.08)}
+  body.np-full .cover{border-radius:calc(var(--fc) * .044);box-shadow:0 40px 90px -20px rgba(0,0,0,.7),0 0 0 .5px rgba(255,255,255,.08)}
   body.np-full .now-title{font-size:clamp(24px,2.3vw,34px);letter-spacing:-.015em}
   body.np-full .now-sub{font-size:clamp(17px,1.5vw,22px)}
   body.np-full .np-min-btn{display:none}
@@ -812,22 +810,23 @@ body.np-full .np-full-btn .fs-out{display:block}
   body.np-full .now{--fc:min(calc(100vw - 2 * clamp(32px,6vw,96px)),52dvh,560px);grid-template-columns:var(--fc);row-gap:clamp(20px,4dvh,40px)}
   body.np-full .now>.np-side{grid-column:1;grid-row:2}
 }
-@keyframes npFull{from{opacity:0;transform:scale(.97)}}
-@keyframes npPop{from{opacity:0;transform:translateY(28px) scale(.97)}}
 @keyframes miniIn{from{opacity:0;transform:translateY(14px)}}
-/* the player shrinks into the small bar at the bottom right and grows back out of that corner; the full screen player
-   shrinks away before the side player comes back; the page beside it settles in with a short fade (04/12, the user asked) */
+/* the player shrinks into the small bar at the bottom right and grows back out of that corner; the page beside it settles in
+   with a short fade (04/12, the user asked) */
 @media (min-width:900px){
   body.np-shrink .now{animation:npShrink .24s cubic-bezier(.4,0,1,1) forwards;transform-origin:100% 100%;pointer-events:none}
   .now.grow{animation:npGrow .38s cubic-bezier(.32,.72,0,1);transform-origin:100% 100%}
-  body.np-full.np-leave .now{animation:npFullOut .22s cubic-bezier(.4,0,1,1) forwards;pointer-events:none}
+  /* side player <-> full screen player: the cover, the controls and the backdrop fly between the two places (npFly) */
+  body.np-fly .now{overflow:hidden;pointer-events:none}
+  body.np-fly .now>.cover-box{z-index:1}
+  body.np-fly .now>*{transform-origin:0 0;will-change:transform,opacity}
+  body.np-fly .now.has-lyr .now-bg{bottom:0;height:auto} /* the backdrop is the panel, not the room its lyrics card scrolls in */
   main.lib.relay{animation:libIn .3s ease-out}
 }
 @keyframes npShrink{from{opacity:1;transform:none}to{opacity:0;transform:translateY(18px) scale(.9)}}
 @keyframes npGrow{from{opacity:0;transform:translateY(18px) scale(.9)}}
-@keyframes npFullOut{from{opacity:1;transform:none}to{opacity:0;transform:scale(.97)}}
 @keyframes libIn{from{opacity:.6}}
-@media (prefers-reduced-motion:reduce){.now.pop,.now.grow,body.np-min .mini,body.np-full .now,body.np-shrink .now,body.np-full.np-leave .now,main.lib.relay{animation:none}}
+@media (prefers-reduced-motion:reduce){.now.grow,body.np-min .mini,body.np-shrink .now,main.lib.relay{animation:none}}
 @media (max-width:899px) and (min-width:680px) and (min-aspect-ratio:23/20){
   .now{display:grid;grid-template-columns:min(46%,calc(100dvh - 80px)) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:clamp(24px,5vw,56px);row-gap:8px;
     padding-left:max(32px,env(safe-area-inset-left,0px));padding-right:max(32px,env(safe-area-inset-right,0px))}
@@ -2094,7 +2093,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "23/12 #111";
+  const APP_VERSION = "24/12 #113";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -4721,7 +4720,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function npMinSet(on){
     const B = document.body, n = $("now"), was = B.classList.contains("np-min");
     B.classList.toggle("np-min", on);
-    n.classList.remove("pop", "grow");
+    n.classList.remove("grow");
     if (!on && was && moveOK()){ void n.offsetWidth; n.classList.add("grow"); }
     if (on !== was) libSettle();
   }
@@ -4740,29 +4739,89 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const fsCan = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !!(de.requestFullscreen || de.webkitRequestFullscreen);
   const npFullBtn = $("npFullBtn");
   function npFullShow(){ npFullBtn.hidden = !(deskMQ.matches || fsCan); }
-  // Leaving the full screen player on a wide screen: it shrinks away first, then the side player comes back in (04/12).
-  let npLeaveT = 0;
-  function npFull(on){
-    const B = document.body;
-    if (B.classList.contains("np-leave")){ // still shrinking away
-      if (!on) return;
-      clearTimeout(npLeaveT); B.classList.remove("np-leave"); // back in: the full screen player comes up again
+  /* Going in and out on a wide window (24/12, the user asked): the cover itself grows from the side player into the big one
+     and shrinks back; the controls travel along and the backdrop grows from the panel to the window. All of it plays in the
+     full screen layout and moves only transform/opacity. The browser's own full screen comes with it, and a new window size on the
+     way aims the flight again from where things are. A Mac plays its own window animation and does not draw the page
+     meanwhile, so there the two take turns: the window grows, then the cover; the cover flies home, then the window shrinks. */
+  const npParts = [[nowEl.querySelector(".cover-box")], [nowEl.querySelector(".np-side")], nowEl.querySelectorAll(".now-bg")];
+  let npFlight = null; // { on, from, to: [x, y, width, height] of each part, ms, anims, then, timer }
+  function npRects(){ // where the layout puts the parts (no flight running)
+    const [[box], [side]] = npParts, b = box.getBoundingClientRect(), s = side.getBoundingClientRect(), n = nowEl.getBoundingClientRect(), w = $("cover").offsetWidth;
+    return [[b.left + (b.width - w) / 2, b.top + (b.height - w) / 2, w, w], [s.left, s.top, s.width, s.width], [n.left, n.top, n.width, n.height]];
+  }
+  function npSeen(){ // where they are seen this moment
+    const f = npFlight; if (!f) return npRects();
+    const p = f.anims[0].effect.getComputedTiming().progress;
+    return f.to.map((r, i) => r.map((v, k) => f.from[i][k] + (v - f.from[i][k]) * (p === null ? 1 : p)));
+  }
+  function npLand(){
+    if (!npFlight) return;
+    clearTimeout(npFlight.timer); npFlight.anims.forEach(a => a.cancel()); npFlight = null;
+    document.body.classList.remove("np-fly");
+  }
+  function npFly(on, from, ms, then){
+    const B = document.body, css = getComputedStyle(nowEl), side = npParts[1][0], lyr = $("lcWrap"), soft = [side, lyr, npFullBtn], again = !!npFlight && npFlight.anims[0].playState !== "paused"; // (again: aimed anew on the way)
+    const dim = again && css.backgroundColor, op = soft.map(el => again ? getComputedStyle(el).opacity : on && el !== side ? 0 : 1);
+    npLand();
+    B.classList.add("np-full", "np-fly");
+    const full = npRects(), base = css.backgroundColor, anims = []; let to = full;
+    const l = lyr.getBoundingClientRect(), off = [l.left - full[1][0], l.top - full[1][1]]; // the lyrics card moves as one with the controls
+    if (!on){ const y = nowEl.scrollTop; B.classList.remove("np-full"); to = npRects(); B.classList.add("np-full"); nowEl.scrollTop = y; }
+    const run = (el, frames, easing) => anims.push(el.animate(frames, { duration: ms, easing, fill: "both" }));
+    const move = (el, i, dx, dy) => run(el, [from, to].map(at => {
+      const r = at[i], s = full[i], x = r[2] / s[2], y = r[3] / s[3];
+      return { transform: "translate(" + (r[0] - s[0] + dx * (x - 1)) + "px," + (r[1] - s[1] + dy * (y - 1)) + "px) scale(" + x + "," + y + ")" };
+    }), "cubic-bezier(.32,.72,0,1)");
+    npParts.forEach((els, i) => els.forEach(el => move(el, i, 0, 0)));
+    move(lyr, 1, off[0], off[1]);
+    // the controls have another layout at each end: they fade out before landing in the side player and come back once there
+    soft.forEach((el, i) => run(el, on ? [{ opacity: op[i] }, { opacity: op[i], offset: .3 }, { opacity: 1, offset: .8 }, { opacity: 1 }]
+      : [{ opacity: op[i] }, { opacity: 0, offset: el === side ? .75 : .35 }, { opacity: 0 }], "linear"));
+    run(nowEl, [{ backgroundColor: dim || (on ? "transparent" : base) }, { backgroundColor: on ? base : "transparent" }], "ease-out"); // the page behind goes dark, or comes back
+    const land = () => { npLand(); then(); if (!on) for (const el of soft) el.animate([{ opacity: 0 }, {}], 220); };
+    anims[0].onfinish = land;
+    npFlight = { on, from, to, ms, anims, then, timer: setTimeout(land, ms + 600) }; // (the timer: in case the window gets hidden on the way)
+    if (!again){ // the big picture is first drawn standing still at the start: drawing it on the way would skip the first steps
+      anims.forEach(a => a.pause());
+      requestAnimationFrame(() => requestAnimationFrame(() => anims.forEach(a => { if (a.playState === "paused") a.play(); })));
     }
-    else if (on === B.classList.contains("np-full")) return;
+  }
+  let npWait = 0, npWas = "", npOutT = 0;
+  const winSize = () => innerWidth + "x" + innerHeight;
+  function npFull(on, ready){
+    const B = document.body;
+    if (on === (npFlight ? npFlight.on : B.classList.contains("np-full"))) return;
+    clearTimeout(npOutT);
+    const turns = fsCan && isApple() && deskMQ.matches && moveOK();
+    if (on && turns && !ready && !fsEl()){
+      if (!npWait){ npWait = setTimeout(npReady, 2500); npWas = winSize(); fsGo(true); } // (the timer: a full screen that never comes)
+      return;
+    }
     const done = () => {
       B.classList.toggle("np-full", on);
-      if (!on && deskMQ.matches && $("now").classList.contains("open")) sheet(false); // opened upright, shrunk sideways: let the page go again
-      if (!on && deskMQ.matches && moveOK()){ const n = $("now"); n.classList.remove("pop", "grow"); void n.offsetWidth; n.classList.add("pop"); }
+      if (!on && deskMQ.matches && nowEl.classList.contains("open")) sheet(false); // opened upright, shrunk sideways: let the page go again
+      if (!on && turns) npOutT = setTimeout(fsGo, 240, false); // (once the controls are back)
     };
-    if (!on && deskMQ.matches && moveOK()){ B.classList.add("np-leave"); npLeaveT = setTimeout(() => { B.classList.remove("np-leave"); done(); }, 220); }
-    else done();
+    if (deskMQ.matches && moveOK()) npFly(on, npSeen(), on ? 520 : 420, done);
+    else { npLand(); done(); }
     npFullBtn.setAttribute("aria-pressed", on ? "true" : "false");
     npFullBtn.setAttribute("aria-label", on ? "Thu nhỏ lại" : "Phóng to toàn màn hình"); npFullBtn.title = on ? "Thu nhỏ" : "Phóng to";
-    try {
-      if (on && fsCan && !fsEl()){ const r = (de.requestFullscreen || de.webkitRequestFullscreen).call(de); if (r && r.catch) r.catch(() => {}); }
-      else if (!on && fsEl()){ const r = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (r && r.catch) r.catch(() => {}); }
-    } catch(e){}
+    if (!ready && !turns) fsGo(on);
   }
+  function npReady(){ if (npWait){ clearTimeout(npWait); npWait = 0; npFull(true, true); } }
+  function fsGo(on){
+    if (on ? !fsCan || fsEl() : !fsEl()) return;
+    try {
+      const r = on ? (de.requestFullscreen || de.webkitRequestFullscreen).call(de) : (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      if (r && r.catch) r.catch(npReady);
+    } catch(e){ npReady(); }
+  }
+  window.addEventListener("resize", () => {
+    if (npWait && fsEl()){ clearTimeout(npWait); npWait = setTimeout(npReady, 80); } // the window has grown (this comes twice in a row)
+    const f = npFlight; if (!f) return;
+    if (deskMQ.matches) npFly(f.on, npSeen(), Math.max(240, f.ms - (f.anims[0].currentTime || 0)), f.then); else { npLand(); f.then(); }
+  });
   npFullShow();
   // Turning the device while the big player is up keeps you in it: going upright opens the phone player (still full screen
   // where the browser allows it); going sideways shows the wide full screen player.
@@ -4772,11 +4831,17 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!fsEl()) npFull(false);
     if (cur >= 0) sheet(true);
   });
-  npFullBtn.addEventListener("click", () => { const B = document.body; npFull(!B.classList.contains("np-full") || B.classList.contains("np-leave")); });
+  npFullBtn.addEventListener("click", () => { const B = document.body; npFull(!B.classList.contains("np-full") || !!(npFlight && !npFlight.on)); });
   // the browser's own way out (Esc, the system's exit gesture) also shrinks the player back
-  const fsChange = () => { if (!fsEl() && document.body.classList.contains("np-full")) npFull(false); };
+  const fsChange = () => {
+    if (npWait){ // on a Mac this comes before the window grows, "resize" when it has (none if it was that big already)
+      if (!fsEl()){ clearTimeout(npWait); npWait = 0; }
+      else requestAnimationFrame(() => { if (winSize() === npWas) npReady(); });
+    }
+    else if (!fsEl() && document.body.classList.contains("np-full")) npFull(false);
+  };
   document.addEventListener("fullscreenchange", fsChange); document.addEventListener("webkitfullscreenchange", fsChange);
-  $("now").addEventListener("animationend", e => { if (e.target === $("now")) $("now").classList.remove("pop", "grow"); });
+  $("now").addEventListener("animationend", e => { if (e.target === $("now")) $("now").classList.remove("grow"); });
   $$(".js-prev").forEach(b => b.addEventListener("click", goPrev));
   $("closeNow").addEventListener("click", () => sheet(false));
   // Volume: the slider's place (0..1) is kept; how it reaches the sound is set up with the EQ below
