@@ -650,7 +650,10 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
 .diag-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 
 .seek{display:flex;flex-direction:column;gap:6px}
-.times{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums;font-weight:500}
+.times{position:relative;display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums;font-weight:500}
+/* what the file is ("24-bit 48 kHz"), in the middle under the bar: only in the Mac app (25/12, the user asked) */
+.np-spec{display:none}
+.macbar .np-spec:not(:empty){display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.1);font-size:11px;font-weight:600;line-height:14px;font-variant-numeric:normal;white-space:nowrap;pointer-events:none}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:24px;background:transparent;margin:0;--p:0%;touch-action:none}
 input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--ink2) var(--p),var(--ink3) var(--p))}
 input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--ink2) var(--p),var(--ink3) var(--p))}
@@ -1145,7 +1148,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       </div>
       <div class="seek">
         <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Tua bài hát">
-        <div class="times"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
+        <div class="times"><span id="tCur">0:00</span><span class="np-spec" id="npSpec"></span><span id="tDur">0:00</span></div>
       </div>
       <div class="ctrls">
         <button class="c small" id="shuffle" type="button" aria-label="Trộn bài" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M10.6 9.2 5.4 4 4 5.4l5.2 5.2 1.4-1.4ZM14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4h-5.5Zm.3 9.4-1.4 1.4 3.1 3.1-2 2H20v-5.5l-2 2-3.2-3Z"/></svg></button>
@@ -2130,7 +2133,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "25/12 #121";
+  const APP_VERSION = "25/12 #122";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -3657,7 +3660,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     artistsChanged(); albumsChanged();
     dirtyGroups.add(t.group);
     if (!rowTimer) rowTimer = setTimeout(flushRows, 300);
-    if (i === cur) npFavPaint();
+    if (i === cur){ npFavPaint(); npSpecPaint(); sizeKbps(); }
     favChanged();
   }
   function flushRows(){
@@ -3773,6 +3776,19 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (bd.className !== cls) bd.className = cls;
     if (bd.textContent !== t.ext) bd.textContent = t.ext;
     bd.title = q === "hires" ? "Hi-Res" : q === "lossless" ? "Lossless" : "";
+  }
+  // The playing song's own numbers: "24-bit 96 kHz"; lossy ones have no bit depth: "AAC 256 kbps" (the user's choice).
+  function npSpecPaint(){
+    const f = cur >= 0 && tracks[cur].meta && tracks[cur].meta.fmt;
+    $("npSpec").textContent = !f || !(f.rate || f.kbps) ? "" : f.lossless ? f.bits + "-bit " + +(f.rate / 1000).toFixed(1) + " kHz" : f.codec.toUpperCase() + (f.kbps ? " " + f.kbps + " kbps" : "");
+  }
+  // Opus, Vorbis and bare .aac files do not say their real bitrate: the music's bytes (no tags, no cover) over the song's length, once the player knows it.
+  function sizeKbps(){
+    const t = tracks[cur], f = t && t.meta && t.meta.fmt;
+    if (!f || f.lossless || !(f.audioAt || (f.none && t.ext === "aac")) || isSilent() || !durOk()) return;
+    const kbps = Math.round((t.size - (f.audioAt || 0)) * 8 / audio.duration / 1000);
+    if (kbps === f.kbps) return;
+    f.kbps = kbps; metaCache.set(t, t.meta); npSpecPaint();
   }
   function rowNeedsFmt(t){ return !!(t && t.meta && !t.meta.failed && qualityOf(t) === undefined && !fmtTried.has(t.id)); }
   // Just the quality: for FLAC the first 42 bytes are enough.
@@ -3937,6 +3953,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     $("npTitle").textContent = nameOf(t);
     $("npSub").textContent = subOf(t);
     npFavPaint();
+    npSpecPaint();
     setArt($("miniThumb"), t, $("miniInitial"), 144);
     $("miniTitle").textContent = nameOf(t);
     $("miniSub").textContent = subOf(t);
@@ -5039,7 +5056,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // a song whose tags were read before this: its exact length from the same first bytes (from memory: the player has them)
   const lenAsked = new Set();
   async function lenFill(t){
-    if (!t || t.ext !== "flac" || lenOf(t) || lenAsked.has(t.id) || !t.meta || (t.meta.fmt && t.meta.fmt.codec && t.meta.fmt.codec !== "flac")) return;
+    if (!t || t.ext !== "flac" || (lenOf(t) && t.meta.fmt.rate) || lenAsked.has(t.id) || !t.meta || (t.meta.fmt && t.meta.fmt.codec && t.meta.fmt.codec !== "flac")) return;
     lenAsked.add(t.id);
     try {
       let b;
@@ -5048,9 +5065,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       if (!b || b.length < 42 || b[0] !== 0x66 || b[1] !== 0x4C || b[2] !== 0x61 || b[3] !== 0x43 || (b[4] & 0x7f) !== 0) return;
       const f = flacInfo(b.subarray(8, 42));
       if (!(f.len > 0)) return;
-      t.meta.fmt = Object.assign({}, t.meta.fmt || {}, { codec: "flac", len: f.len });
+      t.meta.fmt = Object.assign({}, t.meta.fmt, f);
       if (!t.local) metaCache.set(t, t.meta);
-      if (tracks[cur] === t){ $("tDur").textContent = fmt(durNow()); progPaint(); mediaPos(); }
+      if (tracks[cur] === t){ rowChanged(cur); $("tDur").textContent = fmt(durNow()); progPaint(); mediaPos(); }
     } catch(e){}
   }
   // ===== GAPLESS START =====
@@ -5261,7 +5278,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   };
   seekHit.addEventListener("pointerup", e => seekLet(e, true));
   seekHit.addEventListener("pointercancel", e => seekLet(e, false));
-  audio.addEventListener("durationchange", () => { if (!isSilent() && durOk()) $("tDur").textContent = fmt(durNow()); });
+  audio.addEventListener("durationchange", () => { if (!isSilent() && durOk()) $("tDur").textContent = fmt(durNow()); sizeKbps(); });
   // Esc closes what is on top, one layer per press (user: every panel that opens closes with Esc): technical details,
   // song menu, PEQ, queue, lyrics, then the full screen / open player.
   // (The Mac app sends its Esc here too, through window.__mhdEsc.)
