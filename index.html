@@ -478,6 +478,18 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
 .peq-actions{display:flex;gap:8px}
 .peq-actions .mini-btn{flex:1 1 auto;min-width:0;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #peqBack{height:auto;min-height:44px;padding:10px 14px;line-height:1.3;text-align:center}
+.peq-archcard{margin:16px 0 0}
+.sheet2 .peq-archcard{margin:14px 0 0}
+.arch-btn{width:100%}
+.peq-arch{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .32s cubic-bezier(.32,.72,0,1),opacity .24s ease}
+.peq-arch.open{grid-template-rows:1fr;opacity:1}
+.peq-arch>div{overflow:hidden;min-height:0}
+.peq-arch .hint{margin:10px 0 4px}
+.peq-arch-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:.5px solid var(--sep)}
+.peq-arch-row .rt{flex:1;min-width:0}
+.peq-arch-row .an{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.peq-arch-row .ad{display:block;font-size:13px;color:var(--label2)}
+@media (prefers-reduced-motion:reduce){.peq-arch{transition:none}}
 .peq-actions .mini-btn:disabled{opacity:.4}
 /* PEQ page header: the title, "Đơn giản | Chi tiết" and the on/off switch (wraps on narrow screens) */
 .peq-head{flex-wrap:wrap;row-gap:8px}
@@ -570,8 +582,8 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
 .act-btn svg{width:22px;height:22px;fill:var(--tint);flex:none}
 .act-btn:active{background:var(--fill2)}
 .act-btn.cancel{justify-content:center;color:var(--tint);font-weight:600;margin-top:12px}
-.toast{position:fixed;left:50%;bottom:calc(var(--mini-h) + var(--tab-h) + env(safe-area-inset-bottom,0px) + 28px);z-index:90;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:999px;
-  background:rgba(28,28,30,.92);color:#fff;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+.toast{position:fixed;left:50%;bottom:calc(var(--mini-h) + var(--tab-h) + env(safe-area-inset-bottom,0px) + 28px);z-index:90;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:20px;
+  background:rgba(28,28,30,.92);color:#fff;font-size:14px;font-weight:500;width:max-content;box-sizing:border-box;text-align:center;
   opacity:0;transform:translate(-50%,10px);pointer-events:none;transition:opacity .2s,transform .2s}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .lyr-card{height:min(92dvh,860px)}
@@ -755,7 +767,6 @@ body.offline .row:not(.got){opacity:.38}
   .np-min-btn svg{width:24px;height:24px;fill:currentColor}
   .now:hover .np-min-btn,.np-min-btn:focus-visible{opacity:1}
   .np-min-btn:active{transform:scale(.9)}
-  .now.pop{animation:npPop .34s cubic-bezier(.32,.72,0,1)}
   body.np-min{--tab-h:64px;--mini-w:min(420px,38vw)}
   body.np-min .layout{grid-template-columns:minmax(0,1fr)}
   body.np-min .now{display:none}
@@ -788,11 +799,10 @@ body.np-full .np-full-btn .fs-out{display:block}
   body.np-full .now{--fc:min(44vw,calc(100dvh - 2 * var(--fpy)));--fpy:clamp(28px,7dvh,80px);
     position:fixed;inset:0;z-index:60;max-height:none;border-radius:0;overflow:auto;overscroll-behavior:contain;
     display:grid;grid-template-columns:var(--fc) minmax(0,520px);align-items:center;align-content:center;justify-content:center;column-gap:clamp(40px,6vw,104px);
-    padding:max(var(--fpy),var(--sat)) max(clamp(32px,6vw,96px),env(safe-area-inset-right,0px)) max(var(--fpy),env(safe-area-inset-bottom,0px)) max(clamp(32px,6vw,96px),env(safe-area-inset-left,0px));
-    animation:npFull .36s cubic-bezier(.32,.72,0,1)}
+    padding:max(var(--fpy),var(--sat)) max(clamp(32px,6vw,96px),env(safe-area-inset-right,0px)) max(var(--fpy),env(safe-area-inset-bottom,0px)) max(clamp(32px,6vw,96px),env(safe-area-inset-left,0px))}
   body.np-full .now>.cover-box{grid-column:1;grid-row:1;width:var(--fc);height:var(--fc);min-height:0;flex:none}
   body.np-full .now>.np-side{grid-column:2;grid-row:1;gap:clamp(16px,3dvh,28px)}
-  body.np-full .cover{border-radius:18px;box-shadow:0 40px 90px -20px rgba(0,0,0,.7),0 0 0 .5px rgba(255,255,255,.08)}
+  body.np-full .cover{border-radius:calc(var(--fc) * .044);box-shadow:0 40px 90px -20px rgba(0,0,0,.7),0 0 0 .5px rgba(255,255,255,.08)}
   body.np-full .now-title{font-size:clamp(24px,2.3vw,34px);letter-spacing:-.015em}
   body.np-full .now-sub{font-size:clamp(17px,1.5vw,22px)}
   body.np-full .np-min-btn{display:none}
@@ -812,22 +822,27 @@ body.np-full .np-full-btn .fs-out{display:block}
   body.np-full .now{--fc:min(calc(100vw - 2 * clamp(32px,6vw,96px)),52dvh,560px);grid-template-columns:var(--fc);row-gap:clamp(20px,4dvh,40px)}
   body.np-full .now>.np-side{grid-column:1;grid-row:2}
 }
-@keyframes npFull{from{opacity:0;transform:scale(.97)}}
-@keyframes npPop{from{opacity:0;transform:translateY(28px) scale(.97)}}
 @keyframes miniIn{from{opacity:0;transform:translateY(14px)}}
-/* the player shrinks into the small bar at the bottom right and grows back out of that corner; the full screen player
-   shrinks away before the side player comes back; the page beside it settles in with a short fade (04/12, the user asked) */
+/* the player shrinks into the small bar at the bottom right and grows back out of that corner; the page beside it settles in
+   with a short fade (04/12, the user asked) */
 @media (min-width:900px){
   body.np-shrink .now{animation:npShrink .24s cubic-bezier(.4,0,1,1) forwards;transform-origin:100% 100%;pointer-events:none}
   .now.grow{animation:npGrow .38s cubic-bezier(.32,.72,0,1);transform-origin:100% 100%}
-  body.np-full.np-leave .now{animation:npFullOut .22s cubic-bezier(.4,0,1,1) forwards;pointer-events:none}
+  /* side player <-> full screen player: the cover, the controls and the backdrop fly between the two places (npFly) */
+  body.np-fly .now{overflow:hidden;pointer-events:none}
+  body.np-fly .now>.cover-box{z-index:1}
+  body.np-fly .now>*{transform-origin:0 0;will-change:transform,opacity}
+  body.np-fly .now.has-lyr .now-bg{bottom:0;height:auto} /* the backdrop is the panel, not the room its lyrics card scrolls in */
+  /* the Mac app, on the way: only the player is there, the rest is seen through (a picture of the window stands behind) */
+  html.np-see{background:none}
+  html.np-see body{visibility:hidden}
+  html.np-see .now{visibility:visible}
   main.lib.relay{animation:libIn .3s ease-out}
 }
 @keyframes npShrink{from{opacity:1;transform:none}to{opacity:0;transform:translateY(18px) scale(.9)}}
 @keyframes npGrow{from{opacity:0;transform:translateY(18px) scale(.9)}}
-@keyframes npFullOut{from{opacity:1;transform:none}to{opacity:0;transform:scale(.97)}}
 @keyframes libIn{from{opacity:.6}}
-@media (prefers-reduced-motion:reduce){.now.pop,.now.grow,body.np-min .mini,body.np-full .now,body.np-shrink .now,body.np-full.np-leave .now,main.lib.relay{animation:none}}
+@media (prefers-reduced-motion:reduce){.now.grow,body.np-min .mini,body.np-shrink .now,main.lib.relay{animation:none}}
 @media (max-width:899px) and (min-width:680px) and (min-aspect-ratio:23/20){
   .now{display:grid;grid-template-columns:min(46%,calc(100dvh - 80px)) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:clamp(24px,5vw,56px);row-gap:8px;
     padding-left:max(32px,env(safe-area-inset-left,0px));padding-right:max(32px,env(safe-area-inset-right,0px))}
@@ -1030,6 +1045,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           <p class="hint" id="peqBiNote" hidden>Profile có sẵn: sửa thoải mái, lúc nào muốn thì bấm “Về mặc định”.</p>
           <button class="pop-btn press" id="peqBack" type="button" hidden></button>
         </section>
+        <section class="peq-archcard" hidden>
+          <button class="pop-btn press arch-btn" type="button" aria-expanded="false"></button>
+          <div class="peq-arch"><div>
+            <p class="hint">Công thức cũ được cất ở đây, không bị xoá. Bấm “Dùng lại” để thêm một bản vào danh sách.</p>
+            <div class="arch-list"></div>
+          </div></div>
+        </section>
         <p class="eq-note" id="peqIos" hidden>Trên iPhone: nếu bật EQ rồi khoá màn hình mà nhạc tắt tiếng, tắt EQ và mở lại app để nghe nền như cũ.</p>
       </section>
 
@@ -1226,6 +1248,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       <div id="eqBands" class="eq-bands eq-detail"></div>
       <button class="pop-btn eq-detail" id="eqAdd" type="button">+ Thêm dải lọc</button>
       <p class="eq-note eq-detail">Mỗi dải lọc: <b>Peak</b> tăng/giảm quanh một tần số, <b>Low shelf</b>/<b>High shelf</b> tăng/giảm cả vùng trầm/cao, <b>Low pass</b>/<b>High pass</b> cắt bớt vùng cao/trầm, <b>Notch</b> khoét hẳn một tần số. Q càng lớn thì vùng chỉnh càng hẹp. Tăng dB thì nên hạ Preamp để khỏi rè.</p>
+      <section class="peq-archcard" hidden>
+        <button class="pop-btn press arch-btn" type="button" aria-expanded="false"></button>
+        <div class="peq-arch"><div>
+          <p class="hint">Công thức cũ được cất ở đây, không bị xoá. Bấm “Dùng lại” để thêm một bản vào danh sách.</p>
+          <div class="arch-list"></div>
+        </div></div>
+      </section>
       <p class="eq-note" id="eqIos" hidden>Trên iPhone: nếu bật EQ rồi khoá màn hình mà nhạc tắt tiếng, tắt EQ và mở lại app để nghe nền như cũ.</p>
     </div>
   </div>
@@ -1361,6 +1390,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Tên", "Name", "Nom"],
     ["Nhân bản", "Duplicate", "Dupliquer"],
     ["Về mặc định", "Reset to default", "Rétablir par défaut"],
+    ["Dùng lại", "Use again", "Réutiliser"],
+    ["Công thức cũ được cất ở đây, không bị xoá. Bấm “Dùng lại” để thêm một bản vào danh sách.", "Old formulas are kept here, never deleted. Tap “Use again” to add a copy to the list.", "Les anciennes formules sont gardées ici, jamais supprimées. Touchez « Réutiliser » pour en ajouter une copie à la liste."],
     ["Xoá profile", "Delete profile", "Supprimer le profil"],
     ["Profile có sẵn: sửa thoải mái, lúc nào muốn thì bấm “Về mặc định”.", "Built-in profile: change it freely, and tap “Reset to default” whenever you like.", "Profil intégré : modifiez-le librement, et touchez « Rétablir par défaut » quand vous voulez."],
     ["Trên iPhone: nếu bật EQ rồi khoá màn hình mà nhạc tắt tiếng, tắt EQ và mở lại app để nghe nền như cũ.", "On iPhone: if the music goes silent after turning on the EQ and locking the screen, turn the EQ off and reopen the app to listen in the background as before.", "Sur iPhone : si la musique devient muette après avoir activé l'EQ et verrouillé l'écran, désactivez l'EQ et rouvrez l'app pour écouter en arrière-plan comme avant."],
@@ -1623,7 +1654,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Yêu thích", "Favorite", "Favori"],
     ["Bỏ thích", "Unfavorite", "Retirer"],
     ["Đang lưu tim vào file nhạc trên Drive", "Saving hearts into the music files on Drive", "Enregistrement des cœurs dans les fichiers sur Drive"],
-    ["Chưa có quyền sửa file Drive: tim vẫn giữ trên máy này", "No permission to edit Drive files yet: hearts stay on this device", "Pas encore d'autorisation de modifier Drive : les cœurs restent sur cet appareil"],
+    ["Google chưa cho sửa file. Thả tim một bài nữa, rồi tick ô cho sửa file Google Drive", "Google has not allowed editing yet. Heart one more song, then tick the box to edit Google Drive files", "Google n'a pas encore autorisé la modification. Aimez un autre titre, puis cochez la case pour modifier les fichiers Google Drive"],
+    ["Trang Google bị đóng giữa chừng, tim chưa lưu vào Drive. Thả tim một bài nữa để mở lại", "The Google page was closed, hearts are not saved to Drive yet. Heart one more song to open it again", "La page Google a été fermée, les cœurs ne sont pas encore sur Drive. Aimez un autre titre pour la rouvrir"],
+    ["App Mac này cũ quá nên chưa lưu tim được. Cập nhật app Mac rồi thử lại", "This Mac app is too old to save hearts. Update the Mac app, then try again", "Cette app Mac est trop ancienne pour enregistrer les cœurs. Mettez-la à jour, puis réessayez"],
     ["Chưa có bài yêu thích", "No favorites yet", "Aucun favori pour l'instant"],
     ["Vuốt một bài từ phải qua trái, hoặc bấm trái tim trong trình phát.", "Swipe a song from right to left, or tap the heart in the player.", "Balayez un morceau de droite à gauche, ou touchez le cœur dans le lecteur."],
     ["Bài này không lưu tim được", "This song can't be hearted", "Impossible d'ajouter un cœur à ce morceau"],
@@ -1641,6 +1674,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     [/^Google báo lỗi \((.*)\)\.$/, m => "Google reported an error (" + m[1] + ").", m => "Google a signalé une erreur (" + m[1] + ")."],
     [/^Đã xem (\d+) thư mục, thấy (\d+) bài\.$/, m => "Looked through " + pl(m[1], "folder") + ", found " + pl(m[2], "song") + ".", m => plf(m[1], "dossier") + " parcouru" + (m[1] > 1 ? "s" : "") + ", " + plf(m[2], "morceau", "morceaux") + " trouvé" + (m[2] > 1 ? "s" : "") + "."],
     [/^Đang cập nhật… (\d+) bài$/, m => "Updating… " + pl(m[1], "song"), m => "Mise à jour… " + plf(m[1], "morceau", "morceaux")],
+    [/^Google đang bận, còn (\d+) thư mục chưa đọc được\. Lát nữa app tự đọc lại\.$/, m => "Google is busy, " + pl(m[1], "folder") + " not read yet. The app will try again shortly.", m => "Google est occupé, " + plf(m[1], "dossier") + " pas encore lu" + (m[1] > 1 ? "s" : "") + ". L'app réessaiera bientôt."],
     [/^Đã cập nhật: (\d+) bài(?: \(thêm (\d+)\))?$/, m => "Updated: " + pl(m[1], "song") + (m[2] ? " (" + m[2] + " new)" : ""), m => "Mis à jour : " + plf(m[1], "morceau", "morceaux") + (m[2] ? " (" + m[2] + " nouveau" + (m[2] > 1 ? "x" : "") + ")" : "")],
     [/^(\d+) bài$/, m => pl(m[1], "song"), m => plf(m[1], "morceau", "morceaux")],
     [/^(\d+) \/ (\d+) bài$/, m => m[1] + " / " + pl(m[2], "song"), m => m[1] + " / " + plf(m[2], "morceau", "morceaux")],
@@ -1710,6 +1744,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     [/^\(còn (\d+) lỗi nữa\)$/, m => "(" + m[1] + " more " + (m[1] === "1" ? "error" : "errors") + ")", m => "(encore " + plf(m[1], "erreur") + ")"],
     [/^✓ Đang dùng: (\d+) dải lọc, preamp (.*)$/, m => "✓ In use: " + pl(m[1], "band") + ", preamp " + m[2], m => "✓ Utilisé : " + plf(m[1], "bande") + ", preamp " + m[2]],
     [/^Thêm lại profile có sẵn đã xoá(?: \((\d+)\))?$/, m => "Bring back deleted built-in profiles" + (m[1] ? " (" + m[1] + ")" : ""), m => "Remettre les profils intégrés supprimés" + (m[1] ? " (" + m[1] + ")" : "")],
+    [/^Công thức cũ đã cất \((\d+)\)$/, m => "Archived old formulas (" + m[1] + ")", m => "Anciennes formules archivées (" + m[1] + ")"],
+    [/^Preamp (.+) dB · (\d+) dải lọc$/, m => "Preamp " + m[1] + " dB · " + pl(m[2], "band"), m => "Preamp " + m[1] + " dB · " + plf(m[2], "bande")],
+    [/^Đã thêm lại: (.*)$/, m => "Added again: " + m[1], m => "Ajouté à nouveau : " + m[1]],
     [/^Đã trả về mặc định: (.*)$/, m => "Reset to default: " + m[1], m => "Rétabli par défaut : " + m[1]],
     [/^Đã nhân bản: (.*)$/, m => "Duplicated: " + m[1], m => "Dupliqué : " + m[1]],
     [/^Đã xoá: (.*)$/, m => "Deleted: " + m[1], m => "Supprimé : " + m[1]],
@@ -2020,7 +2057,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function signIn(quiet, write){
     const s = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
     const t = cur >= 0 ? tracks[cur] : null;
-    const w = !!write || !!(auth && auth.w);
+    const w = !!write || !!(auth && (auth.w || (auth.hw && !quiet))); // (hw: had the right to change files before the sign-in ran out)
     store.set("gstate", { s, quiet: !!quiet, w: w ? 1 : 0, ask: write ? 1 : 0, resume: { id: t ? t.id : "", pos: t && audio.src && !isSilent() ? Math.floor(audio.currentTime || 0) : 0, tab, artist: artistOpen || "" } });
     const q = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: REDIRECT, response_type: "token", scope: SCOPE + (w ? " " + SCOPE_W : ""), include_granted_scopes: "true", state: s });
     if (quiet) q.set("prompt", "none"); else if (write) q.set("prompt", "consent");
@@ -2093,7 +2130,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "22/12 #102";
+  const APP_VERSION = "25/12 #120";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2245,19 +2282,26 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     for (const t of here){ t.folderCover = pic; out.push(t); }
     if (folders) folders.set(job.id, { images, kids: items.filter(f => f.mimeType === FOLDER_MIME).map(f => f.id), bare: pic ? null : here });
   }
+  // A folder Google was too busy for is asked again a few times (its songs were silently missing before)
+  async function listSure(id, root){
+    for (const wait of [1000, 3000, 6000, 0]){
+      try { return await listOne(id); }
+      catch(e){ if (!wait || !isNetErr(e) || (root && !e.status) || navigator.onLine === false) throw e; await sleep(wait); }
+    }
+  }
   // Read the linked folder and every folder inside it, however deep, a few folders at a time.
   async function listTree(rootId, onProgress, quiet){ // quiet: a library that is not the one on screen (its age is not the screen's)
-    const out = [], queue = [{ id: rootId, path: "", depth: 0 }], folders = new Map();
+    const out = [], missed = [], queue = [{ id: rootId, path: "", depth: 0 }], folders = new Map();
     let active = 0, seen = 0, rootErr = null, partial = false;
     await new Promise(resolve => {
       const pump = () => {
         while (active < 6 && queue.length){
           const job = queue.shift(); active++;
-          listOne(job.id).then(items => {
+          listSure(job.id, job.depth === 0).then(items => {
             seen++; if (onProgress) onProgress(seen, out.length);
             addFolder(job, items, out, folders);
             if (job.depth < 20) for (const f of items) if (f.mimeType === FOLDER_MIME){ parentOf[f.id] = job.id; queue.push({ id: f.id, path: job.path ? job.path + " / " + f.name : f.name, depth: job.depth + 1 }); }
-          }).catch(e => { if (job.depth === 0) rootErr = e; else partial = true; })
+          }).catch(e => { if (job.depth === 0) rootErr = e; else { partial = true; if (isNetErr(e)) missed.push(job.path); } })
             .finally(() => { active--; if (rootErr || (!queue.length && !active)) resolve(); else pump(); });
         }
       };
@@ -2265,8 +2309,15 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     });
     if (rootErr) throw rootErr;
     coversFromSubfolders(folders);
-    out.sc = 1; if (!quiet) libAt = Date.now(); if (partial) out.partial = 1;
+    out.sc = 1; if (!quiet) libAt = missed.length ? 0 : Date.now(); if (partial) out.partial = 1;
+    if (missed.length) out.missed = missed; // folders to read again: this list is not complete (libAt 0 = old)
     return out;
+  }
+  let listTries = 0;
+  function listRetry(f, list){
+    if (!list.missed){ listTries = 0; return; }
+    logp("Danh sách bài: " + list.missed.length + " thư mục chưa đọc được, lát nữa đọc lại");
+    if (listTries++ < 5) setTimeout(() => { if (folder && folder.id === f.id) refreshLink(f, false); }, 60000);
   }
 
   /* The song list is remembered on this device (names, folders, covers: a few hundred KB, no music),
@@ -2282,7 +2333,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       const rk = {}; for (const t of list) for (const x of [t.id].concat(chainOf(t.id))) if (resourceKeys[x]) rk[x] = resourceKeys[x];
       const par = {}; for (const x of Object.keys(rk)) if (parentOf[x]) par[x] = parentOf[x];
       const rows = list.map(keep);
-      kv.set(this.k(id), JSON.stringify({ v: 2, sc: list.sc ? 1 : 0, at: Date.now(), name, rk, par, covers, rows }));
+      kv.set(this.k(id), JSON.stringify({ v: 2, sc: list.sc ? 1 : 0, at: folder && folder.id === id ? libAt : Date.now(), name, rk, par, covers, rows }));
     }
   };
   function chainOf(id){ const out = []; let x = parentOf[id], g = 0; while (x && g++ < 24){ out.push(x); x = parentOf[x]; } return out; }
@@ -2363,6 +2414,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       $("folderName").textContent = got.name;
       useTracks(got.list);
       libCache.set(f.id, got.name, libList());
+      listRetry(f, got.list);
       if (OFF_OK) offSync(f.id, got.list);
       if (!libN()){ showEmpty("Thư mục này chưa có bài nào", "Bỏ file nhạc vào thư mục trên Drive rồi mở lại."); return true; }
       render();
@@ -2380,7 +2432,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     try {
       const got = await readLink(f, loud ? (n, songs) => setCount("Đang cập nhật… " + songs + " bài") : null);
       if (!folder || folder.id !== f.id || worldEmpty) return false;
-      const before = libN();
+      const before = libN(), missed = got.list.missed;
+      if (missed){ // the songs of a folder that could not be read this time stay in the list
+        const here = new Set(got.list.map(t => t.id));
+        for (const t of libList()) if (!here.has(t.id) && missed.some(p => t.group === p || t.group.startsWith(p + " / "))) got.list.push(t);
+      }
+      listRetry(f, got.list);
       // nothing changed on Drive (the usual case): keep the list on screen as it is, no redraw (#90)
       const sig = l => l.map(t => t.id + "\u0001" + t.group + "\u0001" + (t.folderCover ? t.folderCover.id : "") + "\u0001" + (t.mt || 0)).sort().join("\u0002");
       if (!loud && got.name === $("folderName").textContent && got.list.length === before && sig(got.list) === sig(libList())){
@@ -2394,7 +2451,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       libCache.set(f.id, got.name, libList());
       if (OFF_OK) offSync(f.id, got.list);
       if (!libN()) showEmpty("Thư mục này chưa có bài nào", "Bỏ file nhạc vào thư mục trên Drive rồi mở lại."); else { render(); queueMeta(); }
-      if (loud) setCount("Đã cập nhật: " + libN() + " bài" + (libN() > before ? " (thêm " + (libN() - before) + ")" : ""));
+      if (loud) setCount(missed ? "Google đang bận, còn " + missed.length + " thư mục chưa đọc được. Lát nữa app tự đọc lại." : "Đã cập nhật: " + libN() + " bài" + (libN() > before ? " (thêm " + (libN() - before) + ")" : ""));
       return true;
     } catch(e){
       if (loud) $("setupErr").textContent = errText(e);
@@ -2571,7 +2628,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     let q = 4 + le(0); const n = le(q); q += 4;
     const keys = { TITLE:"title", ARTIST:"artist", ALBUM:"album", ALBUMARTIST:"albumArtist", "ALBUM ARTIST":"albumArtist", DATE:"year", YEAR:"year" };
     for (let i = 0; i < n && q + 4 <= b.length; i++){
-      const l = le(q); const raw = b.subarray(q+4, q+4+l); q += 4 + l;
+      const l = le(q); if (q + 4 + l > b.length) break; // (cut off here)
+      const raw = b.subarray(q+4, q+4+l); q += 4 + l;
       let eq = raw.indexOf(61); if (eq < 0) continue;
       const key = latin1.decode(raw.subarray(0, eq)).toUpperCase();
       if (key === "METADATA_BLOCK_PICTURE" && !out.picture){
@@ -2624,7 +2682,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       // downloads carry (found in the user's files 11/12, #92)
       const numVal = e => { const k = keyOf(e); let v = ""; for (let i = k.length + 1; i < e.length && i < k.length + 40; i++) v += String.fromCharCode(e[i]); return /^\s*[0-9]+([.,][0-9]+)?\s*$/.test(v); };
       list = list.filter(e => !(favKeyRe.test(keyOf(e)) && numVal(e)));
-      if (on) list.push(favTxt.encode(FAV_TAG + "=" + FAV_VAL));
+      if (on) list.unshift(favTxt.encode(FAV_TAG + "=" + FAV_VAL)); // first: read without the picture (12 MB in some Opus files, #115)
       let size = 4 + vendor.length + 4; for (const e of list) size += 4 + e.length;
       const out = new Uint8Array(size); let p = 0;
       out.set(favLe32(vendor.length), p); p += 4; out.set(vendor, p); p += vendor.length;
@@ -2682,9 +2740,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       let c = 0; for (let i = 0; i < u.length; i++) c = ((c << 8) ^ oggCrcT[((c >>> 24) ^ u[i]) & 255]) >>> 0;
       return c >>> 0;
     }
-    function oggPages(b, upto){ // [{at, size, nseg, segs, hdr, seq}] up to page index upto (or all)
+    function oggPages(b){ // every page: [{at, hdr, size, nseg}]
       const out = []; let p = 0;
-      while (p + 27 <= b.length && (upto === undefined || out.length <= upto)){
+      while (p + 27 <= b.length){
         if (b[p] !== 0x4f || b[p + 1] !== 0x67 || b[p + 2] !== 0x67 || b[p + 3] !== 0x53) return null;
         const ns = b[p + 26]; if (p + 27 + ns > b.length) return null;
         let body = 0; for (let i = 0; i < ns; i++) body += b[p + 27 + i];
@@ -2696,7 +2754,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     function oggSetCrc(page){ page[22] = page[23] = page[24] = page[25] = 0; const c = oggCrc(page); page[22] = c & 255; page[23] = (c >>> 8) & 255; page[24] = (c >>> 16) & 255; page[25] = (c >>> 24) & 255; }
     // Ogg Opus: the tags are the 2nd packet, alone on their page(s). Returns the new file bytes or null.
     function opusSetFav(b, on){
-      const pages = oggPages(b, 64); if (!pages || pages.length < 2) return null;
+      const pages = oggPages(b); if (!pages || pages.length < 2) return null;
       const pg0 = b.subarray(pages[0].at, pages[0].at + pages[0].size);
       if (String.fromCharCode.apply(null, pg0.subarray(pages[0].hdr, pages[0].hdr + 8)) !== "OpusHead") return null;
       const serial = pg0.subarray(14, 18);
@@ -2815,30 +2873,35 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (h[0] === 1 && str(h, 1, 7) === "vorbis"){ const nom = le32(20); return { codec: "vorbis", rate: le32(12), ch: h[11], kbps: nom > 0 && nom < 2e6 ? Math.round(nom / 1000) : 0 }; }
     return null;
   }
-  function parseOgg(d){
+  function parseOgg(d, cut){ // cut: no more bytes will come, take the tags before the point where these end
     let p = 0, packet = 0, fmt = null; const chunks = [], head = [];
+    const tags = () => {
+      const pk = joinBytes(chunks), out = {};
+      if (str(pk, 0, 8) === "OpusTags") readVorbisComments(pk.subarray(8), out);
+      else if (pk[0] === 3 && str(pk, 1, 7) === "vorbis") readVorbisComments(pk.subarray(7), out);
+      if (out.year) out.year = out.year.slice(0, 4);
+      if (fmt) out.fmt = fmt;
+      return out;
+    };
+    const short = () => cut ? tags() : null;
     while (p + 27 <= d.length && str(d, p, p + 4) === "OggS"){
-      const segs = d[p + 26]; if (p + 27 + segs > d.length) return null;
+      const segs = d[p + 26]; if (p + 27 + segs > d.length) return short();
       let body = p + 27 + segs;
       for (let i = 0; i < segs; i++){
         const len = d[p + 27 + i];
-        if (body + len > d.length) return null;
+        if (body + len > d.length) return short();
         if (packet === 1) chunks.push(d.subarray(body, body + len));
         else if (packet === 0) head.push(d.subarray(body, body + len));
         body += len;
         if (len < 255 && packet === 0) fmt = oggInfo(joinBytes(head));
         if (len < 255){ packet++; if (packet === 2){
-          const pk = joinBytes(chunks), out = {};
-          if (str(pk, 0, 8) === "OpusTags") readVorbisComments(pk.subarray(8), out);
-          else if (pk[0] === 3 && str(pk, 1, 7) === "vorbis") readVorbisComments(pk.subarray(7), out);
-          if (out.year) out.year = out.year.slice(0, 4);
-          if (fmt){ fmt.audioAt = body; out.fmt = fmt; } // audioAt: tags (and cover) end here, so size - audioAt is the music
-          return out;
+          if (fmt) fmt.audioAt = body; // audioAt: tags (and cover) end here, so size - audioAt is the music
+          return tags();
         } }
       }
       p = body;
     }
-    return d.length >= TAG_MAX ? {} : null;
+    return short();
   }
 
   const PIC_MAX = 16 * 1024 * 1024;
@@ -2938,7 +3001,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         d = joinBytes([d, more]);
         r = parseOgg(d);
       }
-      return r || {};
+      return r || parseOgg(d, true);
     }
     if (str(d, 4, 8) === "ftyp"){
       let p = 0, guard = 0;
@@ -3096,6 +3159,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       // from Drive; info read before hearts existed (v3) is read again once for its heart, keeping its picture ("lite")
       const again = (m.artist && ARTIST_SPLIT.test(m.artist)) || (!m.cover && !m.cvWait && !t.folderCover), old = m.v !== 3 && m.v !== 4 && again;
       if (!m.failed && ((t.mt && (m.v !== 4 || (m.mt && m.mt !== t.mt))) || (m.fav && !m.f5))){ m.stale = 1; m.fresh = 1; if (!old && (m.cover || m.cvWait || t.folderCover)) m.lite = 1; return m; }
+      // no title in an Opus file read before #115: its tags did not fit in what was read, look once more
+      if (!m.failed && !m.title && !m.pt && t.ext === "opus"){ m.stale = 1; m.fresh = 1; return m; }
       if (m.failed || m.v >= 3) return m;
       // read before 10/12: songs of several artists are read again for their album artist (main artist only), and songs
       // with no picture at all (kept without it, or never found) try again; they show what was kept meanwhile and are
@@ -3130,8 +3195,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const isNetErr = e => e instanceof TypeError || !!(e && (e.status === 0 || e.status === 429 || e.status >= 500 || (e.status === 403 && (!e.reason || /rate|limit/i.test(e.reason)))));
 
   /* Song info (title, artist, quality…) comes from the first few KB of each file, read gently:
-     songs on screen first (2 at a time), the rest one by one with a pause in between,
-     and a long wait when Google refuses. Each song is read once; the result stays on this device. */
+     songs on screen first, then one song of every folder (its artist and album stand for the folder's other songs until
+     they are read), then the rest: 2 at a time, songs read before one by one, with a pause in between, and a long wait
+     when Google refuses. Each song is read once; the result stays on this device. */
   let metaQueue = [], metaFront = [], fmtFront = [], metaBusy = 0, metaWaitUntil = 0, metaFails = 0, metaTimer = null, renderTimer = null;
   const metaNow = new Set(); // songs being read right now
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -3161,9 +3227,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const SLICE_MS = 6; // long lists are added in slices of this many milliseconds
   function queueMeta(first){
     if (first !== undefined && tracks[first] && !tracks[first].meta){ metaFront = metaFront.filter(i => i !== first); metaFront.unshift(first); }
-    const seen = new Set();
-    const unread = view.concat(Array.from({ length: libN() }, (_, i) => i)).filter(i => { if (seen.has(i) || !tracks[i] || tracks[i].meta) return false; seen.add(i); return true; });
-    metaQueue = unread.concat(Array.from({ length: libN() }, (_, i) => i).filter(i => tracks[i] && tracks[i].meta && tracks[i].meta.stale)); // songs kept from before last
+    const seen = new Set(), all = Array.from({ length: libN() }, (_, i) => i);
+    const unread = view.concat(all).filter(i => { if (seen.has(i) || !tracks[i] || tracks[i].meta) return false; seen.add(i); return true; });
+    const known = new Set(); for (const t of tracks) if (t.meta) known.add(t.group);
+    const firsts = unread.filter(i => { const g = tracks[i].group; if (known.has(g)) return false; known.add(g); return true; });
+    metaQueue = Array.from(new Set(firsts.concat(unread))).concat(all.filter(i => tracks[i] && tracks[i].meta && tracks[i].meta.stale)); // songs kept from before last
     kickMeta();
   }
   function wantMeta(i, on){
@@ -3184,9 +3252,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     }
     while (metaFront.length){ const i = metaFront.shift(); if (free(i)) return { i, front: true }; }
     while (fmtFront.length){ const i = fmtFront.shift(); if (rowNeedsFmt(tracks[i]) && !metaNow.has(i)) return { i, front: true, fmt: true }; }
-    if (metaBusy > 1) return null; // songs nobody is looking at: one at a time is plenty
-    while (metaQueue.length){ const i = metaQueue.shift(); if (free(i)) return { i, front: false }; }
-    return null;
+    while (metaQueue.length && !free(metaQueue[0])) metaQueue.shift();
+    if (!metaQueue.length) return null;
+    const t = tracks[metaQueue[0]];
+    if (metaBusy > 1 && (t.meta || t.local)) return null; // read before, or on this device: one at a time is plenty
+    return { i: metaQueue.shift(), front: false };
   }
   async function metaTrouble(t){
     if (Date.now() < metaWaitUntil) return; // another reader already decided how long to wait
@@ -3200,6 +3270,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       logp("Đọc thông tin bài: Google đang chặn tải, chờ " + min + " phút rồi đọc tiếp");
     } else logp("Đọc thông tin bài: không kết nối được Google, chờ 1 phút");
     kickMeta();
+  }
+  // The pause after a song. A window behind others (Mac) gets its timers held back, up to half a minute each: the next
+  // songs then go without a pause (a library took hours to read there, #103).
+  let metaNoRest = 0;
+  async function metaRest(ms){
+    if (metaNoRest > 0){ metaNoRest--; return; }
+    const t0 = Date.now(); await sleep(ms);
+    if (Date.now() - t0 > ms + 2000) metaNoRest = 60;
   }
   async function metaWorker(){
     metaBusy++;
@@ -3222,6 +3300,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           continue;
         }
         let m = { title: "", artist: "", album: "", year: "", cover: null }, lyrRead = "";
+        const again = !!t.meta;
         metaNow.add(i);
         try {
           const was = t.meta && t.meta.stale ? t.meta : null, lite = !!(was && was.lite); // (#91: read again only for its heart: the picture stays)
@@ -3234,7 +3313,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           let cover = null, cv, pl = tags.picLen || 0;
           if (wantPic && tags.picSame && sib){ cover = sib.cover; cv = sib.cv; pl = sib.pl; }
           else if (wantPic && tags.picture) cover = await coverThumb(tags.picture);
-          m = { title: tags.title || "", artist: tags.artist || tags.albumArtist || "", aa: tags.albumArtist || "", album: tags.album || "", year: tags.year || "", cover, fmt: tags.fmt || { codec: t.ext, none: 1 }, lyr: tags.lyrics ? 1 : 2, v: 4 };
+          m = { title: tags.title || "", artist: tags.artist || tags.albumArtist || "", aa: tags.albumArtist || "", album: tags.album || "", year: tags.year || "", cover, fmt: tags.fmt || { codec: t.ext, none: 1 }, lyr: tags.lyrics ? 1 : 2, v: 4, pt: 1 };
           if (cv) m.cv = cv; if (pl) m.pl = pl;
           if (tags.fav){ m.fav = 1; m.f5 = 1; } if (t.mt) m.mt = t.mt;
           if (lite) for (const k of ["cover", "cv", "pl", "online"]) if (was[k] !== undefined && was[k] !== null) m[k] = was[k];
@@ -3257,7 +3336,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           if (i === cur){ if (lyrRead && plainLyrics(lyrRead)) lyrKeep(t.id, lyrRead); showNow(t); }
           rowChanged(i);
         }
-        await sleep(t.local ? (job.front ? 20 : 80) : job.front ? 150 : 1000);
+        await metaRest(t.local ? (job.front ? 20 : 80) : job.front ? 150 : again ? 1000 : 250);
       }
     } finally { metaBusy--; }
   }
@@ -3287,8 +3366,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!groupInfo){
       groupInfo = new Map();
       for (const o of tracks){
-        if (!o.meta) continue; let x = groupInfo.get(o.group); if (!x) groupInfo.set(o.group, x = { artist: "", album: "", mixed: false });
-        x.artist = x.artist || mainArtist(o.meta.artist, o.meta.aa);
+        if (!o.meta) continue; let x = groupInfo.get(o.group); if (!x) groupInfo.set(o.group, x = { artist: "", album: "", mixed: false, many: false });
+        const a = mainArtist(o.meta.artist, o.meta.aa);
+        if (a){ if (!x.artist) x.artist = a; else if (akey(x.artist) !== akey(a)) x.many = true; }
         if (o.meta.album){ if (!x.album) x.album = o.meta.album; else if (akey(x.album) !== akey(o.meta.album)) x.mixed = true; }
       }
     }
@@ -3872,6 +3952,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function streamUrl(t, box){
     const qs = new URLSearchParams({ k: KEY, n: String(t.size || 0), t: box === "caf" || box === "fcaf" ? "audio/x-caf" : box === "webm" ? "audio/webm" : mimeFor(t) });
     if (box) qs.set("w", box === "caf" || box === "fcaf" ? box : "1");
+    if (box === "caf" && Date.now() > cafWholeTill) qs.set("q", "1"); // sw.js: start while the song downloads (#110)
     if (wantsFcaf(t)) qs.set("ap", "1"); // sw.js: once the whole song is in memory, make the CAF and say so
     if (MAC_BIG) qs.set("mm", "1");
     const rk = rkPairs(t.id); if (rk) qs.set("rk", rk);
@@ -3915,6 +3996,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     return onIOS || (/Safari\//.test(u) && !/Chrome\/|Chromium|Edg\/|OPR\/|Firefox\//.test(u));
   })();
   let noCaf = !!store.get("noCaf", false); // this browser refused Opus in CAF once
+  let cafWholeTill = 0; // until then Opus is converted whole before it plays: the quick start (#110) just failed here
   const wantsWebm = t => oggBug && !!t && (t.ext === "opus" || (/^(ogg|oga)$/.test(t.ext) && !!(t.meta && t.meta.fmt && t.meta.fmt.codec === "opus")));
   // #74 FLAC on Apple's player: played in Apple's CAF box once the whole file is at hand (see flacToCaf), so seeks land
   // exactly (as FLAC they land seconds off, while the time shows the spot asked for: lyrics off, odd ends)
@@ -3942,6 +4024,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   /* Ogg Opus -> WebM, same sound (the Opus packets are copied as they are, only the box around them changes).
      iPhone guesses the length of an Ogg Opus song from its size, so the time shown is wrong and seeking lands
      in the wrong place (past the end it jumps to the next song). In WebM the length and the times are written down. */
+  function opusFrames(b){ // how many samples an Opus packet holds
+    if (!b.length) return 0;
+    const c = b[0] >> 3, k = b[0] & 3, n = k === 0 ? 1 : k === 3 ? (b.length > 1 ? b[1] & 63 : 0) : 2;
+    return n * (c < 12 ? [480, 960, 1920, 2880][c & 3] : c < 16 ? [480, 960][c & 1] : [120, 240, 480, 960][c & 3]);
+  }
   function readOgg(d){
     const pk = [];
     let p = 0, part = [], partLen = 0, serial = null, lastGp = -1;
@@ -3968,15 +4055,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const tag = (b, s) => b && b.length >= s.length && Array.from(s).every((c, i) => b[i] === c.charCodeAt(0));
     if (!tag(head, "OpusHead") || head.length < 19 || !tag(pk[1], "OpusTags")) throw new Error("not opus");
     const ch = head[9], pre = head[10] | head[11] << 8;
-    const frames = b => {
-      if (!b.length) return 0;
-      const c = b[0] >> 3, k = b[0] & 3, n = k === 0 ? 1 : k === 3 ? (b.length > 1 ? b[1] & 63 : 0) : 2;
-      return n * (c < 12 ? [480, 960, 1920, 2880][c & 3] : c < 16 ? [480, 960][c & 1] : [120, 240, 480, 960][c & 3]);
-    };
-    return { head, ch, pre, pk, lastGp, frames };
+    return { head, ch, pre, pk, lastGp };
   }
   function oggToWebm(d){
-    const { head, ch, pre, pk, lastGp, frames } = readOgg(d);
+    const { head, ch, pre, pk, lastGp } = readOgg(d);
     // EBML pieces
     const idB = n => n > 0xFFFFFF ? [n >>> 24, n >> 16 & 255, n >> 8 & 255, n & 255] : n > 0xFFFF ? [n >> 16, n >> 8 & 255, n & 255] : n > 0xFF ? [n >> 8, n & 255] : [n];
     const sizeB = (n, w) => {
@@ -3997,7 +4079,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const clusters = [];
     let at = 0, cl = null;
     for (let i = 2; i < pk.length; i++){
-      const b = pk[i], n = frames(b);
+      const b = pk[i], n = opusFrames(b);
       if (!b.length){ at += n; continue; }
       const ms = Math.round(at / 48);
       if (!cl || ms - cl.tc >= 1000){ cl = { tc: ms, parts: [], len: 0 }; clusters.push(cl); }
@@ -4031,38 +4113,43 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   /* Ogg Opus -> CAF (Apple's own box). iPhone plays CAF with its main player, the one the EQ can listen to;
      WebM and Ogg go through another player that the EQ cannot reach. The packet table gives the exact length and seeking. */
-  function oggToCaf(d){
-    const { head, ch, pre, pk, lastGp, frames } = readOgg(d);
-    if (ch < 1 || ch > 2 || head[18] !== 0) throw new Error("channels");
-    const list = [], fr = [];
-    let total = 0, bytes = 0, same = true;
-    for (let i = 2; i < pk.length; i++){ const b = pk[i]; if (!b.length) continue; const n = frames(b); if (!n) continue; list.push(b); fr.push(n); total += n; bytes += b.length; if (n !== fr[0]) same = false; }
-    if (!list.length || total <= pre) throw new Error("no audio");
+  const vlq = (v, o) => { const t = [v & 127]; v = Math.floor(v / 128); while (v > 0){ t.unshift((v & 127) | 128); v = Math.floor(v / 128); } for (const x of t) o.push(x); };
+  // everything of the CAF before the packets. n packets, total samples in them, spp: samples per packet when all the same
+  // (else 0), table: the size of each packet, bytes: all of them together
+  function opusCafHead(ch, pre, lastGp, n, total, spp, table, bytes){
     const valid = lastGp > pre ? Math.min(lastGp - pre, total - pre) : total - pre, remainder = total - pre - valid;
-    const vlq = (v, o) => { const t = [v & 127]; v = Math.floor(v / 128); while (v > 0){ t.unshift((v & 127) | 128); v = Math.floor(v / 128); } for (const x of t) o.push(x); };
-    const table = [];
-    for (let i = 0; i < list.length; i++){ vlq(list[i].length, table); if (!same) vlq(fr[i], table); }
-    const chunk = (type, len) => { const b = new Uint8Array(12), v = new DataView(b.buffer); for (let i = 0; i < 4; i++) b[i] = type.charCodeAt(i); v.setUint32(4, Math.floor(len / 4294967296)); v.setUint32(8, len >>> 0); return b; };
     const desc = new Uint8Array(32), dv = new DataView(desc.buffer);
-    dv.setFloat64(0, 48000); dv.setUint32(8, 0x6F707573); dv.setUint32(12, 0); dv.setUint32(16, 0); dv.setUint32(20, same ? fr[0] : 0); dv.setUint32(24, ch); dv.setUint32(28, 0);
+    dv.setFloat64(0, 48000); dv.setUint32(8, 0x6F707573); dv.setUint32(12, 0); dv.setUint32(16, 0); dv.setUint32(20, spp); dv.setUint32(24, ch); dv.setUint32(28, 0);
     const chan = new Uint8Array(12); new DataView(chan.buffer).setUint32(0, ch === 2 ? (101 << 16) | 2 : (100 << 16) | 1);
     const pakt = new Uint8Array(24 + table.length), pv = new DataView(pakt.buffer);
-    pv.setUint32(0, Math.floor(list.length / 4294967296)); pv.setUint32(4, list.length >>> 0);
+    pv.setUint32(0, Math.floor(n / 4294967296)); pv.setUint32(4, n >>> 0);
     pv.setUint32(8, Math.floor(valid / 4294967296)); pv.setUint32(12, valid >>> 0);
     pv.setInt32(16, pre); pv.setInt32(20, remainder);
     pakt.set(table, 24);
-    const out = new Uint8Array(8 + 12 + 32 + 12 + 12 + 12 + pakt.length + 12 + 4 + bytes);
-    let k = 0; const put = x => { out.set(x, k); k += x.length; };
-    put(Uint8Array.from([0x63, 0x61, 0x66, 0x66, 0, 1, 0, 0])); // "caff", version 1
-    put(chunk("desc", 32)); put(desc);
-    put(chunk("chan", 12)); put(chan);
-    put(chunk("pakt", pakt.length)); put(pakt);
-    put(chunk("data", 4 + bytes)); put(new Uint8Array(4)); // edit count 0
-    for (const b of list) put(b);
+    const parts = [Uint8Array.from([0x63, 0x61, 0x66, 0x66, 0, 1, 0, 0]), cafChunk("desc", 32), desc, cafChunk("chan", 12), chan, // "caff", version 1
+      cafChunk("pakt", pakt.length), pakt, cafChunk("data", 4 + bytes), new Uint8Array(4)]; // edit count 0
+    const out = new Uint8Array(parts.reduce((x, y) => x + y.length, 0));
+    let k = 0; for (const x of parts){ out.set(x, k); k += x.length; }
+    return out;
+  }
+  function oggToCaf(d){
+    const { head, ch, pre, pk, lastGp } = readOgg(d);
+    if (ch < 1 || ch > 2 || head[18] !== 0) throw new Error("channels");
+    const list = [], fr = [];
+    let total = 0, bytes = 0, same = true;
+    for (let i = 2; i < pk.length; i++){ const b = pk[i], n = opusFrames(b); if (!n) continue; list.push(b); fr.push(n); total += n; bytes += b.length; if (n !== fr[0]) same = false; }
+    if (!list.length || total <= pre) throw new Error("no audio");
+    const table = [];
+    for (let i = 0; i < list.length; i++){ vlq(list[i].length, table); if (!same) vlq(fr[i], table); }
+    const caf = opusCafHead(ch, pre, lastGp, list.length, total, same ? fr[0] : 0, table, bytes);
+    const out = new Uint8Array(caf.length + bytes);
+    out.set(caf);
+    let k = caf.length; for (const b of list){ out.set(b, k); k += b.length; }
     return out;
   }
   // ===== OGG2WEBM END =====
   // ===== FLAC2CAF START (same code in index.html and sw.js) =====
+  const cafChunk = (type, len) => { const h = new Uint8Array(12), v = new DataView(h.buffer); for (let k = 0; k < 4; k++) h[k] = type.charCodeAt(k); v.setUint32(4, Math.floor(len / 4294967296)); v.setUint32(8, len >>> 0); return h; }; // a CAF chunk's header
   /* #74 Apple's player (Safari, iPhone, the Mac app) seeks a FLAC file by guessing from its size: it lands seconds off
      (5 s at the 18 s mark in tests) while the time shows where it was asked to go, so lyrics run off, and the song
      "ends early" by its own clock. Its SEEKTABLE does not help (tested). The same FLAC sound in Apple's CAF box, with a table
@@ -4130,10 +4217,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (sum < total || sum - fr[n - 1] >= total) return null;
     // the CAF header, as Apple's own converter writes it for FLAC (desc, chan, kuki = dfLa box, pakt, data)
     const same = fr.every((x, k) => x === fr[0] || (k === n - 1 && x <= fr[0])), fpp = same ? fr[0] : 0;
-    const vlq = (v, o) => { const t = [v & 127]; v = Math.floor(v / 128); while (v > 0){ t.unshift((v & 127) | 128); v = Math.floor(v / 128); } for (const x of t) o.push(x); };
     const table = [];
     for (let k = 0; k < n; k++){ vlq((k + 1 < n ? offs[k + 1] : end) - offs[k], table); if (!same) vlq(fr[k], table); }
-    const chunk = (type, len) => { const h = new Uint8Array(12), v = new DataView(h.buffer); for (let k = 0; k < 4; k++) h[k] = type.charCodeAt(k); v.setUint32(4, Math.floor(len / 4294967296)); v.setUint32(8, len >>> 0); return h; };
     const desc = new Uint8Array(32), dv = new DataView(desc.buffer);
     dv.setFloat64(0, rate); dv.setUint32(8, 0x666C6163); dv.setUint32(12, flag); dv.setUint32(16, 0); dv.setUint32(20, fpp); dv.setUint32(24, ch); dv.setUint32(28, 0);
     const chan = new Uint8Array(12); new DataView(chan.buffer).setUint32(0, ch === 2 ? (101 << 16) | 2 : (100 << 16) | 1);
@@ -4143,8 +4228,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     pv.setUint32(8, Math.floor(total / 4294967296)); pv.setUint32(12, total >>> 0);
     pv.setInt32(16, 0); pv.setInt32(20, same ? n * fpp - total : 0);
     pakt.set(table, 24);
-    const parts = [Uint8Array.from([0x63, 0x61, 0x66, 0x66, 0, 1, 0, 0]), chunk("desc", 32), desc, chunk("chan", 12), chan, chunk("kuki", 50), kuki,
-      chunk("pakt", pakt.length), pakt, chunk("data", 4 + end - audio), new Uint8Array(4)];
+    const parts = [Uint8Array.from([0x63, 0x61, 0x66, 0x66, 0, 1, 0, 0]), cafChunk("desc", 32), desc, cafChunk("chan", 12), chan, cafChunk("kuki", 50), kuki,
+      cafChunk("pakt", pakt.length), pakt, cafChunk("data", 4 + end - audio), new Uint8Array(4)];
     const head = new Uint8Array(parts.reduce((x, y) => x + y.length, 0));
     let k = 0; for (const x of parts){ head.set(x, k); k += x.length; }
     return { head, audio, end, len: total / rate };
@@ -4679,7 +4764,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function npMinSet(on){
     const B = document.body, n = $("now"), was = B.classList.contains("np-min");
     B.classList.toggle("np-min", on);
-    n.classList.remove("pop", "grow");
+    n.classList.remove("grow");
     if (!on && was && moveOK()){ void n.offsetWidth; n.classList.add("grow"); }
     if (on !== was) libSettle();
   }
@@ -4698,29 +4783,142 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const fsCan = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !!(de.requestFullscreen || de.webkitRequestFullscreen);
   const npFullBtn = $("npFullBtn");
   function npFullShow(){ npFullBtn.hidden = !(deskMQ.matches || fsCan); }
-  // Leaving the full screen player on a wide screen: it shrinks away first, then the side player comes back in (04/12).
-  let npLeaveT = 0;
-  function npFull(on){
-    const B = document.body;
-    if (B.classList.contains("np-leave")){ // still shrinking away
-      if (!on) return;
-      clearTimeout(npLeaveT); B.classList.remove("np-leave"); // back in: the full screen player comes up again
+  /* Going in and out on a wide window (24/12, the user asked): the cover itself grows from the side player into the big one
+     and shrinks back; the controls travel along and the backdrop grows from the panel to the window. All of it plays in the
+     full screen layout and moves only transform/opacity. The browser's own full screen comes with it, and a new window size on the
+     way aims the flight again from where things are. A Mac browser plays its own window animation and does not draw the page
+     meanwhile, so there the two take turns: the window grows, then the cover; the cover flies home, then the window shrinks.
+     The Mac app needs no window animation: see npNative. */
+  const npParts = [[nowEl.querySelector(".cover-box")], [nowEl.querySelector(".np-side")], nowEl.querySelectorAll(".now-bg")];
+  let npFlight = null; // { on, from, to: [x, y, width, height] of each part, ms, anims, then, back, timer }
+  function npRects(){ // where the layout puts the parts (no flight running)
+    const [[box], [side]] = npParts, b = box.getBoundingClientRect(), s = side.getBoundingClientRect(), n = nowEl.getBoundingClientRect(), w = $("cover").offsetWidth;
+    return [[b.left + (b.width - w) / 2, b.top + (b.height - w) / 2, w, w], [s.left, s.top, s.width, s.width], [n.left, n.top, n.width, n.height]];
+  }
+  function npSeen(){ // where they are seen this moment
+    const f = npFlight; if (!f) return npRects();
+    const p = f.anims[0].effect.getComputedTiming().progress;
+    return f.to.map((r, i) => r.map((v, k) => f.from[i][k] + (v - f.from[i][k]) * (p === null ? 1 : p)));
+  }
+  function npLand(){
+    if (!npFlight) return;
+    clearTimeout(npFlight.timer); npFlight.anims.forEach(a => a.cancel()); npFlight = null;
+    document.body.classList.remove("np-fly");
+  }
+  // o (the Mac app): to = where to go instead of the side player's place; hold = stay there when done and call this (npFlight.back ends it); drawn = called once it stands at the start, which shows it
+  function npFly(on, from, ms, then, o){
+    const B = document.body, css = getComputedStyle(nowEl), side = npParts[1][0], lyr = $("lcWrap"), soft = [side, lyr, npFullBtn], again = !!npFlight && npFlight.anims[0].playState !== "paused"; // (again: aimed anew on the way)
+    const dim = again && css.backgroundColor, op = soft.map(el => again ? getComputedStyle(el).opacity : on && el !== side ? 0 : 1);
+    npLand();
+    B.classList.add("np-full", "np-fly");
+    const full = npRects(), base = css.backgroundColor, anims = []; let to = full;
+    const l = lyr.getBoundingClientRect(), off = [l.left - full[1][0], l.top - full[1][1]]; // the lyrics card moves as one with the controls
+    if (o && o.to) to = o.to;
+    else if (!on){ const y = nowEl.scrollTop; B.classList.remove("np-full"); to = npRects(); B.classList.add("np-full"); nowEl.scrollTop = y; }
+    const run = (el, frames, easing) => anims.push(el.animate(frames, { duration: ms, easing, fill: "both" }));
+    const move = (el, i, dx, dy) => run(el, [from, to].map(at => {
+      const r = at[i], s = full[i], x = r[2] / s[2], y = r[3] / s[3];
+      return { transform: "translate(" + (r[0] - s[0] + dx * (x - 1)) + "px," + (r[1] - s[1] + dy * (y - 1)) + "px) scale(" + x + "," + y + ")" };
+    }), "cubic-bezier(.32,.72,0,1)");
+    npParts.forEach((els, i) => els.forEach(el => move(el, i, 0, 0)));
+    move(lyr, 1, off[0], off[1]);
+    // the controls have another layout at each end: they fade out before landing in the side player and come back once there
+    soft.forEach((el, i) => run(el, on ? [{ opacity: op[i] }, { opacity: op[i], offset: .3 }, { opacity: 1, offset: .8 }, { opacity: 1 }]
+      : [{ opacity: op[i] }, { opacity: 0, offset: el === side ? .75 : .35 }, { opacity: 0 }], "linear"));
+    run(nowEl, [{ backgroundColor: dim || (on ? "transparent" : base) }, { backgroundColor: on ? base : "transparent" }], "ease-out"); // the page behind goes dark, or comes back
+    const back = () => { npLand(); then(); if (!on) for (const el of soft) el.animate([{ opacity: 0 }, {}], 220); };
+    const land = o && o.hold ? () => { clearTimeout(npFlight.timer); o.hold(); } : back;
+    anims[0].onfinish = land;
+    const f = npFlight = { on, from, to, ms, anims, then, back, timer: setTimeout(land, ms + 600) }; // (the timer: in case the window gets hidden on the way)
+    if (!again){ // the big picture is first drawn standing still at the start: drawing it on the way would skip the first steps
+      anims.forEach(a => a.pause());
+      const go = () => { if (npFlight !== f) return; anims.forEach(a => a.play()); clearTimeout(f.timer); f.timer = setTimeout(land, ms + 600); };
+      requestAnimationFrame(() => requestAnimationFrame(() => { if (o && o.drawn){ o.drawn(); npSteady(go); } else go(); }));
     }
-    else if (on === B.classList.contains("np-full")) return;
-    const done = () => {
-      B.classList.toggle("np-full", on);
-      if (!on && deskMQ.matches && $("now").classList.contains("open")) sheet(false); // opened upright, shrunk sideways: let the page go again
-      if (!on && deskMQ.matches && moveOK()){ const n = $("now"); n.classList.remove("pop", "grow"); void n.offsetWidth; n.classList.add("pop"); }
-    };
-    if (!on && deskMQ.matches && moveOK()){ B.classList.add("np-leave"); npLeaveT = setTimeout(() => { B.classList.remove("np-leave"); done(); }, 220); }
-    else done();
+  }
+  function npSteady(then){ // once frames come evenly again (the window has just changed), at most .4 s later
+    const s = performance.now(); let l = s, n = 0;
+    requestAnimationFrame(function f(){ const t = performance.now(); n = t - l < 40 ? n + 1 : 0; l = t; if (n > 1 || t - s > 400) then(); else requestAnimationFrame(f); });
+  }
+  let npWait = 0, npWas = "", npOutT = 0;
+  const winSize = () => innerWidth + "x" + innerHeight;
+  function npDone(on){
+    document.body.classList.toggle("np-full", on);
     npFullBtn.setAttribute("aria-pressed", on ? "true" : "false");
     npFullBtn.setAttribute("aria-label", on ? "Thu nhỏ lại" : "Phóng to toàn màn hình"); npFullBtn.title = on ? "Thu nhỏ" : "Phóng to";
-    try {
-      if (on && fsCan && !fsEl()){ const r = (de.requestFullscreen || de.webkitRequestFullscreen).call(de); if (r && r.catch) r.catch(() => {}); }
-      else if (!on && fsEl()){ const r = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (r && r.catch) r.catch(() => {}); }
-    } catch(e){}
+    if (!on && deskMQ.matches && nowEl.classList.contains("open")) sheet(false); // opened upright, shrunk sideways: let the page go again
   }
+  function npFull(on, ready){
+    if (npBusy){ npWant = on; return; }
+    if (on === (npFlight ? npFlight.on : document.body.classList.contains("np-full"))) return;
+    clearTimeout(npOutT);
+    const fly = deskMQ.matches && moveOK(), native = npHome || (npApp && on && fly), turns = !native && fsCan && isApple() && fly;
+    if (on && turns && !ready && !fsEl()){
+      if (!npWait){ npWait = setTimeout(npReady, 2500); npWas = winSize(); fsGo(true); } // (the timer: a full screen that never comes)
+      return;
+    }
+    if (native) npNative(on);
+    else if (fly) npFly(on, npSeen(), on ? 520 : 420, () => { npDone(on); if (!on && turns) npOutT = setTimeout(fsGo, 240, false); }); // (once the controls are back)
+    else { npLand(); npDone(on); }
+    if (!ready && !turns && !native) fsGo(on);
+  }
+  /* (Only the Mac app: the Android app has an MHDNative.full of its own, on/off for its bars, used through the full screen API.)
+     The Mac app (macos/Sources/FullWindow.swift): its window covers the whole screen in one go, see-through, with a picture of
+     the window as it was behind it. The player then grows from its place in that picture to the whole screen, one single
+     motion right from the click, and flies back into it when leaving. The app and the page answer each other step by step. */
+  const npApp = window.MHDNative && MHDNative.mac && MHDNative.full ? (step, more) => MHDNative.full(Object.assign({ step }, more)) : null;
+  let npBusy = 0, npWant = false, npHome = null; // a step under way; what was asked last; the side player's parts, as places on the whole screen
+  function npHold(){ // no answer for this long: both go back to the normal window
+    clearTimeout(npBusy);
+    npBusy = setTimeout(() => { npBusy = 0; npHome = null; npSee(false); npLand(); npDone(false); npApp("cancel"); }, 4000);
+  }
+  function npNative(on){
+    npWant = on; npHold();
+    if (on){ npHome = npRects(); npApp("in", { h: innerHeight }); } else npApp("out");
+  }
+  function npIdle(){
+    clearTimeout(npBusy); npBusy = 0;
+    npSee(false); npFull(npWant); // asked for the other way meanwhile
+  }
+  const npSee = on => de.classList.toggle("np-see", on);
+  function npSized(w, h, then){ // once the page has the window's new size (a title bar may take a little of the height)
+    const ok = () => innerWidth === Math.round(w) && Math.abs(innerHeight - h) < 60, go = () => { clearTimeout(t); removeEventListener("resize", see); then(); }, see = () => { if (ok()) go(); };
+    const t = setTimeout(go, 500);
+    addEventListener("resize", see); see();
+  }
+  if (npApp) window.__mhdFull = (step, x, y, top, w, h) => {
+    if (!npBusy) return;
+    npHold();
+    if (step === "in" && top < 0){ npHome = null; npFly(true, npSeen(), 520, () => { npDone(true); npIdle(); }); } // macOS's own full screen is on: only the cover has to move
+    else if (step === "in") npSized(w, h, () => {
+      de.style.setProperty("--sat", top + "px"); npSee(true);
+      npHome = npHome.map(r => [r[0] + x, r[1] + y, r[2], r[3]]);
+      npFly(true, npHome, 560, () => { npDone(true); npApp("landed"); npIdle(); }, { drawn: () => npApp("shown") });
+    });
+    else if (step === "out"){
+      npSee(true);
+      npFly(false, npSeen(), 460, () => npDone(false), { to: npHome, hold: () => {
+        const p = npHome[2]; npApp("shrink", { x: p[0], y: p[1], w: p[2], h: p[3] });
+      } });
+    }
+    else if (step === "back") npSized(x, y, () => {
+      de.style.setProperty("--sat", top + "px"); npHome = null; npSee(false); npFlight.back();
+      requestAnimationFrame(() => requestAnimationFrame(() => { npApp("shown"); npIdle(); }));
+    });
+  };
+  function npReady(){ if (npWait){ clearTimeout(npWait); npWait = 0; npFull(true, true); } }
+  function fsGo(on){
+    if (on ? !fsCan || fsEl() : !fsEl()) return;
+    try {
+      const r = on ? (de.requestFullscreen || de.webkitRequestFullscreen).call(de) : (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      if (r && r.catch) r.catch(npReady);
+    } catch(e){ npReady(); }
+  }
+  window.addEventListener("resize", () => {
+    if (npWait && fsEl()){ clearTimeout(npWait); npWait = setTimeout(npReady, 80); } // the window has grown (this comes twice in a row)
+    const f = npFlight; if (!f || npBusy) return;
+    if (deskMQ.matches) npFly(f.on, npSeen(), Math.max(240, f.ms - (f.anims[0].currentTime || 0)), f.then); else { npLand(); f.then(); }
+  });
   npFullShow();
   // Turning the device while the big player is up keeps you in it: going upright opens the phone player (still full screen
   // where the browser allows it); going sideways shows the wide full screen player.
@@ -4730,11 +4928,17 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!fsEl()) npFull(false);
     if (cur >= 0) sheet(true);
   });
-  npFullBtn.addEventListener("click", () => { const B = document.body; npFull(!B.classList.contains("np-full") || B.classList.contains("np-leave")); });
+  npFullBtn.addEventListener("click", () => { const B = document.body; npFull(!B.classList.contains("np-full") || !!(npFlight && !npFlight.on)); });
   // the browser's own way out (Esc, the system's exit gesture) also shrinks the player back
-  const fsChange = () => { if (!fsEl() && document.body.classList.contains("np-full")) npFull(false); };
+  const fsChange = () => {
+    if (npWait){ // on a Mac this comes before the window grows, "resize" when it has (none if it was that big already)
+      if (!fsEl()){ clearTimeout(npWait); npWait = 0; }
+      else requestAnimationFrame(() => { if (winSize() === npWas) npReady(); });
+    }
+    else if (!fsEl() && document.body.classList.contains("np-full")) npFull(false);
+  };
   document.addEventListener("fullscreenchange", fsChange); document.addEventListener("webkitfullscreenchange", fsChange);
-  $("now").addEventListener("animationend", e => { if (e.target === $("now")) $("now").classList.remove("pop", "grow"); });
+  $("now").addEventListener("animationend", e => { if (e.target === $("now")) $("now").classList.remove("grow"); });
   $$(".js-prev").forEach(b => b.addEventListener("click", goPrev));
   $("closeNow").addEventListener("click", () => sheet(false));
   // Volume: the slider's place (0..1) is kept; how it reaches the sound is set up with the EQ below
@@ -4797,6 +5001,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       const er = audio.error;
       logp("Trình phát báo lỗi: mã " + (er ? er.code : "?") + (er && er.message ? " " + er.message : ""));
       if (a.started && navigator.onLine !== false && reloadOk(a)){ reloadHere("Lỗi giữa bài"); return; }
+      if (a.via === "caf" && !a.started && Date.now() > cafWholeTill){
+        cafWholeTill = Date.now() + 10 * 60000; logp("Opus phát nhanh không được, đợi tải hết bài rồi phát"); clearTimeout(a.timer); runStep(a); return;
+      }
       if ((a.via === "caf" || a.via === "lcaf") && er && (er.code === 3 || er.code === 4)) a.cafBad = true;
       if (a.started && a.pos > 1) seekOnPlay = { id: a.t.id, pos: a.pos }; // the next way goes on from the same second
       setPlaying(false); nextStep(a); return;
@@ -4813,10 +5020,15 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function warmNext(){
     const n = peekNext(), t = n >= 0 ? tracks[n] : null;
     if (!t || t.local || t.id === warmed || n === cur || !swOn() || swBroken) return;
+    warmUp(t);
+  }
+  function warmUp(t){
     warmed = t.id;
     if (wantsWebm(t)){ warmFetch(streamUrl(t, noCaf ? "webm" : "caf")); return; }
     // other songs: sw.js keeps the first 1.5 MB in memory, so the song starts at once when its turn comes
-    if (planFor(t)[0] === "proxy") warmFetch(streamUrl(t), { "X-Mhd-Warm": "1" });
+    const via = planFor(t)[0];
+    if (via === "proxy") warmFetch(streamUrl(t), { "X-Mhd-Warm": "1" });
+    else if (via === "fcaf" && MAC_BIG) warmFetch(streamUrl(t, "fcaf")); // going on from a saved spot needs all of it (#110; not on a phone: its data costs)
   }
   /* #73 How long the playing song really is. Apple's player (Safari, iPhone, the Mac app) guesses a FLAC's length from
      its size while it downloads and keeps changing the guess: the end time jumped around, the bar too, and a song that
@@ -5120,6 +5332,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     opts = opts || {};
     pageScroll[shownPage] = pageY();
     tab = next;
+    if (tab === "artist" && artistOpen){ if (artistsDirty) buildArtists(); if (!artistMap.has(artistOpen)) artistOpen = null; }
     const id = curPage(), pg = $(id); shownPage = id;
     for (const el of document.querySelectorAll(".pg")) if (el.hidden !== (el.id !== id)) el.hidden = el.id !== id;
     const tabOn = tab === "peq" ? "link" : tab; // the PEQ page lives inside the Link tab
@@ -5160,13 +5373,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   });
 
   // Artists come from the song tags (ARTIST); songs not read yet use the folder name "Artist - Album".
-  const UNKNOWN_ARTIST = "Không rõ nghệ sĩ";
+  const UNKNOWN_ARTIST = "Không rõ nghệ sĩ", READING_ARTIST = "Đang đọc thông tin…";
   const albumOf = t => (t.meta && t.meta.album) || (t.group ? folderParts(t.group).album : "");
-  // the song's main artist only (see mainArtist); a file with no tags at all: the "Artist - " of its folder's name
+  // the song's main artist only (see mainArtist); a file with no tags at all: the "Artist - " of its folder's name.
+  // Not read yet: the artist of the songs already read in its folder (when they all have the same one), else the
+  // folder's name, else "being read": every song is always under some name, none is left out (#90 hid them)
   function artistOf(t){
-    const m = t.meta || {};
-    const a = mainArtist(m.artist, m.aa) || (t.group ? folderParts(t.group).artist : "");
-    return a || UNKNOWN_ARTIST;
+    const m = t.meta || {}, g = !t.meta && t.group ? groupOf(t.group) : null;
+    return mainArtist(m.artist, m.aa) || (g && !g.many && g.artist) || (t.group ? folderParts(t.group).artist : "") || (t.meta ? UNKNOWN_ARTIST : READING_ARTIST);
   }
   let artistAlias = new Map();
   // the artist a song is shown under (album tiles and the Favorite tab follow the Artist tab)
@@ -5175,16 +5389,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const map = new Map(), n = libN();
     tracks.forEach((t, i) => {
       if (i >= n) return; // the library playing in the background is not on screen
-      // a song not read yet whose artist can't be known yet waits (#90: they all showed under "Không rõ nghệ sĩ"
-      // until read, although their files name the artist); it joins its artist the moment it is read
-      if (!t.meta && !(t.group && folderParts(t.group).artist)) return;
       const name = artistOf(t), k = akey(name);
       let a = map.get(k);
       if (!a){ a = { key: k, name, songs: [], spell: new Map() }; map.set(k, a); }
       a.songs.push(i);
       a.spell.set(name, (a.spell.get(name) || 0) + 1);
     });
-    const col = new Intl.Collator("vi", { numeric: true, sensitivity: "base" }), unk = akey(UNKNOWN_ARTIST);
+    const col = new Intl.Collator("vi", { numeric: true, sensitivity: "base" }), last = [akey(UNKNOWN_ARTIST), akey(READING_ARTIST)];
     for (const a of map.values()){ let best = 0; for (const [sp, n] of a.spell) if (n > best){ best = n; a.name = sp; } a.spell = null; }
     // A shared name ("지코 (ZICO) & 幾田りら", "League of Legends Music, 幾田りら & ケビン・ペンキン": duets whose album artist
     // is the shared name too) goes to the one of them who has songs of their own here (the user, 11/12: both under
@@ -5199,7 +5410,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       to.songs = Array.from(new Set(to.songs.concat(a.songs))).sort((x, y) => x - y);
       map.delete(a.key); artistAlias.set(a.key, to.name);
     }
-    artistList = Array.from(map.values()).sort((x, y) => (x.key === unk) - (y.key === unk) || col.compare(x.name, y.name));
+    artistList = Array.from(map.values()).sort((x, y) => last.indexOf(x.key) - last.indexOf(y.key) || col.compare(x.name, y.name));
     artistMap = map; artistsDirty = false;
   }
   function emptyNote(title, body){
@@ -5516,10 +5727,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     artistTimer = setTimeout(() => {
       artistTimer = null;
       if (tab !== "artist") return;
+      if (userBusy()){ artistsChanged(); return; }
       if (!artistOpen){ artistGrid(); return; }
       if (artistsDirty) buildArtists();
       const a = artistMap.get(artistOpen);
-      if (!a || songsSig(a) !== artistPageWas) artistPage();
+      if (!a) closeArtist(); // (the last song being read has gone to its artist)
+      else if (songsSig(a) !== artistPageWas) artistPage();
     }, 1500);
   }
   // Read the folder on Drive again, for music added since
@@ -6512,17 +6725,41 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // Built-in profiles (the owner's own, made in EasyEffects): every new device starts with them, they stay editable,
   // and "bi" remembers which one a profile was, for "Về mặc định".
   const pk = list => list.map(([f, g, q]) => ({ type: "peaking", f, g, q }));
+  const lowShelf = (f, g) => ({ type: "lowshelf", f, g, q: Math.SQRT1_2 });
+  const HDB_LOW = [lowShelf(14, -6), lowShelf(82, 5.5)]; // the first two Tight Bass ones
+  const HDB_TOP = pk([[584, -1.6, 1.51], [1440, -4.8, 0.76], [2650, -4, 2.9], [4410, -4.6, 3.01], [5950, -5.4, 2.92], [9610, -5.8, 1.76]]); // v2's
   const EQ_BUILTIN = [
     { bi: "hd480", name: "HD560S → HD480 Pro (v2)", preamp: -11, bands: pk([[24, 10.6, 0.55], [112, 1.5, 2.01], [210, -1, 1.29], [550, 1.1, 1.57], [1400, -1, 2.43], [4420, -4, 2.99], [5770, -1.7, 3.84]]) },
+    { bi: "hd480m", name: "HD560S → HD480 Pro (v3 Measured)", preamp: -11, bands: pk([[24, 9.2, 0.47], [65, -1.8, 4], [113, 2.4, 1.46], [170, -3.2, 1.27], [1220, -1.3, 2.77], [1890, -2.6, 1.85], [4050, -3.1, 4.56], [4520, -4.9, 3.58], [13000, -2.7, 0.4]]) },
     { bi: "hd600", name: "HD560S → HD600 (Vocal Plus)", preamp: -11, bands: pk([[21, -4.8, 0.47], [160, 1.3, 0.62], [1010, -0.8, 2.93], [1800, 1.2, 0.9], [2360, -1.1, 5], [3880, 2.7, 2.61], [4310, -6, 5], [8960, -2.8, 5], [10570, 4.8, 4.42]]) },
+    { bi: "hd600m", name: "HD560S → HD600 (v2 Measured)", preamp: -11, bands: pk([[24, -3.4, 0.4], [141, -0.3, 1.08], [141, 2.5, 0.51], [996, -0.5, 3.47], [3620, 2.2, 3.17], [4390, -3.2, 5], [8030, -1.9, 1.56], [11580, 3.6, 0.91]]) },
     { bi: "hd660s2", name: "HD560S → HD660S2 (v3 Keep Bass)", preamp: -11, bands: pk([[40, 1, 0.5], [240, 1, 0.79], [2440, -2.3, 0.74], [4520, -5.8, 5], [5420, 3, 4.85], [8360, -5.1, 2.05], [10360, 6.5, 3.54]]) },
+    { bi: "hd660s2m", name: "HD560S → HD660S2 (v4 Measured)", preamp: -11, bands: pk([[33, -1.2, 0.67], [65, -0.5, 1.04], [243, 1.1, 0.78], [1090, -0.6, 1.62], [2440, -3.1, 1.33], [4470, -6.3, 4.09], [7610, -2.5, 2.91]]) },
     { bi: "hdb630", name: "HD560S → HDB 630 (Deep Bass)", preamp: -11, bands: pk([[26, 10, 0.5], [82, 2, 1.6], [410, 0.4, 2], [1500, 1.5, 0.8], [2730, -4, 2.5], [4000, 1, 1.5], [5600, -2, 3], [8230, -3, 3], [9500, 3, 1.07]]) },
-    { bi: "ie600", name: "IE200 → IE600", preamp: -5.5, bands: pk([[15, 4.8, 0.35], [120, 0.7, 0.5], [870, -0.4, 1.3], [2220, 0.8, 2.1], [5700, 2.4, 2.6], [6020, -5.6, 5], [7980, -3, 5], [9110, 4.4, 2]]) },
+    // The "Measured" ones (22/12 #103-#106): fitted to the difference between the two headphones measured on the same rig (squig.link,
+    // AutoEq). Rigs: hd480m 6, hd600m 12, hd660s2m 9, hdb630m 7 (noise cancelling on), ie600m 16, ie900m 15 (IE 200 with its tips
+    // pushed all the way in).
+    // Preamps (23/12 #109, the user, while comparing old and new): one for every HD560S profile (-11). Once the old ones go, the
+    // new ones get their own back: hdb630m -9.1, hdb630q -8.9, hd480m -10, hd600m -11.3, hd660s2m -10.5.
+    { bi: "hdb630m", name: "HD560S → HDB 630 (v2 Measured)", preamp: -11, bands: pk([[21, 4.8, 1.36], [30, 4.2, 0.4], [155, -2.7, 0.74], [584, -1.6, 1.51], [1440, -4.8, 0.76], [2650, -4.0, 2.9], [4410, -4.6, 3.01], [5950, -5.4, 2.92], [9610, -5.8, 1.76]]) },
+    // 25/12 (the user heard the real HDB 630: a bass with force, tight, short; and wanted other filters than Parametric): v2 from
+    // 400 Hz up. Below, on purpose off the measured HDB 630: the kick (50-80 Hz) 2-3 dB over it, 2 dB less boom at 150-200 Hz.
+    // The rest of the bass is at the measurements (v3.1 was 3-4 dB short at 20-25 Hz; bass error 2.0 -> 1.5 dB, force the same).
+    // (Q √½: the shelf every browser has, so iPhone needs no filter of its own for it. A High Pass instead of the shelf at 13 Hz
+    // sounds the same, but iPhone clicks when it leaves.)
+    { bi: "hdb630q", name: "HD560S → HDB 630 (v3.2 Tight Bass)", preamp: -11, bands: [lowShelf(13, -9), lowShelf(74, 5), ...pk([[21, 4.4, 1.8], [68, 3.1, 1.15], [155, -4.8, 1.05]]), ...HDB_TOP] },
+    { bi: "ie600m", name: "IE200 → IE600 (v2 Measured)", preamp: -3.8, bands: pk([[20, 1.2, 2.04], [26, 1.5, 0.72], [299, -1.1, 0.42], [667, -1, 0.76], [1180, -1, 1.57], [3610, -1.5, 2.3], [5990, -2.3, 4.84], [7370, -1.4, 2.11], [9830, 2.8, 3.06]]) },
     // 29/11: the user's EasyEffects files IE200_to_IE600_Neutral(.json) and ..._Neutral_WarmVocal (Bell = Parametric, input gain = preamp)
     { bi: "ie600n", name: "IE200 → IE600 (Neutral)", preamp: -4, bands: pk([[1300, -0.7, 1.08], [4640, 3.9, 0.86], [6160, -3.7, 4.17], [7820, -1.8, 5], [12210, -1.5, 1.49]]) },
     { bi: "ie600nwv", name: "IE200 → IE600 (Neutral WarmVocal)", preamp: -3.2, bands: pk([[160, 1.5, 0.9], [1700, 1.6, 0.9], [4640, 2.8, 0.86], [6160, -3.7, 4.17], [7820, -1.8, 5], [12210, -1, 1.49]]) },
-    // 13/12: the user's own IE200_to_IE900 (6 Bell bands from measurements), preamp -5.5 dB as the user asked (first -11)
-    { bi: "ie900", name: "IE200 → IE900", preamp: -5.5, bands: pk([[26, 1, 0.4], [184, 0.6, 1.61], [2520, -2.4, 2.42], [3390, -3.6, 1.68], [5300, 2, 3], [9580, -2, 3.89]]) }
+    { bi: "ie900m", name: "IE200 → IE900 (v2 Measured)", preamp: -5.7, bands: pk([[39, 1.5, 0.4], [160, 0.4, 2.9], [1740, 1.5, 1], [3000, -5.4, 0.93], [5470, 2.9, 2.14], [10530, 0.6, 2.08]]) }
+  ];
+  // Built-in ones replaced by their Measured version (the user, 23/12). pre: the preamps they were given over time.
+  const EQ_GONE = [
+    { bi: "ie600", by: "ie600m", name: "IE200 → IE600", pre: [-5.5], bands: pk([[15, 4.8, 0.35], [120, 0.7, 0.5], [870, -0.4, 1.3], [2220, 0.8, 2.1], [5700, 2.4, 2.6], [6020, -5.6, 5], [7980, -3, 5], [9110, 4.4, 2]]) },
+    { bi: "ie900", by: "ie900m", name: "IE200 → IE900", pre: [-11, -5.5], bands: pk([[26, 1, 0.4], [184, 0.6, 1.61], [2520, -2.4, 2.42], [3390, -3.6, 1.68], [5300, 2, 3], [9580, -2, 3.89]]) },
+    { bi: "hdb630t", by: "hdb630q", pm: 4, name: "HD560S → HDB 630 (v3 Tight Bass)", pre: [-11], bands: [...HDB_LOW, ...pk([[170, -4, 1.1]]), ...HDB_TOP] }, // (#117: too little force)
+    { bi: "hdb630p", by: "hdb630q", pm: 5, name: "HD560S → HDB 630 (v3.1 Tight Bass)", pre: [-11], bands: [...HDB_LOW, ...pk([[62, 2.5, 1], [160, -5, 1.05]]), ...HDB_TOP] }
   ];
   // The examples earlier versions started with: on the first open after this update the untouched ones give way to the built-in profiles.
   const EQ_OLD = [
@@ -6533,12 +6770,18 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     { name: "Nghe nhỏ tiếng", preamp: -5, bands: [{ type: "lowshelf", f: 90, g: 5, q: 0.7 }, { type: "highshelf", f: 10000, g: 3, q: 0.7 }] }
   ];
   const profName = (i = eq.cur) => (eq.profiles[i] && eq.profiles[i].name) || "Profile " + (i + 1);
+  // the ones the user listens to most (22/12 #106) wear a star in every list; the name itself stays as it is
+  const EQ_STAR = new Set(["hdb630", "hdb630m", "hdb630q", "ie600m", "ie900m", "hd660s2", "hd660s2m"]);
+  const profLabel = (i = eq.cur) => (eq.profiles[i] && EQ_STAR.has(eq.profiles[i].bi) ? "⭐ " : "") + profName(i);
   const bandKey = b => [b.type, +b.f, NO_GAIN[b.type] ? 0 : +(b.g || 0), +(+b.q || 0).toFixed(2), b.off ? 1 : 0].join(",");
   const profKey = P => [P.name || "", +(P.preamp || 0), (P.bands || []).map(bandKey).join(";")].join("|");
   const builtinCopy = B => JSON.parse(JSON.stringify(B));
   const builtinOf = P => (P && P.bi && EQ_BUILTIN.find(B => B.bi === P.bi)) || null;
+  const sameBands = (P, B) => profKey({ ...P, preamp: 0 }) === profKey({ ...B, preamp: 0 }); // the preamp left out
+  const toBuiltin = (P, B) => { const { name, preamp, bands } = builtinCopy(B); Object.assign(P, { name, preamp, bands }); }; // back exactly as it came
+  const goneCopy = O => ({ name: O.name, preamp: O.pre[O.pre.length - 1], bands: builtinCopy(O.bands), gone: O.bi }); // an old formula as it came
   let eq = store.get("peq", null);
-  if (!eq || !Array.isArray(eq.profiles) || !eq.profiles.length) eq = { v: 3, on: false, cur: 0, profiles: EQ_BUILTIN.map(builtinCopy), bis: EQ_BUILTIN.map(B => B.bi) };
+  if (!eq || !Array.isArray(eq.profiles) || !eq.profiles.length) eq = { v: 3, on: false, cur: 0, profiles: EQ_BUILTIN.map(builtinCopy), bis: EQ_BUILTIN.map(B => B.bi), pm: 2 };
   else if (eq.v !== 2 && eq.v !== 3){
     const old = new Set(EQ_OLD.map(profKey)), was = eq.profiles[eq.cur];
     const keep = eq.profiles.filter(P => P && Array.isArray(P.bands) && !old.has(profKey(P))); // changed or made by hand: stays
@@ -6549,22 +6792,80 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // v3 (27/11 #32): shelves now follow their Q like Equaliser. Before, the browser's shelf ignored Q and always sounded like
   // Q 0.71, so the shelves already saved get Q 0.71: they keep sounding exactly as they did.
   if (eq.v === 2){ for (const P of eq.profiles) for (const b of (P && P.bands) || []) if (b.type === "lowshelf" || b.type === "highshelf") b.q = 0.71; eq.v = 3; store.set("peq", eq); }
-  // Built-in profiles added by an update join the saved list once (after the other built-in ones); one the user deleted stays gone.
+  // a built-in profile goes in next to the built-in one before it (so a new version sits beside the old one, to compare)
+  const eqPut = B => {
+    const before = EQ_BUILTIN.slice(0, EQ_BUILTIN.indexOf(B)).map(x => x.bi), N = builtinCopy(B);
+    let at = 0, k = -1; eq.profiles.forEach((P, i) => { const j = P ? before.indexOf(P.bi) : -1; if (j > k){ k = j; at = i + 1; } });
+    eq.profiles.splice(at, 0, N); return N;
+  };
+  // Built-in profiles added by an update join the saved list once; one the user deleted stays gone.
   {
     const known = new Set(Array.isArray(eq.bis) ? eq.bis : ["hd480", "hd600", "hd660s2", "hdb630", "ie600"].concat(eq.profiles.map(P => P && P.bi).filter(Boolean)));
     const add = EQ_BUILTIN.filter(B => !known.has(B.bi));
     if (add.length || !Array.isArray(eq.bis)){
       const curP = eq.profiles[eq.cur];
-      let at = 0; eq.profiles.forEach((P, i) => { if (P && P.bi) at = i + 1; });
-      eq.profiles.splice(at, 0, ...add.map(builtinCopy));
+      add.forEach(eqPut);
       eq.cur = Math.max(0, eq.profiles.indexOf(curP));
       eq.bis = EQ_BUILTIN.map(B => B.bi);
       store.set("peq", eq);
     }
   }
-  // 13/12: IE900 first shipped with preamp -11, the user wanted -5.5: an untouched copy follows (an edited one keeps its value)
-  { const P = eq.profiles.find(x => x && x.bi === "ie900"); if (P && P.preamp === -11 && P.bands.length === 6 && P.bands[0].f === 26 && P.bands[5].f === 9580){ P.preamp = -5.5; store.set("peq", eq); } }
-  const eqSave = () => { store.set("peq", eq); sysPush(); linkPeqPaint(); };
+  // Once per step (eq.pm): a copy still on a preamp it was given before (listed here) follows; one the user edited keeps its own.
+  // 1 (#109): one preamp for every HD560S profile. 2 (#111): the IE200 ones back on their own preamp; the replaced ones (EQ_GONE)
+  // give way to their new version, an edited one stays as a profile of the user's own.
+  if (!(eq.pm >= 2)){
+    const was = { ...(eq.pm ? {} : { hd480m: [-10], hd600m: [-11.3], hd660s2m: [-10.5], hdb630: [-13], hdb630m: [-9.1] }), ie600m: [-5.5], ie600n: [-5.5], ie600nwv: [-5.5], ie900m: [-5.5] };
+    for (const P of eq.profiles){ const B = builtinOf(P); if (B && (was[B.bi] || []).includes(P.preamp) && sameBands(P, B)) P.preamp = B.preamp; }
+    let curP = eq.profiles[eq.cur];
+    for (const O of EQ_GONE){
+      const i = eq.profiles.findIndex(P => P && P.bi === O.bi), P = eq.profiles[i];
+      if (!P) continue;
+      if (!O.pre.includes(P.preamp) || !sameBands(P, O)){ delete P.bi; continue; }
+      let N = eq.profiles.find(x => x && x.bi === O.by);
+      if (N) eq.profiles.splice(i, 1); else eq.profiles[i] = N = builtinCopy(EQ_BUILTIN.find(B => B.bi === O.by));
+      if (curP === P) curP = N;
+    }
+    eq.cur = Math.max(0, eq.profiles.indexOf(curP)); eq.pm = 2; store.set("peq", eq);
+  }
+  // 3 (#116, the user 25/12: "archive lại các công thức cũ", "kiểu ẩn nó đi thôi", the new ones on every platform): every copy of
+  // a replaced one still in the list, edited or not, moves to the archive (eq.arch) with its formula as it is; the archive also
+  // keeps each old one as it came. Nothing there is ever deleted. The new version is in the list on every device.
+  // Later ones in EQ_GONE carry their own step (pm: 4 #118, 5 #119) and run once each; from there on an edited copy stays in the list, as
+  // a profile of the user's own.
+  const goneStep = O => O.pm || 3, gone = EQ_GONE.filter(O => !(eq.pm >= goneStep(O)));
+  if (gone.length){
+    if (!Array.isArray(eq.arch)) eq.arch = [];
+    let curP = eq.profiles[eq.cur];
+    for (const O of gone){
+      let at = -1, N = eq.profiles.find(x => x && x.bi === O.by);
+      for (let i = eq.profiles.length; i--;){
+        const P = eq.profiles[i];
+        if (!P || !(P.bi === O.bi || (!P.bi && P.name === O.name))) continue;
+        if (O.pm && !(sameBands(P, O) && O.pre.includes(P.preamp))){ delete P.bi; continue; }
+        eq.profiles.splice(i, 1); at = i;
+        const A = { ...P, gone: O.bi }; delete A.bi;
+        if (!eq.arch.some(x => profKey(x) === profKey(A))) eq.arch.push(A);
+        if (curP === P) curP = null;
+      }
+      if (!eq.arch.some(x => x.gone === O.bi && sameBands(x, O) && O.pre.includes(x.preamp))) eq.arch.push(goneCopy(O));
+      if (!N){
+        const B = EQ_BUILTIN.find(B => B.bi === O.by);
+        if (at < 0) N = eqPut(B); else eq.profiles.splice(at, 0, N = builtinCopy(B)); // in the old one's place, if it was there
+      }
+      if (curP === null) curP = N;
+    }
+    if (Array.isArray(eq.bis)) for (const O of gone) if (!eq.bis.includes(O.by)) eq.bis.push(O.by);
+    eq.cur = Math.max(0, eq.profiles.indexOf(curP)); eq.pm = Math.max(...gone.map(goneStep)); store.set("peq", eq);
+  }
+  // Cmd/Ctrl+Z undoes a PEQ change, Cmd+Shift+Z (or Ctrl+Y) redoes it (user 23/12). Every PEQ change ends in eqSave, so the
+  // history is snapshots of eq taken there; a slider drag saves many times and becomes one step (0.6 s quiet).
+  let eqHist = null, eqPos = 0, eqHT = 0;
+  const eqRec = () => { clearTimeout(eqHT); eqHT = 0; const s = JSON.stringify(eq);
+    if (!eqHist){ eqHist = [s]; eqPos = 0; return; }
+    if (s === eqHist[eqPos]) return;
+    eqHist.length = eqPos + 1; eqHist.push(s); if (eqHist.length > 100) eqHist.shift(); eqPos = eqHist.length - 1; };
+  const eqKeep = () => { store.set("peq", eq); sysPush(); linkPeqPaint(); };
+  const eqSave = () => { eqKeep(); if (eqHist){ clearTimeout(eqHT); eqHT = setTimeout(eqRec, 600); } };
   // the PEQ row in the Link tab: on/off and the profile in use
   function linkPeqPaint(){
     if (!linkPeqOk) return; // (eqSave runs once while the saved PEQ is being read, before eqProf exists)
@@ -6656,7 +6957,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function eqPick(i){
     if (!(i >= 0 && i < eq.profiles.length)) return false;
     const P = eq.profiles[i], B = builtinOf(P), back = !!B && profKey(P) !== profKey(B);
-    if (back){ const c = builtinCopy(B); P.name = c.name; P.preamp = c.preamp; P.bands = c.bands; }
+    if (back) toBuiltin(P, B);
     if (i === eq.cur && !back) return false;
     eq.cur = i;
     if (back) toast("Đã trả về mặc định: " + P.name);
@@ -6666,8 +6967,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // list, the current one too, counts as a new pick (a dropdown says nothing when the option already showing is picked).
   function eqOpts(sel){
     const frag = document.createDocumentFragment(), ph = document.createElement("option");
-    ph.value = ""; ph.disabled = true; ph.hidden = true; ph.textContent = profName(); frag.append(ph);
-    eq.profiles.forEach((x, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = profName(i); frag.append(o); });
+    ph.value = ""; ph.disabled = true; ph.hidden = true; ph.textContent = profLabel(); frag.append(ph);
+    eq.profiles.forEach((x, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = profLabel(i); frag.append(o); });
     sel.replaceChildren(frag); sel.selectedIndex = 0;
   }
 
@@ -6805,6 +7106,12 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   const qWeb = b => { const q = Math.max(0.1, +b.q || 0.71); return (b.type === "lowpass" || b.type === "highpass") ? 20 * Math.log10(q) : q; };
   const webExact = b => !(b.type === "lowshelf" || b.type === "highshelf") || Math.abs((+b.q || 0.71) - Math.SQRT1_2) < 1e-9;
   const slotNode = s => s.x || s.n;
+  // Where band i of profile P sits: Parametric ones from the front of the row, every other kind from the back. A switch between
+  // profiles then meets Parametric with Parametric, and a shelf or a pass comes into a slot that lets the sound through: no click.
+  const eqSlotOf = (P, i) => {
+    const same = b => (b.type === "peaking") === (P.bands[i].type === "peaking"), n = P.bands.slice(0, i).filter(same).length;
+    return P.bands[i].type === "peaking" ? n : EQ_MAX - 1 - n;
+  };
   function eqSlotsMake(g){
     if (g.slots) return;
     g.slots = []; let last = null;
@@ -6834,23 +7141,24 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       return;
     }
     if (s.x) eqSlotSwap(g, i, s.n);
-    const n = s.n, go = (p, v, tau) => {
+    const n = s.n, was = n.type, go = (p, v, tau) => {
       p.cancelScheduledValues(t);
       if (tau > 0 && p.value !== v){ p.setValueAtTime(p.value, t); p.setTargetAtTime(v, t, tau); p.setValueAtTime(v, t + tau * 8); }
       else p.setValueAtTime(v, t);
     };
-    if (!k){ // pass through: a Parametric at 0 dB (exact for any frequency and Q)
-      if (n.type !== "peaking"){ n.type = "peaking"; go(n.gain, 0, 0); return; }
-      go(n.gain, 0, tau); return;
+    if (!k){ // pass through: a Parametric or a shelf at 0 dB (exact for any frequency and Q)
+      if (NO_GAIN[n.type]) n.type = "peaking";
+      go(n.gain, 0, NO_GAIN[was] ? 0 : tau); return;
     }
     const f = Math.max(1, Math.min(fs * 0.499, +b.f)), q = qWeb(b), gn = NO_GAIN[b.type] ? 0 : (+b.g || 0);
-    if (n.type !== b.type){ n.type = b.type; go(n.frequency, f, 0); go(n.Q, q, 0); go(n.gain, gn, 0); return; } // (a new kind can't glide)
-    const free = n.type === "peaking" && n.gain.value === 0; // a slot passing the sound through: its frequency and Q can jump
+    if (n.type !== b.type){ n.type = b.type; n.gain.cancelScheduledValues(t); n.gain.value = 0; } // (a new kind starts from 0 dB)
+    const free = n.type !== was || !NO_GAIN[was] && n.gain.value === 0; // a slot passing the sound through: its frequency and Q can jump
     go(n.frequency, f, free ? 0 : tau); go(n.Q, q, free ? 0 : tau); go(n.gain, gn, tau);
   }
   function eqSlotsSet(g, tau){
-    const P = eqProf(), t = g.ctx.currentTime;
-    for (let i = 0; i < g.slots.length; i++) eqSlotSet(g, i, P.bands[i] || null, t, tau);
+    const P = eqProf(), t = g.ctx.currentTime, row = Array(EQ_MAX).fill(null);
+    P.bands.slice(0, EQ_MAX).forEach((b, i) => { row[eqSlotOf(P, i)] = b; });
+    row.forEach((b, i) => eqSlotSet(g, i, b, t, tau));
   }
   function eqGraph(){
     if (eqAudio.ctx) return true;
@@ -7028,7 +7336,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const P = eqProf(), t = g.ctx.currentTime;
     if (i < 0){ g.pre.gain.setTargetAtTime(preLin(P), t, 0.02); return; }
     if (g.wn && g.via === "wn"){ eqPost(); return; }
-    if (g.slots && g.via === "bq" && i < g.slots.length) eqSlotSet(g, i, P.bands[i] || null, t, 0.01);
+    if (g.slots && g.via === "bq" && i < EQ_MAX && P.bands[i]) eqSlotSet(g, eqSlotOf(P, i), P.bands[i], t, 0.01);
   }
   // Total response (dB, preamp included) of the current profile at the given frequencies, from the very numbers the EQ uses,
   // at the sound engine's real sample rate (48 kHz until it runs). Worked out here on purpose: measuring with throwaway
@@ -7079,6 +7387,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   const qToPos = q => Math.round(Math.log(q / 0.1) / Math.log(100) * 1000), posToQ = v => Math.round(0.1 * Math.pow(100, v / 1000) * 100) / 100;
   const dbText = v => (v > 0 ? "+" : "") + (Math.round(v * 10) / 10) + " dB";
   function eqFill(noDraw){ // draw the whole sheet from the current profile
+    peqArchPaint();
     const P = eqProf();
     $("eqOn").checked = !!eq.on; $("eqOnText").textContent = eq.on ? "Bật" : "Tắt";
     eqOpts($("eqProfile"));
@@ -7127,6 +7436,24 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function eqOpen(){ eqCols = null; $("eqIos").hidden = !onIOS; ovShow($("eqSheet")); eqFill(true); eqDrawSoon(); }
   function eqClose(){ ovHide($("eqSheet")); if (tab === "peq") peqFill(); }
   $("eqBtn").addEventListener("click", eqOpen);
+  function eqUndo(back){
+    if (eqHT) eqRec();
+    if (!eqHist) return false;
+    const to = eqPos + (back ? -1 : 1); if (to < 0 || to >= eqHist.length) return true;
+    eqPos = to; eq = JSON.parse(eqHist[to]);
+    eqKeep();
+    eqWire(); peqFill(); peqSync(); if (!$("eqSheet").hidden) eqFill();
+    return true;
+  }
+  document.addEventListener("keydown", e => {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+    const k = e.key.toLowerCase(); if (k !== "z" && k !== "y") return;
+    const t = e.target, tag = t && t.tagName;
+    if (t && (t.isContentEditable || tag === "TEXTAREA" || (tag === "INPUT" && !/^(range|checkbox|radio|button)$/.test(t.type)) || tag === "SELECT")) return; // typing: the box keeps its own undo
+    if ($("pgPeq").hidden && $("eqSheet").hidden) return;
+    if (eqUndo(k === "z" && !e.shiftKey)) e.preventDefault();
+  });
+  eqRec(); // the PEQ as it opened = the first step
   $("eqDone").addEventListener("click", eqClose);
   $("eqSheet").addEventListener("click", e => { if (e.target === $("eqSheet")) eqClose(); });
   $("eqOn").addEventListener("change", () => {
@@ -7164,7 +7491,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (v === "" || !eqPick(Number(v))){ $("eqProfile").selectedIndex = 0; return; }
     eqSave(); eqWire(); eqFill(); if (tab === "peq") peqFill();
   });
-  $("eqName").addEventListener("input", () => { eqProf().name = $("eqName").value; eqSave(); const nm = profName(); for (const o of [$("eqProfile").options[0], $("eqProfile").options[eq.cur + 1]]) if (o) o.textContent = nm; });
+  $("eqName").addEventListener("input", () => { eqProf().name = $("eqName").value; eqSave(); const nm = profLabel(); for (const o of [$("eqProfile").options[0], $("eqProfile").options[eq.cur + 1]]) if (o) o.textContent = nm; });
   $("eqNew").addEventListener("click", () => {
     const copy = JSON.parse(JSON.stringify(eqProf())); let n = 1; delete copy.bi;
     while (eq.profiles.some(x => x.name === myProf() + n)) n++;
@@ -7301,7 +7628,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   }
   function peqChips(){
     eqOpts($("peqProfSel"));
-    $("peqProfLbl").textContent = profName();
+    $("peqProfLbl").textContent = profLabel();
   }
   function peqPreFill(){ const P = eqProf(), r = $("peqPre"); r.value = P.preamp || 0; peqFillRange(r); $("peqPreV").textContent = dbLabel(P.preamp || 0); }
 
@@ -7572,12 +7899,43 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     back.hidden = !gone.length;
     back.textContent = "Thêm lại profile có sẵn đã xoá" + (gone.length > 1 ? " (" + gone.length + ")" : "");
     back.title = gone.map(x => x.name).join(", ");
+    peqArchPaint();
+  }
+  // the archive (#116): old formulas, hidden from every list, never deleted; "Dùng lại" adds a copy to the list. The same
+  // block sits in the PEQ tab and in the player's PEQ panel, in both looks.
+  function peqArchPaint(){
+    const A = Array.isArray(eq.arch) ? eq.arch : [], key = A.map(profKey).join("\u0002");
+    for (const card of document.querySelectorAll(".peq-archcard")){
+      const b = card.querySelector(".arch-btn"), box = card.querySelector(".peq-arch"), list = card.querySelector(".arch-list");
+      card.hidden = !A.length; if (!A.length) box.classList.remove("open");
+      b.textContent = "Công thức cũ đã cất (" + A.length + ")";
+      b.setAttribute("aria-expanded", box.classList.contains("open") ? "true" : "false");
+      if (list.dataset.k === key) continue; list.dataset.k = key;
+      list.textContent = "";
+      A.forEach((P, i) => {
+        const row = document.createElement("div"); row.className = "peq-arch-row";
+        const rt = document.createElement("span"); rt.className = "rt";
+        const t = document.createElement("span"); t.className = "an"; t.dataset.notr = ""; t.textContent = P.name || "Profile";
+        const st = document.createElement("span"); st.className = "ad"; st.textContent = "Preamp " + (+P.preamp || 0) + " dB · " + (P.bands || []).length + " dải lọc";
+        const go = document.createElement("button"); go.type = "button"; go.className = "mini-btn"; go.textContent = "Dùng lại"; go.dataset.i = String(i);
+        rt.append(t, st); row.append(rt, go); list.append(row);
+      });
+    }
+  }
+  for (const card of document.querySelectorAll(".peq-archcard")){
+    card.querySelector(".arch-btn").addEventListener("click", () => { card.querySelector(".peq-arch").classList.toggle("open"); peqArchPaint(); });
+    card.querySelector(".arch-list").addEventListener("click", e => {
+      const g = e.target.closest("button[data-i]"), A = g && eq.arch && eq.arch[+g.dataset.i]; if (!A) return;
+      const c = builtinCopy(A); delete c.gone; delete c.bi;
+      let name = c.name || "Profile", k = 2; while (eq.profiles.some(x => x.name === name)) name = (c.name || "Profile") + " (" + k++ + ")";
+      c.name = name; eq.profiles.push(c); eq.cur = eq.profiles.length - 1;
+      eqSave(); eqWire(); eqFill(); peqFill(); peqSync(); toast("Đã thêm lại: " + name);
+    });
   }
   $("peqReset").addEventListener("click", () => {
     const r = $("peqReset"), P = eqProf(), B = builtinOf(P); if (!B) return;
     if (!sureTap(r, "Chắc chưa?", () => { r.textContent = "Về mặc định"; })) return;
-    const c = builtinCopy(B); P.name = c.name; P.preamp = c.preamp; P.bands = c.bands;
-    eqSave(); eqWire(); peqFill(); peqSync(); toast("Đã trả về mặc định: " + P.name);
+    toBuiltin(P, B); eqSave(); eqWire(); peqFill(); peqSync(); toast("Đã trả về mặc định: " + P.name);
   });
   $("peqBack").addEventListener("click", () => {
     const was = eqProf();
@@ -7612,7 +7970,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   $("peqAuto").addEventListener("click", peqAutoPre);
   $("peqName").addEventListener("input", () => {
     const P = eqProf(); P.name = $("peqName").value; peqSaveSoon();
-    const nm = profName(), sel = $("peqProfSel"); for (const o of [sel.options[0], sel.options[eq.cur + 1]]) if (o) o.textContent = nm; $("peqProfLbl").textContent = nm;
+    const nm = profLabel(), sel = $("peqProfSel"); for (const o of [sel.options[0], sel.options[eq.cur + 1]]) if (o) o.textContent = nm; $("peqProfLbl").textContent = nm;
   });
   $("peqName").addEventListener("change", () => peqSync());
   $("peqName").addEventListener("keydown", e => { if (e.key === "Enter") $("peqName").blur(); });
@@ -7718,7 +8076,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       c.type = "button"; c.className = "pq3-card" + (i === eq.cur ? " cur" : ""); c.setAttribute("aria-pressed", i === eq.cur ? "true" : "false");
       c.innerHTML = '<svg viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"><path class="z" d="M0 ' + m.mid + 'H100"/><path class="a" d="' + m.area + '"/><path class="c" d="' + m.line + '"/></svg>'
         + '<span class="nm" data-notr></span><span class="ck" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.4 2.4 4.6-5"/></svg></span>';
-      c.querySelector(".nm").textContent = profName(i);
+      c.querySelector(".nm").textContent = profLabel(i);
       c.addEventListener("click", () => pq3Use(i));
       frag.append(c);
     });
@@ -7814,7 +8172,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     toast((front ? "Phát tiếp theo: " : "Đã thêm vào hàng chờ: ") + nameOf(t));
   }
   let toastT = null;
-  function toast(msg){ const el = $("toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2200); }
+  function toast(msg){ const el = $("toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), Math.max(2200, el.textContent.length * 65)); } // (long ones: time to read)
 
   function qRow(i, kind, pos){
     const t = tracks[i], li = document.createElement("li");
@@ -8035,10 +8393,16 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     logp("Yêu thích: xin Google quyền sửa file Drive");
     setTimeout(() => signIn(false, true), 700); // (the heart shows first)
   }
-  function favAuthBack(granted){
+  function favAuthBack(granted, err){ // err: Google's page gave no answer (closed, cancelled)
     const n = Object.keys(favInit()).length;
     if (granted){ logp("Yêu thích: Google đã cho quyền sửa file"); if (n) setTimeout(() => toast("Đang lưu tim vào file nhạc trên Drive"), 900); favKick(3000); }
-    else { logp("Yêu thích: chưa có quyền sửa file Drive"); setTimeout(() => toast("Chưa có quyền sửa file Drive: tim vẫn giữ trên máy này"), 900); }
+    else {
+      const mac = window.MHDNative && window.MHDNative.mac ? window.MHDNative.build || 0 : 0;
+      logp("Yêu thích: chưa có quyền sửa file Drive (" + (err || "Google không đưa quyền này") + (mac ? ", app Mac " + mac : "") + ")");
+      setTimeout(() => toast(mac && mac < 55 ? "App Mac này cũ quá nên chưa lưu tim được. Cập nhật app Mac rồi thử lại" // (55: the first one that can ask for it)
+        : err ? "Trang Google bị đóng giữa chừng, tim chưa lưu vào Drive. Thả tim một bài nữa để mở lại"
+        : "Google chưa cho sửa file. Thả tim một bài nữa, rồi tick ô cho sửa file Google Drive"), 900);
+    }
   }
 
   function favKick(ms){
@@ -8334,7 +8698,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
         const give = async (h, us) => {
           for (const u of us){
             const q = favInit(); if (q[h.id] || q[u.id] || sure(u) || favWhyNot(u)) continue;
-            const mark = h.mt + ":" + u.mt; if (done[u.id] === mark || favPairSeen.has(u.id + mark)) continue;
+            const mark = h.mt + ":" + u.mt + ":2"; // (2: files refused before #115 are tried again)
+            if (done[u.id] === mark || favPairSeen.has(u.id + mark)) continue;
             await calm();
             const F = { fields: "id,size,createdTime,modifiedTime" };
             const [a, b] = await Promise.all([api("/" + h.id, F, h.id), api("/" + u.id, F, u.id)]);
@@ -8881,7 +9246,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (document.hidden){ if (verNew && !MAC_APP && (audio.paused || isSilent()) && !localTracks.length && !ka.on) location.reload(); return; }
     if (verNew) verApply(true); else if (Date.now() - verAt > 60000) verCheck();
   });
-  window.addEventListener("focus", () => { if (!verNew && Date.now() - verAt > 10 * 60000) verCheck(); });
+  window.addEventListener("focus", () => { if (!verNew && Date.now() - verAt > 60000) verCheck(); }); // Mac/desktop: back to the window = check again
+  window.addEventListener("online", () => { if (!verNew) verCheck(); }); // opened with no network: check once it is back
   window.addEventListener("blur", () => { if (verNew){ clearTimeout(verT); verT = setTimeout(verApply, 1500); } });
   audio.addEventListener("pause", () => { if (verNew){ clearTimeout(verT); verT = setTimeout(verApply, MAC_APP ? 3000 : 21000); } });
   setInterval(() => { if (!document.hidden && !verNew && Date.now() - verAt > 30 * 60000) verCheck(); }, 60000);
@@ -8935,7 +9301,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       "Mở từ icon ngoài màn hình chính: " + ((navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches)) ? "có" : "không"),
       "Mạng: " + (navigator.onLine ? "có" : "không"),
       "Thư viện: " + (!folder ? "chưa mở" : folder.local ? "Local (" + localTracks.length + " bài; lưu vào app " + (store.get("localSave", false) ? "bật" : "tắt") + ", đã lưu " + kept().n + " bài " + mb(kept().bytes) + (FSA ? ", nhớ " + (kept().dirs || []).length + " thư mục, chờ cho phép " + localNeed.length : "") + ")" : $("folderName").textContent),
-      "Đăng nhập Google: " + (!NEED_SIGNIN ? "chưa cài" : tokOk() ? "có (còn " + Math.round((auth.exp - Date.now()) / 60000) + " phút)" : auth && auth.had ? "hết hạn" : "chưa"),
+      "Đăng nhập Google: " + (!NEED_SIGNIN ? "chưa cài" : tokOk() ? "có (còn " + Math.round((auth.exp - Date.now()) / 60000) + " phút" + (auth.w ? ", được sửa file" : ", chỉ xem") + ")" : auth && auth.had ? "hết hạn" : "chưa"),
       "Trợ lý phát nhạc: " + (swOn() ? "đang chạy" : swPending ? "đang khởi động" : "không có"),
       (SYS_OK ? "PEQ cả máy: " + (eq.sys ? "bật, " + sysMode() : "tắt") + " " + JSON.stringify(sysSt || {}) + "\n" : "") +
       "EQ: " + (eq.on ? "bật" : "tắt") + (sysCovers() ? " (PEQ cả máy đang làm thay)" : "") + ", " + (!eqAudio.ctx ? "chưa chạy" : (eqAudio.wn ? "bộ lọc theo công thức Equaliser" : "bộ lọc của trình duyệt") + " " + eqAudio.ctx.sampleRate + " Hz, " + eqAudio.ctx.state + (eqClk.last ? ", đồng hồ x" + eqClk.last.toFixed(3) + (eqClk.song ? ", bài x" + eqClk.song.toFixed(3) : "") : "")) + ", âm lượng " + vol.value + "%",
@@ -9070,14 +9436,14 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const back = authReturn(); // just came back from Google's page
     if (back && back.err) logp("Google: " + (back.quiet ? "tự lấy phiên mới" : "đăng nhập") + " không được (" + back.err + ")");
     // asked for the right to change files and it was refused: the hearts wait in the app, the old pass goes on
-    if (back && back.err && back.askW){ favAuthBack(false); if (tokOk()) back.err = ""; }
+    if (back && back.err && back.askW){ favAuthBack(false, back.err); if (tokOk()) back.err = ""; }
     // a quiet renewal that also asked for that right failed (taken back in the Google account): once more without it
     if (back && back.err && back.quiet && back.wantW && auth && auth.w && navigator.onLine !== false){
-      authSet(Object.assign({}, auth, { w: 0 })); logp("Google: quyền sửa file không còn, lấy phiên chỉ xem"); signIn(true); return;
+      authSet(Object.assign({}, auth, { w: 0, hw: 1 })); logp("Google: quyền sửa file không còn, lấy phiên chỉ xem"); signIn(true); return;
     }
     if (back && back.tok){
       const known = !!(auth && auth.email);
-      authSet(Object.assign({}, auth || {}, { tok: back.tok, exp: back.exp, had: 1, w: back.w ? 1 : 0 }));
+      authSet(Object.assign({}, auth || {}, { tok: back.tok, exp: back.exp, had: 1, w: back.w ? 1 : 0, hw: back.quiet && !back.w && auth && auth.hw ? 1 : 0 }));
       if (back.askW) favAuthBack(back.w);
       if (!known || !back.quiet) whoAmI();
     }
@@ -9134,8 +9500,9 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       if (pos > 3){ $("tCur").textContent = fmt(pos); if (dur > pos){ $("tDur").textContent = fmt(dur); const f = pos / dur; $("seek").value = Math.round(f * 1000); setRange($("seek"), f); miniProg(f); } }
       setState(""); render(); // no "press Play to go on from 0:40" line (user asked to remove it)
       if (Date.now() - Math.max(sessAt("revived"), sessAt("toneFix")) < 15000) setTimeout(() => toast("Đã mở lại app. Bấm Phát để nghe tiếp."), 600);
-      // an Opus song gets made ready in the helper, so Play starts right away
-      if (wantsWebm(tracks[li]) && !tracks[li].local && swOn() && !swBroken){ const t = tracks[li]; setTimeout(() => { if (cur >= 0 && tracks[cur] === t && !audio.src){ warmed = t.id; warmFetch(streamUrl(t, noCaf ? "webm" : "caf")); } }, 1500); }
+      // the song gets made ready in the helper, so Play starts right away
+      const t = tracks[li];
+      if (!t.local && !offHas(t) && swOn() && !swBroken) setTimeout(() => { if (cur >= 0 && tracks[cur] === t && !audio.src) warmUp(t); }, 1500);
     }
     restoreView(startId, resume);
   }

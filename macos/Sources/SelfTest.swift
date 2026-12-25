@@ -20,6 +20,7 @@ final class SelfTest {
         note("build", Bundle.main.build)
         if ENV["MYFLAC_SCENARIO"] == "explore" { after(6) { self.explore() }; return }
         if ENV["MYFLAC_SCENARIO"] == "local" { after(6) { self.localKeep() }; return }
+        if ENV["MYFLAC_SCENARIO"] == "full" { after(6) { self.fullCheck() }; return }
         if ENV["MYFLAC_SCENARIO"] == "dac" { after(5) { self.dacCheck(0) }; return }
         if ENV["MYFLAC_SCENARIO"] == "perf" { let t = PerfTest(self); sysTest = t; t.pageLoaded(); t.run(); return }
         if ENV["MYFLAC_SCENARIO"] == "syspeq" { after(5) { let t = SysPeqTest(self); self.sysTest = t; t.run() }; return }
@@ -521,6 +522,41 @@ final class SelfTest {
                 }
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { measure(0, nil) }
+        }
+    }
+
+    /// the full screen player (FullWindow.swift): in and out twice; the window must cover the screen and come back as it was
+    func fullCheck() {
+        let setup = """
+        const S = ms => new Promise(r => setTimeout(r, ms)), mm = matchMedia.bind(window);
+        window.matchMedia = q => /reduced-motion/.test(q) ? { matches: false, addEventListener(){} } : mm(q); // CI Macs ask for no motion
+        for (let i = 0; i < 50 && !document.querySelector(".row"); i++) await S(200);
+        document.querySelector(".row").click(); await S(3000);
+        // where the cover is on every frame of the next four seconds
+        window.__path = () => { const o = [], s = performance.now(), f = () => { const r = document.getElementById("cover").getBoundingClientRect(); o.push([performance.now() - s, r.x, r.y, r.width].map(Math.round)); if (performance.now() - s < 4000) requestAnimationFrame(f); }; window.__p = o; f(); };
+        return document.querySelectorAll(".row").length;
+        """
+        func state(_ k: String, _ done: @escaping () -> Void) {
+            js("return { page: document.body.className, see: document.documentElement.className, size: [innerWidth, innerHeight], sat: document.documentElement.style.getPropertyValue('--sat'), path: window.__p || [] }") { v in
+                let w = self.app.window!, f = w.frame, s = w.screen?.frame ?? .zero
+                self.note(k, ["page": v ?? "nil", "frame": [f.minX, f.minY, f.width, f.height], "screen": [s.minX, s.minY, s.width, s.height], "titled": w.styleMask.contains(.titled),
+                              "level": w.level.rawValue, "alpha": w.alphaValue, "opaque": w.isOpaque, "key": w.isKeyWindow, "keysToPage": w.firstResponder === self.app.web,
+                              "strip": !self.app.strip.isHidden, "windows": NSApp.windows.filter { $0.isVisible }.count] as [String: Any])
+                done()
+            }
+        }
+        func settled(_ into: Bool, _ tries: Int, _ done: @escaping () -> Void) { // (a CI Mac can stand still for seconds)
+            after(1) { self.app.full.on == into && self.app.window.level == .normal || tries == 0 ? self.after(3, done) : settled(into, tries - 1, done) }
+        }
+        func press(_ k: String, _ done: @escaping () -> Void) {
+            js("window.__path(); document.getElementById('npFullBtn').click(); return 1") { _ in settled(k.hasPrefix("in"), 8) { state(k, done) } }
+        }
+        func lost(_ done: @escaping () -> Void) { // the app's answers never reach the page: both must end up in the normal window
+            js("window.__p = 0; window.__mhdFull = () => {}; document.getElementById('npFullBtn').click(); return 1") { _ in self.after(8) { state("lost", done) } }
+        }
+        js(setup) { v in
+            self.note("rows", v ?? "nil")
+            state("start") { press("in1") { press("out1") { press("in2") { press("out2") { lost { self.flush(); NSApp.terminate(nil) } } } } } }
         }
     }
 

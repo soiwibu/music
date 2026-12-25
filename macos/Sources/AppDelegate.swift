@@ -12,7 +12,8 @@ let SELFTEST = !(ENV["MYFLAC_SELFTEST"] ?? "").isEmpty
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     static let home = URL(string: "https://soiwibu.github.io/music/")!
-    var window: NSWindow!
+    static let frameName = "MyFLACMain"
+    var window: MainWindow!
     var web: WKWebView!
     let auth = Auth()
     let updater = Updater()
@@ -21,6 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     let sysPeq = SysPeq()
     /// no loud jump in the ears when the sound moves to headphones (OutputGuard.swift)
     let outGuard = OutputGuard()
+    /// the full screen player (FullWindow.swift)
+    var full: FullWindow!
     var selfTest: SelfTest?
     var firstLoad = true
     /// No grey title bar: the page's own background runs up to the top edge, the three window buttons sit on it,
@@ -93,6 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         if #available(macOS 12.3, *) { cfg.preferences.isElementFullscreenEnabled = true }
         let shim = """
         window.MHDNative = { mac: true, build: \(Bundle.main.build), localKeep: true, dacRate: true,
+          full: function(m){ try { m.type = "full"; window.webkit.messageHandlers.mhd.postMessage(m); } catch(e){} },
           checkUpdate: function(){ try { window.webkit.messageHandlers.mhd.postMessage({ type: "checkUpdate" }); } catch(e){} },
           sysPeq: function(j){ try { window.webkit.messageHandlers.mhd.postMessage({ type: "sysPeq", j: String(j) }); } catch(e){} return ""; },
           sysPeqStatus: function(){ return ""; },
@@ -111,8 +115,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         web.allowsBackForwardNavigationGestures = false
         web.setValue(false, forKey: "drawsBackground") // no white flash before the page paints (it follows light/dark itself)
 
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 780),
-                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window = MainWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 780),
+                            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.title = "MyFLAC" // (still named in the Window menu, Mission Control and the Dock)
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
@@ -128,8 +132,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         window.contentView = box
         window.delegate = self
         window.collectionBehavior = [.fullScreenPrimary]
-        if !window.setFrameUsingName("MyFLACMain") { window.center() }
-        window.setFrameAutosaveName("MyFLACMain")
+        full = FullWindow(self); window.full = full
+        if !window.setFrameUsingName(AppDelegate.frameName) { window.center() }
+        window.setFrameAutosaveName(AppDelegate.frameName)
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(web) // keys (Space, Esc) go to the page from the start
         NSApp.activate(ignoringOtherApps: true)
@@ -200,6 +205,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         if t == "localForget" { localForget() }
         if t == "sysPeq", let j = d["j"] as? String, j.utf8.count < 200_000 { sysPeq.set(j) }
         if t == "sysPeqSettings" { sysPeq.openSettings() }
+        if t == "full" { full.page(d) }
         if t == "rate", let hz = (d["hz"] as? NSNumber)?.doubleValue, hz >= 8000, hz <= 768000 { dac.set(hz) }
     }
 
@@ -241,6 +247,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     }
 
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+        full.reset()
         if window.styleMask.contains(.fullScreen) { topRoom(false) }
         if firstLoad { firstLoad = false; selfTest?.pageReady() }
     }
