@@ -479,7 +479,7 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
 .peq-actions .mini-btn{flex:1 1 auto;min-width:0;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #peqBack{height:auto;min-height:44px;padding:10px 14px;line-height:1.3;text-align:center}
 .peq-archcard{margin:16px 0 0}
-#eqSheet .peq-archcard,.sheet2 .peq-archcard{margin:14px 0 0}
+.sheet2 .peq-archcard{margin:14px 0 0}
 .arch-btn{width:100%}
 .peq-arch{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .32s cubic-bezier(.32,.72,0,1),opacity .24s ease}
 .peq-arch.open{grid-template-rows:1fr;opacity:1}
@@ -2128,7 +2128,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "25/12 #119";
+  const APP_VERSION = "25/12 #120";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -3225,11 +3225,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const SLICE_MS = 6; // long lists are added in slices of this many milliseconds
   function queueMeta(first){
     if (first !== undefined && tracks[first] && !tracks[first].meta){ metaFront = metaFront.filter(i => i !== first); metaFront.unshift(first); }
-    const seen = new Set();
-    const unread = view.concat(Array.from({ length: libN() }, (_, i) => i)).filter(i => { if (seen.has(i) || !tracks[i] || tracks[i].meta) return false; seen.add(i); return true; });
+    const seen = new Set(), all = Array.from({ length: libN() }, (_, i) => i);
+    const unread = view.concat(all).filter(i => { if (seen.has(i) || !tracks[i] || tracks[i].meta) return false; seen.add(i); return true; });
     const known = new Set(); for (const t of tracks) if (t.meta) known.add(t.group);
     const firsts = unread.filter(i => { const g = tracks[i].group; if (known.has(g)) return false; known.add(g); return true; });
-    metaQueue = Array.from(new Set(firsts.concat(unread))).concat(Array.from({ length: libN() }, (_, i) => i).filter(i => tracks[i] && tracks[i].meta && tracks[i].meta.stale)); // songs kept from before last
+    metaQueue = Array.from(new Set(firsts.concat(unread))).concat(all.filter(i => tracks[i] && tracks[i].meta && tracks[i].meta.stale)); // songs kept from before last
     kickMeta();
   }
   function wantMeta(i, on){
@@ -4116,7 +4116,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // (else 0), table: the size of each packet, bytes: all of them together
   function opusCafHead(ch, pre, lastGp, n, total, spp, table, bytes){
     const valid = lastGp > pre ? Math.min(lastGp - pre, total - pre) : total - pre, remainder = total - pre - valid;
-    const chunk = (type, len) => { const b = new Uint8Array(12), v = new DataView(b.buffer); for (let i = 0; i < 4; i++) b[i] = type.charCodeAt(i); v.setUint32(4, Math.floor(len / 4294967296)); v.setUint32(8, len >>> 0); return b; };
     const desc = new Uint8Array(32), dv = new DataView(desc.buffer);
     dv.setFloat64(0, 48000); dv.setUint32(8, 0x6F707573); dv.setUint32(12, 0); dv.setUint32(16, 0); dv.setUint32(20, spp); dv.setUint32(24, ch); dv.setUint32(28, 0);
     const chan = new Uint8Array(12); new DataView(chan.buffer).setUint32(0, ch === 2 ? (101 << 16) | 2 : (100 << 16) | 1);
@@ -4125,8 +4124,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     pv.setUint32(8, Math.floor(valid / 4294967296)); pv.setUint32(12, valid >>> 0);
     pv.setInt32(16, pre); pv.setInt32(20, remainder);
     pakt.set(table, 24);
-    const parts = [Uint8Array.from([0x63, 0x61, 0x66, 0x66, 0, 1, 0, 0]), chunk("desc", 32), desc, chunk("chan", 12), chan, // "caff", version 1
-      chunk("pakt", pakt.length), pakt, chunk("data", 4 + bytes), new Uint8Array(4)]; // edit count 0
+    const parts = [Uint8Array.from([0x63, 0x61, 0x66, 0x66, 0, 1, 0, 0]), cafChunk("desc", 32), desc, cafChunk("chan", 12), chan, // "caff", version 1
+      cafChunk("pakt", pakt.length), pakt, cafChunk("data", 4 + bytes), new Uint8Array(4)]; // edit count 0
     const out = new Uint8Array(parts.reduce((x, y) => x + y.length, 0));
     let k = 0; for (const x of parts){ out.set(x, k); k += x.length; }
     return out;
@@ -4148,6 +4147,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   // ===== OGG2WEBM END =====
   // ===== FLAC2CAF START (same code in index.html and sw.js) =====
+  const cafChunk = (type, len) => { const h = new Uint8Array(12), v = new DataView(h.buffer); for (let k = 0; k < 4; k++) h[k] = type.charCodeAt(k); v.setUint32(4, Math.floor(len / 4294967296)); v.setUint32(8, len >>> 0); return h; }; // a CAF chunk's header
   /* #74 Apple's player (Safari, iPhone, the Mac app) seeks a FLAC file by guessing from its size: it lands seconds off
      (5 s at the 18 s mark in tests) while the time shows where it was asked to go, so lyrics run off, and the song
      "ends early" by its own clock. Its SEEKTABLE does not help (tested). The same FLAC sound in Apple's CAF box, with a table
@@ -4217,7 +4217,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const same = fr.every((x, k) => x === fr[0] || (k === n - 1 && x <= fr[0])), fpp = same ? fr[0] : 0;
     const table = [];
     for (let k = 0; k < n; k++){ vlq((k + 1 < n ? offs[k + 1] : end) - offs[k], table); if (!same) vlq(fr[k], table); }
-    const chunk = (type, len) => { const h = new Uint8Array(12), v = new DataView(h.buffer); for (let k = 0; k < 4; k++) h[k] = type.charCodeAt(k); v.setUint32(4, Math.floor(len / 4294967296)); v.setUint32(8, len >>> 0); return h; };
     const desc = new Uint8Array(32), dv = new DataView(desc.buffer);
     dv.setFloat64(0, rate); dv.setUint32(8, 0x666C6163); dv.setUint32(12, flag); dv.setUint32(16, 0); dv.setUint32(20, fpp); dv.setUint32(24, ch); dv.setUint32(28, 0);
     const chan = new Uint8Array(12); new DataView(chan.buffer).setUint32(0, ch === 2 ? (101 << 16) | 2 : (100 << 16) | 1);
@@ -4227,8 +4226,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     pv.setUint32(8, Math.floor(total / 4294967296)); pv.setUint32(12, total >>> 0);
     pv.setInt32(16, 0); pv.setInt32(20, same ? n * fpp - total : 0);
     pakt.set(table, 24);
-    const parts = [Uint8Array.from([0x63, 0x61, 0x66, 0x66, 0, 1, 0, 0]), chunk("desc", 32), desc, chunk("chan", 12), chan, chunk("kuki", 50), kuki,
-      chunk("pakt", pakt.length), pakt, chunk("data", 4 + end - audio), new Uint8Array(4)];
+    const parts = [Uint8Array.from([0x63, 0x61, 0x66, 0x66, 0, 1, 0, 0]), cafChunk("desc", 32), desc, cafChunk("chan", 12), chan, cafChunk("kuki", 50), kuki,
+      cafChunk("pakt", pakt.length), pakt, cafChunk("data", 4 + end - audio), new Uint8Array(4)];
     const head = new Uint8Array(parts.reduce((x, y) => x + y.length, 0));
     let k = 0; for (const x of parts){ head.set(x, k); k += x.length; }
     return { head, audio, end, len: total / rate };
@@ -6776,6 +6775,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const profKey = P => [P.name || "", +(P.preamp || 0), (P.bands || []).map(bandKey).join(";")].join("|");
   const builtinCopy = B => JSON.parse(JSON.stringify(B));
   const builtinOf = P => (P && P.bi && EQ_BUILTIN.find(B => B.bi === P.bi)) || null;
+  const sameBands = (P, B) => profKey({ ...P, preamp: 0 }) === profKey({ ...B, preamp: 0 }); // the preamp left out
+  const toBuiltin = (P, B) => { const { name, preamp, bands } = builtinCopy(B); Object.assign(P, { name, preamp, bands }); }; // back exactly as it came
   const goneCopy = O => ({ name: O.name, preamp: O.pre[O.pre.length - 1], bands: builtinCopy(O.bands), gone: O.bi }); // an old formula as it came
   let eq = store.get("peq", null);
   if (!eq || !Array.isArray(eq.profiles) || !eq.profiles.length) eq = { v: 3, on: false, cur: 0, profiles: EQ_BUILTIN.map(builtinCopy), bis: EQ_BUILTIN.map(B => B.bi), pm: 2 };
@@ -6789,18 +6790,19 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // v3 (27/11 #32): shelves now follow their Q like Equaliser. Before, the browser's shelf ignored Q and always sounded like
   // Q 0.71, so the shelves already saved get Q 0.71: they keep sounding exactly as they did.
   if (eq.v === 2){ for (const P of eq.profiles) for (const b of (P && P.bands) || []) if (b.type === "lowshelf" || b.type === "highshelf") b.q = 0.71; eq.v = 3; store.set("peq", eq); }
-  // Built-in profiles added by an update join the saved list once, each next to the built-in one before it (so a new version
-  // sits beside the old one, to compare); one the user deleted stays gone.
+  // a built-in profile goes in next to the built-in one before it (so a new version sits beside the old one, to compare)
+  const eqPut = B => {
+    const before = EQ_BUILTIN.slice(0, EQ_BUILTIN.indexOf(B)).map(x => x.bi), N = builtinCopy(B);
+    let at = 0, k = -1; eq.profiles.forEach((P, i) => { const j = P ? before.indexOf(P.bi) : -1; if (j > k){ k = j; at = i + 1; } });
+    eq.profiles.splice(at, 0, N); return N;
+  };
+  // Built-in profiles added by an update join the saved list once; one the user deleted stays gone.
   {
     const known = new Set(Array.isArray(eq.bis) ? eq.bis : ["hd480", "hd600", "hd660s2", "hdb630", "ie600"].concat(eq.profiles.map(P => P && P.bi).filter(Boolean)));
     const add = EQ_BUILTIN.filter(B => !known.has(B.bi));
     if (add.length || !Array.isArray(eq.bis)){
       const curP = eq.profiles[eq.cur];
-      for (const B of add){
-        const before = EQ_BUILTIN.slice(0, EQ_BUILTIN.indexOf(B)).map(x => x.bi);
-        let at = 0, k = -1; eq.profiles.forEach((P, i) => { const j = P ? before.indexOf(P.bi) : -1; if (j > k){ k = j; at = i + 1; } });
-        eq.profiles.splice(at, 0, builtinCopy(B));
-      }
+      add.forEach(eqPut);
       eq.cur = Math.max(0, eq.profiles.indexOf(curP));
       eq.bis = EQ_BUILTIN.map(B => B.bi);
       store.set("peq", eq);
@@ -6810,14 +6812,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // 1 (#109): one preamp for every HD560S profile. 2 (#111): the IE200 ones back on their own preamp; the replaced ones (EQ_GONE)
   // give way to their new version, an edited one stays as a profile of the user's own.
   if (!(eq.pm >= 2)){
-    const same = (P, B) => profKey({ ...P, preamp: 0 }) === profKey({ ...B, preamp: 0 });
     const was = { ...(eq.pm ? {} : { hd480m: [-10], hd600m: [-11.3], hd660s2m: [-10.5], hdb630: [-13], hdb630m: [-9.1] }), ie600m: [-5.5], ie600n: [-5.5], ie600nwv: [-5.5], ie900m: [-5.5] };
-    for (const P of eq.profiles){ const B = builtinOf(P); if (B && (was[B.bi] || []).includes(P.preamp) && same(P, B)) P.preamp = B.preamp; }
+    for (const P of eq.profiles){ const B = builtinOf(P); if (B && (was[B.bi] || []).includes(P.preamp) && sameBands(P, B)) P.preamp = B.preamp; }
     let curP = eq.profiles[eq.cur];
     for (const O of EQ_GONE){
       const i = eq.profiles.findIndex(P => P && P.bi === O.bi), P = eq.profiles[i];
       if (!P) continue;
-      if (!O.pre.includes(P.preamp) || !same(P, O)){ delete P.bi; continue; }
+      if (!O.pre.includes(P.preamp) || !sameBands(P, O)){ delete P.bi; continue; }
       let N = eq.profiles.find(x => x && x.bi === O.by);
       if (N) eq.profiles.splice(i, 1); else eq.profiles[i] = N = builtinCopy(EQ_BUILTIN.find(B => B.bi === O.by));
       if (curP === P) curP = N;
@@ -6829,35 +6830,30 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // keeps each old one as it came. Nothing there is ever deleted. The new version is in the list on every device.
   // Later ones in EQ_GONE carry their own step (pm: 4 #118, 5 #119) and run once each; from there on an edited copy stays in the list, as
   // a profile of the user's own.
-  const gone = EQ_GONE.filter(O => !(eq.pm >= (O.pm || 3)));
+  const goneStep = O => O.pm || 3, gone = EQ_GONE.filter(O => !(eq.pm >= goneStep(O)));
   if (gone.length){
     if (!Array.isArray(eq.arch)) eq.arch = [];
-    const same = (P, B) => profKey({ ...P, preamp: 0 }) === profKey({ ...B, preamp: 0 });
     let curP = eq.profiles[eq.cur];
     for (const O of gone){
       let at = -1, N = eq.profiles.find(x => x && x.bi === O.by);
       for (let i = eq.profiles.length; i--;){
         const P = eq.profiles[i];
         if (!P || !(P.bi === O.bi || (!P.bi && P.name === O.name))) continue;
-        if (O.pm && !(same(P, O) && O.pre.includes(P.preamp))){ delete P.bi; continue; }
+        if (O.pm && !(sameBands(P, O) && O.pre.includes(P.preamp))){ delete P.bi; continue; }
         eq.profiles.splice(i, 1); at = i;
         const A = { ...P, gone: O.bi }; delete A.bi;
         if (!eq.arch.some(x => profKey(x) === profKey(A))) eq.arch.push(A);
         if (curP === P) curP = null;
       }
-      if (!eq.arch.some(x => x.gone === O.bi && same(x, O) && O.pre.includes(x.preamp))) eq.arch.push(goneCopy(O));
+      if (!eq.arch.some(x => x.gone === O.bi && sameBands(x, O) && O.pre.includes(x.preamp))) eq.arch.push(goneCopy(O));
       if (!N){
-        N = builtinCopy(EQ_BUILTIN.find(B => B.bi === O.by));
-        if (at < 0){ // beside the built-in one before it, like a new built-in profile
-          const before = EQ_BUILTIN.slice(0, EQ_BUILTIN.findIndex(B => B.bi === O.by)).map(x => x.bi); let k = -1; at = 0;
-          eq.profiles.forEach((P, i) => { const j = P ? before.indexOf(P.bi) : -1; if (j > k){ k = j; at = i + 1; } });
-        }
-        eq.profiles.splice(Math.min(at, eq.profiles.length), 0, N);
+        const B = EQ_BUILTIN.find(B => B.bi === O.by);
+        if (at < 0) N = eqPut(B); else eq.profiles.splice(at, 0, N = builtinCopy(B)); // in the old one's place, if it was there
       }
       if (curP === null) curP = N;
     }
     if (Array.isArray(eq.bis)) for (const O of gone) if (!eq.bis.includes(O.by)) eq.bis.push(O.by);
-    eq.cur = Math.max(0, eq.profiles.indexOf(curP)); eq.pm = 5; store.set("peq", eq);
+    eq.cur = Math.max(0, eq.profiles.indexOf(curP)); eq.pm = Math.max(...gone.map(goneStep)); store.set("peq", eq);
   }
   // Cmd/Ctrl+Z undoes a PEQ change, Cmd+Shift+Z (or Ctrl+Y) redoes it (user 23/12). Every PEQ change ends in eqSave, so the
   // history is snapshots of eq taken there; a slider drag saves many times and becomes one step (0.6 s quiet).
@@ -6866,7 +6862,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!eqHist){ eqHist = [s]; eqPos = 0; return; }
     if (s === eqHist[eqPos]) return;
     eqHist.length = eqPos + 1; eqHist.push(s); if (eqHist.length > 100) eqHist.shift(); eqPos = eqHist.length - 1; };
-  const eqSave = () => { store.set("peq", eq); sysPush(); linkPeqPaint(); if (eqHist){ clearTimeout(eqHT); eqHT = setTimeout(eqRec, 600); } };
+  const eqKeep = () => { store.set("peq", eq); sysPush(); linkPeqPaint(); };
+  const eqSave = () => { eqKeep(); if (eqHist){ clearTimeout(eqHT); eqHT = setTimeout(eqRec, 600); } };
   // the PEQ row in the Link tab: on/off and the profile in use
   function linkPeqPaint(){
     if (!linkPeqOk) return; // (eqSave runs once while the saved PEQ is being read, before eqProf exists)
@@ -6958,7 +6955,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function eqPick(i){
     if (!(i >= 0 && i < eq.profiles.length)) return false;
     const P = eq.profiles[i], B = builtinOf(P), back = !!B && profKey(P) !== profKey(B);
-    if (back){ const c = builtinCopy(B); P.name = c.name; P.preamp = c.preamp; P.bands = c.bands; }
+    if (back) toBuiltin(P, B);
     if (i === eq.cur && !back) return false;
     eq.cur = i;
     if (back) toast("Đã trả về mặc định: " + P.name);
@@ -7442,7 +7439,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (!eqHist) return false;
     const to = eqPos + (back ? -1 : 1); if (to < 0 || to >= eqHist.length) return true;
     eqPos = to; eq = JSON.parse(eqHist[to]);
-    store.set("peq", eq); sysPush(); linkPeqPaint();
+    eqKeep();
     eqWire(); peqFill(); peqSync(); if (!$("eqSheet").hidden) eqFill();
     return true;
   }
@@ -7936,8 +7933,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   $("peqReset").addEventListener("click", () => {
     const r = $("peqReset"), P = eqProf(), B = builtinOf(P); if (!B) return;
     if (!sureTap(r, "Chắc chưa?", () => { r.textContent = "Về mặc định"; })) return;
-    const c = builtinCopy(B); P.name = c.name; P.preamp = c.preamp; P.bands = c.bands;
-    eqSave(); eqWire(); peqFill(); peqSync(); toast("Đã trả về mặc định: " + P.name);
+    toBuiltin(P, B); eqSave(); eqWire(); peqFill(); peqSync(); toast("Đã trả về mặc định: " + P.name);
   });
   $("peqBack").addEventListener("click", () => {
     const was = eqProf();

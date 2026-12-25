@@ -860,6 +860,7 @@ function fcafBody(x, start, end){
   });
 }
 // ===== FLAC2CAF START (same code in index.html and sw.js) =====
+const cafChunk = (type, len) => { const h = new Uint8Array(12), v = new DataView(h.buffer); for (let k = 0; k < 4; k++) h[k] = type.charCodeAt(k); v.setUint32(4, Math.floor(len / 4294967296)); v.setUint32(8, len >>> 0); return h; }; // a CAF chunk's header
 /* #74 Apple's player (Safari, iPhone, the Mac app) seeks a FLAC file by guessing from its size: it lands seconds off
    (5 s at the 18 s mark in tests) while the time shows where it was asked to go, so lyrics run off, and the song
    "ends early" by its own clock. Its SEEKTABLE does not help (tested). The same FLAC sound in Apple's CAF box, with a table
@@ -929,7 +930,6 @@ function flacToCaf(b){
   const same = fr.every((x, k) => x === fr[0] || (k === n - 1 && x <= fr[0])), fpp = same ? fr[0] : 0;
   const table = [];
   for (let k = 0; k < n; k++){ vlq((k + 1 < n ? offs[k + 1] : end) - offs[k], table); if (!same) vlq(fr[k], table); }
-  const chunk = (type, len) => { const h = new Uint8Array(12), v = new DataView(h.buffer); for (let k = 0; k < 4; k++) h[k] = type.charCodeAt(k); v.setUint32(4, Math.floor(len / 4294967296)); v.setUint32(8, len >>> 0); return h; };
   const desc = new Uint8Array(32), dv = new DataView(desc.buffer);
   dv.setFloat64(0, rate); dv.setUint32(8, 0x666C6163); dv.setUint32(12, flag); dv.setUint32(16, 0); dv.setUint32(20, fpp); dv.setUint32(24, ch); dv.setUint32(28, 0);
   const chan = new Uint8Array(12); new DataView(chan.buffer).setUint32(0, ch === 2 ? (101 << 16) | 2 : (100 << 16) | 1);
@@ -939,8 +939,8 @@ function flacToCaf(b){
   pv.setUint32(8, Math.floor(total / 4294967296)); pv.setUint32(12, total >>> 0);
   pv.setInt32(16, 0); pv.setInt32(20, same ? n * fpp - total : 0);
   pakt.set(table, 24);
-  const parts = [Uint8Array.from([0x63, 0x61, 0x66, 0x66, 0, 1, 0, 0]), chunk("desc", 32), desc, chunk("chan", 12), chan, chunk("kuki", 50), kuki,
-    chunk("pakt", pakt.length), pakt, chunk("data", 4 + end - audio), new Uint8Array(4)];
+  const parts = [Uint8Array.from([0x63, 0x61, 0x66, 0x66, 0, 1, 0, 0]), cafChunk("desc", 32), desc, cafChunk("chan", 12), chan, cafChunk("kuki", 50), kuki,
+    cafChunk("pakt", pakt.length), pakt, cafChunk("data", 4 + end - audio), new Uint8Array(4)];
   const head = new Uint8Array(parts.reduce((x, y) => x + y.length, 0));
   let k = 0; for (const x of parts){ head.set(x, k); k += x.length; }
   return { head, audio, end, len: total / rate };
@@ -1044,7 +1044,6 @@ const vlq = (v, o) => { const t = [v & 127]; v = Math.floor(v / 128); while (v >
 // (else 0), table: the size of each packet, bytes: all of them together
 function opusCafHead(ch, pre, lastGp, n, total, spp, table, bytes){
   const valid = lastGp > pre ? Math.min(lastGp - pre, total - pre) : total - pre, remainder = total - pre - valid;
-  const chunk = (type, len) => { const b = new Uint8Array(12), v = new DataView(b.buffer); for (let i = 0; i < 4; i++) b[i] = type.charCodeAt(i); v.setUint32(4, Math.floor(len / 4294967296)); v.setUint32(8, len >>> 0); return b; };
   const desc = new Uint8Array(32), dv = new DataView(desc.buffer);
   dv.setFloat64(0, 48000); dv.setUint32(8, 0x6F707573); dv.setUint32(12, 0); dv.setUint32(16, 0); dv.setUint32(20, spp); dv.setUint32(24, ch); dv.setUint32(28, 0);
   const chan = new Uint8Array(12); new DataView(chan.buffer).setUint32(0, ch === 2 ? (101 << 16) | 2 : (100 << 16) | 1);
@@ -1053,8 +1052,8 @@ function opusCafHead(ch, pre, lastGp, n, total, spp, table, bytes){
   pv.setUint32(8, Math.floor(valid / 4294967296)); pv.setUint32(12, valid >>> 0);
   pv.setInt32(16, pre); pv.setInt32(20, remainder);
   pakt.set(table, 24);
-  const parts = [Uint8Array.from([0x63, 0x61, 0x66, 0x66, 0, 1, 0, 0]), chunk("desc", 32), desc, chunk("chan", 12), chan, // "caff", version 1
-    chunk("pakt", pakt.length), pakt, chunk("data", 4 + bytes), new Uint8Array(4)]; // edit count 0
+  const parts = [Uint8Array.from([0x63, 0x61, 0x66, 0x66, 0, 1, 0, 0]), cafChunk("desc", 32), desc, cafChunk("chan", 12), chan, // "caff", version 1
+    cafChunk("pakt", pakt.length), pakt, cafChunk("data", 4 + bytes), new Uint8Array(4)]; // edit count 0
   const out = new Uint8Array(parts.reduce((x, y) => x + y.length, 0));
   let k = 0; for (const x of parts){ out.set(x, k); k += x.length; }
   return out;
