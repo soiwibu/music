@@ -2128,7 +2128,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "25/12 #116";
+  const APP_VERSION = "25/12 #117";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -6736,8 +6736,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     // AutoEq). Rigs: hd480m 6, hd600m 12, hd660s2m 9, hdb630m 7 (noise cancelling on), ie600m 16, ie900m 15 (IE 200 with its tips
     // pushed all the way in).
     // Preamps (23/12 #109, the user, while comparing old and new): one for every HD560S profile (-11). Once the old ones go, the
-    // new ones get their own back: hdb630m -9.1, hd480m -10, hd600m -11.3, hd660s2m -10.5.
+    // new ones get their own back: hdb630m -9.1, hdb630t -5.6, hd480m -10, hd600m -11.3, hd660s2m -10.5.
     { bi: "hdb630m", name: "HD560S → HDB 630 (v2 Measured)", preamp: -11, bands: pk([[21, 4.8, 1.36], [30, 4.2, 0.4], [155, -2.7, 0.74], [584, -1.6, 1.51], [1440, -4.8, 0.76], [2650, -4.0, 2.9], [4410, -4.6, 3.01], [5950, -5.4, 2.92], [9610, -5.8, 1.76]]) },
+    // 25/12 (the user heard the real HDB 630: a bass with force, tight, short; and wanted other filters than Parametric): v2 from
+    // 400 Hz up. Below: the kick (45-90 Hz) up to 1 dB over v2, 1.5 dB less boom at 150-200 Hz, 3 dB less rumble under 25 Hz.
+    // (Q √½: the shelf every browser has, so iPhone needs no filter of its own for it. A High Pass instead of the shelf at 14 Hz
+    // sounds the same, but iPhone clicks when it leaves.)
+    { bi: "hdb630t", name: "HD560S → HDB 630 (v3 Tight Bass)", preamp: -11, bands: [{ type: "lowshelf", f: 14, g: -6, q: Math.SQRT1_2 }, { type: "lowshelf", f: 82, g: 5.5, q: Math.SQRT1_2 }, ...pk([[170, -4, 1.1], [584, -1.6, 1.51], [1440, -4.8, 0.76], [2650, -4, 2.9], [4410, -4.6, 3.01], [5950, -5.4, 2.92], [9610, -5.8, 1.76]])] },
     { bi: "ie600m", name: "IE200 → IE600 (v2 Measured)", preamp: -3.8, bands: pk([[20, 1.2, 2.04], [26, 1.5, 0.72], [299, -1.1, 0.42], [667, -1, 0.76], [1180, -1, 1.57], [3610, -1.5, 2.3], [5990, -2.3, 4.84], [7370, -1.4, 2.11], [9830, 2.8, 3.06]]) },
     // 29/11: the user's EasyEffects files IE200_to_IE600_Neutral(.json) and ..._Neutral_WarmVocal (Bell = Parametric, input gain = preamp)
     { bi: "ie600n", name: "IE200 → IE600 (Neutral)", preamp: -4, bands: pk([[1300, -0.7, 1.08], [4640, 3.9, 0.86], [6160, -3.7, 4.17], [7820, -1.8, 5], [12210, -1.5, 1.49]]) },
@@ -6759,7 +6764,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   ];
   const profName = (i = eq.cur) => (eq.profiles[i] && eq.profiles[i].name) || "Profile " + (i + 1);
   // the ones the user listens to most (22/12 #106) wear a star in every list; the name itself stays as it is
-  const EQ_STAR = new Set(["hdb630", "hdb630m", "ie600m", "ie900m", "hd660s2", "hd660s2m"]);
+  const EQ_STAR = new Set(["hdb630", "hdb630m", "hdb630t", "ie600m", "ie900m", "hd660s2", "hd660s2m"]);
   const profLabel = (i = eq.cur) => (eq.profiles[i] && EQ_STAR.has(eq.profiles[i].bi) ? "⭐ " : "") + profName(i);
   const bandKey = b => [b.type, +b.f, NO_GAIN[b.type] ? 0 : +(b.g || 0), +(+b.q || 0).toFixed(2), b.off ? 1 : 0].join(",");
   const profKey = P => [P.name || "", +(P.preamp || 0), (P.bands || []).map(bandKey).join(";")].join("|");
@@ -7092,6 +7097,12 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   const qWeb = b => { const q = Math.max(0.1, +b.q || 0.71); return (b.type === "lowpass" || b.type === "highpass") ? 20 * Math.log10(q) : q; };
   const webExact = b => !(b.type === "lowshelf" || b.type === "highshelf") || Math.abs((+b.q || 0.71) - Math.SQRT1_2) < 1e-9;
   const slotNode = s => s.x || s.n;
+  // Where band i of profile P sits: Parametric ones from the front of the row, every other kind from the back. A switch between
+  // profiles then meets Parametric with Parametric, and a shelf or a pass comes into a slot that lets the sound through: no click.
+  const eqSlotOf = (P, i) => {
+    const same = b => (b.type === "peaking") === (P.bands[i].type === "peaking"), n = P.bands.slice(0, i).filter(same).length;
+    return P.bands[i].type === "peaking" ? n : EQ_MAX - 1 - n;
+  };
   function eqSlotsMake(g){
     if (g.slots) return;
     g.slots = []; let last = null;
@@ -7121,23 +7132,24 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       return;
     }
     if (s.x) eqSlotSwap(g, i, s.n);
-    const n = s.n, go = (p, v, tau) => {
+    const n = s.n, was = n.type, go = (p, v, tau) => {
       p.cancelScheduledValues(t);
       if (tau > 0 && p.value !== v){ p.setValueAtTime(p.value, t); p.setTargetAtTime(v, t, tau); p.setValueAtTime(v, t + tau * 8); }
       else p.setValueAtTime(v, t);
     };
-    if (!k){ // pass through: a Parametric at 0 dB (exact for any frequency and Q)
-      if (n.type !== "peaking"){ n.type = "peaking"; go(n.gain, 0, 0); return; }
-      go(n.gain, 0, tau); return;
+    if (!k){ // pass through: a Parametric or a shelf at 0 dB (exact for any frequency and Q)
+      if (NO_GAIN[n.type]) n.type = "peaking";
+      go(n.gain, 0, NO_GAIN[was] ? 0 : tau); return;
     }
     const f = Math.max(1, Math.min(fs * 0.499, +b.f)), q = qWeb(b), gn = NO_GAIN[b.type] ? 0 : (+b.g || 0);
-    if (n.type !== b.type){ n.type = b.type; go(n.frequency, f, 0); go(n.Q, q, 0); go(n.gain, gn, 0); return; } // (a new kind can't glide)
-    const free = n.type === "peaking" && n.gain.value === 0; // a slot passing the sound through: its frequency and Q can jump
+    if (n.type !== b.type){ n.type = b.type; n.gain.cancelScheduledValues(t); n.gain.value = 0; } // (a new kind starts from 0 dB)
+    const free = n.type !== was || !NO_GAIN[was] && n.gain.value === 0; // a slot passing the sound through: its frequency and Q can jump
     go(n.frequency, f, free ? 0 : tau); go(n.Q, q, free ? 0 : tau); go(n.gain, gn, tau);
   }
   function eqSlotsSet(g, tau){
-    const P = eqProf(), t = g.ctx.currentTime;
-    for (let i = 0; i < g.slots.length; i++) eqSlotSet(g, i, P.bands[i] || null, t, tau);
+    const P = eqProf(), t = g.ctx.currentTime, row = Array(EQ_MAX).fill(null);
+    P.bands.slice(0, EQ_MAX).forEach((b, i) => { row[eqSlotOf(P, i)] = b; });
+    row.forEach((b, i) => eqSlotSet(g, i, b, t, tau));
   }
   function eqGraph(){
     if (eqAudio.ctx) return true;
@@ -7315,7 +7327,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const P = eqProf(), t = g.ctx.currentTime;
     if (i < 0){ g.pre.gain.setTargetAtTime(preLin(P), t, 0.02); return; }
     if (g.wn && g.via === "wn"){ eqPost(); return; }
-    if (g.slots && g.via === "bq" && i < g.slots.length) eqSlotSet(g, i, P.bands[i] || null, t, 0.01);
+    if (g.slots && g.via === "bq" && i < EQ_MAX && P.bands[i]) eqSlotSet(g, eqSlotOf(P, i), P.bands[i], t, 0.01);
   }
   // Total response (dB, preamp included) of the current profile at the given frequencies, from the very numbers the EQ uses,
   // at the sound engine's real sample rate (48 kHz until it runs). Worked out here on purpose: measuring with throwaway
