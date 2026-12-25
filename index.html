@@ -2135,7 +2135,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "25/12 #123";
+  const APP_VERSION = "25/12 #124";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -9230,6 +9230,9 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   // The Mac app (MyFLAC.dmg) asks before every update (the user's wish): its own box, "Cập nhật" / "Để sau", shown once
   // the music has stopped (or right away when nothing plays). "Để sau" asks again 30 minutes later.
   const MAC_APP = !!(window.MHDNative && window.MHDNative.mac);
+  // The iPhone app (Xcode build) asks the same way, in its own box: no reload by itself while it is open or hidden
+  const IOS_APP = !!(window.MHDNative && window.MHDNative.ios && window.MHDNative.askUpdate);
+  const ASK_APP = MAC_APP || IOS_APP;
   async function macAsk(){
     const at = sessAt("macAskAt");
     if (Date.now() - at < 30 * 60000){ clearTimeout(verT); verT = setTimeout(verApply, at + 30 * 60000 - Date.now() + 1000); return; }
@@ -9237,7 +9240,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     clearTimeout(verT); verT = setTimeout(verApply, 30 * 60000 + 1000); // "Để sau": asked again in 30 minutes
     const ver = await verNewest();
     if (ver === APP_VERSION){ verNew = false; return; } // nothing new after all
-    logp("Có bản mới " + ver + ": hỏi trong app Mac");
+    logp("Có bản mới " + ver + ": hỏi trong app " + (IOS_APP ? "iPhone" : "Mac"));
     try { window.webkit.messageHandlers.mhd.postMessage({ type: "webUpdate", ver }); } catch(e){}
   }
   // open the app again as the new version, back on the same song and second
@@ -9251,7 +9254,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     clearTimeout(verT); verT = 0;
     if (!verNew) return;
     const label = () => { $("appVer").textContent = "Bản app " + APP_VERSION + " · có bản mới, dừng nhạc rồi mở lại app là cập nhật"; };
-    if (MAC_APP){
+    if (ASK_APP){
       if (!(audio.paused || isSilent()) || document.hidden){ label(); return; } // asked at the next pause / when back on screen
       macAsk(); return;
     }
@@ -9262,13 +9265,13 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     verReload();
   }
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden){ if (verNew && !MAC_APP && (audio.paused || isSilent()) && !localTracks.length && !ka.on) location.reload(); return; }
+    if (document.hidden){ if (verNew && !ASK_APP && (audio.paused || isSilent()) && !localTracks.length && !ka.on) location.reload(); return; }
     if (verNew) verApply(true); else if (Date.now() - verAt > 60000) verCheck();
   });
   window.addEventListener("focus", () => { if (!verNew && Date.now() - verAt > 60000) verCheck(); }); // Mac/desktop: back to the window = check again
   window.addEventListener("online", () => { if (!verNew) verCheck(); }); // opened with no network: check once it is back
   window.addEventListener("blur", () => { if (verNew){ clearTimeout(verT); verT = setTimeout(verApply, 1500); } });
-  audio.addEventListener("pause", () => { if (verNew){ clearTimeout(verT); verT = setTimeout(verApply, MAC_APP ? 3000 : 21000); } });
+  audio.addEventListener("pause", () => { if (verNew){ clearTimeout(verT); verT = setTimeout(verApply, ASK_APP ? 3000 : 21000); } });
   setInterval(() => { if (!document.hidden && !verNew && Date.now() - verAt > 30 * 60000) verCheck(); }, 60000);
   setTimeout(verCheck, 3000);
   // The app opens from the copy kept on this device (instant); sw.js fetches the newest one meanwhile

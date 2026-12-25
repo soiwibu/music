@@ -1,0 +1,8 @@
+{
+  "build": 2,
+  "note": {
+    "vi": "Mở app là hiện bảng khi có bản mới.",
+    "en": "The app now shows a box when an update is out.",
+    "fr": "L'app affiche une fenêtre quand une mise à jour est disponible."
+  }
+}
