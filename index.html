@@ -2128,7 +2128,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "25/12 #117";
+  const APP_VERSION = "25/12 #118";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -6724,6 +6724,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // Built-in profiles (the owner's own, made in EasyEffects): every new device starts with them, they stay editable,
   // and "bi" remembers which one a profile was, for "Về mặc định".
   const pk = list => list.map(([f, g, q]) => ({ type: "peaking", f, g, q }));
+  const HDB_LOW = [{ type: "lowshelf", f: 14, g: -6, q: Math.SQRT1_2 }, { type: "lowshelf", f: 82, g: 5.5, q: Math.SQRT1_2 }]; // both Tight Bass ones
+  const HDB_TOP = pk([[584, -1.6, 1.51], [1440, -4.8, 0.76], [2650, -4, 2.9], [4410, -4.6, 3.01], [5950, -5.4, 2.92], [9610, -5.8, 1.76]]); // v2's
   const EQ_BUILTIN = [
     { bi: "hd480", name: "HD560S → HD480 Pro (v2)", preamp: -11, bands: pk([[24, 10.6, 0.55], [112, 1.5, 2.01], [210, -1, 1.29], [550, 1.1, 1.57], [1400, -1, 2.43], [4420, -4, 2.99], [5770, -1.7, 3.84]]) },
     { bi: "hd480m", name: "HD560S → HD480 Pro (v3 Measured)", preamp: -11, bands: pk([[24, 9.2, 0.47], [65, -1.8, 4], [113, 2.4, 1.46], [170, -3.2, 1.27], [1220, -1.3, 2.77], [1890, -2.6, 1.85], [4050, -3.1, 4.56], [4520, -4.9, 3.58], [13000, -2.7, 0.4]]) },
@@ -6736,13 +6738,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     // AutoEq). Rigs: hd480m 6, hd600m 12, hd660s2m 9, hdb630m 7 (noise cancelling on), ie600m 16, ie900m 15 (IE 200 with its tips
     // pushed all the way in).
     // Preamps (23/12 #109, the user, while comparing old and new): one for every HD560S profile (-11). Once the old ones go, the
-    // new ones get their own back: hdb630m -9.1, hdb630t -5.6, hd480m -10, hd600m -11.3, hd660s2m -10.5.
+    // new ones get their own back: hdb630m -9.1, hdb630p -6.9, hd480m -10, hd600m -11.3, hd660s2m -10.5.
     { bi: "hdb630m", name: "HD560S → HDB 630 (v2 Measured)", preamp: -11, bands: pk([[21, 4.8, 1.36], [30, 4.2, 0.4], [155, -2.7, 0.74], [584, -1.6, 1.51], [1440, -4.8, 0.76], [2650, -4.0, 2.9], [4410, -4.6, 3.01], [5950, -5.4, 2.92], [9610, -5.8, 1.76]]) },
     // 25/12 (the user heard the real HDB 630: a bass with force, tight, short; and wanted other filters than Parametric): v2 from
-    // 400 Hz up. Below: the kick (45-90 Hz) up to 1 dB over v2, 1.5 dB less boom at 150-200 Hz, 3 dB less rumble under 25 Hz.
+    // 400 Hz up. Below, against v2: the kick (50-80 Hz) +3 dB, 2 dB less boom at 150-200 Hz, 4 dB less rumble at 20 Hz.
     // (Q √½: the shelf every browser has, so iPhone needs no filter of its own for it. A High Pass instead of the shelf at 14 Hz
     // sounds the same, but iPhone clicks when it leaves.)
-    { bi: "hdb630t", name: "HD560S → HDB 630 (v3 Tight Bass)", preamp: -11, bands: [{ type: "lowshelf", f: 14, g: -6, q: Math.SQRT1_2 }, { type: "lowshelf", f: 82, g: 5.5, q: Math.SQRT1_2 }, ...pk([[170, -4, 1.1], [584, -1.6, 1.51], [1440, -4.8, 0.76], [2650, -4, 2.9], [4410, -4.6, 3.01], [5950, -5.4, 2.92], [9610, -5.8, 1.76]])] },
+    { bi: "hdb630p", name: "HD560S → HDB 630 (v3.1 Tight Bass)", preamp: -11, bands: [...HDB_LOW, ...pk([[62, 2.5, 1], [160, -5, 1.05]]), ...HDB_TOP] },
     { bi: "ie600m", name: "IE200 → IE600 (v2 Measured)", preamp: -3.8, bands: pk([[20, 1.2, 2.04], [26, 1.5, 0.72], [299, -1.1, 0.42], [667, -1, 0.76], [1180, -1, 1.57], [3610, -1.5, 2.3], [5990, -2.3, 4.84], [7370, -1.4, 2.11], [9830, 2.8, 3.06]]) },
     // 29/11: the user's EasyEffects files IE200_to_IE600_Neutral(.json) and ..._Neutral_WarmVocal (Bell = Parametric, input gain = preamp)
     { bi: "ie600n", name: "IE200 → IE600 (Neutral)", preamp: -4, bands: pk([[1300, -0.7, 1.08], [4640, 3.9, 0.86], [6160, -3.7, 4.17], [7820, -1.8, 5], [12210, -1.5, 1.49]]) },
@@ -6752,7 +6754,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // Built-in ones replaced by their Measured version (the user, 23/12). pre: the preamps they were given over time.
   const EQ_GONE = [
     { bi: "ie600", by: "ie600m", name: "IE200 → IE600", pre: [-5.5], bands: pk([[15, 4.8, 0.35], [120, 0.7, 0.5], [870, -0.4, 1.3], [2220, 0.8, 2.1], [5700, 2.4, 2.6], [6020, -5.6, 5], [7980, -3, 5], [9110, 4.4, 2]]) },
-    { bi: "ie900", by: "ie900m", name: "IE200 → IE900", pre: [-11, -5.5], bands: pk([[26, 1, 0.4], [184, 0.6, 1.61], [2520, -2.4, 2.42], [3390, -3.6, 1.68], [5300, 2, 3], [9580, -2, 3.89]]) }
+    { bi: "ie900", by: "ie900m", name: "IE200 → IE900", pre: [-11, -5.5], bands: pk([[26, 1, 0.4], [184, 0.6, 1.61], [2520, -2.4, 2.42], [3390, -3.6, 1.68], [5300, 2, 3], [9580, -2, 3.89]]) },
+    { bi: "hdb630t", by: "hdb630p", pm: 4, name: "HD560S → HDB 630 (v3 Tight Bass)", pre: [-11], bands: [...HDB_LOW, ...pk([[170, -4, 1.1]]), ...HDB_TOP] } // (#117, for an hour: too little force)
   ];
   // The examples earlier versions started with: on the first open after this update the untouched ones give way to the built-in profiles.
   const EQ_OLD = [
@@ -6764,7 +6767,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   ];
   const profName = (i = eq.cur) => (eq.profiles[i] && eq.profiles[i].name) || "Profile " + (i + 1);
   // the ones the user listens to most (22/12 #106) wear a star in every list; the name itself stays as it is
-  const EQ_STAR = new Set(["hdb630", "hdb630m", "hdb630t", "ie600m", "ie900m", "hd660s2", "hd660s2m"]);
+  const EQ_STAR = new Set(["hdb630", "hdb630m", "hdb630p", "ie600m", "ie900m", "hd660s2", "hd660s2m"]);
   const profLabel = (i = eq.cur) => (eq.profiles[i] && EQ_STAR.has(eq.profiles[i].bi) ? "⭐ " : "") + profName(i);
   const bandKey = b => [b.type, +b.f, NO_GAIN[b.type] ? 0 : +(b.g || 0), +(+b.q || 0).toFixed(2), b.off ? 1 : 0].join(",");
   const profKey = P => [P.name || "", +(P.preamp || 0), (P.bands || []).map(bandKey).join(";")].join("|");
@@ -6821,15 +6824,19 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // 3 (#116, the user 25/12: "archive lại các công thức cũ", "kiểu ẩn nó đi thôi", the new ones on every platform): every copy of
   // a replaced one still in the list, edited or not, moves to the archive (eq.arch) with its formula as it is; the archive also
   // keeps each old one as it came. Nothing there is ever deleted. The new version is in the list on every device.
-  if (!(eq.pm >= 3)){
+  // Later ones in EQ_GONE carry their own step (pm: 4 #118) and run once each; from there on an edited copy stays in the list, as
+  // a profile of the user's own.
+  const gone = EQ_GONE.filter(O => !(eq.pm >= (O.pm || 3)));
+  if (gone.length){
     if (!Array.isArray(eq.arch)) eq.arch = [];
     const same = (P, B) => profKey({ ...P, preamp: 0 }) === profKey({ ...B, preamp: 0 });
     let curP = eq.profiles[eq.cur];
-    for (const O of EQ_GONE){
+    for (const O of gone){
       let at = -1, N = eq.profiles.find(x => x && x.bi === O.by);
       for (let i = eq.profiles.length; i--;){
         const P = eq.profiles[i];
         if (!P || !(P.bi === O.bi || (!P.bi && P.name === O.name))) continue;
+        if (O.pm && !(same(P, O) && O.pre.includes(P.preamp))){ delete P.bi; continue; }
         eq.profiles.splice(i, 1); at = i;
         const A = { ...P, gone: O.bi }; delete A.bi;
         if (!eq.arch.some(x => profKey(x) === profKey(A))) eq.arch.push(A);
@@ -6846,8 +6853,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       }
       if (curP === null) curP = N;
     }
-    if (Array.isArray(eq.bis)) for (const O of EQ_GONE) if (!eq.bis.includes(O.by)) eq.bis.push(O.by);
-    eq.cur = Math.max(0, eq.profiles.indexOf(curP)); eq.pm = 3; store.set("peq", eq);
+    if (Array.isArray(eq.bis)) for (const O of gone) if (!eq.bis.includes(O.by)) eq.bis.push(O.by);
+    eq.cur = Math.max(0, eq.profiles.indexOf(curP)); eq.pm = 4; store.set("peq", eq);
   }
   // Cmd/Ctrl+Z undoes a PEQ change, Cmd+Shift+Z (or Ctrl+Y) redoes it (user 23/12). Every PEQ change ends in eqSave, so the
   // history is snapshots of eq taken there; a slider drag saves many times and becomes one step (0.6 s quiet).
