@@ -478,6 +478,18 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
 .peq-actions{display:flex;gap:8px}
 .peq-actions .mini-btn{flex:1 1 auto;min-width:0;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #peqBack{height:auto;min-height:44px;padding:10px 14px;line-height:1.3;text-align:center}
+.peq-archcard{margin:16px 0 0}
+#eqSheet .peq-archcard,.sheet2 .peq-archcard{margin:14px 0 0}
+.arch-btn{width:100%}
+.peq-arch{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .32s cubic-bezier(.32,.72,0,1),opacity .24s ease}
+.peq-arch.open{grid-template-rows:1fr;opacity:1}
+.peq-arch>div{overflow:hidden;min-height:0}
+.peq-arch .hint{margin:10px 0 4px}
+.peq-arch-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:.5px solid var(--sep)}
+.peq-arch-row .rt{flex:1;min-width:0}
+.peq-arch-row .an{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.peq-arch-row .ad{display:block;font-size:13px;color:var(--label2)}
+@media (prefers-reduced-motion:reduce){.peq-arch{transition:none}}
 .peq-actions .mini-btn:disabled{opacity:.4}
 /* PEQ page header: the title, "Đơn giản | Chi tiết" and the on/off switch (wraps on narrow screens) */
 .peq-head{flex-wrap:wrap;row-gap:8px}
@@ -1033,6 +1045,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           <p class="hint" id="peqBiNote" hidden>Profile có sẵn: sửa thoải mái, lúc nào muốn thì bấm “Về mặc định”.</p>
           <button class="pop-btn press" id="peqBack" type="button" hidden></button>
         </section>
+        <section class="peq-archcard" hidden>
+          <button class="pop-btn press arch-btn" type="button" aria-expanded="false"></button>
+          <div class="peq-arch"><div>
+            <p class="hint">Công thức cũ được cất ở đây, không bị xoá. Bấm “Dùng lại” để thêm một bản vào danh sách.</p>
+            <div class="arch-list"></div>
+          </div></div>
+        </section>
         <p class="eq-note" id="peqIos" hidden>Trên iPhone: nếu bật EQ rồi khoá màn hình mà nhạc tắt tiếng, tắt EQ và mở lại app để nghe nền như cũ.</p>
       </section>
 
@@ -1229,6 +1248,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       <div id="eqBands" class="eq-bands eq-detail"></div>
       <button class="pop-btn eq-detail" id="eqAdd" type="button">+ Thêm dải lọc</button>
       <p class="eq-note eq-detail">Mỗi dải lọc: <b>Peak</b> tăng/giảm quanh một tần số, <b>Low shelf</b>/<b>High shelf</b> tăng/giảm cả vùng trầm/cao, <b>Low pass</b>/<b>High pass</b> cắt bớt vùng cao/trầm, <b>Notch</b> khoét hẳn một tần số. Q càng lớn thì vùng chỉnh càng hẹp. Tăng dB thì nên hạ Preamp để khỏi rè.</p>
+      <section class="peq-archcard" hidden>
+        <button class="pop-btn press arch-btn" type="button" aria-expanded="false"></button>
+        <div class="peq-arch"><div>
+          <p class="hint">Công thức cũ được cất ở đây, không bị xoá. Bấm “Dùng lại” để thêm một bản vào danh sách.</p>
+          <div class="arch-list"></div>
+        </div></div>
+      </section>
       <p class="eq-note" id="eqIos" hidden>Trên iPhone: nếu bật EQ rồi khoá màn hình mà nhạc tắt tiếng, tắt EQ và mở lại app để nghe nền như cũ.</p>
     </div>
   </div>
@@ -1364,6 +1390,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Tên", "Name", "Nom"],
     ["Nhân bản", "Duplicate", "Dupliquer"],
     ["Về mặc định", "Reset to default", "Rétablir par défaut"],
+    ["Dùng lại", "Use again", "Réutiliser"],
+    ["Công thức cũ được cất ở đây, không bị xoá. Bấm “Dùng lại” để thêm một bản vào danh sách.", "Old formulas are kept here, never deleted. Tap “Use again” to add a copy to the list.", "Les anciennes formules sont gardées ici, jamais supprimées. Touchez « Réutiliser » pour en ajouter une copie à la liste."],
     ["Xoá profile", "Delete profile", "Supprimer le profil"],
     ["Profile có sẵn: sửa thoải mái, lúc nào muốn thì bấm “Về mặc định”.", "Built-in profile: change it freely, and tap “Reset to default” whenever you like.", "Profil intégré : modifiez-le librement, et touchez « Rétablir par défaut » quand vous voulez."],
     ["Trên iPhone: nếu bật EQ rồi khoá màn hình mà nhạc tắt tiếng, tắt EQ và mở lại app để nghe nền như cũ.", "On iPhone: if the music goes silent after turning on the EQ and locking the screen, turn the EQ off and reopen the app to listen in the background as before.", "Sur iPhone : si la musique devient muette après avoir activé l'EQ et verrouillé l'écran, désactivez l'EQ et rouvrez l'app pour écouter en arrière-plan comme avant."],
@@ -1716,6 +1744,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     [/^\(còn (\d+) lỗi nữa\)$/, m => "(" + m[1] + " more " + (m[1] === "1" ? "error" : "errors") + ")", m => "(encore " + plf(m[1], "erreur") + ")"],
     [/^✓ Đang dùng: (\d+) dải lọc, preamp (.*)$/, m => "✓ In use: " + pl(m[1], "band") + ", preamp " + m[2], m => "✓ Utilisé : " + plf(m[1], "bande") + ", preamp " + m[2]],
     [/^Thêm lại profile có sẵn đã xoá(?: \((\d+)\))?$/, m => "Bring back deleted built-in profiles" + (m[1] ? " (" + m[1] + ")" : ""), m => "Remettre les profils intégrés supprimés" + (m[1] ? " (" + m[1] + ")" : "")],
+    [/^Công thức cũ đã cất \((\d+)\)$/, m => "Archived old formulas (" + m[1] + ")", m => "Anciennes formules archivées (" + m[1] + ")"],
+    [/^Preamp (.+) dB · (\d+) dải lọc$/, m => "Preamp " + m[1] + " dB · " + pl(m[2], "band"), m => "Preamp " + m[1] + " dB · " + plf(m[2], "bande")],
+    [/^Đã thêm lại: (.*)$/, m => "Added again: " + m[1], m => "Ajouté à nouveau : " + m[1]],
     [/^Đã trả về mặc định: (.*)$/, m => "Reset to default: " + m[1], m => "Rétabli par défaut : " + m[1]],
     [/^Đã nhân bản: (.*)$/, m => "Duplicated: " + m[1], m => "Dupliqué : " + m[1]],
     [/^Đã xoá: (.*)$/, m => "Deleted: " + m[1], m => "Supprimé : " + m[1]],
@@ -2097,7 +2128,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "24/12 #114";
+  const APP_VERSION = "25/12 #116";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -4822,10 +4853,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     else { npLand(); npDone(on); }
     if (!ready && !turns && !native) fsGo(on);
   }
-  /* The Mac app (macos/Sources/FullWindow.swift): its window covers the whole screen in one go, see-through, with a picture of
+  /* (Only the Mac app: the Android app has an MHDNative.full of its own, on/off for its bars, used through the full screen API.)
+     The Mac app (macos/Sources/FullWindow.swift): its window covers the whole screen in one go, see-through, with a picture of
      the window as it was behind it. The player then grows from its place in that picture to the whole screen, one single
      motion right from the click, and flies back into it when leaving. The app and the page answer each other step by step. */
-  const npApp = window.MHDNative && MHDNative.full ? (step, more) => MHDNative.full(Object.assign({ step }, more)) : null;
+  const npApp = window.MHDNative && MHDNative.mac && MHDNative.full ? (step, more) => MHDNative.full(Object.assign({ step }, more)) : null;
   let npBusy = 0, npWant = false, npHome = null; // a step under way; what was asked last; the side player's parts, as places on the whole screen
   function npHold(){ // no answer for this long: both go back to the normal window
     clearTimeout(npBusy);
@@ -6725,6 +6757,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const profKey = P => [P.name || "", +(P.preamp || 0), (P.bands || []).map(bandKey).join(";")].join("|");
   const builtinCopy = B => JSON.parse(JSON.stringify(B));
   const builtinOf = P => (P && P.bi && EQ_BUILTIN.find(B => B.bi === P.bi)) || null;
+  const goneCopy = O => ({ name: O.name, preamp: O.pre[O.pre.length - 1], bands: builtinCopy(O.bands), gone: O.bi }); // an old formula as it came
   let eq = store.get("peq", null);
   if (!eq || !Array.isArray(eq.profiles) || !eq.profiles.length) eq = { v: 3, on: false, cur: 0, profiles: EQ_BUILTIN.map(builtinCopy), bis: EQ_BUILTIN.map(B => B.bi), pm: 2 };
   else if (eq.v !== 2 && eq.v !== 3){
@@ -6771,6 +6804,37 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       if (curP === P) curP = N;
     }
     eq.cur = Math.max(0, eq.profiles.indexOf(curP)); eq.pm = 2; store.set("peq", eq);
+  }
+  // 3 (#116, the user 25/12: "archive lại các công thức cũ", "kiểu ẩn nó đi thôi", the new ones on every platform): every copy of
+  // a replaced one still in the list, edited or not, moves to the archive (eq.arch) with its formula as it is; the archive also
+  // keeps each old one as it came. Nothing there is ever deleted. The new version is in the list on every device.
+  if (!(eq.pm >= 3)){
+    if (!Array.isArray(eq.arch)) eq.arch = [];
+    const same = (P, B) => profKey({ ...P, preamp: 0 }) === profKey({ ...B, preamp: 0 });
+    let curP = eq.profiles[eq.cur];
+    for (const O of EQ_GONE){
+      let at = -1, N = eq.profiles.find(x => x && x.bi === O.by);
+      for (let i = eq.profiles.length; i--;){
+        const P = eq.profiles[i];
+        if (!P || !(P.bi === O.bi || (!P.bi && P.name === O.name))) continue;
+        eq.profiles.splice(i, 1); at = i;
+        const A = { ...P, gone: O.bi }; delete A.bi;
+        if (!eq.arch.some(x => profKey(x) === profKey(A))) eq.arch.push(A);
+        if (curP === P) curP = null;
+      }
+      if (!eq.arch.some(x => x.gone === O.bi && same(x, O) && O.pre.includes(x.preamp))) eq.arch.push(goneCopy(O));
+      if (!N){
+        N = builtinCopy(EQ_BUILTIN.find(B => B.bi === O.by));
+        if (at < 0){ // beside the built-in one before it, like a new built-in profile
+          const before = EQ_BUILTIN.slice(0, EQ_BUILTIN.findIndex(B => B.bi === O.by)).map(x => x.bi); let k = -1; at = 0;
+          eq.profiles.forEach((P, i) => { const j = P ? before.indexOf(P.bi) : -1; if (j > k){ k = j; at = i + 1; } });
+        }
+        eq.profiles.splice(Math.min(at, eq.profiles.length), 0, N);
+      }
+      if (curP === null) curP = N;
+    }
+    if (Array.isArray(eq.bis)) for (const O of EQ_GONE) if (!eq.bis.includes(O.by)) eq.bis.push(O.by);
+    eq.cur = Math.max(0, eq.profiles.indexOf(curP)); eq.pm = 3; store.set("peq", eq);
   }
   // Cmd/Ctrl+Z undoes a PEQ change, Cmd+Shift+Z (or Ctrl+Y) redoes it (user 23/12). Every PEQ change ends in eqSave, so the
   // history is snapshots of eq taken there; a slider drag saves many times and becomes one step (0.6 s quiet).
@@ -7294,6 +7358,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   const qToPos = q => Math.round(Math.log(q / 0.1) / Math.log(100) * 1000), posToQ = v => Math.round(0.1 * Math.pow(100, v / 1000) * 100) / 100;
   const dbText = v => (v > 0 ? "+" : "") + (Math.round(v * 10) / 10) + " dB";
   function eqFill(noDraw){ // draw the whole sheet from the current profile
+    peqArchPaint();
     const P = eqProf();
     $("eqOn").checked = !!eq.on; $("eqOnText").textContent = eq.on ? "Bật" : "Tắt";
     eqOpts($("eqProfile"));
@@ -7805,6 +7870,38 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     back.hidden = !gone.length;
     back.textContent = "Thêm lại profile có sẵn đã xoá" + (gone.length > 1 ? " (" + gone.length + ")" : "");
     back.title = gone.map(x => x.name).join(", ");
+    peqArchPaint();
+  }
+  // the archive (#116): old formulas, hidden from every list, never deleted; "Dùng lại" adds a copy to the list. The same
+  // block sits in the PEQ tab and in the player's PEQ panel, in both looks.
+  function peqArchPaint(){
+    const A = Array.isArray(eq.arch) ? eq.arch : [], key = A.map(profKey).join("\u0002");
+    for (const card of document.querySelectorAll(".peq-archcard")){
+      const b = card.querySelector(".arch-btn"), box = card.querySelector(".peq-arch"), list = card.querySelector(".arch-list");
+      card.hidden = !A.length; if (!A.length) box.classList.remove("open");
+      b.textContent = "Công thức cũ đã cất (" + A.length + ")";
+      b.setAttribute("aria-expanded", box.classList.contains("open") ? "true" : "false");
+      if (list.dataset.k === key) continue; list.dataset.k = key;
+      list.textContent = "";
+      A.forEach((P, i) => {
+        const row = document.createElement("div"); row.className = "peq-arch-row";
+        const rt = document.createElement("span"); rt.className = "rt";
+        const t = document.createElement("span"); t.className = "an"; t.dataset.notr = ""; t.textContent = P.name || "Profile";
+        const st = document.createElement("span"); st.className = "ad"; st.textContent = "Preamp " + (+P.preamp || 0) + " dB · " + (P.bands || []).length + " dải lọc";
+        const go = document.createElement("button"); go.type = "button"; go.className = "mini-btn"; go.textContent = "Dùng lại"; go.dataset.i = String(i);
+        rt.append(t, st); row.append(rt, go); list.append(row);
+      });
+    }
+  }
+  for (const card of document.querySelectorAll(".peq-archcard")){
+    card.querySelector(".arch-btn").addEventListener("click", () => { card.querySelector(".peq-arch").classList.toggle("open"); peqArchPaint(); });
+    card.querySelector(".arch-list").addEventListener("click", e => {
+      const g = e.target.closest("button[data-i]"), A = g && eq.arch && eq.arch[+g.dataset.i]; if (!A) return;
+      const c = builtinCopy(A); delete c.gone; delete c.bi;
+      let name = c.name || "Profile", k = 2; while (eq.profiles.some(x => x.name === name)) name = (c.name || "Profile") + " (" + k++ + ")";
+      c.name = name; eq.profiles.push(c); eq.cur = eq.profiles.length - 1;
+      eqSave(); eqWire(); eqFill(); peqFill(); peqSync(); toast("Đã thêm lại: " + name);
+    });
   }
   $("peqReset").addEventListener("click", () => {
     const r = $("peqReset"), P = eqProf(), B = builtinOf(P); if (!B) return;
