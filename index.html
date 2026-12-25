@@ -2626,7 +2626,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     let q = 4 + le(0); const n = le(q); q += 4;
     const keys = { TITLE:"title", ARTIST:"artist", ALBUM:"album", ALBUMARTIST:"albumArtist", "ALBUM ARTIST":"albumArtist", DATE:"year", YEAR:"year" };
     for (let i = 0; i < n && q + 4 <= b.length; i++){
-      const l = le(q); const raw = b.subarray(q+4, q+4+l); q += 4 + l;
+      const l = le(q); if (q + 4 + l > b.length) break; // (cut off here)
+      const raw = b.subarray(q+4, q+4+l); q += 4 + l;
       let eq = raw.indexOf(61); if (eq < 0) continue;
       const key = latin1.decode(raw.subarray(0, eq)).toUpperCase();
       if (key === "METADATA_BLOCK_PICTURE" && !out.picture){
@@ -2679,7 +2680,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       // downloads carry (found in the user's files 11/12, #92)
       const numVal = e => { const k = keyOf(e); let v = ""; for (let i = k.length + 1; i < e.length && i < k.length + 40; i++) v += String.fromCharCode(e[i]); return /^\s*[0-9]+([.,][0-9]+)?\s*$/.test(v); };
       list = list.filter(e => !(favKeyRe.test(keyOf(e)) && numVal(e)));
-      if (on) list.push(favTxt.encode(FAV_TAG + "=" + FAV_VAL));
+      if (on) list.unshift(favTxt.encode(FAV_TAG + "=" + FAV_VAL)); // first: read without the picture (12 MB in some Opus files, #115)
       let size = 4 + vendor.length + 4; for (const e of list) size += 4 + e.length;
       const out = new Uint8Array(size); let p = 0;
       out.set(favLe32(vendor.length), p); p += 4; out.set(vendor, p); p += vendor.length;
@@ -2737,9 +2738,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       let c = 0; for (let i = 0; i < u.length; i++) c = ((c << 8) ^ oggCrcT[((c >>> 24) ^ u[i]) & 255]) >>> 0;
       return c >>> 0;
     }
-    function oggPages(b, upto){ // [{at, size, nseg, segs, hdr, seq}] up to page index upto (or all)
+    function oggPages(b){ // every page: [{at, hdr, size, nseg}]
       const out = []; let p = 0;
-      while (p + 27 <= b.length && (upto === undefined || out.length <= upto)){
+      while (p + 27 <= b.length){
         if (b[p] !== 0x4f || b[p + 1] !== 0x67 || b[p + 2] !== 0x67 || b[p + 3] !== 0x53) return null;
         const ns = b[p + 26]; if (p + 27 + ns > b.length) return null;
         let body = 0; for (let i = 0; i < ns; i++) body += b[p + 27 + i];
@@ -2751,7 +2752,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     function oggSetCrc(page){ page[22] = page[23] = page[24] = page[25] = 0; const c = oggCrc(page); page[22] = c & 255; page[23] = (c >>> 8) & 255; page[24] = (c >>> 16) & 255; page[25] = (c >>> 24) & 255; }
     // Ogg Opus: the tags are the 2nd packet, alone on their page(s). Returns the new file bytes or null.
     function opusSetFav(b, on){
-      const pages = oggPages(b, 64); if (!pages || pages.length < 2) return null;
+      const pages = oggPages(b); if (!pages || pages.length < 2) return null;
       const pg0 = b.subarray(pages[0].at, pages[0].at + pages[0].size);
       if (String.fromCharCode.apply(null, pg0.subarray(pages[0].hdr, pages[0].hdr + 8)) !== "OpusHead") return null;
       const serial = pg0.subarray(14, 18);
@@ -2870,30 +2871,35 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (h[0] === 1 && str(h, 1, 7) === "vorbis"){ const nom = le32(20); return { codec: "vorbis", rate: le32(12), ch: h[11], kbps: nom > 0 && nom < 2e6 ? Math.round(nom / 1000) : 0 }; }
     return null;
   }
-  function parseOgg(d){
+  function parseOgg(d, cut){ // cut: no more bytes will come, take the tags before the point where these end
     let p = 0, packet = 0, fmt = null; const chunks = [], head = [];
+    const tags = () => {
+      const pk = joinBytes(chunks), out = {};
+      if (str(pk, 0, 8) === "OpusTags") readVorbisComments(pk.subarray(8), out);
+      else if (pk[0] === 3 && str(pk, 1, 7) === "vorbis") readVorbisComments(pk.subarray(7), out);
+      if (out.year) out.year = out.year.slice(0, 4);
+      if (fmt) out.fmt = fmt;
+      return out;
+    };
+    const short = () => cut ? tags() : null;
     while (p + 27 <= d.length && str(d, p, p + 4) === "OggS"){
-      const segs = d[p + 26]; if (p + 27 + segs > d.length) return null;
+      const segs = d[p + 26]; if (p + 27 + segs > d.length) return short();
       let body = p + 27 + segs;
       for (let i = 0; i < segs; i++){
         const len = d[p + 27 + i];
-        if (body + len > d.length) return null;
+        if (body + len > d.length) return short();
         if (packet === 1) chunks.push(d.subarray(body, body + len));
         else if (packet === 0) head.push(d.subarray(body, body + len));
         body += len;
         if (len < 255 && packet === 0) fmt = oggInfo(joinBytes(head));
         if (len < 255){ packet++; if (packet === 2){
-          const pk = joinBytes(chunks), out = {};
-          if (str(pk, 0, 8) === "OpusTags") readVorbisComments(pk.subarray(8), out);
-          else if (pk[0] === 3 && str(pk, 1, 7) === "vorbis") readVorbisComments(pk.subarray(7), out);
-          if (out.year) out.year = out.year.slice(0, 4);
-          if (fmt){ fmt.audioAt = body; out.fmt = fmt; } // audioAt: tags (and cover) end here, so size - audioAt is the music
-          return out;
+          if (fmt) fmt.audioAt = body; // audioAt: tags (and cover) end here, so size - audioAt is the music
+          return tags();
         } }
       }
       p = body;
     }
-    return d.length >= TAG_MAX ? {} : null;
+    return short();
   }
 
   const PIC_MAX = 16 * 1024 * 1024;
@@ -2993,7 +2999,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         d = joinBytes([d, more]);
         r = parseOgg(d);
       }
-      return r || {};
+      return r || parseOgg(d, true);
     }
     if (str(d, 4, 8) === "ftyp"){
       let p = 0, guard = 0;
@@ -3151,6 +3157,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       // from Drive; info read before hearts existed (v3) is read again once for its heart, keeping its picture ("lite")
       const again = (m.artist && ARTIST_SPLIT.test(m.artist)) || (!m.cover && !m.cvWait && !t.folderCover), old = m.v !== 3 && m.v !== 4 && again;
       if (!m.failed && ((t.mt && (m.v !== 4 || (m.mt && m.mt !== t.mt))) || (m.fav && !m.f5))){ m.stale = 1; m.fresh = 1; if (!old && (m.cover || m.cvWait || t.folderCover)) m.lite = 1; return m; }
+      // no title in an Opus file read before #115: its tags did not fit in what was read, look once more
+      if (!m.failed && !m.title && !m.pt && t.ext === "opus"){ m.stale = 1; m.fresh = 1; return m; }
       if (m.failed || m.v >= 3) return m;
       // read before 10/12: songs of several artists are read again for their album artist (main artist only), and songs
       // with no picture at all (kept without it, or never found) try again; they show what was kept meanwhile and are
@@ -3303,7 +3311,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           let cover = null, cv, pl = tags.picLen || 0;
           if (wantPic && tags.picSame && sib){ cover = sib.cover; cv = sib.cv; pl = sib.pl; }
           else if (wantPic && tags.picture) cover = await coverThumb(tags.picture);
-          m = { title: tags.title || "", artist: tags.artist || tags.albumArtist || "", aa: tags.albumArtist || "", album: tags.album || "", year: tags.year || "", cover, fmt: tags.fmt || { codec: t.ext, none: 1 }, lyr: tags.lyrics ? 1 : 2, v: 4 };
+          m = { title: tags.title || "", artist: tags.artist || tags.albumArtist || "", aa: tags.albumArtist || "", album: tags.album || "", year: tags.year || "", cover, fmt: tags.fmt || { codec: t.ext, none: 1 }, lyr: tags.lyrics ? 1 : 2, v: 4, pt: 1 };
           if (cv) m.cv = cv; if (pl) m.pl = pl;
           if (tags.fav){ m.fav = 1; m.f5 = 1; } if (t.mt) m.mt = t.mt;
           if (lite) for (const k of ["cover", "cv", "pl", "online"]) if (was[k] !== undefined && was[k] !== null) m[k] = was[k];
@@ -8670,7 +8678,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
         const give = async (h, us) => {
           for (const u of us){
             const q = favInit(); if (q[h.id] || q[u.id] || sure(u) || favWhyNot(u)) continue;
-            const mark = h.mt + ":" + u.mt; if (done[u.id] === mark || favPairSeen.has(u.id + mark)) continue;
+            const mark = h.mt + ":" + u.mt + ":2"; // (2: files refused before #115 are tried again)
+            if (done[u.id] === mark || favPairSeen.has(u.id + mark)) continue;
             await calm();
             const F = { fields: "id,size,createdTime,modifiedTime" };
             const [a, b] = await Promise.all([api("/" + h.id, F, h.id), api("/" + u.id, F, u.id)]);
