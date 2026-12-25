@@ -95,7 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         cfg.applicationNameForUserAgent = "Version/17.4 Safari/605.1.15 MyFLACMac/\(Bundle.main.build)"
         if #available(macOS 12.3, *) { cfg.preferences.isElementFullscreenEnabled = true }
         let shim = """
-        window.MHDNative = { mac: true, build: \(Bundle.main.build), localKeep: true, dacRate: true,
+        window.MHDNative = { mac: true, build: \(Bundle.main.build), localKeep: true, dacRate: true, oneAsk: true,
           full: function(m){ try { m.type = "full"; window.webkit.messageHandlers.mhd.postMessage(m); } catch(e){} },
           checkUpdate: function(){ try { window.webkit.messageHandlers.mhd.postMessage({ type: "checkUpdate" }); } catch(e){} },
           sysPeq: function(j){ try { window.webkit.messageHandlers.mhd.postMessage({ type: "sysPeq", j: String(j) }); } catch(e){} return ""; },

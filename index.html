@@ -60,7 +60,7 @@ window.APP_CONFIG = {
     var st = Array.prototype.map.call(r, function(b){ return ("0" + b.toString(16)).slice(-2); }).join("");
     localStorage.setItem("gstate", JSON.stringify({ s: st, quiet: true, w: a.w ? 1 : 0, resume: { id: "", pos: 0, tab: "song", artist: "" } }));
     var q = new URLSearchParams({ client_id: id, redirect_uri: location.origin + location.pathname.replace(/[^/]*$/, ""), response_type: "token",
-      scope: "https://www.googleapis.com/auth/drive.readonly" + (a.w ? " https://www.googleapis.com/auth/drive" : ""), include_granted_scopes: "true", state: st, prompt: "none" });
+      scope: "https://www.googleapis.com/auth/drive" + (a.w ? "" : ".readonly"), state: st, prompt: "none" });
     if (a.email) q.set("login_hint", a.email);
     window.__earlySignIn = true;
     location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + q.toString());
@@ -2028,6 +2028,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const SCOPE = "https://www.googleapis.com/auth/drive.readonly";
   // #91: writing a heart into a song file needs the right to change Drive files; asked for only at the first heart, then
   // kept on every renewal (auth.w). Android and the Mac app pass the scope on to their own sign-in.
+  // Always ONE permission per request (the right to change files includes seeing them): asked for two, Google's page shows a
+  // box to tick for each, and Continue without ticking gave the pass without the right (the user's Mac, 23 and 25/12, #121).
   const SCOPE_W = "https://www.googleapis.com/auth/drive";
   const scopeHasW = sc => /(^|\s)https:\/\/www\.googleapis\.com\/auth\/drive(\s|$)/.test(sc || "");
   const REDIRECT = location.origin + location.pathname.replace(/[^/]*$/, "");
@@ -2059,7 +2061,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const t = cur >= 0 ? tracks[cur] : null;
     const w = !!write || !!(auth && (auth.w || (auth.hw && !quiet))); // (hw: had the right to change files before the sign-in ran out)
     store.set("gstate", { s, quiet: !!quiet, w: w ? 1 : 0, ask: write ? 1 : 0, resume: { id: t ? t.id : "", pos: t && audio.src && !isSilent() ? Math.floor(audio.currentTime || 0) : 0, tab, artist: artistOpen || "" } });
-    const q = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: REDIRECT, response_type: "token", scope: SCOPE + (w ? " " + SCOPE_W : ""), include_granted_scopes: "true", state: s });
+    const q = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: REDIRECT, response_type: "token", scope: w ? SCOPE_W : SCOPE, state: s });
     if (quiet) q.set("prompt", "none"); else if (write) q.set("prompt", "consent");
     if (auth && auth.email) q.set("login_hint", auth.email);
     location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + q.toString());
@@ -2128,7 +2130,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "25/12 #120";
+  const APP_VERSION = "25/12 #121";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -8395,10 +8397,10 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const n = Object.keys(favInit()).length;
     if (granted){ logp("Yêu thích: Google đã cho quyền sửa file"); if (n) setTimeout(() => toast("Đang lưu tim vào file nhạc trên Drive"), 900); favKick(3000); }
     else {
-      const mac = window.MHDNative && window.MHDNative.mac ? window.MHDNative.build || 0 : 0;
+      const nat = window.MHDNative || {}, mac = nat.mac ? nat.build || 0 : 0;
       logp("Yêu thích: chưa có quyền sửa file Drive (" + (err || "Google không đưa quyền này") + (mac ? ", app Mac " + mac : "") + ")");
-      setTimeout(() => toast(mac && mac < 55 ? "App Mac này cũ quá nên chưa lưu tim được. Cập nhật app Mac rồi thử lại" // (55: the first one that can ask for it)
-        : err ? "Trang Google bị đóng giữa chừng, tim chưa lưu vào Drive. Thả tim một bài nữa để mở lại"
+      setTimeout(() => toast(err ? "Trang Google bị đóng giữa chừng, tim chưa lưu vào Drive. Thả tim một bài nữa để mở lại"
+        : mac && !nat.oneAsk ? "App Mac này cũ quá nên chưa lưu tim được. Cập nhật app Mac rồi thử lại" // (it asks for two permissions)
         : "Google chưa cho sửa file. Thả tim một bài nữa, rồi tick ô cho sửa file Google Drive"), 900);
     }
   }

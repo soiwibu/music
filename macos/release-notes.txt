@@ -1,1 +1,1 @@
-Mở trình phát toàn màn hình nhanh và mượt hơn: bấm một cái là bìa phóng thẳng ra cả màn hình, không còn phải chờ cửa sổ của macOS phóng to trước. Lúc thu nhỏ cũng vậy, bìa bay về chỗ cũ trong một nhịp.
+Sửa lỗi thả tim không lưu được vào Drive: cửa sổ Google giờ chỉ xin đúng một quyền, không còn ô phải tick. Ông bấm Cho phép là xong.

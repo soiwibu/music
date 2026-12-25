@@ -94,6 +94,9 @@ final class SelfTest {
             [c.0.sorted().joined(separator: " "), c.1.map { $0.sorted().joined(separator: " ") } ?? "", c.2 ? "quiet" : "asked",
              Auth.plan(wanted: c.0, granted: c.1, quiet: c.2).rawValue]
         })
+        note("authAsks", [([full], [ro]), ([ro, full], nil), ([ro], nil), ([ro], [full])].map { (w: Set<String>, g: Set<String>?) in
+            Auth.asking(wanted: w, granted: g).sorted().joined(separator: " ")
+        })
         KeyStore.save("TEST-KEPT", scope: "\(ro) \(full)")
         note("keptScope", KeyStore.grantedScopes.sorted())
         KeyStore.refreshToken = "TEST-KEPT" // same key again: keeps what it carries
