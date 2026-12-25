@@ -1521,7 +1521,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Không rõ album", "Unknown album", "Album inconnu"],
     ["Nhiều nghệ sĩ", "Various artists", "Artistes divers"],
     ["Đang đọc lại thư mục trên Drive…", "Reading the folder on Drive again…", "Nouvelle lecture du dossier sur Drive…"],
-    ["Thư viện này trên Google Drive, cần đăng nhập Google ở trên trước.", "This library is on Google Drive: sign in with Google above first.", "Cette bibliothèque est sur Google Drive : connectez-vous d'abord avec Google ci-dessus."],
     ["Không mở được thư viện này. Kiểm tra tài khoản Google đang đăng nhập có được xem thư mục đó không.", "Couldn't open this library. Check that the signed-in Google account may see that folder.", "Impossible d'ouvrir cette bibliothèque. Vérifiez que le compte Google connecté a accès à ce dossier."],
     ["Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. Bấm “Chọn file nhạc” → “Chọn tệp”, vào thư mục nhạc, bấm “Chọn” rồi chọn nhiều bài (chọn kèm ảnh bìa cũng được).", "Music on this device: no Google Drive, no sign-in. Tap “Choose music files” → “Choose Files”, go to your music folder, tap “Select” and pick several songs (cover pictures too if you like).", "Musique sur l'appareil : pas de Google Drive, pas de connexion. Touchez « Choisir des fichiers », allez dans votre dossier de musique, touchez « Sélectionner » et choisissez plusieurs morceaux (et les pochettes si vous voulez)."],
     ["Nhạc trong máy, không dùng Google Drive, không cần đăng nhập. “Chọn cả thư mục” thì app nhớ thư mục đó (không chép nhạc), lần sau mở app chỉ cần bấm “Cho phép”. App đọc luôn các thư mục con và ảnh bìa.", "Music on this device: no Google Drive, no sign-in. With “Choose a whole folder” the app remembers that folder (nothing is copied), and next time you only tap “Allow”. The app also reads subfolders and cover pictures.", "Musique sur l'appareil : pas de Google Drive, pas de connexion. Avec « Choisir tout un dossier », l'app retient ce dossier (rien n'est copié), et la prochaine fois il suffit de toucher « Autoriser ». L'app lit aussi les sous-dossiers et les pochettes."],
@@ -2135,7 +2134,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "25/12 #124";
+  const APP_VERSION = "25/12 #125";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -5827,11 +5826,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     }
     const f = LIBS.find(x => x.id === sel.value);
     if (!f || (folder && folder.id === f.id)) return;
-    if (NEED_SIGNIN && !(auth && auth.had)){ // Drive needs the sign-in first; stay on Local meanwhile
-      $("setupErr").textContent = "Thư viện này trên Google Drive, cần đăng nhập Google ở trên trước.";
-      libPaint(); $("acct").scrollIntoView({ behavior: "smooth", block: "center" }); return;
-    }
     const remember = () => store.set("folder", { id: f.id, resourceKey: f.resourceKey || null, kind: "folder" });
+    // Drive needs the sign-in first. Local has no account card (the person asked, 12/2026), so picking a Drive library
+    // from Local was a dead end: it goes straight to Google's sign-in and comes back on that library
+    if (NEED_SIGNIN && !(auth && auth.had)){ remember(); $("setupErr").textContent = ""; signIn(false); return; }
     if (NEED_SIGNIN && !tokOk() && isLocalLib() && !localTracks.length && navigator.onLine !== false){
       remember(); signIn(true); return;
     }
