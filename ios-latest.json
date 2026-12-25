@@ -1,8 +1,8 @@
 {
-  "build": 2,
+  "build": 3,
   "note": {
-    "vi": "Mở app là hiện bảng khi có bản mới.",
-    "en": "The app now shows a box when an update is out.",
-    "fr": "L'app affiche une fenêtre quand une mise à jour est disponible."
+    "vi": "Bản này tự gia hạn được bằng máy home server, và báo trước khi app sắp hết hạn.",
+    "en": "This version can be renewed by the home server by itself, and warns before the app expires.",
+    "fr": "Cette version peut être renouvelée toute seule par le serveur maison, et prévient avant que l'app expire."
   }
 }
