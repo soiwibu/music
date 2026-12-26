@@ -653,9 +653,9 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
 
 .seek{display:flex;flex-direction:column;gap:6px}
 .times{position:relative;display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums;font-weight:500}
-/* what the file is ("24-bit 48 kHz"), in the middle under the bar: only in the Mac app (25/12, the user asked) */
-.np-spec{display:none}
-.macbar .np-spec:not(:empty){display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.1);font-size:11px;font-weight:600;line-height:14px;font-variant-numeric:normal;white-space:nowrap;pointer-events:none}
+/* what the file is ("24-bit 48 kHz"), in the middle under the bar */
+.np-spec{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.1);font-size:11px;font-weight:600;line-height:14px;font-variant-numeric:normal;white-space:nowrap;pointer-events:none}
+.np-spec:empty{display:none}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:24px;background:transparent;margin:0;--p:0%;touch-action:none}
 input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--ink2) var(--p),var(--ink3) var(--p))}
 input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--ink2) var(--p),var(--ink3) var(--p))}
@@ -2134,7 +2134,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "25/12 #125";
+  const APP_VERSION = "25/12 #126";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
