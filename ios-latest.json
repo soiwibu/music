@@ -1,8 +1,8 @@
 {
-  "build": 3,
+  "build": 4,
   "note": {
-    "vi": "Bản này tự gia hạn được bằng máy home server, và báo trước khi app sắp hết hạn.",
-    "en": "This version can be renewed by the home server by itself, and warns before the app expires.",
-    "fr": "Cette version peut être renouvelée toute seule par le serveur maison, et prévient avant que l'app expire."
+    "vi": "Bản này nhanh hơn: app giữ trang và ảnh bìa trên máy như bản Mac, không phải tải lại mỗi lần mở.",
+    "en": "This version is faster: like the Mac app, it keeps the app and the covers on the phone instead of loading them again each time.",
+    "fr": "Cette version est plus rapide : comme l'app Mac, elle garde l'app et les pochettes sur le téléphone au lieu de les recharger à chaque ouverture."
   }
 }
