@@ -40,8 +40,11 @@ async function bearer(){
   } catch (e){}
   return "";
 }
+// Songs of the person's own Navidrome server (ids "nv-…"): their address on it, sent by the page with each song
+const srcs = new Map();
 // Download from Drive: as the signed-in person when there is a pass, else with the API key
 async function drive(id, key, headers, tk){
+  if (id.startsWith("nv-")) return srcs.has(id) ? fetch(srcs.get(id), { headers, cache: "no-store" }) : new Response("", { status: 404 });
   const url = API + id + "?alt=media&supportsAllDrives=true";
   if (tk){
     const r = await fetch(url, { headers: Object.assign({ Authorization: "Bearer " + tk }, headers), cache: "no-store" });
@@ -266,6 +269,8 @@ async function patched(body, id, start, audioAt, key, rk, tk){
 
 async function stream(id, p, req, e){
   const key = p.get("k") || "", size = Number(p.get("n")) || 0, type = p.get("t") || "audio/mpeg", rk = p.get("rk") || "";
+  const src = p.get("src"); // only a Tailscale address, and only for a server song
+  if (src && id.startsWith("nv-") && /^https:\/\/[a-z0-9.-]+\.ts\.net\/rest\/stream\?/.test(src)) srcs.set(id, src);
   if (!p.get("w")){ // downloaded on this phone: play the copy, no network needed
     const off = await offFile("off/" + id);
     if (off && req.headers.get("x-mhd-warm") === "1") return new Response(null, { status: 204 }); // already here, nothing to warm

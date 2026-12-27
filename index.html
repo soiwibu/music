@@ -5,7 +5,7 @@
 <!-- Safety rules for the browser (Content Security Policy): the page may only run its own code, and may only talk to
      Google (Drive, sign-in, pictures, font) and Apple's picture server (only covers found there before #102). Anything else is
      blocked, so even a bad song tag or a broken page can't send the Google pass anywhere else. Blocked things are noted in "Chi tiết kỹ thuật". -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com https://*.mzstatic.com https://www.googleapis.com; media-src 'self' data: blob: https://www.googleapis.com https://*.googleusercontent.com; connect-src 'self' data: blob: https://www.googleapis.com https://oauth2.googleapis.com https://*.googleusercontent.com https://*.mzstatic.com https://fonts.googleapis.com https://fonts.gstatic.com; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com https://*.mzstatic.com https://www.googleapis.com https://*.ts.net; media-src 'self' data: blob: https://www.googleapis.com https://*.googleusercontent.com https://*.ts.net; connect-src 'self' data: blob: https://*.ts.net https://www.googleapis.com https://oauth2.googleapis.com https://*.googleusercontent.com https://*.mzstatic.com https://fonts.googleapis.com https://fonts.gstatic.com; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MyFLAC</title>
 <meta name="description" content="Nghe nhạc từ Google Drive">
@@ -55,7 +55,7 @@ window.APP_CONFIG = {
     var a = JSON.parse(localStorage.getItem("gauth") || "null");
     if (!a || !a.had || (a.tok && a.exp > Date.now() + 60000)) return;
     var f = JSON.parse(localStorage.getItem("folder") || "null");
-    if (f && f.id === "local") return;
+    if (f && (f.id === "local" || String(f.id).indexOf("navi:") === 0)) return;
     var r = new Uint8Array(16); crypto.getRandomValues(r);
     var st = Array.prototype.map.call(r, function(b){ return ("0" + b.toString(16)).slice(-2); }).join("");
     localStorage.setItem("gstate", JSON.stringify({ s: st, quiet: true, w: a.w ? 1 : 0, resume: { id: "", pos: 0, tab: "song", artist: "" } }));
@@ -705,6 +705,9 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
 .now .vol input[type=range]::-moz-range-track{background:linear-gradient(to right,var(--ink2) var(--p),var(--ink3) var(--p))}
 @media (prefers-reduced-motion:reduce){.now-bg,.now .c.play{transition:none}.eq i{animation:none;transform:scaleY(.56)}.cover,.now,.mini-in,.navbar{transition:none}.pg.in,.pg.back{animation:none}.pop-btn.busy svg{animation:none}}
 /* Library picker in the Link tab */
+.navi-box{display:flex;flex-direction:column;gap:8px}
+.navi-box form{display:flex;flex-direction:column;gap:8px}
+.navi-box input{height:44px;border-radius:10px;border:0;background:var(--fill);color:var(--label);font:inherit;font-size:16px;padding:0 12px;width:100%;box-sizing:border-box;-webkit-user-select:text;user-select:text}
 .lib-row{display:flex;align-items:center;gap:12px;margin:0 4px;font-size:15px;color:var(--label2)}
 .lib-row select{flex:1;min-width:0;height:42px;border-radius:10px;border:none;background:var(--fill);color:var(--label);font:inherit;font-size:16px;font-weight:600;padding:0 12px}
 .lib-row select:disabled{opacity:.5}
@@ -1084,6 +1087,19 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         <h2>Thư mục nhạc</h2>
         <label class="lib-row" ><span>Thư viện</span><select id="libPick" aria-label="Chọn thư viện nhạc"></select></label>
         <p class="hint" id="linkNow"></p>
+        <div class="navi-box" id="naviBox" hidden>
+          <form id="naviForm" novalidate>
+            <input id="naviUrlIn" type="url" placeholder="https://ten-may.xxxx.ts.net" aria-label="Địa chỉ server" autocomplete="url" autocapitalize="off" autocorrect="off" spellcheck="false">
+            <input id="naviUser" type="text" placeholder="Tên đăng nhập" aria-label="Tên đăng nhập" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false">
+            <input id="naviPass" type="password" placeholder="Mật khẩu" aria-label="Mật khẩu" autocomplete="current-password">
+            <button class="pop-btn press" id="naviGo" type="submit">Kết nối</button>
+          </form>
+          <p class="hint" id="naviOn"><span>Đã nối:</span> <span id="naviWho" data-notr></span></p>
+          <button class="pop-btn press" id="naviEdit" type="button">Đổi server</button>
+          <button class="pop-btn press warn" id="naviOff" type="button">Ngắt kết nối</button>
+          <p class="hint" id="naviHint">Bật Tailscale trên máy này và để MacBook chạy thì mới nối được.</p>
+          <p class="err" id="naviErr" role="alert"></p>
+        </div>
         <p class="err" id="setupErr" role="alert"></p>
         <div class="local-box" id="localBox" hidden>
           <div id="localBtns"></div>
@@ -1500,6 +1516,23 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Thư mục này chưa có bài nào", "This folder has no songs yet", "Ce dossier n'a encore aucun morceau"],
     ["Bỏ file nhạc vào thư mục trên Drive rồi mở lại.", "Put music files in the folder on Drive, then open it again.", "Mettez des fichiers de musique dans le dossier sur Drive, puis rouvrez-le."],
     ["Đang đọc Google Drive…", "Reading Google Drive…", "Lecture de Google Drive…"],
+    ["Đang đọc Navidrome…", "Reading Navidrome…", "Lecture de Navidrome…"],
+    ["Địa chỉ server", "Server address", "Adresse du serveur"],
+    ["Tên đăng nhập", "Username", "Nom d'utilisateur"],
+    ["Mật khẩu", "Password", "Mot de passe"],
+    ["Kết nối", "Connect", "Se connecter"],
+    ["Đã nối:", "Connected to:", "Connecté à :"],
+    ["Đổi server", "Change server", "Changer de serveur"],
+    ["Ngắt kết nối", "Disconnect", "Se déconnecter"],
+    ["Bấm lần nữa để ngắt", "Tap again to disconnect", "Touchez encore pour déconnecter"],
+    ["Bật Tailscale trên máy này và để MacBook chạy thì mới nối được.", "Tailscale must be on here and the MacBook running to connect.", "Tailscale doit être activé ici et le MacBook allumé pour se connecter."],
+    ["Địa chỉ phải dạng https://tên-máy.xxxx.ts.net (lấy từ Tailscale).", "The address must look like https://name.xxxx.ts.net (from Tailscale).", "L'adresse doit ressembler à https://nom.xxxx.ts.net (donnée par Tailscale)."],
+    ["Điền tên đăng nhập và mật khẩu Navidrome.", "Enter the Navidrome username and password.", "Saisissez le nom d'utilisateur et le mot de passe Navidrome."],
+    ["Không kết nối được server. Kiểm tra Tailscale đang bật và MacBook đang chạy.", "Couldn't reach the server. Check that Tailscale is on and the MacBook is running.", "Serveur injoignable. Vérifiez que Tailscale est activé et que le MacBook est allumé."],
+    ["Sai tên đăng nhập hoặc mật khẩu Navidrome.", "Wrong Navidrome username or password.", "Nom d'utilisateur ou mot de passe Navidrome incorrect."],
+    ["Server báo lỗi", "The server reported an error", "Le serveur a signalé une erreur"],
+    ["Chưa nối server. Điền địa chỉ và tài khoản Navidrome ở tab Link.", "No server yet. Enter the Navidrome address and account in the Link tab.", "Pas encore de serveur. Saisissez l'adresse et le compte Navidrome dans l'onglet Link."],
+    ["Bài trên Navidrome: chỉ đọc tim, chưa ghi được", "Navidrome song: hearts are read only for now", "Morceau Navidrome : les cœurs sont en lecture seule pour l'instant"],
     ["Đang lấy danh sách bài.", "Getting the song list.", "Récupération de la liste des morceaux."],
     ["Không đọc được link này", "Couldn't read this link", "Impossible de lire ce lien"],
     ["Google đang tạm chặn tải nhạc từ mạng này vì thấy tải nhiều quá nhanh. Đợi một lúc (thường vài chục phút) rồi thử lại nha.", "Google is temporarily blocking music downloads from this network because it saw too many downloads too fast. Wait a while (usually a few tens of minutes) and try again.", "Google bloque temporairement le téléchargement de musique depuis ce réseau car il a vu trop de téléchargements trop vite. Attendez un moment (souvent quelques dizaines de minutes) puis réessayez."],
@@ -2053,7 +2086,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // Every song download goes through here: with the pass when there is one (and then without the API key).
   async function dfetch(url, opt){
     opt = opt || {};
-    if (!tokOk()) return fetch(url, opt);
+    if (!tokOk() || !url.startsWith(API)) return fetch(url, opt);
     const u = new URL(url); u.searchParams.delete("key");
     const r = await fetch(u.href, Object.assign({}, opt, { headers: Object.assign({}, opt.headers, { Authorization: "Bearer " + auth.tok }) }));
     if (r.status !== 401 && r.status !== 404) return r;
@@ -2134,7 +2167,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "26/12 #129";
+  const APP_VERSION = "27/12 #130";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2165,6 +2198,73 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   syncToggles();
   function setRange(el, frac){ el.style.setProperty("--p", (Math.max(0, Math.min(1, frac)) * 100) + "%"); }
+
+  /* ---------- Navidrome: the person's own music server, reached over Tailscale (https://….ts.net) ----------
+     Its songs get ids "nv-<server id>", so the rest of the app (tags, covers, playing, offline) handles them like Drive
+     files; only the address they are fetched from differs. The password is never kept: only what Subsonic asks with
+     each request, md5(password + salt). */
+  const NV = "nv-", NAVI = "navi:";
+  const isNv = id => String(id).startsWith(NV);
+  const isNavi = f => !!f && String(f.id).startsWith(NAVI); // a library entry
+  let navi = store.get("navi", null); // { url, user, salt, token }
+  let naviWant = "", naviEditing = false;
+  function naviUrl(cmd, params, c){
+    c = c || navi || { url: "", user: "", token: "", salt: "" };
+    return c.url + "/rest/" + cmd + "?" + new URLSearchParams(Object.assign({ u: c.user, t: c.token, s: c.salt, v: "1.16.1", c: "MyFLAC", f: "json" }, params));
+  }
+  async function naviApi(cmd, params, c){
+    let j;
+    try { j = (await (await fetch(naviUrl(cmd, params, c), { cache: "no-store" })).json())["subsonic-response"]; }
+    catch(e){ throw { bridgeMsg: "Không kết nối được server. Kiểm tra Tailscale đang bật và MacBook đang chạy." }; }
+    if (j && j.status === "ok") return j;
+    const er = (j && j.error) || {};
+    throw { bridgeMsg: er.code === 40 ? "Sai tên đăng nhập hoặc mật khẩu Navidrome." : "Server báo lỗi" + (er.message ? ": " + er.message : "") };
+  }
+  // MD5 of a text (the Subsonic sign-in asks for it; the browser's own crypto has none)
+  function md5(text){
+    const d = new TextEncoder().encode(text), n = (d.length + 72 >> 6) * 16, w = new Uint32Array(n);
+    for (let i = 0; i < d.length; i++) w[i >> 2] |= d[i] << (i % 4 * 8);
+    w[d.length >> 2] |= 128 << (d.length % 4 * 8); w[n - 2] = d.length * 8;
+    const S = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21], h = [1732584193, -271733879, -1732584194, 271733878];
+    for (let o = 0; o < n; o += 16){
+      let [a, b, c, e] = h;
+      for (let i = 0; i < 64; i++){
+        const r = i >> 4;
+        const f = r === 0 ? (b & c) | (~b & e) : r === 1 ? (e & b) | (~e & c) : r === 2 ? b ^ c ^ e : c ^ (b | ~e);
+        const g = r === 0 ? i : r === 1 ? (5 * i + 1) % 16 : r === 2 ? (3 * i + 5) % 16 : (7 * i) % 16;
+        const x = a + f + (Math.abs(Math.sin(i + 1)) * 4294967296 >>> 0) + w[o + g] | 0, sh = S[r * 4 + i % 4];
+        a = e; e = c; c = b; b = b + (x << sh | x >>> (32 - sh)) | 0;
+      }
+      [a, b, c, e].forEach((v, i) => { h[i] = h[i] + v | 0; });
+    }
+    return h.map(v => [0, 8, 16, 24].map(sh => (v >>> sh & 255).toString(16).padStart(2, "0")).join("")).join("");
+  }
+  const naviStream = id => naviUrl("stream", { id: id.slice(NV.length), format: "raw" });
+  const naviArt = (id, px) => naviUrl("getCoverArt", { id: id.slice(NV.length), size: String(px) });
+  // Every song of the server's libraries that belong to this world: one named like "US-UK" goes there, all others to the first.
+  async function naviList(f, onProgress){
+    if (!navi) throw { bridgeMsg: "Chưa nối server. Điền địa chỉ và tài khoản Navidrome ở tab Link." };
+    const all = ((await naviApi("getMusicFolders")).musicFolders || {}).musicFolder || [];
+    const us = f.id === NAVI + "US-UK", dirs = all.filter(d => /us[\s._-]*uk/i.test(d.name || "") === us);
+    const list = [], covers = new Map();
+    for (const d of dirs) for (let at = 0;; at += 500){
+      const songs = ((await naviApi("search3", { query: "", songCount: "500", songOffset: String(at), albumCount: "0", artistCount: "0", musicFolderId: String(d.id) })).searchResult3 || {}).song || [];
+      for (const x of songs){
+        const path = String(x.path || x.title + "." + x.suffix), cut = path.lastIndexOf("/");
+        const t = toTrack({ id: NV + x.id, name: path.slice(cut + 1), size: x.size, mt: Date.parse(x.created) || 0 }, cut > 0 ? path.slice(0, cut).split("/").join(" / ") : "");
+        t.ext = String(x.suffix || t.ext).toLowerCase();
+        if (x.albumId){
+          let c = covers.get(x.albumId); if (!c) covers.set(x.albumId, c = { id: NV + "al-" + x.albumId, ext: "jpg", size: 0 });
+          t.folderCover = c;
+        }
+        list.push(t);
+      }
+      if (onProgress) onProgress(dirs.indexOf(d) + 1, list.length);
+      if (songs.length < 500) break;
+    }
+    list.sc = 1;
+    return list;
+  }
 
   /* ---------- Drive links ---------- */
   const ICON_ART = [{ src: new URL("icon-512.png", location.href).href, sizes: "512x512", type: "image/png" }];
@@ -2384,6 +2484,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
 
   async function readLink(f, onProgress){
+    if (isNavi(f)) return { name: "Navidrome", list: await naviList(f, onProgress) };
     const meta = await api("/" + f.id, { fields: "id,name,mimeType,size,resourceKey" }, f.id);
     if (meta.resourceKey) resourceKeys[meta.id] = meta.resourceKey;
     if (meta.mimeType === FOLDER_MIME) return { name: meta.name || "Google Drive", list: await listTree(f.id, onProgress) };
@@ -2394,7 +2495,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   let refreshing = false;
   async function openLink(f, fromUser, force){
     await kvReady; // (the kept song lists are read at start, a few ms)
-    if (NEED_SIGNIN && !(auth && auth.had)){ showSignIn(""); if (fromUser) $("setupErr").textContent = "Cần đăng nhập Google ở trên trước."; return false; }
+    if (NEED_SIGNIN && !isNavi(f) && !(auth && auth.had)){ showSignIn(""); if (fromUser) $("setupErr").textContent = "Cần đăng nhập Google ở trên trước."; return false; }
     const sameFolder = folder && folder.id === f.id;
     folder = f; worldEmpty = ""; worldPaint();
     if (!sameFolder){ resourceKeys = {}; }
@@ -2411,10 +2512,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       if (Date.now() - libAt > LIB_AGE || !cached.sc) refreshLink(f, false);
       return true;
     }
-    showEmpty("Đang đọc Google Drive…", "Đang lấy danh sách bài.");
-    $("folderName").textContent = "Google Drive";
+    const reading = isNavi(f) ? "Đang đọc Navidrome…" : "Đang đọc Google Drive…";
+    showEmpty(reading, "Đang lấy danh sách bài.");
+    $("folderName").textContent = isNavi(f) ? "Navidrome" : "Google Drive";
     try {
-      const got = await readLink(f, (n, songs) => showEmpty("Đang đọc Google Drive…", "Đã xem " + n + " thư mục, thấy " + songs + " bài."));
+      const got = await readLink(f, (n, songs) => showEmpty(reading, "Đã xem " + n + " thư mục, thấy " + songs + " bài."));
       $("folderName").textContent = got.name;
       useTracks(got.list);
       libCache.set(f.id, got.name, libList());
@@ -2432,7 +2534,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   // Read the folder again in the background (new songs on Drive), keeping what is on screen meanwhile.
   async function refreshLink(f, loud){
-    if (refreshing || f.local || (NEED_SIGNIN && !(auth && auth.had))) return false; refreshing = true;
+    if (refreshing || f.local || (NEED_SIGNIN && !isNavi(f) && !(auth && auth.had))) return false; refreshing = true;
     try {
       const got = await readLink(f, loud ? (n, songs) => setCount("Đang cập nhật… " + songs + " bài") : null);
       if (!folder || folder.id !== f.id || worldEmpty) return false;
@@ -3249,7 +3351,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   function nextMeta(){
     const free = i => tracks[i] && (!tracks[i].meta || tracks[i].meta.stale) && !metaNow.has(i);
-    if (NEED_SIGNIN && !tokOk() && !isLocalLib()){
+    if (NEED_SIGNIN && !tokOk() && !isLocalLib() && !isNavi(folder)){
       const k = metaFront.indexOf(cur);
       if (k >= 0){ metaFront.splice(k, 1); if (free(cur)) return { i: cur, front: true }; }
       return null;
@@ -3402,6 +3504,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const small = (px || 600) < 400;
     if (ref.local) return madeCover(ref, small, localCoverAsk);
     if (OFF_OK && offCov.has(ref.id) && swOn()) return REDIRECT + "offcover/" + ref.id + (small ? "-s" : "-l");
+    if (isNv(ref.id)) return ref.dead ? null : naviArt(ref.id, small ? 300 : 1200);
     if (ref.dead) return null;
     if (ref.thumb && !ref.thumbBad && !(folder && thumbNo[folder.id] >= 6)){
       const u = ref.thumb.replace(/=[sw]\d+[^=/]*$/, "") + "=s" + (px || 600) + "-rj";
@@ -3453,7 +3556,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   // An album picture downloaded from Drive, as squares of 300 px (lists) and 1200 px (player)
   async function drivePicture(ref){
-    const r = await dfetch(API + "/" + ref.id + "?" + new URLSearchParams({ alt: "media", key: KEY, supportsAllDrives: "true" }).toString(), { headers: rkHeaders(ref.id) });
+    const r = isNv(ref.id) ? await fetch(naviArt(ref.id, 1200))
+      : await dfetch(API + "/" + ref.id + "?" + new URLSearchParams({ alt: "media", key: KEY, supportsAllDrives: "true" }).toString(), { headers: rkHeaders(ref.id) });
     if (!r.ok) throw { status: r.status };
     const data = new Uint8Array(await r.arrayBuffer()), mime = ref.ext === "png" ? "image/png" : "image/jpeg", out = [];
     while (userBusy()) await sleep(200);
@@ -3558,6 +3662,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const renewQ = []; let renewBusy = false;
   async function coverFailed(ref){
     if (!ref || ref.fixing) return;
+    if (isNv(ref.id)){ ref.dead = true; repaintCovers(ref); return; }
     if (!coverRelist && folder && Date.now() - libAt > 20 * 60 * 1000){ coverRelist = true; refreshLink(folder, false); }
     ref.fixing = true;
     renewQ.push(ref);
@@ -3963,18 +4068,20 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
 
   function mediaUrl(t){
+    if (isNv(t.id)) return naviStream(t.id);
     return API + "/" + t.id + "?" + new URLSearchParams({ alt: "media", key: KEY, supportsAllDrives: "true" }).toString();
   }
   // Same song through sw.js, which relabels it (e.g. audio/flac) so Safari and iPhone accept it.
   // box "caf" / "webm": Opus handed over in another box (sw.js converts it), see wantsWebm
   function streamUrl(t, box){
-    const qs = new URLSearchParams({ k: KEY, n: String(t.size || 0), t: box === "caf" || box === "fcaf" ? "audio/x-caf" : box === "webm" ? "audio/webm" : mimeFor(t) });
+    const nv = isNv(t.id), qs = new URLSearchParams({ k: nv ? "" : KEY, n: String(t.size || 0), t: box === "caf" || box === "fcaf" ? "audio/x-caf" : box === "webm" ? "audio/webm" : mimeFor(t) });
     if (box) qs.set("w", box === "caf" || box === "fcaf" ? box : "1");
     if (box === "caf" && Date.now() > cafWholeTill) qs.set("q", "1"); // sw.js: start while the song downloads (#110)
     if (wantsFcaf(t)) qs.set("ap", "1"); // sw.js: once the whole song is in memory, make the CAF and say so
     if (MAC_BIG) qs.set("mm", "1");
     const rk = rkPairs(t.id); if (rk) qs.set("rk", rk);
-    if (NEED_SIGNIN) qs.set("au", "1"); // sw.js: download with the sign-in pass
+    if (nv) qs.set("src", naviStream(t.id)); // sw.js: this song comes from the person's own server
+    else if (NEED_SIGNIN) qs.set("au", "1"); // sw.js: download with the sign-in pass
     if (t.ext === "flac"){ qs.set("f", "1"); const at = t.meta && t.meta.fmt && t.meta.fmt.audioAt; if (at) qs.set("a", String(at)); }
     return new URL("stream/" + t.id + "?" + qs.toString(), location.href).href;
   }
@@ -5334,7 +5441,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (NEED_SIGNIN) accountPaint();
     if (OFF_OK) offPaint(true);
     $("linkNow").textContent = libN() ? "Đang mở: " + $("folderName").textContent + " (" + libN() + " bài)" : folder ? "Đang mở: " + $("folderName").textContent + " (chưa có bài nào)" : "";
-    libPaint();
+    libPaint(); naviPaint();
     if (isLib(folder) || loc) $("useDefault").hidden = true;
   }
 
@@ -5770,6 +5877,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // Music worlds (#83): J-pop and US-UK never mix. Each library belongs to one; Local and other links go with the first.
   // One choice for the Song and Artist tabs; each world remembers the library last open in it.
   const WORLDS = (Array.isArray(CFG.WORLDS) ? CFG.WORLDS : []).map(x => String(x).trim()).filter(Boolean); for (const f of LIBS){ if (!f.world) f.world = (LIBS.find(x => x.world) || {}).world || "J-pop"; if (!WORLDS.includes(f.world)) WORLDS.push(f.world); }
+  for (const w of WORLDS.length ? WORLDS : [""]) LIBS.push({ id: NAVI + w, name: "Navidrome", world: w });
   const worldOf = f => (f && LIBS.find(x => x.id === f.id) || {}).world || WORLDS[0] || "";
   let worldWant = "", worldEmpty = ""; // worldEmpty: a world with no library yet is on screen (no songs)
   const worldNow = () => worldEmpty || worldOf(folder);
@@ -5787,7 +5895,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   async function worldGo(w){
     if (worldWant || w === worldNow()) return;
     const m = store.get("worldLib", {}), want = m[w];
-    const id = (want && (LIBS.some(x => x.id === want && x.world === w) || (want === LOCAL_ID && w === WORLDS[0]))) ? want : (LIBS.find(x => x.world === w) || {}).id;
+    const id = isNavi(folder) ? NAVI + w // (on the server: the other world stays on the server)
+      : (want && (LIBS.some(x => x.id === want && x.world === w) || (want === LOCAL_ID && w === WORLDS[0]))) ? want : (LIBS.find(x => x.world === w) || {}).id;
     if (!id){ // nothing in this world yet: an empty page, the other world's songs out of sight (a song playing plays on)
       worldEmpty = w;
       $("folderName").textContent = w;
@@ -5810,11 +5919,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (w === WORLDS[0] || !WORLDS.length) opts.push([LOCAL_ID, "Local"]);
     if (folder && !isLib(folder) && !folder.local) opts.push([folder.id, "Link khác: " + ($("folderName").textContent || "Google Drive")]);
     sel.replaceChildren(...opts.map(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; return o; }));
-    sel.value = folder ? folder.id : LIBS.length ? LIBS[0].id : LOCAL_ID;
+    sel.value = naviWant || (folder ? folder.id : LIBS.length ? LIBS[0].id : LOCAL_ID);
   }
   $("libPick").addEventListener("change", () => libGo($("libPick").value));
   async function libGo(id){
     const sel = $("libPick");
+    naviWant = "";
     if (sel.value !== id){ libPaint(); sel.value = id; }
     if (sel.value === LOCAL_ID){
       if (isLocalLib()) return;
@@ -5825,21 +5935,61 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       linkShow(); return;
     }
     const f = LIBS.find(x => x.id === sel.value);
-    if (!f || (folder && folder.id === f.id)) return;
+    if (!f || (folder && folder.id === f.id)){ naviPaint(); return; }
+    if (isNavi(f) && !navi){ naviWant = f.id; linkShow(); $("naviUrlIn").focus(); return; } // the address and account first
     const remember = () => store.set("folder", { id: f.id, resourceKey: f.resourceKey || null, kind: "folder" });
     // Drive needs the sign-in first. Local has no account card (the person asked, 12/2026), so picking a Drive library
     // from Local was a dead end: it goes straight to Google's sign-in and comes back on that library
-    if (NEED_SIGNIN && !(auth && auth.had)){ remember(); $("setupErr").textContent = ""; signIn(false); return; }
-    if (NEED_SIGNIN && !tokOk() && isLocalLib() && !localTracks.length && navigator.onLine !== false){
+    if (!isNavi(f) && NEED_SIGNIN && !(auth && auth.had)){ remember(); $("setupErr").textContent = ""; signIn(false); return; }
+    if (!isNavi(f) && NEED_SIGNIN && !tokOk() && (isNavi(folder) || (isLocalLib() && !localTracks.length)) && navigator.onLine !== false){
       remember(); signIn(true); return;
     }
     sel.disabled = true; $("setupErr").textContent = ""; $("setupMsg").textContent = "";
     const ok = await openLink(f, false);
     sel.disabled = false;
     if (ok){ remember(); toast("Đang dùng: " + (f.name || $("folderName").textContent)); }
-    else $("setupErr").textContent = "Không mở được thư viện này. Kiểm tra tài khoản Google đang đăng nhập có được xem thư mục đó không.";
+    else if (!isNavi(f)) $("setupErr").textContent = "Không mở được thư viện này. Kiểm tra tài khoản Google đang đăng nhập có được xem thư mục đó không.";
     linkShow();
   }
+  // The server card in the Link tab: the address and account form, or what it is connected to.
+  function naviPaint(){
+    const on = isNavi(folder) || !!naviWant;
+    $("naviBox").hidden = !on; if (!on) return;
+    const form = !navi || !!naviWant || naviEditing;
+    $("naviForm").hidden = !form;
+    for (const id of ["naviOn", "naviEdit", "naviOff"]) $(id).hidden = form;
+    if (!form) $("naviWho").textContent = navi.url.replace(/^https:\/\//, "") + " (" + navi.user + ")";
+  }
+  $("naviEdit").addEventListener("click", () => {
+    naviEditing = true; $("naviUrlIn").value = navi.url; $("naviUser").value = navi.user; $("naviPass").value = ""; naviPaint();
+  });
+  $("naviOff").addEventListener("click", () => {
+    const b = $("naviOff"), back = () => { b.textContent = "Ngắt kết nối"; };
+    if (!sureTap(b, "Bấm lần nữa để ngắt", back)) return;
+    back(); navi = null; naviEditing = false; store.del("navi"); $("naviErr").textContent = "";
+    for (const w of WORLDS.length ? WORLDS : [""]) kv.set(libCache.k(NAVI + w), ""); // the server's song lists too
+    naviWant = folder && isNavi(folder) ? folder.id : ""; naviPaint();
+  });
+  $("naviForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    let url = $("naviUrlIn").value.trim(); if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+    let host = ""; try { const u = new URL(url); if (u.protocol === "https:") host = u.hostname; url = u.origin; } catch(er){}
+    const user = $("naviUser").value.trim(), pass = $("naviPass").value;
+    const err = $("naviErr"), go = $("naviGo");
+    if (!/\.ts\.net$/.test(host)){ err.textContent = "Địa chỉ phải dạng https://tên-máy.xxxx.ts.net (lấy từ Tailscale)."; return; }
+    if (!user || !pass){ err.textContent = "Điền tên đăng nhập và mật khẩu Navidrome."; return; }
+    const salt = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join("");
+    const c = { url, user, salt, token: md5(pass + salt) };
+    go.disabled = true; err.textContent = "";
+    try { await naviApi("ping", {}, c); }
+    catch(er){ err.textContent = errText(er); return; }
+    finally { go.disabled = false; }
+    navi = c; naviEditing = false; store.set("navi", c); $("naviPass").value = "";
+    const id = naviWant || (folder && isNavi(folder) ? folder.id : NAVI + worldNow()), f = LIBS.find(x => x.id === id);
+    naviWant = "";
+    if (folder && folder.id === id){ await openLink(f, true); linkShow(); } else await libGo(id);
+  });
+
   $("useDefault").addEventListener("click", async () => { store.del("folder"); if (await openLink(defaultFolder, true)) linkPanel(false); });
 
   /* ---------- Local: music files on this phone or computer, picked by hand (no Google Drive, no sign-in) ----------
@@ -5965,7 +6115,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   function openLocal(){
     folder = LOCAL; resourceKeys = {}; worldEmpty = ""; worldPaint();
-    $("setupErr").textContent = ""; $("useDefault").hidden = true;
+    $("setupErr").textContent = ""; $("useDefault").hidden = true; naviWant = "";
     $("folderName").textContent = "Local";
     const list = localTracks.slice(); list.sc = 1;
     useTracks(list);
@@ -6303,7 +6453,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const cn = navigator.connection;
     if (offCfg.wifi && cn && cn.type === "cellular") return "Chờ Wi-Fi.";
     if (offFull) return "Máy hết chỗ.";
-    if (NEED_SIGNIN && !tokOk()) return "Cần đăng nhập Google để tải tiếp.";
+    if (NEED_SIGNIN && !tokOk()){ const j = isNavi(folder) && offNext(); if (!isNavi(folder) || (j && !isNv(j[0].id))) return "Cần đăng nhập Google để tải tiếp."; } // (server songs need no Google)
     if (Date.now() < offWaitUntil) return offWhy || "Chờ một chút…";
     return "";
   }
@@ -6317,7 +6467,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   let offRenewAt = sessAt("offRenewAt");
   function offRenewLater(){
     clearTimeout(offRenewLater.t);
-    if (!NEED_SIGNIN || tokOk() || !auth || !auth.had || signGate) return;
+    if (!NEED_SIGNIN || tokOk() || !auth || !auth.had || signGate || isNavi(folder)) return;
     if (!offTargets().some(x => !offHas(x[0]) && !offFailed.has(x[0].id))) return;
     offRenewLater.t = setTimeout(() => {
       if (tokOk() || offCfg.paused || navigator.onLine === false) return;
@@ -6670,7 +6820,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const secs = NEED_SIGNIN ? (auth.exp - Date.now()) / 1000 - 300 : 3000, budget = Math.min(3 * 1073741824, Math.max(30 * 1048576, (offRate || 1048576) * 0.6 * secs));
     const items = []; let total = 0;
     for (const [t, lib] of offTargets()){
-      if (offHas(t) || offFailed.has(t.id) || !(t.size > 0)) continue;
+      if (offHas(t) || offFailed.has(t.id) || !(t.size > 0) || isNv(t.id)) continue;
       if (items.length && total + t.size > budget) break;
       items.push({ id: t.id, size: t.size, lib, type: mimeFor(t), rk: rkPairs(t.id) || "" }); total += t.size;
       if (items.length >= 200) break;
@@ -8343,6 +8493,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   function favWhyNot(t){ // "" = this song's heart can be written
     if (!t) return "Bài này không lưu tim được";
     if (t.local) return "Bài trong máy: chỉ đọc tim, không ghi được";
+    if (isNv(t.id)) return "Bài trên Navidrome: chỉ đọc tim, chưa ghi được";
     if (!NEED_SIGNIN) return "Bản app này chưa lưu tim được";
     if (!FAV_EXT.has(t.ext)) return "Chỉ lưu tim được vào file FLAC và Opus";
     return "";
@@ -8563,7 +8714,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
      The libraries of one world (MUSIC (FLAC) + MUSIC (OPUS), USUK (FLAC) + USUK (OPUS)) hold the same songs under the
      same file names. A heart given or taken in one goes to the other's file too, through the same queue ("favq").
      Hearts from before, and songs added later, are evened out by favMerge: it only ever ADDS a heart, never takes one. */
-  const favSibs = id => { const f = LIBS.find(x => x.id === id); return f ? LIBS.filter(x => x !== f && x.world === f.world) : []; };
+  const favSibs = id => { const f = LIBS.find(x => x.id === id); return f && !isNavi(f) ? LIBS.filter(x => x !== f && x.world === f.world && !isNavi(x)) : []; };
   const favLists = new Map(); // library id -> { raw, at, c, list } read from its kept list (parsed again only when it changed)
   function favLib(id){
     if (folder && folder.id === id && !worldEmpty && libN()) return { at: libAt, list: libList() };
@@ -8668,7 +8819,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     favMergeT = setTimeout(() => { favMergeT = 0; favMerge(eager).catch(e => { logp("Yêu thích: ghép FLAC/Opus lỗi " + (e && (e.message || e.status) || e)); favMergeSoon(2 * 60000); }); }, ms);
   }
   async function favMerge(eager){ // eager: the Favorite tab was just opened
-    if (favMerging || !tokOk() || !folder || folder.local || worldEmpty || navigator.onLine === false) return;
+    if (favMerging || !tokOk() || !folder || folder.local || isNavi(folder) || worldEmpty || navigator.onLine === false) return;
     favTwinRun();
     const lib = folder.id, sibs = favSibs(lib); if (!sibs.length) return;
     favMerging = true;
@@ -9325,7 +9476,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (t && t.local) await step("Đọc file trong máy", async () => { const b = await t.local.slice(0, 4).arrayBuffer(); return "được (" + b.byteLength + " byte đầu, " + (t.local.type || "không rõ loại") + ")"; });
     if (!t){ out.push("Chọn một bài rồi thử lại."); show(); $("diagRun").disabled = false; return; }
     if (t.local) out.push("Bài trong máy (Local): không cần mạng, bỏ qua phần Drive.");
-    if (!t.local) await step("Đọc thông tin bài", async () => { const j = await api("/" + t.id, { fields: "id,mimeType" }, t.id); return "được (" + j.mimeType + ")"; });
+    if (!t.local && !isNv(t.id)) await step("Đọc thông tin bài", async () => { const j = await api("/" + t.id, { fields: "id,mimeType" }, t.id); return "được (" + j.mimeType + ")"; });
     if (!t.local) await step("Tải thẳng từ Drive", async () => { const r = await dfetch(mediaUrl(t), { headers: Object.assign({ Range: "bytes=0-1" }, rkHeaders(t.id)) }); return r.status + " " + (r.headers.get("content-type") || ""); });
     if (swOn() && !t.local) await step("Tải qua trợ lý", async () => { const r = await fetch(streamUrl(t), { headers: { Range: "bytes=0-1" } }); return r.status + " " + (r.headers.get("content-type") || "") + " " + (r.headers.get("content-range") || ""); });
     await step("EQ", async () => { const g = eqAudio; if (!eq.on) return "đang tắt"; if (sysCovers()) return "PEQ cả máy đang làm thay"; if (!g.ctx) return "bật nhưng chưa chạy (bấm phát một bài)"; return g.ctx.state + ", " + (g.quiet >= 3 ? "KHÔNG nhận được tiếng bài này" : g.heard ? "nhận được tiếng" : "chưa đo") + " (" + ((attempt && attempt.via) || "?") + ")"; });
@@ -9359,7 +9510,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   }
   function accountPaint(msg){
     // Local plays files from this device: no Google account card there (the person asked, 12/2026)
-    const box = $("acct"); box.hidden = !NEED_SIGNIN || !!(folder && folder.local);
+    const box = $("acct"); box.hidden = !NEED_SIGNIN || !!(folder && (folder.local || (isNavi(folder) && auth && auth.had)));
     if (box.hidden) return;
     const had = !!(auth && auth.had), ok = tokOk();
     $("acctIn").hidden = !had;
@@ -9403,7 +9554,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
      a second and comes back on the same song and second. At most once every 10 minutes, so a refusal can't loop. */
   function renewCheck(){
     clearTimeout(renewT); renewT = 0;
-    if (!NEED_SIGNIN || signGate || !auth || !auth.had || localTracks.length) return;
+    if (!NEED_SIGNIN || signGate || !auth || !auth.had || localTracks.length || isNavi(folder)) return;
     const now = Date.now(), left = (auth.exp || 0) - now;
     if (left > (backAway ? 15 : 5) * 60000){ renewT = setTimeout(renewCheck, Math.min(2147483647, left - 5 * 60000 + 1000)); return; }
     if (document.hidden || navigator.onLine === false || !pausedAt) return; // visible / online / pause call again
@@ -9431,6 +9582,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   /* ---------- Start ---------- */
   let resume = null;
   const saved = store.get("folder", null), bootLocal = !!(saved && saved.id === LOCAL_ID); // Local opens without Google
+  const bootNavi = isNavi(saved); // so does the person's own server
   if (NEED_SIGNIN){
     const back = authReturn(); // just came back from Google's page
     if (back && back.err) logp("Google: " + (back.quiet ? "tự lấy phiên mới" : "đăng nhập") + " không được (" + back.err + ")");
@@ -9447,7 +9599,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       if (!known || !back.quiet) whoAmI();
     }
     resume = back && back.resume;
-    if (!tokOk() && !bootLocal){
+    if (!tokOk() && !bootLocal && !bootNavi){
       const had = !!(auth && auth.had);
       // signed in before: get a new pass quietly (never twice in a row, so a refusal can't loop)
       if (had && !back && navigator.onLine !== false){ showEmpty("Đang đăng nhập Google…", "Chờ chút xíu nha."); if (!window.__earlySignIn) signIn(true); return; }
