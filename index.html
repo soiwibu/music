@@ -480,8 +480,8 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
 .peq-actions{display:flex;gap:8px}
 .peq-actions .mini-btn{flex:1 1 auto;min-width:0;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #peqBack{height:auto;min-height:44px;padding:10px 14px;line-height:1.3;text-align:center}
-.peq-archcard{margin:16px 0 0}
-.sheet2 .peq-archcard{margin:14px 0 0}
+.peq-archcard{margin:16px 0 0;scroll-margin-top:calc(var(--sat) + 14px)}
+.sheet2 .peq-archcard{margin:14px 0 0;scroll-margin-top:14px}
 .arch-btn{width:100%}
 .peq-arch{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .32s cubic-bezier(.32,.72,0,1),opacity .24s ease}
 .peq-arch.open{grid-template-rows:1fr;opacity:1}
@@ -2167,7 +2167,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "27/12 #130";
+  const APP_VERSION = "27/12 #131";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -8068,8 +8068,19 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       });
     }
   }
+  // The block is the last thing there, so it opens below the edge of the screen (26/12, the user on iPhone: "bấm nút k hiện ra j hết"):
+  // the view follows while it opens, until the button is at the top.
+  function peqArchFollow(card){
+    const box = card.closest(".sheet2-body"), t0 = performance.now();
+    const off = () => card.getBoundingClientRect().top - (box ? box.getBoundingClientRect().top : 0) - parseFloat(getComputedStyle(card).scrollMarginTop), way = off();
+    if (way > 0) requestAnimationFrame(function step(){
+      const k = Math.min(1, (performance.now() - t0) / 420);
+      (box || window).scrollBy({ top: off() - way * (1 - k) ** 3, behavior: "instant" });
+      if (k < 1) requestAnimationFrame(step);
+    });
+  }
   for (const card of document.querySelectorAll(".peq-archcard")){
-    card.querySelector(".arch-btn").addEventListener("click", () => { card.querySelector(".peq-arch").classList.toggle("open"); peqArchPaint(); });
+    card.querySelector(".arch-btn").addEventListener("click", () => { if (card.querySelector(".peq-arch").classList.toggle("open")) peqArchFollow(card); peqArchPaint(); });
     card.querySelector(".arch-list").addEventListener("click", e => {
       const g = e.target.closest("button[data-i]"), A = g && eq.arch && eq.arch[+g.dataset.i]; if (!A) return;
       const c = builtinCopy(A); delete c.gone; delete c.bi;
