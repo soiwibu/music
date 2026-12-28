@@ -222,7 +222,7 @@ body{padding-top:var(--sat)}
 .tab svg{width:25px;height:25px;fill:currentColor;transition:transform .15s ease}
 .tab:active svg{transform:scale(.86)}
 .tab.on{color:var(--tint)}
-body.sheet-open .tabbar{visibility:hidden}
+@media (max-width:899px){body.sheet-open .tabbar{visibility:hidden}}
 .tabbar::after{content:"";position:absolute;left:0;right:0;top:100%;height:80px;background:var(--material)} /* never a gap under the bar */
 .pg{display:flex;flex-direction:column;gap:14px;min-width:0}
 .pg.in{animation:pgIn .32s cubic-bezier(.2,.8,.2,1)}
@@ -234,9 +234,10 @@ body.sheet-open .tabbar{visibility:hidden}
 .wip{min-height:46vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
 .wip svg{width:46px;height:46px;fill:var(--tint)}
 .wip strong{font-size:21px;font-weight:600;letter-spacing:-.01em}
-.artists{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:20px 14px}
+.artists{--min:140px;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--min),1fr));gap:20px 14px}
 @media (max-width:430px){.artists{grid-template-columns:1fr 1fr}}
 .atile{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;text-align:center;content-visibility:auto;contain-intrinsic-size:auto 210px}
+.atile,.altile{transform-origin:0 0} /* (for their glide when the window changes size) */
 .acover{position:relative;width:100%;aspect-ratio:1;border-radius:50%;overflow:hidden;display:grid;place-items:center;margin-bottom:4px;
   box-shadow:0 6px 18px rgba(0,0,0,.14),0 0 0 .5px var(--sep);transition:transform .15s ease}
 .atile:active .acover{transform:scale(.95)}
@@ -254,7 +255,7 @@ html.apple .atile .acover,html.apple .altile .acover{will-change:transform}
 .vpick[hidden]{display:none}
 .vpick svg{width:20px;height:20px;fill:currentColor}
 .vpick select{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:none;font-size:16px;-webkit-appearance:none;appearance:none;cursor:pointer}
-.albums{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:22px 14px}
+.albums{--min:150px;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--min),1fr));gap:22px 14px}
 @media (max-width:430px){.albums{grid-template-columns:1fr 1fr}}
 .altile{display:flex;flex-direction:column;align-items:stretch;gap:2px;min-width:0;text-align:left;content-visibility:auto;contain-intrinsic-size:auto 230px}
 .altile .acover{border-radius:10px;margin-bottom:7px}
@@ -294,8 +295,7 @@ html.apple .atile .acover,html.apple .altile .acover{will-change:transform}
 .mini-bar{position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--fill);overflow:hidden;z-index:1;pointer-events:none}
 .mini-bar i{display:block;height:100%;width:100%;background:var(--tint);transform:scaleX(0);transform-origin:0 50%}
 @media (min-width:900px){.mini{display:none}}
-body.sheet-open .mini{display:none}
-body.sheet-open{overflow:hidden}
+@media (max-width:899px){body.sheet-open .mini{display:none}body.sheet-open{overflow:hidden}}
 html.page-lock{overscroll-behavior:none}
 html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;overscroll-behavior:none}
 
@@ -875,6 +875,26 @@ body.np-full .np-full-btn .fs-out{display:block}
   .now>.cover-box{flex:0 1 320px;min-height:150px;container-type:size;display:grid;place-items:center}
   .cover-box .cover{width:100%;width:min(100cqw,100cqh);max-width:none;margin:0}
 }
+/* The window grows or shrinks past the point where the player moves between the side and the bottom (see "The window changes size") */
+html.sz{overflow-x:hidden} /* (the glides fill backwards: Safari paints one frame before an animation starts) */
+@media (min-width:900px){
+  html.sz-in .now{animation:sideIn .38s cubic-bezier(.32,.72,0,1) backwards}
+  html.sz-in .mini:not([hidden]){display:block;pointer-events:none;animation:miniOut .2s ease-in both}
+}
+@media (max-width:899px){
+  html.sz-low .mini{animation:miniIn .38s cubic-bezier(.32,.72,0,1) backwards}
+  /* the side player as it was, on its way out to the right */
+  html.sz-out .now{inset:auto;top:var(--sz-t);right:16px;width:360px;height:var(--sz-h);padding:20px;gap:20px;border-radius:16px;z-index:20;overflow:hidden;
+    display:flex;visibility:visible;transform:none;transition:none;pointer-events:none;animation:sideOut .38s cubic-bezier(.32,.72,0,1) both}
+  html.sz-out .now>.grabber,html.sz-out .np-full-btn{display:none}
+  html.sz-out .now>.cover-box{flex:0 1 320px;min-height:150px;max-height:none}
+  html.sz-out .now>.np-side{gap:20px;width:auto;max-width:none;align-self:auto}
+  html.sz-out .now-title{font-size:20px}
+  html.sz-out .now-sub{font-size:16px}
+}
+@keyframes sideIn{from{transform:translateX(calc(100% + 16px))}}
+@keyframes miniOut{to{opacity:0;transform:translateY(14px)}}
+@keyframes sideOut{to{transform:translateX(calc(100% + 16px))}}
 .acct-row{display:flex;align-items:center;gap:12px;margin:0 4px}
 /* Link tab: the row that opens the PEQ page (#90: PEQ left the tab bar, the user's ask) */
 .peq-go-card{padding:6px}
@@ -2184,7 +2204,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "28/12 #135";
+  const APP_VERSION = "28/12 #136";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -4087,6 +4107,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // The app behind the lists: soft glows of the cover's colours over a plain top, fading to the normal background lower
   // down. One set for light, one for dark (CSS picks); the lists stay on their own cards, so text keeps its contrast.
   let appToneOn = 0, appToneKey = "";
+  // The Mac app shows this colour for a moment at the edge while its window grows faster than the page is drawn (light, dark,
+  // the open player over a narrow window): it reads the page's theme-color.
+  const edgeMetas = window.MHDNative && MHDNative.mac ? $$("meta[name=theme-color]") : [], edge = { light: "#f2f2f7", dark: "#000000", now: "" };
+  const isWide = () => matchMedia("(min-width:900px)").matches; // asked afresh: during "resize" Safari still gives the old answer from a query made earlier (deskMQ)
+  function edgePaint(){
+    const over = edge.now && !isWide() && document.body.classList.contains("sheet-open");
+    edgeMetas.forEach((m, i) => { m.content = over ? edge.now : i ? edge.dark : edge.light; });
+  }
   function appTone(tone){
     if (!tone || tone.h1 === undefined) return;
     const k = [tone.h1, tone.s1, tone.h2, tone.s2, tone.hb, tone.sb].map(x => Math.round(x * 100)).join();
@@ -4104,6 +4132,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const n = appToneOn, o = n ^ 1;
     ls[n].style.setProperty("--tl", light); ls[n].style.setProperty("--td", dark);
     ts[n].style.setProperty("--tlt", lTop); ts[n].style.setProperty("--tdt", dTop);
+    edge.light = lTop; edge.dark = hs(h1, clampN(sb * 0.5, 0.05, 0.42), 0.06, 1);
     ls[n].classList.add("on"); ts[n].classList.add("on"); ls[o].classList.remove("on"); ts[o].classList.remove("on");
   }
   function paintTone(tone){
@@ -4114,6 +4143,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     next.style.background = "radial-gradient(130% 75% at 12% 0%, " + tone.glow1 + " 0%, transparent 70%), radial-gradient(120% 70% at 100% 100%, " + tone.glow2 + " 0%, transparent 72%), " + tone.base;
     next.classList.add("on"); layers[toneLayer ^ 1].classList.remove("on");
     box.style.setProperty("--acc", tone.acc); box.style.setProperty("--acc-ink", tone.ink); box.style.setProperty("--np-base", tone.base);
+    edge.now = tone.base; edgePaint();
   }
 
   let lyrCardHook = null; // set by the lyrics card further down
@@ -4887,9 +4917,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const deskMQ = window.matchMedia ? matchMedia("(min-width:900px)") : { matches: false };
   // The closed full player rests ("parked"): the browser skips drawing everything in it until it opens again.
   const nowEl = $("now");
-  function park(){ if (!nowEl.classList.contains("open") && !deskMQ.matches) nowEl.classList.add("parked"); }
+  function park(){ if (!nowEl.classList.contains("open") && !deskMQ.matches && !document.documentElement.classList.contains("sz-out")) nowEl.classList.add("parked"); }
   nowEl.addEventListener("transitionend", e => { if (e.target === nowEl && e.propertyName === "transform") park(); });
-  if (deskMQ.addEventListener) deskMQ.addEventListener("change", () => { if (deskMQ.matches) nowEl.classList.remove("parked"); else park(); });
+  if (deskMQ.addEventListener) deskMQ.addEventListener("change", () => { if (deskMQ.matches) nowEl.classList.remove("parked"); else park(); edgePaint(); });
   park();
   function wakeNow(){
     if (!nowEl.classList.contains("parked")) return;
@@ -4904,7 +4934,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (on){ clearTimeout(wakeNow.t); wakeNow(); }
     if (!on) setTimeout(park, 600); // in case the slide away ends without a transitionend (e.g. the app was hidden)
     if (on && cur >= 0 && !isSilent() && audio.src) bigTime(durOk() ? Math.min(1, audio.currentTime / durNow()) : 0); // up to date before it slides in
-    $("now").classList.toggle("open", on); document.body.classList.toggle("sheet-open", on);
+    $("now").classList.toggle("open", on); document.body.classList.toggle("sheet-open", on); edgePaint();
     pageLock(on && !deskMQ.matches);
     viewSoon();
   }
@@ -4918,11 +4948,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const els = [$("npTitle"), $("npSub")], still = matchMedia("(prefers-reduced-motion: reduce)");
     const fit = inn => {
       const box = inn.parentNode; if (!box) return;
+      const fs = getComputedStyle(inn).fontSize;
+      if (inn._mq && inn.dataset.t === inn.textContent && inn._fs === fs && box.clientWidth < inn._w - 1) return; // only the room changed: it slides on
       if (inn._mq){ inn._mq.cancel(); inn._mq = null; }
       box.classList.remove("run");
       const w = inn.getBoundingClientRect().width, room = box.clientWidth;
       if (!room || w <= room + 1){ inn.removeAttribute("data-t"); return; }
-      inn.dataset.t = inn.textContent; box.classList.add("run");
+      inn.dataset.t = inn.textContent; inn._w = w; inn._fs = fs; box.classList.add("run");
       if (still.matches || !inn.animate) return; // reduced motion: an ellipsis instead
       const d = w + 56, move = d / 34 * 1000, rest = 2600; // ~34 px a second, then the words come round again; a 2.6 s stop at the start
       inn._mq = inn.animate([{ transform: "translateX(0)", offset: 0 }, { transform: "translateX(0)", offset: rest / (rest + move) }, { transform: "translateX(" + (-d).toFixed(1) + "px)", offset: 1 }], { duration: rest + move, iterations: Infinity });
@@ -5129,6 +5161,106 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   };
   document.addEventListener("fullscreenchange", fsChange); document.addEventListener("webkitfullscreenchange", fsChange);
   $("now").addEventListener("animationend", e => { if (e.target === $("now")) $("now").classList.remove("grow"); });
+  /* The window changes size (28/12, the user asked): dragged by its edge, made big in one go, split screen. The layout follows
+     the window by itself; what would jump glides to its new place instead: the tiles when a row takes one more or one less, the
+     list, the player and the tabs when the player moves between the side and the bottom. What you were looking at stays in place.
+     Every glide starts as the jump taken back and fades to nothing, on top of the layout, so more of them can overlap while
+     the window is still moving. A turned phone or tablet plays the system's own turn: only the place in the list is kept. */
+  if (window.ResizeObserver){
+    const B = document.body, lib = document.querySelector("main.lib"), tabs = $$(".tab"), touch = matchMedia("(pointer: coarse)"), [[coverBox], [side]] = npParts, MS = 380, EASE = "cubic-bezier(.32,.72,0,1)";
+    const glide = (el, from, to, easing = EASE) => el.animate([from, to], { duration: MS, easing, composite: "add", fill: "backwards" });
+    const move = (el, x, y, s, easing) => { if (x || y || s !== 1) glide(el, { translate: x + "px " + y + "px", scale: String(s) }, { translate: "0px 0px", scale: "1" }, easing); };
+    const lying = () => innerWidth > innerHeight;
+    let win = [innerWidth, innerHeight], wide = isWide(), turned = lying(), quiet = false, at = 0, keepT = 0;
+    let box = null, tabX = [], panel = null, big = null, keep = null, glided = null; // as it was at the last step: list, tabs, side player, big player; the item that stays in place; the newest jump
+
+    const mark = (...c) => { de.classList.remove("sz", "sz-in", "sz-out", "sz-low"); de.classList.add(...c); }; // the CSS part of a glide
+    // a jump: past the player's turning point, or a new size in one go
+    function step(){
+      if (innerWidth === win[0] && innerHeight === win[1]) return;
+      const now = isWide(), cross = wide !== now, dw = innerWidth - win[0], was = win, turn = touch.matches && turned !== lying();
+      win = [innerWidth, innerHeight]; wide = now; turned = lying(); at = performance.now();
+      quiet = turn || !!npBusy || !box || !moveOK();
+      if (quiet || !cross && Math.abs(dw) < 160) return;
+      const open = nowEl.classList.contains("open"), min = B.classList.contains("np-min"), idle = !npFlight && !B.classList.contains("np-full");
+      const nav = cross && !B.classList.contains("nav-back-on") ? (wide ? -26 : 26) : 0; // (.navbar is 44 px high beside the side player, else 18)
+      if (!cross || !idle) mark("sz");
+      else if (open){
+        mark("sz");
+        if (wide && big) npFly(false, [[big[0] - big[2] / 2, big[1] - big[2] / 2, big[2], big[2]], [big[3], big[4], big[5], big[5]], [0, 0, ...was]], 420, () => B.classList.remove("np-full"));
+        else if (!wide && panel && !big){ // the side player grows to the whole window
+          big = [...panel.parts, ...was];
+          nowEl.animate([{ clipPath: "inset(" + panel.top + "px 16px " + Math.max(0, innerHeight - panel.top - panel.height) + "px " + panel.left + "px round 16px)" }, { clipPath: "inset(0px round 0px)" }], { duration: MS, easing: EASE, fill: "backwards" });
+        }
+      } else if (min) mark("sz", "sz-low");
+      else if (wide) mark("sz", "sz-in");
+      else if (panel){
+        de.style.setProperty("--sz-t", panel.top + "px"); de.style.setProperty("--sz-h", panel.height + "px");
+        mark("sz", "sz-out", "sz-low"); nowEl.classList.remove("parked");
+      }
+      const r = lib.getBoundingClientRect(), none = { marginLeft: "0px", marginRight: "0px", marginTop: "0px" };
+      const g = glided = glide(lib, { marginLeft: box[0] - r.left + "px", marginRight: r.right - box[1] + "px", marginTop: nav + "px" }, none);
+      g.onfinish = () => { if (g === glided){ mark(); park(); } };
+      hold(); // (the layout measured without the glide may have been shorter, and the page scrolled up for it)
+      tabs.forEach((t, i) => move(t, tabX[i] - midX(t), 0, 1));
+      if (!cross && wide && !min && idle && panel) move(nowEl, panel.left - nowEl.getBoundingClientRect().left, 0, 1);
+    }
+    window.addEventListener("resize", step);
+    const midX = t => t.offsetLeft + t.offsetWidth / 2;
+
+    // the item at the top of the window, picked when scrolling stops
+    const topOf = el => { const g = el.parentNode; return el.classList.contains("row") ? el.getBoundingClientRect().top : g.getBoundingClientRect().top + el.offsetTop - g.offsetTop; }; // (a tile: without its glide)
+    const slid = () => keep && keep.el.getClientRects().length ? topOf(keep.el) - keep.top : NaN; // how far it is from its place
+    function hold(){ const d = slid(); if (Math.abs(d) > .5) pageTo(pageY() + d); }
+    function pick(){
+      clearTimeout(keepT);
+      const wait = at + 600 - performance.now(); if (wait > 0){ keepT = setTimeout(pick, wait + 20); return; }
+      if (lockY !== null || !box || Math.abs(slid()) <= 1) return; // (still in place after a new size: kept, so turning back shows the same again)
+      keep = null;
+      if (window.scrollY > 0) for (let y = 40; y < innerHeight * .6 && !keep; y += 32){
+        const e = document.elementFromPoint(box[0] + 40, y), el = e && e.closest(".row,.atile,.altile");
+        if (el && lib.contains(el)) keep = { el, top: topOf(el) };
+      }
+    }
+    window.addEventListener("scroll", () => { if (performance.now() - at > 600) keep = null; clearTimeout(keepT); keepT = setTimeout(pick, 150); }, { passive: true });
+
+    function tiles(w0, w){ // the list went from w0 to w wide
+      const grid = $$(".artists,.albums").find(g => g.offsetWidth); if (!grid) return;
+      const cs = getComputedStyle(grid), gap = parseFloat(cs.columnGap), min = parseFloat(cs.getPropertyValue("--min"));
+      const cols = w => Math.max(2, Math.floor((w + gap) / (min + gap))), n0 = cols(w0), n = cols(w); if (n0 === n) return;
+      const all = [...grid.children].filter(b => !b.hidden && b.dataset.k !== undefined), base = keep ? Math.max(0, all.indexOf(keep.el)) : 0; if (!all.length) return;
+      const s0 = (w0 - (n0 - 1) * gap) / n0, s = (w - (n - 1) * gap) / n, h = all[base].offsetHeight, row = h - s + s0 + parseFloat(cs.rowGap), y00 = all[base].offsetTop, top = topOf(all[base]);
+      const seen = y => top + y > -h && top + y < innerHeight;
+      all.map((b, i) => [b, (i % n0) * (s0 + gap) - (i % n) * (s + gap), (Math.floor(i / n0) - Math.floor(base / n0)) * row, b.offsetTop - y00])
+        .forEach(([b, x, y0, y]) => { if (seen(y0) || seen(y) || at - b._glide < MS){ move(b, x, y0 - y, s0 / s, "cubic-bezier(.35,.1,.2,1)"); b._glide = at; } }); // (one still gliding may be on screen between the two)
+    }
+    // cover (middle, size) and controls (left, top, width) where the layout puts them, without their glides; x, y: the player's own place
+    const parts = (x, y) => [x + coverBox.offsetLeft + coverBox.offsetWidth / 2, y + coverBox.offsetTop + coverBox.offsetHeight / 2, $("cover").offsetWidth, x + side.offsetLeft, y + side.offsetTop, side.offsetWidth];
+    function bigStep(){ // the player over the whole window: cover beside the controls <-> above them
+      if (npFlight || !(B.classList.contains("np-full") || !wide && nowEl.classList.contains("open"))){ big = null; return; }
+      const o = big, c = big = [...parts(0, 0), ...win];
+      if (!o || quiet) return;
+      const d = o.map((v, i) => v - c[i]), far = Math.abs(d[6]) + Math.abs(d[7]) + 24;
+      if (![0, 1, 3, 4].some(i => Math.abs(d[i]) > far)) return;
+      move(coverBox, d[0], d[1], o[2] / c[2]); move(side, d[3], d[4], 1);
+    }
+    // after every new layout, before it is drawn
+    const ro = new ResizeObserver(() => {
+      step(); // (Safari may lay out and draw the new size a frame before it tells "resize")
+      const r = lib.getBoundingClientRect(), w0 = box && box[1] - box[0];
+      if (w0 && r.width && Math.abs(r.width - w0) > .1){
+        at = performance.now();
+        hold();
+        if (!quiet) tiles(w0, r.width);
+      }
+      if (r.width) box = [r.left, r.right];
+      tabX = tabs.map(midX);
+      if (wide && !npFlight && nowEl.offsetWidth && !B.classList.contains("np-full")){ const p = nowEl.getBoundingClientRect(); panel = { left: p.left, top: p.top, height: p.height, parts: parts(p.left, p.top) }; }
+      bigStep();
+    });
+    ro.observe(lib); ro.observe(nowEl);
+    nowEl.addEventListener("transitionend", e => { if (e.target === nowEl) bigStep(); }); // (the player has just opened)
+  }
   $$(".js-prev").forEach(b => b.addEventListener("click", goPrev));
   $("closeNow").addEventListener("click", () => sheet(false));
   // Volume: the slider's place (0..1) is kept; how it reaches the sound is set up with the EQ below
