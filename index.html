@@ -2166,7 +2166,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "27/12 #132";
+  const APP_VERSION = "27/12 #133";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -6945,14 +6945,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const EQ_BUILTIN = [
     // The "Measured" ones (22/12 #103-#106): fitted to the difference between the two headphones measured on the same rig (squig.link,
     // AutoEq). Rigs: hd480m 6, hd660s2m 9, ie600m 16, ie900m 15 (IE 200 with its tips pushed all the way in).
-    { bi: "hd480m", name: "HD560S → HD480 Pro (v3 Measured)", preamp: -10, bands: pk([[24, 9.2, 0.47], [65, -1.8, 4], [113, 2.4, 1.46], [170, -3.2, 1.27], [1220, -1.3, 2.77], [1890, -2.6, 1.85], [4050, -3.1, 4.56], [4520, -4.9, 3.58], [13000, -2.7, 0.4]]) },
-    { bi: "hd660s2m", name: "HD560S → HD660S2 (v4 Measured)", preamp: -10.5, bands: pk([[33, -1.2, 0.67], [65, -0.5, 1.04], [243, 1.1, 0.78], [1090, -0.6, 1.62], [2440, -3.1, 1.33], [4470, -6.3, 4.09], [7610, -2.5, 2.91]]) },
+    { bi: "hd480m", name: "HD560S → HD480 Pro (v3 Measured)", preamp: -11, bands: pk([[24, 9.2, 0.47], [65, -1.8, 4], [113, 2.4, 1.46], [170, -3.2, 1.27], [1220, -1.3, 2.77], [1890, -2.6, 1.85], [4050, -3.1, 4.56], [4520, -4.9, 3.58], [13000, -2.7, 0.4]]) },
+    { bi: "hd660s2m", name: "HD560S → HD660S2 (v4 Measured)", preamp: -11, bands: pk([[33, -1.2, 0.67], [65, -0.5, 1.04], [243, 1.1, 0.78], [1090, -0.6, 1.62], [2440, -3.1, 1.33], [4470, -6.3, 4.09], [7610, -2.5, 2.91]]) },
     // 25/12 (the user heard the real HDB 630: a bass with force, tight, short; and wanted other filters than Parametric): v2 from
     // 400 Hz up. Below, on purpose off the measured HDB 630: the kick (50-80 Hz) 2-3 dB over it, 2 dB less boom at 150-200 Hz.
     // The rest of the bass is at the measurements (v3.1 was 3-4 dB short at 20-25 Hz; bass error 2.0 -> 1.5 dB, force the same).
     // (Q √½: the shelf every browser has, so iPhone needs no filter of its own for it. A High Pass instead of the shelf at 13 Hz
     // sounds the same, but iPhone clicks when it leaves.)
-    { bi: "hdb630q", name: "HD560S → HDB 630 (v3.2 Tight Bass)", preamp: -8.9, bands: [lowShelf(13, -9), lowShelf(74, 5), ...pk([[21, 4.4, 1.8], [68, 3.1, 1.15], [155, -4.8, 1.05]]), ...HDB_TOP] },
+    { bi: "hdb630q", name: "HD560S → HDB 630 (v3.2 Tight Bass)", preamp: -11, bands: [lowShelf(13, -9), lowShelf(74, 5), ...pk([[21, 4.4, 1.8], [68, 3.1, 1.15], [155, -4.8, 1.05]]), ...HDB_TOP] },
     { bi: "ie600m", name: "IE200 → IE600 (v2 Measured)", preamp: -3.8, bands: pk([[20, 1.2, 2.04], [26, 1.5, 0.72], [299, -1.1, 0.42], [667, -1, 0.76], [1180, -1, 1.57], [3610, -1.5, 2.3], [5990, -2.3, 4.84], [7370, -1.4, 2.11], [9830, 2.8, 3.06]]) },
     // 29/11: the user's EasyEffects files IE200_to_IE600_Neutral(.json) and ..._Neutral_WarmVocal (Bell = Parametric, input gain = preamp)
     { bi: "ie600n", name: "IE200 → IE600 (Neutral)", preamp: -4, bands: pk([[1300, -0.7, 1.08], [4640, 3.9, 0.86], [6160, -3.7, 4.17], [7820, -1.8, 5], [12210, -1.5, 1.49]]) },
@@ -6960,7 +6960,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     { bi: "ie900m", name: "IE200 → IE900 (v2 Measured)", preamp: -5.7, bands: pk([[39, 1.5, 0.4], [160, 0.4, 2.9], [1740, 1.5, 1], [3000, -5.4, 0.93], [5470, 2.9, 2.14], [10530, 0.6, 2.08]]) },
     // 26/12: the user's ask for the Momentum 4: HDB 630 minus HD 560S (7 rigs) less Momentum 4 minus HD 560S (4 rigs: Kuulokenurkka,
     // oratory1990, Rtings, crinacle), noise cancelling on. The low shelf takes the extra bass off, 73 Hz gives the kick back.
-    { bi: "m4hdb630", name: "Momentum 4 → HDB 630", preamp: -2.5, bands: [lowShelf(164, -5), ...pk([[73, 3.1, 1.34], [435, 1.4, 1.97], [908, -1.5, 0.75], [2430, 4.7, 0.98], [2640, -5.2, 4], [6070, -4.5, 0.96], [10110, -4.5, 2.6]])] }
+    { bi: "m4hdb630", name: "Momentum 4 → HDB 630", preamp: -11, bands: [lowShelf(164, -5), ...pk([[73, 3.1, 1.34], [435, 1.4, 1.97], [908, -1.5, 0.75], [2430, 4.7, 0.98], [2640, -5.2, 4], [6070, -4.5, 0.96], [10110, -4.5, 2.6]])] },
+    { bi: "pre11", name: "Preamp -11 dB", preamp: -11, bands: [] } // 27/12: the user's ask: only quieter, the headphone's own sound
   ];
   // Built-in ones no longer in the lists: replaced by a newer version (#111-#119), or hidden when the user picked the ones above
   // (26/12). Their formulas stay in the archive (eq.arch). pre: the preamps they were given over time.
@@ -7019,18 +7020,22 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   //   The archive also has every old formula as it came; nothing in it is ever deleted (one that is built in again leaves it).
   // - Built-in ones added by an update, or built in again (#129), join the list; an unchanged copy from "Dùng lại" becomes it, so
   //   there are never two. One the user deleted stays gone.
-  // Once (eq.pm 6, #127): the built-in ones are in every list; those still on a preamp shared for comparing (#109) go back to their own; a
-  // copy with a hidden one's name but no mark (edited, or from "Dùng lại") counts as it; one the user renamed is the user's own.
+  // Once (eq.pm 6, #127): the built-in ones are in every list; IE200 ones still on a preamp shared for comparing (#109) go back to
+  // their own; a copy with a hidden one's name but no mark (edited, or from "Dùng lại") counts as it; one the user renamed is the user's.
+  // Once (eq.pm 7, #133, the user: "chỉnh preamp của các tai nghe chụp tai thành -11db toàn bộ"): every over-ear one to -11, edited or not.
   {
     const curP = eq.profiles[eq.cur], was = JSON.stringify(eq), first = !(eq.pm >= 6);
     if (first){
-      const shared = { hd480m: -11, hd660s2m: -11, hdb630q: -11, ...(eq.pm >= 2 ? {} : { ie600m: -5.5, ie600n: -5.5, ie600nwv: -5.5, ie900m: -5.5 }) };
       for (const P of eq.profiles){
         const B = builtinOf(P), O = P && EQ_GONE.find(O => P.bi ? O.bi === P.bi : O.name === P.name);
-        if (B && P.preamp === shared[B.bi] && sameBands(P, B)) P.preamp = B.preamp;
+        if (B && !(eq.pm >= 2) && P.preamp === -5.5 && sameBands(P, B)) P.preamp = B.preamp;
         if (O){ if (O.name === P.name) P.bi = O.bi; else delete P.bi; }
       }
-      eq.bis = []; eq.pm = 6;
+      eq.bis = [];
+    }
+    if (!(eq.pm >= 7)){
+      for (const P of eq.profiles) if ((builtinOf(P) || {}).preamp === -11) P.preamp = -11;
+      eq.pm = 7;
     }
     if (!Array.isArray(eq.arch)) eq.arch = [];
     eq.profiles = eq.profiles.filter(P => {
