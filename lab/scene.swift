@@ -17,12 +17,12 @@ extension SelfTest {
         js(setup) { _ in self.app.web.reload(); self.after(4) { self.js(go) { v in
             self.note("tiles", v ?? "nil")
             let s = self.app.window.screen!.frame
-            self.app.window.setFrame(NSRect(x: 40, y: s.height - 60 - 760, width: 910, height: 760), display: true)
+            self.app.window.setFrame(NSRect(x: 40, y: s.height - 60 - 760, width: 940, height: 760), display: true)
             NSApp.activate(ignoringOtherApps: true)
             self.note("screen", [s.width, s.height]); self.flush()
             FileManager.default.createFile(atPath: ENV["LAB_READY"]!, contents: nil)
             func w(_ x: CGFloat) { let f = self.app.window.frame; self.app.window.setFrame(NSRect(x: 40, y: f.minY, width: x, height: f.height), display: true) }
-            self.after(6) { w(890) }; self.after(14) { w(910) }
+            self.after(6) { w(890) }; self.after(14) { w(940) }
             self.after(34) { self.js("return { f: __f, v: document.getElementById('appVer') ? document.getElementById('appVer').textContent : '' }") { v in
                 self.note("edge", "\(self.app.window.backgroundColor!) theme \(String(describing: self.app.web.themeColor))"); self.note("frames", v ?? "nil"); self.note("live", self.app.labLive); self.flush(); NSApp.terminate(nil) } }
         } } }
