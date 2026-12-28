@@ -10,7 +10,7 @@ BUILD=9999 VERSION=lab OUT=$PWD/out macos/build.sh > lab/out/build.txt 2>&1 || {
 swiftc -O lab/drag.swift -o lab/drag || exit 1
 mkdir -p "$RUNNER_TEMP/old"; cp *.png *.webmanifest "$RUNNER_TEMP/old/"; git show "$OLDREF:index.html" > "$RUNNER_TEMP/old/index.html"; git show "$OLDREF:sw.js" > "$RUNNER_TEMP/old/sw.js"
 P=8380
-mkdir -p "$RUNNER_TEMP/slow"; cp *.png *.webmanifest sw.js "$RUNNER_TEMP/slow/"; sed "s/MS = 380/MS = 3800/; /html.sz-/s/\.38s/3.8s/; /html.sz-/s/\.2s ease-in/2s ease-in/" index.html > "$RUNNER_TEMP/slow/index.html"; grep -c "3.8s" "$RUNNER_TEMP/slow/index.html"
+mkdir -p "$RUNNER_TEMP/slow"; cp *.png *.webmanifest sw.js "$RUNNER_TEMP/slow/"; sed "s/MS = 380/MS = 3800/; s/sideIn \.38s/sideIn 3.8s/; s/sideOut \.38s/sideOut 3.8s/; s/miniIn \.38s/miniIn 3.8s/; /html.sz-/s/\.2s ease-in/2s ease-in/" index.html > "$RUNNER_TEMP/slow/index.html"; grep -c "3.8s" "$RUNNER_TEMP/slow/index.html"
 for S in slow; do
   P=$((P+1)); D=$PWD; [[ $S = old* ]] && D="$RUNNER_TEMP/old"; [ $S = slow ] && D="$RUNNER_TEMP/slow"
   DRIVE=public node lab/server.mjs $P "$D" & M=$!; sleep 2
@@ -18,7 +18,7 @@ for S in slow; do
   [ $S = newdark ] && osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to true" ; LAB_READY=$PWD/lab/ready MYFLAC_SELFTEST=$PWD/lab/out/$S.json MYFLAC_SCENARIO=resize MYFLAC_START_URL=http://localhost:$P/ out/MyFLAC.app/Contents/MacOS/MyFLAC > lab/out/$S.log 2>&1 & A=$!
   for i in $(seq 1 90); do [ -f lab/ready ] && break; sleep 1; done
   screencapture -v -V 26 lab/out/$S.mov & sleep 3
-  lab/drag 1219 440 -340 6
+  sleep 18
   sleep 1; screencapture -x lab/out/$S-end.png
   for i in $(seq 1 60); do kill -0 $A 2>/dev/null || break; sleep 1; done; kill $A 2>/dev/null; kill $M
 done
