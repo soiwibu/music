@@ -1,1 +1,1 @@
-Sửa lỗi thả tim không lưu được vào Drive: cửa sổ Google giờ chỉ xin đúng một quyền, không còn ô phải tick. Ông bấm Cho phép là xong.
+Icon app trên Dock giờ bo tròn góc, cùng cỡ với các app Mac khác.
