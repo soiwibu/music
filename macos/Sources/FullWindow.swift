@@ -157,7 +157,7 @@ final class FullWindow {
 
     private func seeThrough(_ yes: Bool) {
         win.isOpaque = !yes
-        win.backgroundColor = yes ? .clear : .windowBackgroundColor
+        win.backgroundColor = yes ? .clear : app.edge
     }
 
     private func putPhoto(_ img: NSImage?) {

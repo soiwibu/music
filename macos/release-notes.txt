@@ -1,1 +1,1 @@
-Icon app trên Dock giờ bo tròn góc, cùng cỡ với các app Mac khác.
+Phóng to, thu nhỏ cửa sổ mượt hơn: bìa album, danh sách và trình phát lướt tới chỗ mới thay vì nhảy. Mép cửa sổ không còn lóe trắng.
