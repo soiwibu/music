@@ -47,6 +47,7 @@ checks = {
   "refused key dropped": j.get("keyAfterRefused") == "nil",
   # the page asks for the full Drive permission (hearts): the window once when the key has less; quiet renewals never open it
   "sign-in plans by permission": [r[3] for r in (j.get("authPlans") or [])] == ["login_required", "window", "refresh", "refresh", "window", "refresh", "refresh", "refresh", "refresh"],
+  "sign-in window asks for one permission": j.get("authAsks") == [FULL, FULL, RO, FULL],
   "kept key remembers its permissions": j.get("keptScope") == [FULL, RO] and j.get("keptScopeAgain") == [FULL, RO] and j.get("oldKeyScope") == [RO],
   "other sites stay out": j.get("externalStayed") == "soiwibu.github.io",
   "updater installed next build": str(j.get("updated")) == nxt and newb == nxt,

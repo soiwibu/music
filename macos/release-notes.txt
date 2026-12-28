@@ -1,1 +1,1 @@
-Bản dọn dẹp bên trong: gộp những đoạn code bị lặp ở phần loa, tai nghe, DAC và PEQ cả máy cho gọn. Cách dùng và âm thanh giữ y như cũ.
+Icon app trên Dock giờ bo tròn góc, cùng cỡ với các app Mac khác.

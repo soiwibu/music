@@ -1,0 +1,8 @@
+{
+  "build": 4,
+  "note": {
+    "vi": "Bản này nhanh hơn: app giữ trang và ảnh bìa trên máy như bản Mac, không phải tải lại mỗi lần mở.",
+    "en": "This version is faster: like the Mac app, it keeps the app and the covers on the phone instead of loading them again each time.",
+    "fr": "Cette version est plus rapide : comme l'app Mac, elle garde l'app et les pochettes sur le téléphone au lieu de les recharger à chaque ouverture."
+  }
+}

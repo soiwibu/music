@@ -24,6 +24,13 @@ final class Auth: NSObject, ASWebAuthenticationPresentationContextProviding {
         let more = !wanted.subtracting(g).subtracting(g.contains(full) ? [scope] : []).isEmpty
         return more && !quiet ? .window : .refresh
     }
+    /// The permissions the sign-in window asks for: what the page wants plus what the kept key has. Full Drive permission
+    /// includes the read-only one, so it goes alone: asked for two, Google shows a box to tick for each, and Continue without
+    /// ticking came back without the right to change files.
+    static func asking(wanted: Set<String>, granted: Set<String>?) -> Set<String> {
+        let all = wanted.union(granted ?? [])
+        return all.contains(full) ? all.subtracting([scope]) : all
+    }
     static func scopes(_ s: String?) -> Set<String> { Set((s ?? "").split(separator: " ").map(String.init)) }
     private var running = false, startedAt = Date.distantPast
     private var state = "", redirect = AppDelegate.home
@@ -57,8 +64,7 @@ final class Auth: NSObject, ASWebAuthenticationPresentationContextProviding {
         running = true; startedAt = Date()
         if !clientId.hasSuffix(".apps.googleusercontent.com") { finish(error: "mac_client"); return }
         let rt = KeyStore.refreshToken, granted = rt == nil ? nil : KeyStore.grantedScopes
-        // the window asks for what the key already has plus what the page wants now (Google adds them up)
-        let ask = wanted.union(granted ?? [])
+        let ask = Auth.asking(wanted: wanted, granted: granted)
         switch Auth.plan(wanted: wanted, granted: granted, quiet: quiet) {
         case .loginRequired: finish(error: "login_required")
         case .window: interactive(hint, ask, more: rt != nil)
@@ -82,7 +88,6 @@ final class Auth: NSObject, ASWebAuthenticationPresentationContextProviding {
             URLQueryItem(name: "redirect_uri", value: appRedirect),
             URLQueryItem(name: "response_type", value: "code"),
             URLQueryItem(name: "scope", value: scopes.sorted().joined(separator: " ")),
-            URLQueryItem(name: "include_granted_scopes", value: "true"),
             URLQueryItem(name: "code_challenge", value: challenge),
             URLQueryItem(name: "code_challenge_method", value: "S256"),
             URLQueryItem(name: "state", value: st),
