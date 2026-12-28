@@ -2204,7 +2204,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "28/12 #136";
+  const APP_VERSION = "28/12 #137";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -3968,15 +3968,15 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (bd.textContent !== t.ext) bd.textContent = t.ext;
     bd.title = q === "hires" ? "Hi-Res" : q === "lossless" ? "Lossless" : "";
   }
-  // The playing song's own numbers: "24-bit 96 kHz"; lossy ones have no bit depth: "AAC 256 kbps" (the user's choice).
+  // The playing song's own numbers: "24-bit 96 kHz"; lossy ones have no bit depth: "AAC 256 kbps"; Opus says only "OPUS" (the user's choice).
   function npSpecPaint(){
     const f = cur >= 0 && tracks[cur].meta && tracks[cur].meta.fmt;
-    $("npSpec").textContent = !f || !(f.rate || f.kbps) ? "" : f.lossless ? f.bits + "-bit " + +(f.rate / 1000).toFixed(1) + " kHz" : f.codec.toUpperCase() + (f.kbps ? " " + f.kbps + " kbps" : "");
+    $("npSpec").textContent = !f ? "" : f.codec === "opus" ? "OPUS" : !(f.rate || f.kbps) ? "" : f.lossless ? f.bits + "-bit " + +(f.rate / 1000).toFixed(1) + " kHz" : f.codec.toUpperCase() + (f.kbps ? " " + f.kbps + " kbps" : "");
   }
-  // Opus, Vorbis and bare .aac files do not say their real bitrate: the music's bytes (no tags, no cover) over the song's length, once the player knows it.
+  // Vorbis and bare .aac files do not say their real bitrate: the music's bytes (no tags, no cover) over the song's length, once the player knows it.
   function sizeKbps(){
     const t = tracks[cur], f = t && t.meta && t.meta.fmt;
-    if (!f || f.lossless || !(f.audioAt || (f.none && t.ext === "aac")) || isSilent() || !durOk()) return;
+    if (!f || f.lossless || f.codec === "opus" || !(f.audioAt || (f.none && t.ext === "aac")) || isSilent() || !durOk()) return;
     const kbps = Math.round((t.size - (f.audioAt || 0)) * 8 / audio.duration / 1000);
     if (kbps === f.kbps) return;
     f.kbps = kbps; metaCache.set(t, t.meta); npSpecPaint();
