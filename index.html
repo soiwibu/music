@@ -2204,7 +2204,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "28/12 #137";
+  const APP_VERSION = "28/12 #138";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2278,17 +2278,20 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   const naviStream = id => naviUrl("stream", { id: id.slice(NV.length), format: "raw" });
   const naviArt = (id, px) => naviUrl("getCoverArt", { id: id.slice(NV.length), size: String(px) });
-  // Every song of the server's libraries that belong to this world: one named like "US-UK" goes there, all others to the first.
+  // Every song of one entry: all the server's libraries of its world, or the one it names.
   async function naviList(f, onProgress){
     if (!navi) throw { bridgeMsg: "Chưa nối server. Điền địa chỉ và tài khoản Navidrome ở tab Link." };
     await naviFavSend(); // hearts still waiting, so the list comes back with them
     const lists = ((await naviApi("getPlaylists")).playlists || {}).playlist || [];
-    navi.hm = lists.some(p => p.name === "myflac-hearts") ? 1 : 0; store.set("navi", navi);
-    const all = ((await naviApi("getMusicFolders")).musicFolders || {}).musicFolder || [];
-    const us = f.id === NAVI + "US-UK", dirs = all.filter(d => /us[\s._-]*uk/i.test(d.name || "") === us);
+    navi.hm = lists.some(p => p.name === "myflac-hearts") ? 1 : 0;
+    navi.libs = await naviDirRead(); store.set("navi", navi);
+    naviLibs(); libPaint();
+    // the entry on screen is gone (a library added or removed on the server): go to the first one of its world
+    if (folder && isNavi(folder) && !isLib(folder)){ const id = naviFirst(folder.id.split(":")[1]); setTimeout(() => libGo(id)); }
+    const [, w, one] = f.id.split(":"), dirs = naviDirs(w).filter(d => !one || d.id === one);
     const list = [], covers = new Map();
     for (const d of dirs) for (let at = 0;; at += 500){
-      const songs = ((await naviApi("search3", { query: "", songCount: "500", songOffset: String(at), albumCount: "0", artistCount: "0", musicFolderId: String(d.id) })).searchResult3 || {}).song || [];
+      const songs = ((await naviApi("search3", { query: "", songCount: "500", songOffset: String(at), albumCount: "0", artistCount: "0", musicFolderId: d.id })).searchResult3 || {}).song || [];
       for (const x of songs){
         const path = String(x.path || x.title + "." + x.suffix), cut = path.lastIndexOf("/");
         const t = toTrack({ id: NV + x.id, name: path.slice(cut + 1), size: x.size, mt: Date.parse(x.created) || 0 }, cut > 0 ? path.slice(0, cut).split("/").join(" / ") : "");
@@ -2315,15 +2318,30 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (t.star || n.hm || (n.off && n.off[t.id])) return !!t.star;
     return !!(t.meta && t.meta.fav);
   }
+  function naviWish(id, on){
+    (navi.q = navi.q || {})[id] = on ? 1 : 0;
+    navi.off = navi.off || {}; if (on) delete navi.off[id]; else navi.off[id] = 1;
+    store.set("navi", navi);
+  }
+  // One heart for the copies of a song in the world's other server libraries (FLAC + OPUS), as on Drive (#98)
+  async function naviTwins(t, on){
+    const has = f => (favLib(f.id) || { list: [] }).list.some(o => o.id === t.id);
+    const from = LIBS.find(f => isNavi(f) && has(f)); if (!from) return;
+    for (const f of LIBS.filter(x => x !== from && isNavi(x) && x.world === from.world)){
+      let x = favLib(f.id);
+      if (!x) try { libCache.set(f.id, f.name, await naviList(f)); x = favLib(f.id); } catch(e){}
+      for (const u of (x && favTwins(favLib(from.id).list, x.list).get(t.id)) || []) if (navi){ naviWish(u.id, on); const i = idxOf(u.id); if (i >= 0) favPaint(tracks[i]); }
+    }
+    naviFavSend();
+  }
   function naviFavToggle(t){
     if (!navi) return;
     const on = !naviHeart(t);
-    (navi.q = navi.q || {})[t.id] = on ? 1 : 0;
-    navi.off = navi.off || {}; if (on) delete navi.off[t.id]; else navi.off[t.id] = 1;
-    store.set("navi", navi);
+    naviWish(t.id, on);
     favPaint(t, true);
     toast(on ? "Đã thêm vào Yêu thích" : "Đã bỏ khỏi Yêu thích");
     naviFavSend();
+    naviTwins(t, on);
   }
   let naviSending = null, naviSendT = 0;
   function naviFavSend(){
@@ -2564,7 +2582,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
 
   async function readLink(f, onProgress){
-    if (isNavi(f)) return { name: "Navidrome", list: await naviList(f, onProgress) };
+    if (isNavi(f)) { const list = await naviList(f, onProgress); return { name: (LIBS.find(x => x.id === f.id) || {}).name || "Navidrome", list }; }
     const meta = await api("/" + f.id, { fields: "id,name,mimeType,size,resourceKey" }, f.id);
     if (meta.resourceKey) resourceKeys[meta.id] = meta.resourceKey;
     if (meta.mimeType === FOLDER_MIME) return { name: meta.name || "Google Drive", list: await listTree(f.id, onProgress) };
@@ -6078,7 +6096,25 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // Music worlds (#83): J-pop and US-UK never mix. Each library belongs to one; Local and other links go with the first.
   // One choice for the Song and Artist tabs; each world remembers the library last open in it.
   const WORLDS = (Array.isArray(CFG.WORLDS) ? CFG.WORLDS : []).map(x => String(x).trim()).filter(Boolean); for (const f of LIBS){ if (!f.world) f.world = (LIBS.find(x => x.world) || {}).world || "J-pop"; if (!WORLDS.includes(f.world)) WORLDS.push(f.world); }
-  for (const w of WORLDS.length ? WORLDS : [""]) LIBS.push({ id: NAVI + w, name: "Navidrome", world: w });
+  // The server's libraries of a world (one named like "US-UK" goes there, all others to the first), a FLAC one first
+  const naviDirs = w => ((navi && navi.libs) || []).filter(d => /us[\s._-]*uk/i.test(d.name) === (w === "US-UK")).sort((a, b) => /flac/i.test(b.name) - /flac/i.test(a.name));
+  const naviFirst = w => (LIBS.find(x => isNavi(x) && x.world === w) || {}).id;
+  // Their entries in the library list: one "Navidrome" per world, or one for each library when a world has several
+  // (ids navi:<world>:<library>). An OPUS library shows no lyrics, as on Drive.
+  function naviLibs(){
+    for (let i = LIBS.length - 1; i >= 0; i--) if (isNavi(LIBS[i])) LIBS.splice(i, 1);
+    for (const w of WORLDS.length ? WORLDS : [""]){
+      const dirs = naviDirs(w), one = dirs.length < 2;
+      for (const d of one ? [dirs[0] || { name: "" }] : dirs) LIBS.push({ id: NAVI + w + (one ? "" : ":" + d.id), name: one ? "Navidrome" : "Navidrome · " + d.name, world: w, noLyr: /opus/i.test(d.name) });
+    }
+  }
+  naviLibs();
+  // The server's libraries that hold songs (an emptied one, e.g. the first library Navidrome never lets go of, is left out)
+  async function naviDirRead(c){
+    const all = ((await naviApi("getMusicFolders", {}, c)).musicFolders || {}).musicFolder || [];
+    const has = await Promise.all(all.map(async d => (((await naviApi("search3", { query: "", songCount: "1", albumCount: "0", artistCount: "0", musicFolderId: String(d.id) }, c)).searchResult3 || {}).song || []).length));
+    return all.filter((d, i) => has[i]).map(d => ({ id: String(d.id), name: String(d.name || "") }));
+  }
   const worldOf = f => (f && LIBS.find(x => x.id === f.id) || {}).world || WORLDS[0] || "";
   let worldWant = "", worldEmpty = ""; // worldEmpty: a world with no library yet is on screen (no songs)
   const worldNow = () => worldEmpty || worldOf(folder);
@@ -6096,7 +6132,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   async function worldGo(w){
     if (worldWant || w === worldNow()) return;
     const m = store.get("worldLib", {}), want = m[w];
-    const id = isNavi(folder) ? NAVI + w // (on the server: the other world stays on the server)
+    const id = isNavi(folder) ? (LIBS.some(x => x.id === want && isNavi(x) && x.world === w) ? want : naviFirst(w)) // (on the server: the other world stays on the server)
       : (want && (LIBS.some(x => x.id === want && x.world === w) || (want === LOCAL_ID && w === WORLDS[0]))) ? want : (LIBS.find(x => x.world === w) || {}).id;
     if (!id){ // nothing in this world yet: an empty page, the other world's songs out of sight (a song playing plays on)
       worldEmpty = w;
@@ -6118,7 +6154,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const w = worldWant || worldNow(), mine = WORLDS.length > 1 ? LIBS.filter(f => f.world === w) : LIBS;
     const opts = mine.map(f => [f.id, f.name || "Thư mục " + f.id.slice(0, 6)]);
     if (w === WORLDS[0] || !WORLDS.length) opts.push([LOCAL_ID, "Local"]);
-    if (folder && !isLib(folder) && !folder.local) opts.push([folder.id, "Link khác: " + ($("folderName").textContent || "Google Drive")]);
+    if (folder && !isLib(folder) && !folder.local && !isNavi(folder)) opts.push([folder.id, "Link khác: " + ($("folderName").textContent || "Google Drive")]);
     sel.replaceChildren(...opts.map(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; return o; }));
     sel.value = naviWant || (folder ? folder.id : LIBS.length ? LIBS[0].id : LOCAL_ID);
   }
@@ -6167,9 +6203,9 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   $("naviOff").addEventListener("click", () => {
     const b = $("naviOff"), back = () => { b.textContent = "Ngắt kết nối"; };
     if (!sureTap(b, "Bấm lần nữa để ngắt", back)) return;
+    for (const f of LIBS) if (isNavi(f)) kv.set(libCache.k(f.id), ""); // the server's song lists too
     back(); navi = null; naviEditing = false; store.del("navi"); $("naviErr").textContent = "";
-    for (const w of WORLDS.length ? WORLDS : [""]) kv.set(libCache.k(NAVI + w), ""); // the server's song lists too
-    naviWant = folder && isNavi(folder) ? folder.id : ""; naviPaint();
+    naviLibs(); naviWant = folder && isNavi(folder) ? naviFirst(worldNow()) : ""; libPaint(); naviPaint();
   });
   $("naviForm").addEventListener("submit", async e => {
     e.preventDefault();
@@ -6182,12 +6218,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const salt = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join("");
     const c = { url, user, salt, token: md5(pass + salt) };
     go.disabled = true; err.textContent = "";
-    try { await naviApi("ping", {}, c); }
+    try { c.libs = await naviDirRead(c); }
     catch(er){ err.textContent = errText(er); return; }
     finally { go.disabled = false; }
-    navi = c; naviEditing = false; store.set("navi", c); $("naviPass").value = "";
-    const id = naviWant || (folder && isNavi(folder) ? folder.id : NAVI + worldNow()), f = LIBS.find(x => x.id === id);
-    naviWant = "";
+    const was = naviWant || (folder && isNavi(folder) ? folder.id : NAVI + worldNow());
+    navi = c; naviEditing = false; store.set("navi", c); $("naviPass").value = ""; naviLibs();
+    const id = LIBS.some(x => x.id === was) ? was : naviFirst(was.split(":")[1]), f = LIBS.find(x => x.id === id);
+    naviWant = ""; libPaint();
     if (folder && folder.id === id){ await openLink(f, true); linkShow(); } else await libGo(id);
   });
 
