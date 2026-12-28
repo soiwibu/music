@@ -2166,7 +2166,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "27/12 #133";
+  const APP_VERSION = "27/12 #134";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -6958,9 +6958,6 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     { bi: "ie600n", name: "IE200 → IE600 (Neutral)", preamp: -4, bands: pk([[1300, -0.7, 1.08], [4640, 3.9, 0.86], [6160, -3.7, 4.17], [7820, -1.8, 5], [12210, -1.5, 1.49]]) },
     { bi: "ie600nwv", name: "IE200 → IE600 (Neutral WarmVocal)", preamp: -3.2, bands: pk([[160, 1.5, 0.9], [1700, 1.6, 0.9], [4640, 2.8, 0.86], [6160, -3.7, 4.17], [7820, -1.8, 5], [12210, -1, 1.49]]) },
     { bi: "ie900m", name: "IE200 → IE900 (v2 Measured)", preamp: -5.7, bands: pk([[39, 1.5, 0.4], [160, 0.4, 2.9], [1740, 1.5, 1], [3000, -5.4, 0.93], [5470, 2.9, 2.14], [10530, 0.6, 2.08]]) },
-    // 26/12: the user's ask for the Momentum 4: HDB 630 minus HD 560S (7 rigs) less Momentum 4 minus HD 560S (4 rigs: Kuulokenurkka,
-    // oratory1990, Rtings, crinacle), noise cancelling on. The low shelf takes the extra bass off, 73 Hz gives the kick back.
-    { bi: "m4hdb630", name: "Momentum 4 → HDB 630", preamp: -11, bands: [lowShelf(164, -5), ...pk([[73, 3.1, 1.34], [435, 1.4, 1.97], [908, -1.5, 0.75], [2430, 4.7, 0.98], [2640, -5.2, 4], [6070, -4.5, 0.96], [10110, -4.5, 2.6]])] },
     { bi: "pre11", name: "Preamp -11 dB", preamp: -11, bands: [] } // 27/12: the user's ask: only quieter, the headphone's own sound
   ];
   // Built-in ones no longer in the lists: replaced by a newer version (#111-#119), or hidden when the user picked the ones above
@@ -6975,7 +6972,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     { bi: "hd600m", name: "HD560S → HD600 (v2 Measured)", pre: [-11.3, -11], bands: pk([[24, -3.4, 0.4], [141, -0.3, 1.08], [141, 2.5, 0.51], [996, -0.5, 3.47], [3620, 2.2, 3.17], [4390, -3.2, 5], [8030, -1.9, 1.56], [11580, 3.6, 0.91]]) },
     { bi: "hd660s2", name: "HD560S → HD660S2 (v3 Keep Bass)", pre: [-11], bands: pk([[40, 1, 0.5], [240, 1, 0.79], [2440, -2.3, 0.74], [4520, -5.8, 5], [5420, 3, 4.85], [8360, -5.1, 2.05], [10360, 6.5, 3.54]]) },
     { bi: "hdb630", name: "HD560S → HDB 630 (Deep Bass)", pre: [-13, -11], bands: pk([[26, 10, 0.5], [82, 2, 1.6], [410, 0.4, 2], [1500, 1.5, 0.8], [2730, -4, 2.5], [4000, 1, 1.5], [5600, -2, 3], [8230, -3, 3], [9500, 3, 1.07]]) },
-    { bi: "hdb630m", name: "HD560S → HDB 630 (v2 Measured)", pre: [-9.1, -11], bands: pk([[21, 4.8, 1.36], [30, 4.2, 0.4], [155, -2.7, 0.74], [584, -1.6, 1.51], [1440, -4.8, 0.76], [2650, -4.0, 2.9], [4410, -4.6, 3.01], [5950, -5.4, 2.92], [9610, -5.8, 1.76]]) }
+    { bi: "hdb630m", name: "HD560S → HDB 630 (v2 Measured)", pre: [-9.1, -11], bands: pk([[21, 4.8, 1.36], [30, 4.2, 0.4], [155, -2.7, 0.74], [584, -1.6, 1.51], [1440, -4.8, 0.76], [2650, -4.0, 2.9], [4410, -4.6, 3.01], [5950, -5.4, 2.92], [9610, -5.8, 1.76]]) },
+    // The user's ask for the Momentum 4 (26/12, hidden 27/12): HDB 630 minus HD 560S (7 rigs) less Momentum 4 minus HD 560S (4 rigs: Kuulokenurkka,
+    // oratory1990, Rtings, crinacle), noise cancelling on. The low shelf takes the extra bass off, 73 Hz gives the kick back.
+    { bi: "m4hdb630", name: "Momentum 4 → HDB 630", pre: [-2.5, -11], bands: [lowShelf(164, -5), ...pk([[73, 3.1, 1.34], [435, 1.4, 1.97], [908, -1.5, 0.75], [2430, 4.7, 0.98], [2640, -5.2, 4], [6070, -4.5, 0.96], [10110, -4.5, 2.6]])] }
   ];
   // The examples earlier versions started with: on the first open after this update the untouched ones give way to the built-in profiles.
   const EQ_OLD = [
@@ -7034,12 +7034,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       eq.bis = [];
     }
     if (!(eq.pm >= 7)){
-      for (const P of eq.profiles) if ((builtinOf(P) || {}).preamp === -11) P.preamp = -11;
+      for (const P of eq.profiles) if (P && /^(hd|m4)/.test(P.bi)) P.preamp = -11;
       eq.pm = 7;
     }
     if (!Array.isArray(eq.arch)) eq.arch = [];
     eq.profiles = eq.profiles.filter(P => {
-      if (!P || P === curP || !EQ_GONE.some(O => O.bi === P.bi)) return true;
+      const O = P && EQ_GONE.find(O => O.bi === P.bi);
+      if (O && O.name !== P.name) delete P.bi; // the user gave it a name: it is the user's
+      if (!O || !P.bi || P === curP) return true;
       const A = { ...P, gone: P.bi }; delete A.bi;
       if (!eq.arch.some(x => profKey(x) === profKey(A))) eq.arch.push(A);
       return false;
