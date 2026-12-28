@@ -4088,6 +4088,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // The app behind the lists: soft glows of the cover's colours over a plain top, fading to the normal background lower
   // down. One set for light, one for dark (CSS picks); the lists stay on their own cards, so text keeps its contrast.
   let appToneOn = 0, appToneKey = "";
+  // The Mac app shows this colour for a moment at the edge while its window grows faster than the page is drawn (light, dark,
+  // the open player over a narrow window): it reads the page's theme-color.
+  const edgeMetas = window.MHDNative && MHDNative.mac ? $$("meta[name=theme-color]") : [], edge = { light: "#f2f2f7", dark: "#000000", now: "" };
+  function edgePaint(){
+    const over = edge.now && innerWidth < 900 && document.body.classList.contains("sheet-open");
+    edgeMetas.forEach((m, i) => { m.content = over ? edge.now : i ? edge.dark : edge.light; });
+  }
   function appTone(tone){
     if (!tone || tone.h1 === undefined) return;
     const k = [tone.h1, tone.s1, tone.h2, tone.s2, tone.hb, tone.sb].map(x => Math.round(x * 100)).join();
@@ -4105,6 +4112,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const n = appToneOn, o = n ^ 1;
     ls[n].style.setProperty("--tl", light); ls[n].style.setProperty("--td", dark);
     ts[n].style.setProperty("--tlt", lTop); ts[n].style.setProperty("--tdt", dTop);
+    edge.light = lTop; edge.dark = hs(h1, clampN(sb * 0.5, 0.05, 0.42), 0.06, 1);
     ls[n].classList.add("on"); ts[n].classList.add("on"); ls[o].classList.remove("on"); ts[o].classList.remove("on");
   }
   function paintTone(tone){
@@ -4115,6 +4123,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     next.style.background = "radial-gradient(130% 75% at 12% 0%, " + tone.glow1 + " 0%, transparent 70%), radial-gradient(120% 70% at 100% 100%, " + tone.glow2 + " 0%, transparent 72%), " + tone.base;
     next.classList.add("on"); layers[toneLayer ^ 1].classList.remove("on");
     box.style.setProperty("--acc", tone.acc); box.style.setProperty("--acc-ink", tone.ink); box.style.setProperty("--np-base", tone.base);
+    edge.now = tone.base; edgePaint();
   }
 
   let lyrCardHook = null; // set by the lyrics card further down
@@ -4890,7 +4899,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const nowEl = $("now");
   function park(){ if (!nowEl.classList.contains("open") && !deskMQ.matches && !document.documentElement.classList.contains("sz-out")) nowEl.classList.add("parked"); }
   nowEl.addEventListener("transitionend", e => { if (e.target === nowEl && e.propertyName === "transform") park(); });
-  if (deskMQ.addEventListener) deskMQ.addEventListener("change", () => { if (deskMQ.matches) nowEl.classList.remove("parked"); else park(); });
+  if (deskMQ.addEventListener) deskMQ.addEventListener("change", () => { if (deskMQ.matches) nowEl.classList.remove("parked"); else park(); edgePaint(); });
   park();
   function wakeNow(){
     if (!nowEl.classList.contains("parked")) return;
@@ -4905,7 +4914,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (on){ clearTimeout(wakeNow.t); wakeNow(); }
     if (!on) setTimeout(park, 600); // in case the slide away ends without a transitionend (e.g. the app was hidden)
     if (on && cur >= 0 && !isSilent() && audio.src) bigTime(durOk() ? Math.min(1, audio.currentTime / durNow()) : 0); // up to date before it slides in
-    $("now").classList.toggle("open", on); document.body.classList.toggle("sheet-open", on);
+    $("now").classList.toggle("open", on); document.body.classList.toggle("sheet-open", on); edgePaint();
     pageLock(on && !deskMQ.matches);
     viewSoon();
   }

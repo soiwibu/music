@@ -29,6 +29,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     /// No grey title bar: the page's own background runs up to the top edge, the three window buttons sit on it,
     /// and this strip where the bar was still moves the window (the page keeps that much room free: --sat)
     var strip: DragStrip!
+    /// what shows at the window's edge while it grows faster than the page is drawn: the page's own colour there (its theme-color)
+    var edge: NSColor { web.themeColor ?? .windowBackgroundColor }
+    private var edgeSeen: NSKeyValueObservation?
     let barH: CGFloat = {
         let r = NSRect(x: 0, y: 0, width: 600, height: 400), h = NSWindow.frameRect(forContentRect: r, styleMask: [.titled]).height - r.height
         return h >= 20 && h <= 60 ? h : 28
@@ -133,6 +136,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         window.delegate = self
         window.collectionBehavior = [.fullScreenPrimary]
         full = FullWindow(self); window.full = full
+        edgeSeen = web.observe(\.themeColor) { [weak self] _, _ in
+            if let self = self, self.window.isOpaque { self.window.backgroundColor = self.edge }
+        }
         if !window.setFrameUsingName(AppDelegate.frameName) { window.center() }
         window.setFrameAutosaveName(AppDelegate.frameName)
         window.makeKeyAndOrderFront(nil)

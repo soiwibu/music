@@ -22,7 +22,7 @@ extension SelfTest {
             self.note("screen", [s.width, s.height]); self.flush()
             FileManager.default.createFile(atPath: ENV["LAB_READY"]!, contents: nil)
             self.after(34) { self.js("return { f: __f, v: document.getElementById('appVer') ? document.getElementById('appVer').textContent : '' }") { v in
-                self.note("frames", v ?? "nil"); self.note("live", self.app.labLive); self.flush(); NSApp.terminate(nil) } }
+                self.note("edge", "\(self.app.window.backgroundColor!) theme \(String(describing: self.app.web.themeColor))"); self.note("frames", v ?? "nil"); self.note("live", self.app.labLive); self.flush(); NSApp.terminate(nil) } }
         } } }
     }
 }
