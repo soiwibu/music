@@ -2205,7 +2205,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "28/12 #140";
+  const APP_VERSION = "28/12 #141";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2299,6 +2299,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         const t = toTrack({ id: NV + x.id, name: path.slice(cut + 1), size: x.size, mt: Date.parse(x.created) || 0 }, cut > 0 ? path.slice(0, cut).split("/").join(" / ") : "");
         t.ext = String(x.suffix || t.ext).toLowerCase();
         t.star = !!x.starred;
+        t.by = akey(mainArtist(x.artist, x.displayAlbumArtist));
         if (x.albumId){
           let c = covers.get(x.albumId); if (!c) covers.set(x.albumId, c = { id: NV + "al-" + x.albumId, ext: "jpg", size: 0 });
           t.folderCover = c;
@@ -2331,7 +2332,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const from = LIBS.find(f => isNavi(f) && has(f)); if (!from) return;
     for (const f of LIBS.filter(x => x !== from && isNavi(x) && x.world === from.world)){
       let x = favLib(f.id);
-      if (!x) try { libCache.set(f.id, f.name, await naviList(f)); x = favLib(f.id); } catch(e){}
+      if (!x || x.list.some(o => o.by === undefined)) try { libCache.set(f.id, f.name, await naviList(f)); x = favLib(f.id); } catch(e){}
       for (const u of (x && favTwins(favLib(from.id).list, x.list).get(t.id)) || []) if (navi){ naviWish(u.id, on); const i = idxOf(u.id); if (i >= 0) favPaint(tracks[i]); }
     }
     naviFavSend();
@@ -2533,7 +2534,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     get(id){ const v = kv.get(this.k(id)); if (v === null) return null; try { return JSON.parse(v); } catch(e){ return null; } },
     set(id, name, list){
       const covers = [], at = new Map();
-      const keep = t => { let c = -1; if (t.folderCover){ if (!at.has(t.folderCover.id)){ at.set(t.folderCover.id, covers.length); covers.push(t.folderCover); } c = at.get(t.folderCover.id); } const r = [t.id, t.title, t.group, t.size, t.ext, c, t.mt || 0, t.ch]; if (isNv(t.id)) r[8] = t.star ? 1 : 0; return r; };
+      const keep = t => { let c = -1; if (t.folderCover){ if (!at.has(t.folderCover.id)){ at.set(t.folderCover.id, covers.length); covers.push(t.folderCover); } c = at.get(t.folderCover.id); } const r = [t.id, t.title, t.group, t.size, t.ext, c, t.mt || 0, t.ch]; if (isNv(t.id)){ r[8] = t.star ? 1 : 0; r[9] = t.by; } return r; };
       const rk = {}; for (const t of list) for (const x of [t.id].concat(chainOf(t.id))) if (resourceKeys[x]) rk[x] = resourceKeys[x];
       const par = {}; for (const x of Object.keys(rk)) if (parentOf[x]) par[x] = parentOf[x];
       const rows = list.map(keep);
@@ -2543,7 +2544,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function chainOf(id){ const out = []; let x = parentOf[id], g = 0; while (x && g++ < 24){ out.push(x); x = parentOf[x]; } return out; }
   function keptTracks(c){
     const covers = c.covers || [];
-    return (c.rows || []).map(r => Object.assign(toTrack({ id: r[0], name: r[1], size: r[3], mt: r[6] || 0, ch: r[7] }, r[2] || ""), { ext: r[4] || "", folderCover: r[5] >= 0 ? covers[r[5]] : null, star: !!r[8] }));
+    return (c.rows || []).map(r => Object.assign(toTrack({ id: r[0], name: r[1], size: r[3], mt: r[6] || 0, ch: r[7] }, r[2] || ""), { ext: r[4] || "", folderCover: r[5] >= 0 ? covers[r[5]] : null, star: !!r[8], by: r[9] }));
   }
   function fromCache(c){
     Object.assign(resourceKeys, c.rk || {}); Object.assign(parentOf, c.par || {});
@@ -9040,9 +9041,10 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   }
   // The same song in another library: same file name in the same folder; else in a folder of the same name (all of them:
   // a song can sit twice in a library, e.g. KILLA); else the only song of that name on both sides. Not sure = no twin
-  // (a wrong song never gets a heart). Song id -> its copies there.
+  // (a wrong song never gets a heart). Server songs must also share the main artist (t.by): their folders are made from
+  // the tags, and many albums share a name. Song id -> its copies there.
   function favTwins(from, to){
-    const leaf = t => akey(String(t.group || "").split(" / ").pop()), keys = [t => akey(t.group) + "\u0001" + akey(t.file), t => leaf(t) + "\u0001" + akey(t.file), t => akey(t.file)];
+    const leaf = t => akey(String(t.group || "").split(" / ").pop()), keys = [t => akey(t.group) + "\u0001" + akey(t.file), t => leaf(t) + "\u0001" + akey(t.file), t => akey(t.file)].map(k => t => (t.by || "") + "\u0001" + k(t));
     const index = (list, k) => { const m = new Map(); for (const t of list){ const x = k(t), l = m.get(x); if (l) l.push(t); else m.set(x, [t]); } return m; };
     const out = new Map(); let a = from, b = to;
     for (const [n, k] of keys.entries()){
