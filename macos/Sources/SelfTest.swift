@@ -422,6 +422,7 @@ final class SelfTest {
     }
     /// plays the song with the page's PEQ on: 25 s as it is (the pitch check must stay quiet), then with its engine's clock
     /// made to run like 44.1 kHz music at 48 kHz: the app must reopen on its own, with the Local music still there
+    /// (the made-up clock follows the real time: this busy test Mac's own clock runs up to 3% slow, run 52251009541)
     private static let toneJS = """
         const S = ms => new Promise(r => setTimeout(r, ms)), $ = id => document.getElementById(id);
         const log = () => JSON.parse(localStorage.getItem("plog") || "[]").filter(l => /đồng hồ âm thanh/.test(l));
@@ -432,7 +433,7 @@ final class SelfTest {
         const res = { clock: ($("diagText").textContent.match(/EQ: bật[^\\n]*/) || [""])[0], odd: log().slice(n0), reopened: !!sessionStorage.getItem("toneFix"),
                       playing: [...document.querySelectorAll("audio")].some(a => !a.paused && a.currentTime > 0) };
         const P = BaseAudioContext.prototype, d = Object.getOwnPropertyDescriptor(P, "currentTime"), o0 = new WeakMap();
-        Object.defineProperty(P, "currentTime", { configurable: true, get(){ const o = d.get.call(this); if (!o0.has(this)) o0.set(this, o); return o + (o - o0.get(this)) * (48 / 44.1 - 1); } });
+        Object.defineProperty(P, "currentTime", { configurable: true, get(){ if (!o0.has(this)) o0.set(this, { o: d.get.call(this), t: performance.now() }); const z = o0.get(this); return z.o + (performance.now() - z.t) / 1000 * 48 / 44.1; } });
         start(); return res;
         """
     private func toneCheck(_ done: @escaping () -> Void) {
