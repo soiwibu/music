@@ -35,3 +35,4 @@ for s in ("slow",):
 P
 true
 # 2
+# with the late-resize fix
