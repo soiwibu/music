@@ -237,6 +237,7 @@ body{padding-top:var(--sat)}
 .artists{--min:140px;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--min),1fr));gap:20px 14px}
 @media (max-width:430px){.artists{grid-template-columns:1fr 1fr}}
 .atile{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;text-align:center;content-visibility:auto;contain-intrinsic-size:auto 210px}
+.atile,.altile{transform-origin:0 0} /* (for their glide when the window changes size) */
 .acover{position:relative;width:100%;aspect-ratio:1;border-radius:50%;overflow:hidden;display:grid;place-items:center;margin-bottom:4px;
   box-shadow:0 6px 18px rgba(0,0,0,.14),0 0 0 .5px var(--sep);transition:transform .15s ease}
 .atile:active .acover{transform:scale(.95)}
@@ -5141,13 +5142,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const glide = (el, from, to, easing = EASE) => el.animate([from, to], { duration: MS, easing, composite: "add" });
     const move = (el, x, y, s, easing) => { if (x || y || s !== 1) glide(el, { translate: x + "px " + y + "px", scale: String(s) }, { translate: "0px 0px", scale: "1" }, easing); };
     const lying = () => innerWidth > innerHeight;
-    let win = [innerWidth, innerHeight], wide = deskMQ.matches, turned = lying(), quiet = false, at = 0, markT = 0, keepT = 0;
-    let box = null, tabX = [], panel = null, big = null, keep = null; // as it was at the last step: list, tabs, side player, big player; the item that stays in place
+    let win = [innerWidth, innerHeight], wide = deskMQ.matches, turned = lying(), quiet = false, at = 0, keepT = 0;
+    let box = null, tabX = [], panel = null, big = null, keep = null, glided = null; // as it was at the last step: list, tabs, side player, big player; the item that stays in place; the newest jump
 
-    const mark = (...c) => { // the CSS part of a glide
-      de.classList.remove("sz-in", "sz-out", "sz-low"); de.classList.add("sz", ...c); clearTimeout(markT);
-      markT = setTimeout(() => { de.classList.remove("sz", ...c); park(); }, MS);
-    };
+    const mark = (...c) => { de.classList.remove("sz", "sz-in", "sz-out", "sz-low"); de.classList.add(...c); }; // the CSS part of a glide
     // a jump: past the player's turning point, or a new size in one go
     window.addEventListener("resize", () => {
       const cross = wide !== deskMQ.matches, dw = innerWidth - win[0], was = win, turn = touch.matches && turned !== lying();
@@ -5156,22 +5154,23 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       if (quiet || !cross && Math.abs(dw) < 160) return;
       const open = nowEl.classList.contains("open"), min = B.classList.contains("np-min"), idle = !npFlight && !B.classList.contains("np-full");
       const nav = cross && !B.classList.contains("nav-back-on") ? (wide ? -26 : 26) : 0; // (.navbar is 44 px high beside the side player, else 18)
-      if (!cross || !idle) mark();
+      if (!cross || !idle) mark("sz");
       else if (open){
-        mark();
+        mark("sz");
         if (wide && big) npFly(false, [[big[0] - big[2] / 2, big[1] - big[2] / 2, big[2], big[2]], [big[3], big[4], big[5], big[5]], [0, 0, ...was]], 420, () => B.classList.remove("np-full"));
         else if (!wide && panel){ // the side player grows to the whole window
           big = [...panel.parts, ...was];
           nowEl.animate([{ clipPath: "inset(" + panel.top + "px 16px " + Math.max(0, innerHeight - panel.top - panel.height) + "px " + panel.left + "px round 16px)" }, { clipPath: "inset(0px round 0px)" }], { duration: MS, easing: EASE });
         }
-      } else if (min) mark("sz-low");
-      else if (wide) mark("sz-in");
+      } else if (min) mark("sz", "sz-low");
+      else if (wide) mark("sz", "sz-in");
       else if (panel){
         de.style.setProperty("--sz-t", panel.top + "px"); de.style.setProperty("--sz-h", panel.height + "px");
-        mark("sz-out", "sz-low");
+        mark("sz", "sz-out", "sz-low");
       }
       const r = lib.getBoundingClientRect(), none = { marginLeft: "0px", marginRight: "0px", marginTop: "0px" };
-      glide(lib, { marginLeft: box[0] - r.left + "px", marginRight: r.right - box[1] + "px", marginTop: nav + "px" }, none);
+      const g = glided = glide(lib, { marginLeft: box[0] - r.left + "px", marginRight: r.right - box[1] + "px", marginTop: nav + "px" }, none);
+      g.onfinish = () => { if (g === glided){ mark(); park(); } };
       hold(); // (the layout measured without the glide may have been shorter, and the page scrolled up for it)
       tabs.forEach((t, i) => move(t, tabX[i] - midX(t), 0, 1));
       if (!cross && wide && !min && idle && panel) move(nowEl, panel.left - nowEl.getBoundingClientRect().left, 0, 1);
