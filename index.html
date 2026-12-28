@@ -2205,7 +2205,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "28/12 #138";
+  const APP_VERSION = "28/12 #140";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2279,18 +2279,22 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   const naviStream = id => naviUrl("stream", { id: id.slice(NV.length), format: "raw" });
   const naviArt = (id, px) => naviUrl("getCoverArt", { id: id.slice(NV.length), size: String(px) });
-  // Every song of the server's libraries that belong to this world: one named like "US-UK" goes there, all others to the first.
+  // Every song of one entry. A server library named "…FLAC…" or "…OPUS…" counts whole as that half, any other by each
+  // song's format; one named like "US-UK" goes to that world, all others to the first.
   async function naviList(f, onProgress){
     if (!navi) throw { bridgeMsg: "Chưa nối server. Điền địa chỉ và tài khoản Navidrome ở tab Link." };
     await naviFavSend(); // hearts still waiting, so the list comes back with them
     const lists = ((await naviApi("getPlaylists")).playlists || {}).playlist || [];
     navi.hm = lists.some(p => p.name === "myflac-hearts") ? 1 : 0; store.set("navi", navi);
     const all = ((await naviApi("getMusicFolders")).musicFolders || {}).musicFolder || [];
-    const us = f.id === NAVI + "US-UK", dirs = all.filter(d => /us[\s._-]*uk/i.test(d.name || "") === us);
+    const [, w, half] = f.id.split(":"), dirs = all.filter(d => /us[\s._-]*uk/i.test(d.name || "") === (w === "US-UK"));
     const list = [], covers = new Map();
     for (const d of dirs) for (let at = 0;; at += 500){
+      const opus = /opus/i.test(d.name || ""), whole = opus !== /flac/i.test(d.name || "") ? (opus ? "opus" : "flac") : "";
+      if (whole && whole !== half) break;
       const songs = ((await naviApi("search3", { query: "", songCount: "500", songOffset: String(at), albumCount: "0", artistCount: "0", musicFolderId: String(d.id) })).searchResult3 || {}).song || [];
       for (const x of songs){
+        if (!whole && naviHalf(x.suffix) !== half) continue;
         const path = String(x.path || x.title + "." + x.suffix), cut = path.lastIndexOf("/");
         const t = toTrack({ id: NV + x.id, name: path.slice(cut + 1), size: x.size, mt: Date.parse(x.created) || 0 }, cut > 0 ? path.slice(0, cut).split("/").join(" / ") : "");
         t.ext = String(x.suffix || t.ext).toLowerCase();
@@ -2316,15 +2320,30 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (t.star || n.hm || (n.off && n.off[t.id])) return !!t.star;
     return !!(t.meta && t.meta.fav);
   }
+  function naviWish(id, on){
+    (navi.q = navi.q || {})[id] = on ? 1 : 0;
+    navi.off = navi.off || {}; if (on) delete navi.off[id]; else navi.off[id] = 1;
+    store.set("navi", navi);
+  }
+  // One heart for the copies of a song in the world's other server libraries (FLAC + OPUS), as on Drive (#98)
+  async function naviTwins(t, on){
+    const has = f => (favLib(f.id) || { list: [] }).list.some(o => o.id === t.id);
+    const from = LIBS.find(f => isNavi(f) && has(f)); if (!from) return;
+    for (const f of LIBS.filter(x => x !== from && isNavi(x) && x.world === from.world)){
+      let x = favLib(f.id);
+      if (!x) try { libCache.set(f.id, f.name, await naviList(f)); x = favLib(f.id); } catch(e){}
+      for (const u of (x && favTwins(favLib(from.id).list, x.list).get(t.id)) || []) if (navi){ naviWish(u.id, on); const i = idxOf(u.id); if (i >= 0) favPaint(tracks[i]); }
+    }
+    naviFavSend();
+  }
   function naviFavToggle(t){
     if (!navi) return;
     const on = !naviHeart(t);
-    (navi.q = navi.q || {})[t.id] = on ? 1 : 0;
-    navi.off = navi.off || {}; if (on) delete navi.off[t.id]; else navi.off[t.id] = 1;
-    store.set("navi", navi);
+    naviWish(t.id, on);
     favPaint(t, true);
     toast(on ? "Đã thêm vào Yêu thích" : "Đã bỏ khỏi Yêu thích");
     naviFavSend();
+    naviTwins(t, on);
   }
   let naviSending = null, naviSendT = 0;
   function naviFavSend(){
@@ -2565,7 +2584,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
 
   async function readLink(f, onProgress){
-    if (isNavi(f)) return { name: "Navidrome", list: await naviList(f, onProgress) };
+    if (isNavi(f)) return { name: (LIBS.find(x => x.id === f.id) || {}).name || "Navidrome", list: await naviList(f, onProgress) };
     const meta = await api("/" + f.id, { fields: "id,name,mimeType,size,resourceKey" }, f.id);
     if (meta.resourceKey) resourceKeys[meta.id] = meta.resourceKey;
     if (meta.mimeType === FOLDER_MIME) return { name: meta.name || "Google Drive", list: await listTree(f.id, onProgress) };
@@ -6081,7 +6100,18 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // Music worlds (#83): J-pop and US-UK never mix. Each library belongs to one; Local and other links go with the first.
   // One choice for the Song and Artist tabs; each world remembers the library last open in it.
   const WORLDS = (Array.isArray(CFG.WORLDS) ? CFG.WORLDS : []).map(x => String(x).trim()).filter(Boolean); for (const f of LIBS){ if (!f.world) f.world = (LIBS.find(x => x.world) || {}).world || "J-pop"; if (!WORLDS.includes(f.world)) WORLDS.push(f.world); }
-  for (const w of WORLDS.length ? WORLDS : [""]) LIBS.push({ id: NAVI + w, name: "Navidrome", world: w });
+  // The person's own server: a FLAC and an OPUS entry in every world (ids navi:<world>:flac|opus). OPUS shows no lyrics, as on Drive.
+  for (const w of WORLDS.length ? WORLDS : [""]) for (const h of ["flac", "opus"]) LIBS.push({ id: NAVI + w + ":" + h, name: "Navidrome (" + h.toUpperCase() + ")", world: w, noLyr: h === "opus" });
+  const naviHalf = ext => /^(opus|ogg|oga)$/i.test(ext) ? "opus" : "flac";
+  // Up to #138 one "Navidrome" list held both formats: split it, and go on in the half that has the last song
+  function naviOldList(f){
+    const w = f.id.split(":")[1], c = libCache.get(f.id), last = store.get("last", null);
+    const row = c && last && (c.rows || []).find(r => r[0] === last.id), id = NAVI + w + ":" + naviHalf(row ? row[4] : "");
+    if (c) for (const x of LIBS) if (isNavi(x) && x.world === w) kv.set(libCache.k(x.id), JSON.stringify(Object.assign({}, c, { name: x.name, rows: (c.rows || []).filter(r => x.id.endsWith(naviHalf(r[4]))) })));
+    kv.set(libCache.k(f.id), "");
+    if (last && last.folder === f.id) store.set("last", Object.assign(last, { folder: id, lib: id }));
+    f.id = id; store.set("folder", f);
+  }
   const worldOf = f => (f && LIBS.find(x => x.id === f.id) || {}).world || WORLDS[0] || "";
   let worldWant = "", worldEmpty = ""; // worldEmpty: a world with no library yet is on screen (no songs)
   const worldNow = () => worldEmpty || worldOf(folder);
@@ -6099,7 +6129,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   async function worldGo(w){
     if (worldWant || w === worldNow()) return;
     const m = store.get("worldLib", {}), want = m[w];
-    const id = isNavi(folder) ? NAVI + w // (on the server: the other world stays on the server)
+    const id = isNavi(folder) ? NAVI + w + ":" + folder.id.split(":")[2] // (on the server: the other world stays on the server)
       : (want && (LIBS.some(x => x.id === want && x.world === w) || (want === LOCAL_ID && w === WORLDS[0]))) ? want : (LIBS.find(x => x.world === w) || {}).id;
     if (!id){ // nothing in this world yet: an empty page, the other world's songs out of sight (a song playing plays on)
       worldEmpty = w;
@@ -6171,7 +6201,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const b = $("naviOff"), back = () => { b.textContent = "Ngắt kết nối"; };
     if (!sureTap(b, "Bấm lần nữa để ngắt", back)) return;
     back(); navi = null; naviEditing = false; store.del("navi"); $("naviErr").textContent = "";
-    for (const w of WORLDS.length ? WORLDS : [""]) kv.set(libCache.k(NAVI + w), ""); // the server's song lists too
+    for (const f of LIBS) if (isNavi(f)) kv.set(libCache.k(f.id), ""); // the server's song lists too
     naviWant = folder && isNavi(folder) ? folder.id : ""; naviPaint();
   });
   $("naviForm").addEventListener("submit", async e => {
@@ -6189,7 +6219,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     catch(er){ err.textContent = errText(er); return; }
     finally { go.disabled = false; }
     navi = c; naviEditing = false; store.set("navi", c); $("naviPass").value = "";
-    const id = naviWant || (folder && isNavi(folder) ? folder.id : NAVI + worldNow()), f = LIBS.find(x => x.id === id);
+    const id = naviWant || (folder && isNavi(folder) ? folder.id : NAVI + worldNow() + ":flac"), f = LIBS.find(x => x.id === id);
     naviWant = "";
     if (folder && folder.id === id){ await openLink(f, true); linkShow(); } else await libGo(id);
   });
@@ -9895,10 +9925,12 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   try { for (const k of Object.keys(localStorage)) if (k.startsWith("lib:")){ const id = k.slice(4); if (!LIBS.some(x => x.id === id) && !(start && start.id === id)) localStorage.removeItem(k); } } catch(e){}
   if (!start){ showEmpty("Chưa có nhạc", "Mở tab Link ở dưới cùng, dán link thư mục Google Drive để bắt đầu."); linkPanel(true); return; }
   if (bootLocal){ const k = kept(); localLoading = !!(k.n || (FSA && k.dirs && k.dirs.length)); macRefill(); openLocal(); localRestore(); restoreView(LOCAL_ID, null); return; }
-  openLink(start, false).then(ok => {
+  const openStart = () => openLink(start, false).then(ok => {
     if (!ok){ linkPanel(true); return; }
     landOnLast(start.id, resume);
   });
+  if (bootNavi && !isLib(start)) kvReady.then(() => { naviOldList(start); openStart(); });
+  else openStart();
   // Back on the song (and spot, and list) played last, ready to go on; also after Local files are picked again
   function landOnLast(startId, resume){
     const last = store.get("last", null);
