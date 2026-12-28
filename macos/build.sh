@@ -14,11 +14,11 @@ done
 lipo -create "$OUT/obj/MyFLAC-arm64" "$OUT/obj/MyFLAC-x86_64" -output "$APP/Contents/MacOS/MyFLAC"
 sed -e "s/__BUILD__/$BUILD/" -e "s/__VERSION__/$VERSION/" -e "s/__CLIENT_ID__/$CLIENT_ID/" Info.plist > "$APP/Contents/Info.plist"
 plutil -lint "$APP/Contents/Info.plist"
-# icon, from the web app's own picture
+# icon: macOS shows it as it is, so icon.png has Apple's rounded shape, margin and shadow drawn in
 ICON="$OUT/obj/AppIcon.iconset"; mkdir -p "$ICON"
 for s in 16 32 128 256 512; do
-  sips -z $s $s ../icon-512.png --out "$ICON/icon_${s}x${s}.png" >/dev/null
-  d=$((s * 2)); sips -z $d $d ../icon-512.png --out "$ICON/icon_${s}x${s}@2x.png" >/dev/null
+  sips -z $s $s icon.png --out "$ICON/icon_${s}x${s}.png" >/dev/null
+  d=$((s * 2)); sips -z $d $d icon.png --out "$ICON/icon_${s}x${s}@2x.png" >/dev/null
 done
 iconutil -c icns "$ICON" -o "$APP/Contents/Resources/AppIcon.icns"
 # no paid Apple signature: a local ("ad-hoc") one, which Apple chips require to run at all. It says the app is the one
