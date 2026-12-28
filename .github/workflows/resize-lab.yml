@@ -17,4 +17,4 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           gh release delete lab-resize -y --cleanup-tag || true
-          gh release create lab-resize --prerelease --target "$GITHUB_SHA" -t "Resize lab" -n "Test films, not for use" lab/out/*
+          gh release create lab-resize --prerelease --target "$GITHUB_SHA" -t "Resize lab" -n "Test films, not for use" lab/out/*.mov lab/out/*.json lab/out/*.png

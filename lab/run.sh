@@ -10,13 +10,13 @@ BUILD=9999 VERSION=lab OUT=$PWD/out macos/build.sh > lab/out/build.txt 2>&1 || {
 swiftc -O lab/drag.swift -o lab/drag || exit 1
 mkdir -p "$RUNNER_TEMP/old"; cp *.png *.webmanifest "$RUNNER_TEMP/old/"; git show "$OLDREF:index.html" > "$RUNNER_TEMP/old/index.html"; git show "$OLDREF:sw.js" > "$RUNNER_TEMP/old/sw.js"
 P=8380
-for S in old new; do
-  P=$((P+1)); D=$PWD; [ $S = old ] && D="$RUNNER_TEMP/old"
+for S in old new oldq newq oldq2 newq2; do
+  P=$((P+1)); D=$PWD; [[ $S = old* ]] && D="$RUNNER_TEMP/old"
   DRIVE=public node lab/server.mjs $P "$D" & M=$!; sleep 2
   rm -f lab/ready
   LAB_READY=$PWD/lab/ready MYFLAC_SELFTEST=$PWD/lab/out/$S.json MYFLAC_SCENARIO=resize MYFLAC_START_URL=http://localhost:$P/ out/MyFLAC.app/Contents/MacOS/MyFLAC > lab/out/$S.log 2>&1 & A=$!
   for i in $(seq 1 90); do [ -f lab/ready ] && break; sleep 1; done
-  screencapture -v -V 26 lab/out/$S.mov & sleep 3
+  [[ $S = *q* ]] || screencapture -v -V 26 lab/out/$S.mov & sleep 3
   lab/drag 1219 440 -480 2.5
   lab/drag 1219 440 -480 1
   lab/drag 1219 440 300 1.5
@@ -26,7 +26,7 @@ done
 ls -la lab/out
 python3 - <<'P'
 import json
-for s in ("old","new"):
+for s in ("old","new","oldq","newq","oldq2","newq2"):
     try: j=json.load(open(f"lab/out/{s}.json"))
     except Exception as e: print(s,e); continue
     f=j.get("frames"); print(s,"tiles",j.get("tiles"),"screen",j.get("screen"),"live",j.get("live"))
