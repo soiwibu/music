@@ -567,6 +567,7 @@ body.peq-wip .toast{margin-bottom:58px}
 .swipe-act{position:absolute;inset:0;overflow:hidden;background:var(--fill2);color:var(--label2);transition:background-color .18s ease,color .18s ease}
 .swipe-act .in{position:absolute;top:0;bottom:0;left:0;width:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;white-space:nowrap}
 .swipe-act.r .in{left:auto;right:0}
+.swipe-act .in span{display:none} /* icon only, no words (user 28/12) */
 .swipe-act.go{color:var(--label)} /* stays grey (the user picked it, 27/11): past the line only the icon and words light up */
 .swipe-act svg{width:26px;height:26px;fill:currentColor;transform:scale(.8);transition:transform .22s cubic-bezier(.3,1.7,.5,1)}
 .swipe-act.go svg{transform:scale(1.05)}
@@ -2205,7 +2206,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "28/12 #141";
+  const APP_VERSION = "28/12 #142";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
