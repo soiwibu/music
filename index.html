@@ -539,6 +539,17 @@ html.page-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;ove
 .eq-off .pq3-card.cur .c{stroke:var(--label2)}
 .eq-off .pq3-card.cur .a{fill:var(--label2)}
 .pq3-act{display:flex;gap:10px;flex-wrap:wrap}
+/* "Lưu" (27/12): the bar rises over the end of the editor while an edit is not saved. In "Chi tiết" its room at the end is always
+   kept, so nothing jumps when it comes or goes; a toast shows above it */
+.peq-save{position:sticky;bottom:calc(var(--mini-h) + var(--tab-h) + env(safe-area-inset-bottom,0px) + 14px);z-index:5;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:16px;background:var(--card);color:var(--label);box-shadow:0 0 0 .5px var(--sep),0 6px 24px rgba(0,0,0,.28);
+  opacity:0;visibility:hidden;transform:translateY(14px);transition:opacity .22s ease-out,transform .22s ease-out,visibility 0s .22s}
+.peq-save span{flex:1;min-width:0;font-size:12px;line-height:1.35;color:var(--label2)}
+.peq-save b{display:block;font-size:15px;font-weight:600;color:var(--label)}
+.peq-save button{flex:none;height:40px;padding:0 22px;border-radius:12px;background:var(--tint);color:var(--tint-ink);font-weight:600;font-size:16px}
+.sheet2-body .peq-save{bottom:0}
+body.peq-wip .peq-save{opacity:1;visibility:visible;transform:none;transition-delay:0s}
+body:not(.peq-wip) .pq3on .peq-save{display:none}
+body.peq-wip .toast{margin-bottom:58px}
 /* the same simple view in the player's PEQ panel (one choice for both places) */
 .eqs:not(.pq3on) .pq3-only,.eqs.pq3on .eq-detail{display:none!important}
 #eqSCv{display:block;width:100%;height:clamp(140px,34vw,180px)}
@@ -703,7 +714,7 @@ input[type=range]:active::-webkit-slider-runnable-track{height:10px;margin-top:-
 .now .vol input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(to right,var(--ink2) var(--p),var(--ink3) var(--p))}
 .now .vol input[type=range]:active::-webkit-slider-runnable-track{background:linear-gradient(to right,var(--ink) var(--p),var(--ink3) var(--p))}
 .now .vol input[type=range]::-moz-range-track{background:linear-gradient(to right,var(--ink2) var(--p),var(--ink3) var(--p))}
-@media (prefers-reduced-motion:reduce){.now-bg,.now .c.play{transition:none}.eq i{animation:none;transform:scaleY(.56)}.cover,.now,.mini-in,.navbar{transition:none}.pg.in,.pg.back{animation:none}.pop-btn.busy svg{animation:none}}
+@media (prefers-reduced-motion:reduce){.now-bg,.now .c.play{transition:none}.eq i{animation:none;transform:scaleY(.56)}.cover,.now,.mini-in,.navbar,.peq-save{transition:none}.pg.in,.pg.back{animation:none}.pop-btn.busy svg{animation:none}}
 /* Library picker in the Link tab */
 .navi-box{display:flex;flex-direction:column;gap:8px}
 .navi-box form{display:flex;flex-direction:column;gap:8px}
@@ -1050,7 +1061,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
             <button class="mini-btn" id="peqReset" type="button" hidden>Về mặc định</button>
             <button class="mini-btn danger" id="peqDel" type="button">Xoá profile</button>
           </div>
-          <p class="hint" id="peqBiNote" hidden>Profile có sẵn: sửa thoải mái, lúc nào muốn thì bấm “Về mặc định”.</p>
+          <p class="hint" id="peqBiNote" hidden>Profile có sẵn: sửa rồi bấm “Lưu” để giữ, lúc nào muốn thì bấm “Về mặc định”.</p>
           <button class="pop-btn press" id="peqBack" type="button" hidden></button>
         </section>
         <section class="peq-archcard" hidden>
@@ -1061,6 +1072,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           </div></div>
         </section>
         <p class="eq-note" id="peqIos" hidden>Trên iPhone: nếu bật EQ rồi khoá màn hình mà nhạc tắt tiếng, tắt EQ và mở lại app để nghe nền như cũ.</p>
+        <div class="peq-save"><span><b>Chưa lưu</b>Rời khỏi đây là trở về như cũ.</span><button class="press" type="button">Lưu</button></div>
       </section>
 
       <section class="pg" id="pgLink" hidden>
@@ -1277,6 +1289,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
         </div></div>
       </section>
       <p class="eq-note" id="eqIos" hidden>Trên iPhone: nếu bật EQ rồi khoá màn hình mà nhạc tắt tiếng, tắt EQ và mở lại app để nghe nền như cũ.</p>
+      <div class="peq-save"><span><b>Chưa lưu</b>Rời khỏi đây là trở về như cũ.</span><button class="press" type="button">Lưu</button></div>
     </div>
   </div>
 </div>
@@ -1414,7 +1427,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Dùng lại", "Use again", "Réutiliser"],
     ["Công thức cũ được cất ở đây, không bị xoá. Bấm “Dùng lại” để thêm một bản vào danh sách.", "Old formulas are kept here, never deleted. Tap “Use again” to add a copy to the list.", "Les anciennes formules sont gardées ici, jamais supprimées. Touchez « Réutiliser » pour en ajouter une copie à la liste."],
     ["Xoá profile", "Delete profile", "Supprimer le profil"],
-    ["Profile có sẵn: sửa thoải mái, lúc nào muốn thì bấm “Về mặc định”.", "Built-in profile: change it freely, and tap “Reset to default” whenever you like.", "Profil intégré : modifiez-le librement, et touchez « Rétablir par défaut » quand vous voulez."],
+    ["Profile có sẵn: sửa rồi bấm “Lưu” để giữ, lúc nào muốn thì bấm “Về mặc định”.", "Built-in profile: change it, then tap “Save” to keep it. “Reset to default” brings the original back.", "Profil intégré : modifiez-le, puis touchez « Enregistrer » pour garder. « Rétablir par défaut » ramène l'original."],
+    ["Chưa lưu", "Not saved", "Non enregistré"],
+    ["Rời khỏi đây là trở về như cũ.", "Leave now and it goes back to how it was.", "Si vous quittez, c'est annulé."],
+    ["Lưu", "Save", "Enregistrer"],
     ["Trên iPhone: nếu bật EQ rồi khoá màn hình mà nhạc tắt tiếng, tắt EQ và mở lại app để nghe nền như cũ.", "On iPhone: if the music goes silent after turning on the EQ and locking the screen, turn the EQ off and reopen the app to listen in the background as before.", "Sur iPhone : si la musique devient muette après avoir activé l'EQ et verrouillé l'écran, désactivez l'EQ et rouvrez l'app pour écouter en arrière-plan comme avant."],
     ["Tài khoản Google", "Google account", "Compte Google"],
     ["Đăng xuất", "Sign out", "Se déconnecter"],
@@ -1783,6 +1799,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     [/^Công thức cũ đã cất \((\d+)\)$/, m => "Archived old formulas (" + m[1] + ")", m => "Anciennes formules archivées (" + m[1] + ")"],
     [/^Preamp (.+) dB · (\d+) dải lọc$/, m => "Preamp " + m[1] + " dB · " + pl(m[2], "band"), m => "Preamp " + m[1] + " dB · " + plf(m[2], "bande")],
     [/^Đã thêm lại: (.*)$/, m => "Added again: " + m[1], m => "Ajouté à nouveau : " + m[1]],
+    [/^Đã lưu PEQ: (.*)$/, m => "PEQ saved: " + m[1], m => "PEQ enregistré : " + m[1]],
+    [/^Chưa lưu nên trở về như cũ: (.*)$/, m => "Not saved, back to how it was: " + m[1], m => "Non enregistré, retour à l'état précédent : " + m[1]],
     [/^Đã trả về mặc định: (.*)$/, m => "Reset to default: " + m[1], m => "Rétabli par défaut : " + m[1]],
     [/^Đã nhân bản: (.*)$/, m => "Duplicated: " + m[1], m => "Dupliqué : " + m[1]],
     [/^Đã xoá: (.*)$/, m => "Deleted: " + m[1], m => "Supprimé : " + m[1]],
@@ -2166,7 +2184,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "27/12 #134";
+  const APP_VERSION = "28/12 #135";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -5503,6 +5521,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function showTab(next, opts){
     opts = opts || {};
     pageScroll[shownPage] = pageY();
+    if (tab === "peq" && next !== "peq"){
+      eqLeave();
+      if (history.state && history.state.peq) try { history.replaceState(null, ""); } catch(e){} // (left by a tab: its step must not swallow the next Back)
+    }
     tab = next;
     if (tab === "artist" && artistOpen){ if (artistsDirty) buildArtists(); if (!artistMap.has(artistOpen)) artistOpen = null; }
     const id = curPage(), pg = $(id); shownPage = id;
@@ -6994,7 +7016,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const builtinCopy = B => JSON.parse(JSON.stringify(B));
   const builtinOf = P => (P && P.bi && EQ_BUILTIN.find(B => B.bi === P.bi)) || null;
   const sameBands = (P, B) => profKey({ ...P, preamp: 0 }) === profKey({ ...B, preamp: 0 }); // the preamp left out
-  const toBuiltin = (P, B) => { const { name, preamp, bands } = builtinCopy(B); Object.assign(P, { name, preamp, bands }); }; // back exactly as it came
+  const putBack = (P, B) => { const { name, preamp, bands } = builtinCopy(B); Object.assign(P, { name, preamp, bands }); }; // P sounds and reads exactly as B again
   const goneCopy = O => ({ name: O.name, preamp: O.pre[O.pre.length - 1], bands: builtinCopy(O.bands), gone: O.bi }); // an old formula as it came
   let eq = store.get("peq", null);
   if (!eq || !Array.isArray(eq.profiles) || !eq.profiles.length) eq = { v: 3, on: false, cur: 0, profiles: EQ_BUILTIN.map(builtinCopy) };
@@ -7057,15 +7079,32 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     eq.cur = Math.max(0, eq.profiles.indexOf(curP));
     if (JSON.stringify(eq) !== was) store.set("peq", eq);
   }
+  // "Lưu" (27/12, the user: "cho tui một nút lưu peq khi đã chỉnh, nếu đi ra khỏi tab chỉnh mà k bấm lưu thì tự động reset lại"):
+  // an edit is heard at once but stays a draft until "Lưu". P[SAVED].v is the profile as last saved, and only that is stored, so
+  // closing the app drops a draft too. Only the chosen profile can have one; picking, adding and deleting profiles count at once.
+  // (SAVED is a symbol: it never reaches the storage. The undo steps share the same box, so an undo never touches what was saved.)
+  const SAVED = Symbol("saved");
+  let eqWas = eq.profiles[eq.cur]; // the profile chosen at the last eqKeep
+  const eqDraft = P => profKey(P) !== profKey(P[SAVED].v);
+  const eqDrop = P => { if (!eqDraft(P)) return false; putBack(P, P[SAVED].v); toast("Chưa lưu nên trở về như cũ: " + (P.name || "Profile")); return true; };
+  const eqBox = () => { for (const P of eq.profiles) if (!P[SAVED]) P[SAVED] = { v: builtinCopy(P) }; };
+  const eqBar = () => document.body.classList.toggle("peq-wip", eqDraft(eqProf()));
+  eqBox();
   // Cmd/Ctrl+Z undoes a PEQ change, Cmd+Shift+Z (or Ctrl+Y) redoes it (user 23/12). Every PEQ change ends in eqSave, so the
   // history is snapshots of eq taken there; a slider drag saves many times and becomes one step (0.6 s quiet).
   let eqHist = null, eqPos = 0, eqHT = 0;
-  const eqRec = () => { clearTimeout(eqHT); eqHT = 0; const s = JSON.stringify(eq);
-    if (!eqHist){ eqHist = [s]; eqPos = 0; return; }
-    if (s === eqHist[eqPos]) return;
-    eqHist.length = eqPos + 1; eqHist.push(s); if (eqHist.length > 100) eqHist.shift(); eqPos = eqHist.length - 1; };
-  const eqKeep = () => { store.set("peq", eq); sysPush(); linkPeqPaint(); };
-  const eqSave = () => { eqKeep(); if (eqHist){ clearTimeout(eqHT); eqHT = setTimeout(eqRec, 600); } };
+  const eqRec = () => { clearTimeout(eqHT); eqHT = 0; const s = JSON.stringify(eq), step = { s, saved: eq.profiles.map(P => P[SAVED]) };
+    if (!eqHist){ eqHist = [step]; eqPos = 0; return; }
+    if (s === eqHist[eqPos].s) return;
+    eqHist.length = eqPos + 1; eqHist.push(step); if (eqHist.length > 100) eqHist.shift(); eqPos = eqHist.length - 1; };
+  const eqKeep = () => {
+    eqBox();
+    const P = eqProf();
+    if (eqWas !== P && eq.profiles.includes(eqWas)) eqDrop(eqWas); // another one was chosen
+    eqWas = P;
+    store.set("peq", { ...eq, profiles: eq.profiles.map(P => P[SAVED].v) }); sysPush(); linkPeqPaint(); eqBar();
+  };
+  const eqSave = () => { eqKeep(); clearTimeout(eqHT); eqHT = setTimeout(eqRec, 600); };
   // the PEQ row in the Link tab: on/off and the profile in use
   function linkPeqPaint(){
     if (!linkPeqOk) return; // (eqSave runs once while the saved PEQ is being read, before eqProf exists)
@@ -7151,16 +7190,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   const myProf = () => ({ en: "My profile ", fr: "Mon profil " })[window.MHD_LANG.get()] || "Profile của tui "; // name of a new profile, + a number
   const eqProf = () => eq.profiles[Math.max(0, Math.min(eq.cur, eq.profiles.length - 1))];
   linkPeqOk = true; linkPeqPaint();
-  // Picking a profile in a dropdown (29/11, the user asked): a built-in profile always comes back exactly as it came, so taps
-  // by mistake are undone just by picking it again. Profiles made by hand keep their changes (they have no original).
-  // Returns true when something changed.
+  // Picking a profile. The chosen one picked again goes back to how it was saved (29/11, the user: taps by mistake are undone
+  // just by picking it again); "Về mặc định" brings a built-in one back as it came. Returns true when something changed.
   function eqPick(i){
     if (!(i >= 0 && i < eq.profiles.length)) return false;
-    const P = eq.profiles[i], B = builtinOf(P), back = !!B && profKey(P) !== profKey(B);
-    if (back) toBuiltin(P, B);
-    if (i === eq.cur && !back) return false;
+    if (i === eq.cur) return eqDrop(eqProf());
     eq.cur = i;
-    if (back) toast("Đã trả về mặc định: " + P.name);
     return true;
   }
   // The profile options of a dropdown. The one that shows is a hidden copy of the current name, so every profile in the
@@ -7634,13 +7669,23 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     return row;
   }
   function eqOpen(){ eqCols = null; $("eqIos").hidden = !onIOS; ovShow($("eqSheet")); eqFill(true); eqDrawSoon(); }
-  function eqClose(){ ovHide($("eqSheet")); if (tab === "peq") peqFill(); }
+  function eqClose(){ eqLeave(); ovHide($("eqSheet")); if (tab === "peq") peqFill(); }
+  // what is being typed in the editor counts first (a box tells its number only when left)
+  function eqTyped(){ const a = document.activeElement; if (a && a.closest("#pgPeq, #eqSheet")) a.blur(); }
+  // Out of the editor (another tab, the panel closed, "Đơn giản") without "Lưu": back to how it was saved
+  function eqLeave(){ eqTyped(); if (eqDrop(eqProf())){ eqSave(); eqWire(); } }
+  for (const b of document.querySelectorAll(".peq-save button")) b.addEventListener("click", () => {
+    eqTyped();
+    const P = eqProf(); P[SAVED].v = builtinCopy(P); eqSave();
+    toast("Đã lưu PEQ: " + profName());
+  });
   $("eqBtn").addEventListener("click", eqOpen);
   function eqUndo(back){
     if (eqHT) eqRec();
     if (!eqHist) return false;
     const to = eqPos + (back ? -1 : 1); if (to < 0 || to >= eqHist.length) return true;
-    eqPos = to; eq = JSON.parse(eqHist[to]);
+    const step = eqHist[eqPos = to]; eq = JSON.parse(step.s);
+    eq.profiles.forEach((P, i) => { P[SAVED] = step.saved[i]; if (i !== eq.cur) putBack(P, P[SAVED].v); });
     eqKeep();
     eqWire(); peqFill(); peqSync(); if (!$("eqSheet").hidden) eqFill();
     return true;
@@ -7779,7 +7824,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     const z = at(0), p = at(Number(r.value));
     r.style.setProperty("--a", Math.min(z, p) + "%"); r.style.setProperty("--b", Math.max(z, p) + "%");
   }
-  const peqSaveSoon = () => { clearTimeout(peq.saveT); peq.saveT = setTimeout(eqSave, 300); };
+  const peqSaveSoon = () => { eqBar(); clearTimeout(peq.saveT); peq.saveT = setTimeout(eqSave, 300); };
   // live sound changes are applied once per frame, however fast a slider moves
   function peqLive(i){ peq.live.add(i); if (!peq.liveRaf) peq.liveRaf = requestAnimationFrame(() => { peq.liveRaf = 0; for (const k of peq.live) eqLive(k); peq.live.clear(); }); }
   function peqSetType(b, type){
@@ -8146,7 +8191,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   $("peqReset").addEventListener("click", () => {
     const r = $("peqReset"), P = eqProf(), B = builtinOf(P); if (!B) return;
     if (!sureTap(r, "Chắc chưa?", () => { r.textContent = "Về mặc định"; })) return;
-    toBuiltin(P, B); eqSave(); eqWire(); peqFill(); peqSync(); toast("Đã trả về mặc định: " + P.name);
+    putBack(P, B); eqSave(); eqWire(); peqFill(); peqSync(); toast("Đã trả về mặc định: " + P.name);
   });
   $("peqBack").addEventListener("click", () => {
     const was = eqProf();
@@ -8238,6 +8283,7 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   }
   function pq3Switch(on){
     if (pq3.on === on) return;
+    if (on) eqLeave();
     pq3Style(on);
     if (tab === "peq") peqFill();
     if (!shut($("eqSheet"))){ eqFill(true); eqDrawSoon(); }
@@ -9451,14 +9497,14 @@ registerProcessor("peq-biquads", PeqBiquads);`;
       if (!(audio.paused || isSilent()) || document.hidden){ label(); return; } // asked at the next pause / when back on screen
       macAsk(); return;
     }
-    if (!(audio.paused || isSilent()) || localTracks.length || document.hidden){ label(); return; } // the pause / back on screen call again
+    if (!(audio.paused || isSilent()) || localTracks.length || document.hidden || eqDraft(eqProf())){ label(); return; } // the pause / back on screen call again
     if (Date.now() - sessAt("verReloadAt") < 3 * 60000){ label(); return; } // just reloaded for this: never loop
     const now = Date.now(), away = back || !document.hasFocus(), idle = now - lastInputAt > 120000, stopped = !!pausedAt && now - pausedAt > 20000;
     if (!back && !(stopped && (away || idle))){ label(); verT = setTimeout(verApply, 30000); return; }
     verReload();
   }
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden){ if (verNew && !ASK_APP && (audio.paused || isSilent()) && !localTracks.length && !ka.on) location.reload(); return; }
+    if (document.hidden){ if (verNew && !ASK_APP && (audio.paused || isSilent()) && !localTracks.length && !ka.on && !eqDraft(eqProf())) location.reload(); return; }
     if (verNew) verApply(true); else if (Date.now() - verAt > 60000) verCheck();
   });
   window.addEventListener("focus", () => { if (!verNew && Date.now() - verAt > 60000) verCheck(); }); // Mac/desktop: back to the window = check again
