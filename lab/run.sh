@@ -35,3 +35,4 @@ for s in ("old","new"):
     print(s,"frames while resizing",n,"median gap",g[n//2] if n else None,"p90",g[int(n*.9)] if n else None,"max",g[-1] if n else None,"widths",min(x[1] for x in f),max(x[1] for x in f))
 P
 true
+# 2

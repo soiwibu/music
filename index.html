@@ -2184,7 +2184,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "27/12 #133";
+  const APP_VERSION = "28/12 #134";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -5138,8 +5138,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
      the window is still moving. A turned phone or tablet plays the system's own turn: only the place in the list is kept. */
   if (window.ResizeObserver){
     const B = document.body, lib = document.querySelector("main.lib"), tabs = $$(".tab"), touch = matchMedia("(pointer: coarse)"), [[coverBox], [side]] = npParts, MS = 380, EASE = "cubic-bezier(.32,.72,0,1)";
-    const glide = (el, from, to) => el.animate([from, to], { duration: MS, easing: EASE, composite: "add" });
-    const move = (el, x, y, s) => { if (x || y || s !== 1) glide(el, { translate: x + "px " + y + "px", scale: String(s) }, { translate: "0px 0px", scale: "1" }); };
+    const glide = (el, from, to, easing = EASE) => el.animate([from, to], { duration: MS, easing, composite: "add" });
+    const move = (el, x, y, s, easing) => { if (x || y || s !== 1) glide(el, { translate: x + "px " + y + "px", scale: String(s) }, { translate: "0px 0px", scale: "1" }, easing); };
     const lying = () => innerWidth > innerHeight;
     let win = [innerWidth, innerHeight], wide = deskMQ.matches, turned = lying(), quiet = false, at = 0, markT = 0, keepT = 0;
     let box = null, tabX = [], panel = null, big = null, keep = null; // as it was at the last step: list, tabs, side player, big player; the item that stays in place
@@ -5172,6 +5172,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       }
       const r = lib.getBoundingClientRect(), none = { marginLeft: "0px", marginRight: "0px", marginTop: "0px" };
       glide(lib, { marginLeft: box[0] - r.left + "px", marginRight: r.right - box[1] + "px", marginTop: nav + "px" }, none);
+      hold(); // (the layout measured without the glide may have been shorter, and the page scrolled up for it)
       tabs.forEach((t, i) => move(t, tabX[i] - midX(t), 0, 1));
       if (!cross && wide && !min && idle && panel) move(nowEl, panel.left - nowEl.getBoundingClientRect().left, 0, 1);
     });
@@ -5179,10 +5180,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
 
     // the item at the top of the window, picked when scrolling stops
     const topOf = el => { const g = el.parentNode; return el.classList.contains("row") ? el.getBoundingClientRect().top : g.getBoundingClientRect().top + el.offsetTop - g.offsetTop; }; // (a tile: without its glide)
+    const slid = () => keep && keep.el.getClientRects().length ? topOf(keep.el) - keep.top : NaN; // how far it is from its place
+    function hold(){ const d = slid(); if (Math.abs(d) > .5) pageTo(pageY() + d); }
     function pick(){
       clearTimeout(keepT);
       const wait = at + 600 - performance.now(); if (wait > 0){ keepT = setTimeout(pick, wait + 20); return; }
-      if (lockY !== null || !box) return;
+      if (lockY !== null || !box || Math.abs(slid()) <= 1) return; // (still in place after a new size: kept, so turning back shows the same again)
       keep = null;
       if (window.scrollY > 0) for (let y = 40; y < innerHeight * .6 && !keep; y += 32){
         const e = document.elementFromPoint(box[0] + 40, y), el = e && e.closest(".row,.atile,.altile");
@@ -5199,7 +5202,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       const s0 = (w0 - (n0 - 1) * gap) / n0, s = (w - (n - 1) * gap) / n, h = all[base].offsetHeight, row = h - s + s0 + parseFloat(cs.rowGap), y00 = all[base].offsetTop, top = topOf(all[base]);
       const seen = y => top + y > -h && top + y < innerHeight;
       all.map((b, i) => [b, (i % n0) * (s0 + gap) - (i % n) * (s + gap), (Math.floor(i / n0) - Math.floor(base / n0)) * row, b.offsetTop - y00])
-        .forEach(([b, x, y0, y]) => { if (seen(y0) || seen(y)) move(b, x, y0 - y, s0 / s); });
+        .forEach(([b, x, y0, y]) => { if (seen(y0) || seen(y) || at - b._glide < MS){ move(b, x, y0 - y, s0 / s, "cubic-bezier(.35,.1,.2,1)"); b._glide = at; } }); // (one still gliding may be on screen between the two)
     }
     // cover (middle, size) and controls (left, top, width) where the layout puts them, without their glides; x, y: the player's own place
     const parts = (x, y) => [x + coverBox.offsetLeft + coverBox.offsetWidth / 2, y + coverBox.offsetTop + coverBox.offsetHeight / 2, $("cover").offsetWidth, x + side.offsetLeft, y + side.offsetTop, side.offsetWidth];
@@ -5216,7 +5219,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
       const r = lib.getBoundingClientRect(), w0 = box && box[1] - box[0];
       if (w0 && r.width && Math.abs(r.width - w0) > .1){
         at = performance.now();
-        if (keep && keep.el.getClientRects().length){ const d = topOf(keep.el) - keep.top; if (Math.abs(d) > .5) pageTo(pageY() + d); }
+        hold();
         if (!quiet) tiles(w0, r.width);
       }
       if (r.width) box = [r.left, r.right];
