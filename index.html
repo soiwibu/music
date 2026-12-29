@@ -1128,6 +1128,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
             <button class="pop-btn press" id="naviGo" type="submit">Kết nối</button>
           </form>
           <p class="hint" id="naviOn"><span>Đã nối:</span> <span id="naviWho" data-notr></span></p>
+          <p class="hint" id="naviKept">Máy khác đăng nhập cùng tài khoản Google sẽ tự nối.</p>
+          <button class="pop-btn press" id="naviKeep" type="button">Lưu đăng nhập cho máy khác</button>
           <button class="pop-btn press" id="naviEdit" type="button">Đổi server</button>
           <button class="pop-btn press warn" id="naviOff" type="button">Ngắt kết nối</button>
           <p class="hint" id="naviHint">Bật Tailscale trên máy này và để MacBook chạy thì mới nối được.</p>
@@ -1560,6 +1562,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Kết nối", "Connect", "Se connecter"],
     ["Đã nối:", "Connected to:", "Connecté à :"],
     ["Đổi server", "Change server", "Changer de serveur"],
+    ["Máy khác đăng nhập cùng tài khoản Google sẽ tự nối.", "Other devices signed in to the same Google account connect by themselves.", "Les autres appareils connectés au même compte Google se connectent tout seuls."],
+    ["Lưu đăng nhập cho máy khác", "Save the sign-in for other devices", "Enregistrer la connexion pour les autres appareils"],
     ["Ngắt kết nối", "Disconnect", "Se déconnecter"],
     ["Bấm lần nữa để ngắt", "Tap again to disconnect", "Touchez encore pour déconnecter"],
     ["Bật Tailscale trên máy này và để MacBook chạy thì mới nối được.", "Tailscale must be on here and the MacBook running to connect.", "Tailscale doit être activé ici et le MacBook allumé pour se connecter."],
@@ -2119,7 +2123,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (a) store.set("gauth", a); else store.del("gauth");
     tellWorker(); accountPaint();
     clearTimeout(expTimer);
-    if (tokOk()){ expTimer = setTimeout(() => { tellWorker(); accountPaint(); }, Math.min(2147483647, auth.exp - 60000 - Date.now() + 500)); if (!had){ kickMeta(); if (OFF_OK) offKick(1500); favKick(4000); favMergeSoon(5000); } }
+    if (tokOk()){ expTimer = setTimeout(() => { tellWorker(); accountPaint(); }, Math.min(2147483647, auth.exp - 60000 - Date.now() + 500)); if (!had){ kickMeta(); if (OFF_OK) offKick(1500); favKick(4000); favMergeSoon(5000); setTimeout(naviShare); } }
     clearTimeout(renewT); renewT = a && a.had ? setTimeout(() => renewCheck(), 1000) : 0; // fetch the next pass before this one runs out
   }
   // Every song download goes through here: with the pass when there is one (and then without the API key).
@@ -2132,11 +2136,11 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (r.status === 401){ logp("Google: phiên đăng nhập hết hạn sớm, tải bằng API key"); authSet(Object.assign({}, auth, { tok: "", exp: 0 })); }
     return fetch(url, opt); // 404 as the person: try once as before
   }
-  function signIn(quiet, write){
+  function signIn(quiet, write, noFav){ // noFav: that right is not asked for a heart
     const s = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
     const t = cur >= 0 ? tracks[cur] : null;
     const w = !!write || !!(auth && (auth.w || (auth.hw && !quiet))); // (hw: had the right to change files before the sign-in ran out)
-    store.set("gstate", { s, quiet: !!quiet, w: w ? 1 : 0, ask: write ? 1 : 0, resume: { id: t ? t.id : "", pos: t && audio.src && !isSilent() ? Math.floor(audio.currentTime || 0) : 0, tab, artist: artistOpen || "" } });
+    store.set("gstate", { s, quiet: !!quiet, w: w ? 1 : 0, ask: write && !noFav ? 1 : 0, resume: { id: t ? t.id : "", pos: t && audio.src && !isSilent() ? Math.floor(audio.currentTime || 0) : 0, tab, artist: artistOpen || "" } });
     const q = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: REDIRECT, response_type: "token", scope: w ? SCOPE_W : SCOPE, state: s });
     if (quiet) q.set("prompt", "none"); else if (write) q.set("prompt", "consent");
     if (auth && auth.email) q.set("login_hint", auth.email);
@@ -2206,7 +2210,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "28/12 #143";
+  const APP_VERSION = "28/12 #144";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -6177,6 +6181,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     }
     const f = LIBS.find(x => x.id === sel.value);
     if (!f || (folder && folder.id === f.id)){ naviPaint(); return; }
+    if (isNavi(f) && !navi) await naviShare(); // saved by another device?
     if (isNavi(f) && !navi){ naviWant = f.id; linkShow(); $("naviUrlIn").focus(); return; } // the address and account first
     const remember = () => store.set("folder", { id: f.id, resourceKey: f.resourceKey || null, kind: "folder" });
     // Drive needs the sign-in first. Local has no account card (the person asked, 12/2026), so picking a Drive library
@@ -6199,6 +6204,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const form = !navi || !!naviWant || naviEditing;
     $("naviForm").hidden = !form;
     for (const id of ["naviOn", "naviEdit", "naviOff"]) $(id).hidden = form;
+    $("naviKept").hidden = form || !navi.kept; $("naviKeep").hidden = form || !!navi.kept || !NEED_SIGNIN;
     if (!form) $("naviWho").textContent = navi.url.replace(/^https:\/\//, "") + " (" + navi.user + ")";
   }
   $("naviEdit").addEventListener("click", () => {
@@ -6208,7 +6214,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const b = $("naviOff"), back = () => { b.textContent = "Ngắt kết nối"; };
     if (!sureTap(b, "Bấm lần nữa để ngắt", back)) return;
     back(); navi = null; naviEditing = false; store.del("navi"); $("naviErr").textContent = "";
-    for (const f of LIBS) if (isNavi(f)) kv.set(libCache.k(f.id), ""); // the server's song lists too
+    store.set("naviGone", 1); // (this device only: the saved sign-in stays for the others, and is not taken again here)
+    naviForgetLists();
     naviWant = folder && isNavi(folder) ? folder.id : ""; naviPaint();
   });
   $("naviForm").addEventListener("submit", async e => {
@@ -6220,15 +6227,58 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     if (!/\.ts\.net$/.test(host)){ err.textContent = "Địa chỉ phải dạng https://tên-máy.xxxx.ts.net (lấy từ Tailscale)."; return; }
     if (!user || !pass){ err.textContent = "Điền tên đăng nhập và mật khẩu Navidrome."; return; }
     const salt = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join("");
-    const c = { url, user, salt, token: md5(pass + salt) };
+    const c = { url, user, salt, token: md5(pass + salt), at: Date.now() };
     go.disabled = true; err.textContent = "";
     try { await naviApi("ping", {}, c); }
     catch(er){ err.textContent = errText(er); return; }
     finally { go.disabled = false; }
-    navi = c; naviEditing = false; store.set("navi", c); $("naviPass").value = "";
+    navi = c; naviEditing = false; store.set("navi", c); store.del("naviGone"); $("naviPass").value = "";
+    naviShare();
     const id = naviWant || (folder && isNavi(folder) ? folder.id : NAVI + worldNow() + ":flac"), f = LIBS.find(x => x.id === id);
     naviWant = "";
     if (folder && folder.id === id){ await openLink(f, true); linkShow(); } else await libGo(id);
+  });
+
+  /* One sign-in for all the person's devices: the address, name and token (never the password) in a small file of their
+     own at the top of My Drive (private to them, never inside a music folder). A device signed in to the same Google
+     account takes it from there; the newest sign-in wins. */
+  const NAVI_FILE = "MyFLAC-navidrome.json";
+  let naviSharing = null;
+  function naviForgetLists(){ for (const f of LIBS) if (isNavi(f)) kv.set(libCache.k(f.id), ""); }
+  function naviShare(){
+    if (!NEED_SIGNIN || !tokOk() || navigator.onLine === false) return Promise.resolve();
+    return naviSharing || (naviSharing = naviShareRun()
+      .catch(e => logp("Navidrome: chưa đồng bộ được đăng nhập (" + (e && e.message || e) + ")"))
+      .finally(() => { naviSharing = null; naviPaint(); }));
+  }
+  async function naviShareRun(){
+    const drive = async (url, opt) => {
+      const r = await fetch(url, Object.assign({ cache: "no-store" }, opt, { headers: Object.assign({ Authorization: "Bearer " + auth.tok }, opt && opt.headers) }));
+      if (!r.ok) throw new Error("Drive " + r.status);
+      return r.json().catch(() => null);
+    };
+    const found = await drive(API + "?" + new URLSearchParams({ q: "name='" + NAVI_FILE + "' and 'me' in owners and trashed=false", orderBy: "modifiedTime desc", pageSize: "1", fields: "files(id)" }));
+    let id = found.files[0] && found.files[0].id;
+    let got = id ? await drive(API + "/" + id + "?alt=media") : null;
+    if (!(got && got.v === 1 && /^https:\/\/[a-z0-9.-]+\.ts\.net$/i.test(got.url) && got.user && got.salt && got.token)) got = null;
+    if (got && got.at >= ((navi && navi.at) || 0)){
+      if (store.get("naviGone", 0)) return; // "Ngắt kết nối" was pressed here
+      const same = !!navi && navi.url === got.url && navi.user === got.user, news = !same || navi.token !== got.token;
+      if (navi && !same) naviForgetLists();
+      navi = Object.assign(same ? navi : {}, { url: got.url, user: got.user, salt: got.salt, token: got.token, at: got.at, kept: 1 });
+      store.set("navi", navi);
+      if (news){ logp("Navidrome: lấy đăng nhập đã lưu trong Drive"); naviSync(); }
+    } else if (navi && auth.w){
+      const c = navi;
+      if (!id) id = (await drive(API + "?fields=id", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: NAVI_FILE, mimeType: "application/json" }) })).id;
+      c.at = c.at || Date.now();
+      await drive(API.replace("/drive/", "/upload/drive/") + "/" + id + "?uploadType=media&fields=id", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ v: 1, url: c.url, user: c.user, salt: c.salt, token: c.token, at: c.at }) });
+      if (navi !== c) return;
+      c.kept = 1; store.set("navi", c); logp("Navidrome: đã lưu đăng nhập vào Drive cho máy khác");
+    }
+  }
+  $("naviKeep").addEventListener("click", () => {
+    if (auth && auth.w && tokOk()) naviShare(); else signIn(false, true, true); // (Google's page: the same right hearts ask for)
   });
 
   // The server's list is read again by itself (the person never has to): back in the app, network back, every 10 minutes
@@ -9958,6 +10008,10 @@ registerProcessor("peq-biquads", PeqBiquads);`;
     if (!ok){ linkPanel(true); return; }
     landOnLast(start.id, resume);
   });
+  // the saved server sign-in: take it, or save this device's. A device playing from the server has no Google pass of its
+  // own accord, so it gets one quietly until its sign-in is saved
+  if (bootNavi && navi && !navi.kept && auth && auth.w && !tokOk() && navigator.onLine !== false && Date.now() - sessAt("nvRenew") > 600000){ sessMark("nvRenew"); signIn(true); return; }
+  setTimeout(naviShare, 1500);
   if (bootNavi && !isLib(start)) kvReady.then(() => { naviOldList(start); openStart(); });
   else openStart();
   // Back on the song (and spot, and list) played last, ready to go on; also after Local files are picked again
