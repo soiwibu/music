@@ -2206,7 +2206,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "28/12 #142";
+  const APP_VERSION = "28/12 #143";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -2586,7 +2586,12 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
 
   async function readLink(f, onProgress){
-    if (isNavi(f)) return { name: (LIBS.find(x => x.id === f.id) || {}).name || "Navidrome", list: await naviList(f, onProgress) };
+    if (isNavi(f)){
+      let list;
+      try { list = await naviList(f, onProgress); } catch(e){ naviNext(false); throw e; }
+      naviNext(true);
+      return { name: (LIBS.find(x => x.id === f.id) || {}).name || "Navidrome", list };
+    }
     const meta = await api("/" + f.id, { fields: "id,name,mimeType,size,resourceKey" }, f.id);
     if (meta.resourceKey) resourceKeys[meta.id] = meta.resourceKey;
     if (meta.mimeType === FOLDER_MIME) return { name: meta.name || "Google Drive", list: await listTree(f.id, onProgress) };
@@ -6225,6 +6230,27 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     naviWant = "";
     if (folder && folder.id === id){ await openLink(f, true); linkShow(); } else await libGo(id);
   });
+
+  // The server's list is read again by itself (the person never has to): back in the app, network back, every 10 minutes
+  // while in view, and after a failed read (server or Tailscale off) after 10 s, 20 s, 40 s… up to every 2 minutes
+  let naviAt = 0, naviFails = 0, naviT = 0;
+  function naviNext(ok){
+    if (ok){ naviAt = Date.now(); naviFails = 0; } else naviFails++;
+    clearTimeout(naviT);
+    naviT = setTimeout(naviSync, ok ? 600000 : Math.min(120000, 5000 * 2 ** naviFails));
+  }
+  async function naviSync(){
+    const f = folder;
+    if (!navi || !isNavi(f) || worldEmpty || document.hidden || navigator.onLine === false) return; // (coming back calls again)
+    if (libCache.get(f.id)) refreshLink(f, false);
+    else if (await openLink(f, false) && folder === f){ // never read on this device: the screen still says it failed
+      $("setupErr").textContent = ""; if (cur < 0) landOnLast(f.id);
+    }
+  }
+  const naviBack = () => { if (!document.hidden && Date.now() - naviAt > 60000) naviSync(); };
+  document.addEventListener("visibilitychange", naviBack);
+  window.addEventListener("focus", naviBack); // (the Mac app, left open behind other windows, stays "visible")
+  window.addEventListener("online", naviSync);
 
   $("useDefault").addEventListener("click", async () => { store.del("folder"); if (await openLink(defaultFolder, true)) linkPanel(false); });
 
