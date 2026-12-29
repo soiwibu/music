@@ -2210,7 +2210,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "28/12 #144";
+  const APP_VERSION = "29/12 #145";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -3828,7 +3828,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     return (t.meta && t.meta.cover) || siblingCover(t) || null;
   }
   const badArt = new Set(); // picture links that failed to load this time
-  function artLoaded(){ const img = this; img.classList.remove("bad"); if (img._ini) img._ini.hidden = true; }
+  function artLoaded(){
+    const img = this; img.classList.remove("bad"); if (img._ini) img._ini.hidden = true;
+    if (!toneKey && img._track && img._track === tracks[cur]) applyTone(img._track); // its colours could not be read before
+  }
   function artFailed(){
     const img = this;
     if (!img.getAttribute("src")) return;
@@ -4065,59 +4068,93 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
 
   /* ---------- Player colours from the cover: a dark tinted backdrop with two soft glows, and an accent for the
-     play button, the bars and the switches. Read from a tiny copy of the cover (72 px), kept for 80 covers. ---------- */
+     play button, the bars and the switches. Read from a tiny copy of the cover (24 px), kept for 80 covers. ---------- */
   const toneCache = new Map();
   let toneKey = "", toneLayer = 0;
   const clampN = (x, a, b) => Math.max(a, Math.min(b, x));
-  const hslCss = (h, s, l) => "hsl(" + Math.round(h) + " " + Math.round(s * 100) + "% " + Math.round(l * 100) + "%)";
-  function rgbHsl(r, g, b){
-    r /= 255; g /= 255; b /= 255;
-    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
-    let h = 0, sat = 0;
-    if (d > 1e-6){ sat = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; }
-    return { h, s: Math.min(1, sat), l };
+  // Colours are worked with as the eye sees them (OKLCH: lightness 0…1, chroma, hue), not as HSL: there a nearly white cream or
+  // a nearly black blue counts as "vivid" and wins over the colours one really sees on the cover.
+  const lin = c => (c /= 255) <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  function okOf(r, g, b){
+    r = lin(r); g = lin(g); b = lin(b);
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
   }
-  function hslLum(h, sat, l){ // how bright a colour looks, to pick dark or white icons on it
-    const a = sat * Math.min(l, 1 - l), f = n => { const k = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
-    const lin = c => c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-    return 0.2126 * lin(f(0)) + 0.7152 * lin(f(8)) + 0.0722 * lin(f(4));
+  function okLin(L, C, h){ // red, green, blue as light (0…1; outside of it: no screen can show the colour)
+    const a = C * Math.cos(h * Math.PI / 180), b = C * Math.sin(h * Math.PI / 180);
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
   }
-  function toneFrom(cols){ // cols: colours of the cover, most common first
-    const main = cols[0];
-    let acc = cols[0], best = -1;
-    for (const c of cols){ const sc = c.n * (0.08 + c.s * c.s) * Math.max(0.05, 1 - Math.abs(c.l - 0.55) * 1.6); if (sc > best){ best = sc; acc = c; } }
-    const grey = acc.s < 0.18;
-    const far = (a, b) => { const d = Math.abs(a - b) % 360; return (d > 180 ? 360 - d : d) > 35; };
-    const other = cols.find(c => c !== acc && c.s > 0.2 && c.l > 0.12 && far(c.h, acc.h)) || main;
-    const ah = grey ? main.h : acc.h, as = grey ? 0.08 : clampN(acc.s, 0.5, 0.9), al = grey ? 0.84 : clampN(acc.l, 0.62, 0.74);
+  function okRgb(L, C, h){
+    let v = okLin(L, C, h);
+    while (C > 0 && v.some(x => x < -0.0005 || x > 1.0005)) v = okLin(L, C = Math.max(0, C - 0.004), h); // paler until a screen can show it
+    return v.map(x => { x = clampN(x, 0, 1); return Math.round(255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055)); });
+  }
+  const okCss = (L, C, h, a) => "rgb(" + okRgb(L, C, h).join(" ") + (a === undefined ? ")" : " / " + a + ")");
+  const hueGap = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
+  const dimHue = h => h > 70 && h < 130 ? (h < 110 ? 70 + (h - 70) * 0.3 : 82 + (h - 110) * 2.4) : h; // a darkened yellow looks olive green: go to gold and brown instead
+
+  // The cover's leading colour and, if there is a clear one, a second. A colour counts by its area times how colourful it is.
+  function coverHues(d){ // d: pixels, 4 bytes each
+    const px = [], bins = new Float64Array(36); let all = 0, sum = 0;
+    for (let i = 0; i < d.length; i += 4){
+      if (d[i + 3] < 128) continue;
+      const [L, a, b] = okOf(d[i], d[i + 1], d[i + 2]), C = Math.hypot(a, b);
+      all++;
+      if (C < 0.02) continue; // white, grey, black
+      const h = (Math.atan2(b, a) * 180 / Math.PI + 360) % 360;
+      px.push({ L, C, a, b, h }); sum += C; bins[Math.floor(h / 10) % 36] += C;
+    }
+    if (!all) return null;
+    const near = bins.map((x, i) => x + 0.8 * (bins[(i + 1) % 36] + bins[(i + 35) % 36]) + 0.4 * (bins[(i + 2) % 36] + bins[(i + 34) % 36]));
+    const lead = not => { // the strongest hue, away from "not"
+      let k = -1;
+      near.forEach((x, i) => { if ((!not || hueGap(i * 10 + 5, not.h) >= 40) && x > 0 && (k < 0 || x > near[k])) k = i; });
+      if (k < 0) return null;
+      let L = 0, a = 0, b = 0, C = 0, n = 0;
+      for (const p of px) if (hueGap(p.h, k * 10 + 5) <= 25){ L += p.L * p.C; a += p.a * p.C; b += p.b * p.C; C += p.C; n++; }
+      return { L: L / C, C: Math.hypot(a, b) / C, h: (Math.atan2(b, a) * 180 / Math.PI + 360) % 360, n: C, area: n / all };
+    };
+    const one = sum / all < 0.005 ? null : lead(null), two = one && lead(one);
+    return { one, two: two && two.n >= one.n * 0.15 && two.area >= 0.12 ? two : null, vivid: sum / all };
+  }
+  function toneFrom({ one, two, vivid }){
+    const c1 = one || { L: 0.6, C: 0, h: 0 }, c2 = two || c1, h1 = dimHue(c1.h), h2 = dimHue(c2.h);
+    const much = Math.min(1, vivid / 0.04); // a cover that is mostly black and white keeps a mostly neutral background
+    const c = (C, k, a, b) => one ? clampN(C * k, a, b) : 0;
+    const aL = one ? clampN(c1.L, 0.74, 0.85) : 0.88, aC = c(c1.C, 1.35, 0.06, 0.16), [r, g, b] = okRgb(aL, aC, c1.h);
     return {
-      base: hslCss(main.h, clampN(main.s * 0.6, 0.06, 0.4), 0.11),
-      glow1: hslCss(ah, grey ? 0.06 : clampN(as * 0.75, 0.3, 0.65), grey ? 0.24 : 0.3),
-      glow2: hslCss(other.h, clampN(other.s * 0.7, 0.08, 0.55), 0.22),
-      acc: hslCss(ah, as, al),
-      ink: hslLum(ah, as, al) > 0.33 ? "#101012" : "#ffffff",
-      h1: ah, s1: grey ? 0 : as, h2: other.h, s2: other.s < 0.12 ? 0 : clampN(other.s, 0.2, 0.8), hb: main.h, sb: main.s
+      base: okCss(0.2, c(c1.C, 0.4, 0, 0.045) * much, h1),
+      glow1: okCss(0.33 + 0.15 * c1.L, c(c1.C, 1.15, 0.035, 0.125), h1),
+      glow2: okCss(0.27 + 0.13 * c2.L, c(c2.C, 1.1, 0.03, 0.1) * (two ? 1 : much), h2),
+      acc: okCss(aL, aC, c1.h),
+      ink: 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) > 0.33 ? "#101012" : "#ffffff",
+      page: {
+        light: [okCss(0.95, c(c1.C, 0.3, 0, 0.032) * much, c1.h), okCss(0.86, c(c1.C, 0.9, 0.02, 0.085), c1.h, 0.7), okCss(0.88, c(c2.C, 0.8, 0.02, 0.07), c2.h, 0.55)],
+        dark: [okCss(0.23, c(c1.C, 0.42, 0, 0.05) * much, h1), okCss(0.42, c(c1.C, 1.05, 0.03, 0.11), h1, 0.5), okCss(0.36, c(c2.C, 1, 0.025, 0.09), h2, 0.45)],
+        edge: okCss(0.17, c(c1.C, 0.35, 0, 0.04) * much, h1) // the Mac window's edge while it grows, dark
+      }
     };
   }
-  function toneOfName(name){ const h = hash(name || "?") % 360; return toneFrom([{ h, s: 0.6, l: 0.45, n: 3 }, { h: (h + 50) % 360, s: 0.5, l: 0.35, n: 1 }]); }
+  const TONE_N = 24;
+  function toneOf(draw){ // draw(g): paints the picture on a square of 24 px
+    const c = document.createElement("canvas"); c.width = c.height = TONE_N;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    g.imageSmoothingQuality = "high";
+    draw(g);
+    const hues = coverHues(g.getImageData(0, 0, TONE_N, TONE_N).data);
+    return hues && toneFrom(hues);
+  }
+  // no picture: the two colours of the square with the letter
+  const toneOfName = name => toneOf(g => { const p = palette(name); g.fillStyle = p.a; g.fillRect(0, 0, TONE_N, TONE_N / 2); g.fillStyle = p.b; g.fillRect(0, TONE_N / 2, TONE_N, TONE_N / 2); });
   function readTone(url){
     return new Promise(res => {
       const im = new Image();
       im.crossOrigin = "anonymous"; im.decoding = "async";
       im.onload = () => {
         try {
-          const N = 24, c = document.createElement("canvas"); c.width = c.height = N;
-          const g = c.getContext("2d", { willReadFrequently: true });
-          g.drawImage(im, 0, 0, N, N);
-          const d = g.getImageData(0, 0, N, N).data, bins = new Map();
-          for (let i = 0; i < d.length; i += 4){
-            if (d[i + 3] < 128) continue;
-            const k = (d[i] >> 5) << 6 | (d[i + 1] >> 5) << 3 | (d[i + 2] >> 5);
-            let e = bins.get(k); if (!e){ e = [0, 0, 0, 0]; bins.set(k, e); }
-            e[0]++; e[1] += d[i]; e[2] += d[i + 1]; e[3] += d[i + 2];
-          }
-          const cols = Array.from(bins.values(), e => Object.assign(rgbHsl(e[1] / e[0], e[2] / e[0], e[3] / e[0]), { n: e[0] })).sort((a, b) => b.n - a.n);
-          res(cols.length ? toneFrom(cols) : null);
+          const w = im.naturalWidth, h = im.naturalHeight, side = Math.min(w, h);
+          res(toneOf(g => g.drawImage(im, (w - side) / 2, (h - side) / 2, side, side, 0, 0, TONE_N, TONE_N))); // the square from the middle, as shown
         } catch(e){ res(null); } // a picture whose server does not let pages read it: colours from the name
       };
       im.onerror = () => res(null);
@@ -4130,10 +4167,14 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     toneKey = key;
     let tone = toneCache.get(key);
     if (!tone){
-      tone = (url && await readTone(url)) || toneOfName(nameOf(t));
-      toneCache.set(key, tone);
-      if (toneCache.size > 80) toneCache.delete(toneCache.keys().next().value);
+      const read = url && (await readTone(url) || await readTone(coverOf(t, 1200)));
       if (toneKey !== key) return; // another song meanwhile
+      tone = read || toneOfName(nameOf(t));
+      if (url && !read) toneKey = ""; // the picture did not open: not remembered, read again once it shows (artLoaded)
+      else {
+        toneCache.set(key, tone);
+        if (toneCache.size > 80) toneCache.delete(toneCache.keys().next().value);
+      }
     }
     paintTone(tone);
   }
@@ -4149,23 +4190,17 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     edgeMetas.forEach((m, i) => { m.content = over ? edge.now : i ? edge.dark : edge.light; });
   }
   function appTone(tone){
-    if (!tone || tone.h1 === undefined) return;
-    const k = [tone.h1, tone.s1, tone.h2, tone.s2, tone.hb, tone.sb].map(x => Math.round(x * 100)).join();
+    const { light, dark } = tone.page, k = light.join() + dark.join();
     if (k === appToneKey) return;
     appToneKey = k;
-    const h1 = tone.h1, h2 = tone.s2 ? tone.h2 : tone.h1, s1 = tone.s1, s2 = tone.s2 || tone.s1, sb = clampN(Math.max(tone.sb, s1 * 0.6), 0, 1);
-    const hs = (h, sat, l, a) => "hsl(" + Math.round(h) + " " + Math.round(sat * 100) + "% " + Math.round(l * 100) + "% / " + a + ")";
-    const lTop = hs(h1, clampN(sb * 0.55, 0.06, 0.45), 0.925, 1), dTop = hs(h1, clampN(sb * 0.5, 0.05, 0.42), 0.115, 1);
-    const grad = (top, g1, g2, bg) => "radial-gradient(85% 42% at 18% 40%, " + g1 + " 0%, transparent 100%), radial-gradient(75% 40% at 92% 62%, " + g2 + " 0%, transparent 100%), "
-      + "linear-gradient(180deg, " + top + " 0%, " + top + " 9%, " + bg + " 88%)";
-    const light = grad(lTop, hs(h1, clampN(s1 * 0.85, 0.08, 0.75), 0.8, 0.7), hs(h2, clampN(s2 * 0.75, 0.08, 0.65), 0.82, 0.55), "var(--bg)");
-    const dark = grad(dTop, hs(h1, clampN(s1 * 0.7, 0.05, 0.6), 0.27, 0.5), hs(h2, clampN(s2 * 0.6, 0.05, 0.5), 0.2, 0.45), "var(--bg)");
+    const grad = ([top, g1, g2]) => "radial-gradient(85% 42% at 18% 40%, " + g1 + " 0%, transparent 100%), radial-gradient(75% 40% at 92% 62%, " + g2 + " 0%, transparent 100%), "
+      + "linear-gradient(180deg, " + top + " 0%, " + top + " 9%, var(--bg) 88%)";
     const ls = $("appTone").children, ts = $("appTop").children;
     appToneOn ^= 1;
     const n = appToneOn, o = n ^ 1;
-    ls[n].style.setProperty("--tl", light); ls[n].style.setProperty("--td", dark);
-    ts[n].style.setProperty("--tlt", lTop); ts[n].style.setProperty("--tdt", dTop);
-    edge.light = lTop; edge.dark = hs(h1, clampN(sb * 0.5, 0.05, 0.42), 0.06, 1);
+    ls[n].style.setProperty("--tl", grad(light)); ls[n].style.setProperty("--td", grad(dark));
+    ts[n].style.setProperty("--tlt", light[0]); ts[n].style.setProperty("--tdt", dark[0]);
+    edge.light = light[0]; edge.dark = tone.page.edge;
     ls[n].classList.add("on"); ts[n].classList.add("on"); ls[o].classList.remove("on"); ts[o].classList.remove("on");
   }
   function paintTone(tone){
