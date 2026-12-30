@@ -1147,7 +1147,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
           <p class="hint" id="localHint"></p>
         </div>
         <div class="pop-btns">
-          <button class="pop-btn press" id="refreshLib" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.75 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>Cập nhật bài mới</button>
+          <button class="pop-btn press" id="naviScan" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></svg>Quét nhạc mới trên server</button>
+          <button class="pop-btn press" id="refreshLib" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.75 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg><span id="refreshDrive">Cập nhật bài mới</span><span id="refreshNavi" hidden>Tải lại danh sách</span></button>
           <button class="pop-btn press" id="useDefault" type="button" hidden>Dùng thư mục mặc định</button>
         </div>
         <p class="hint" id="setupMsg" aria-live="polite"></p>
@@ -1571,6 +1572,13 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     ["Điền tên đăng nhập và mật khẩu Navidrome.", "Enter the Navidrome username and password.", "Saisissez le nom d'utilisateur et le mot de passe Navidrome."],
     ["Không kết nối được server. Kiểm tra Tailscale đang bật và MacBook đang chạy.", "Couldn't reach the server. Check that Tailscale is on and the MacBook is running.", "Serveur injoignable. Vérifiez que Tailscale est activé et que le MacBook est allumé."],
     ["Sai tên đăng nhập hoặc mật khẩu Navidrome.", "Wrong Navidrome username or password.", "Nom d'utilisateur ou mot de passe Navidrome incorrect."],
+    ["Quét nhạc mới trên server", "Scan the server for new music", "Chercher la nouvelle musique sur le serveur"],
+    ["Tải lại danh sách", "Reload the list", "Recharger la liste"],
+    ["Server đang quét thư viện…", "The server is scanning its library…", "Le serveur analyse sa bibliothèque…"],
+    ["Quét xong, đang tải lại danh sách…", "Scan done, reloading the list…", "Analyse terminée, rechargement de la liste…"],
+    ["Tài khoản Navidrome này không có quyền quét. Bấm “Đổi server” rồi đăng nhập bằng tài khoản admin.", "This Navidrome account isn't allowed to scan. Tap “Change server” and sign in with an admin account.", "Ce compte Navidrome n'a pas le droit de lancer une analyse. Touchez « Changer de serveur » et connectez-vous avec un compte admin."],
+    ["Mất kết nối với server nên không theo dõi tiếp được. Server có thể vẫn đang quét.", "Lost the connection to the server, so the scan can't be followed. It may still be running.", "Connexion au serveur perdue, impossible de suivre l'analyse. Elle continue peut-être."],
+    ["Server quét bị lỗi. Mở trang Navidrome để xem chi tiết.", "The server's scan failed. Open the Navidrome page for details.", "L'analyse du serveur a échoué. Ouvrez la page Navidrome pour les détails."],
     ["Server báo lỗi", "The server reported an error", "Le serveur a signalé une erreur"],
     ["Chưa nối server. Điền địa chỉ và tài khoản Navidrome ở tab Link.", "No server yet. Enter the Navidrome address and account in the Link tab.", "Pas encore de serveur. Saisissez l'adresse et le compte Navidrome dans l'onglet Link."],
     ["Đang lấy danh sách bài.", "Getting the song list.", "Récupération de la liste des morceaux."],
@@ -1751,6 +1759,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     [/^Google báo lỗi khi đăng nhập \((.*)\)\.$/, m => "Google reported an error while signing in (" + m[1] + ").", m => "Google a signalé une erreur pendant la connexion (" + m[1] + ")."],
     [/^Google báo lỗi \((.*)\)\.$/, m => "Google reported an error (" + m[1] + ").", m => "Google a signalé une erreur (" + m[1] + ")."],
     [/^Đã xem (\d+) thư mục, thấy (\d+) bài\.$/, m => "Looked through " + pl(m[1], "folder") + ", found " + pl(m[2], "song") + ".", m => plf(m[1], "dossier") + " parcouru" + (m[1] > 1 ? "s" : "") + ", " + plf(m[2], "morceau", "morceaux") + " trouvé" + (m[2] > 1 ? "s" : "") + "."],
+    [/^Server đang quét thư viện… \((\d+) file\)$/, m => "The server is scanning its library… (" + pl(m[1], "file") + ")", m => "Le serveur analyse sa bibliothèque… (" + plf(m[1], "fichier") + ")"],
     [/^Đang cập nhật… (\d+) bài$/, m => "Updating… " + pl(m[1], "song"), m => "Mise à jour… " + plf(m[1], "morceau", "morceaux")],
     [/^Google đang bận, còn (\d+) thư mục chưa đọc được\. Lát nữa app tự đọc lại\.$/, m => "Google is busy, " + pl(m[1], "folder") + " not read yet. The app will try again shortly.", m => "Google est occupé, " + plf(m[1], "dossier") + " pas encore lu" + (m[1] > 1 ? "s" : "") + ". L'app réessaiera bientôt."],
     [/^Đã cập nhật: (\d+) bài(?: \(thêm (\d+)\))?$/, m => "Updated: " + pl(m[1], "song") + (m[2] ? " (" + m[2] + " new)" : ""), m => "Mis à jour : " + plf(m[1], "morceau", "morceaux") + (m[2] ? " (" + m[2] + " nouveau" + (m[2] > 1 ? "x" : "") + ")" : "")],
@@ -2210,7 +2219,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "30/12 #147";
+  const APP_VERSION = "30/12 #149";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -5696,7 +5705,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   /* ---------- Music folder (Link tab) ---------- */
   function linkPanel(on){ // on: go to the Link tab; off: a folder was opened, back to the songs
     if (on){ if (tab !== "link") showTab("link"); else linkShow(); }
-    else { if (!$("refreshLib").disabled) $("setupMsg").textContent = ""; if (tab === "link") showTab("song"); }
+    else { if (!$("refreshLib").disabled && !$("naviScan").disabled) $("setupMsg").textContent = ""; if (tab === "link") showTab("song"); }
   }
   function linkShow(){
     const loc = isLocalLib();
@@ -6133,12 +6142,15 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   $("refreshLib").addEventListener("click", async () => {
     if (!folder) return;
     const b = $("refreshLib"), before = libN();
-    b.disabled = true; b.classList.add("busy"); $("setupErr").textContent = ""; $("setupMsg").textContent = "Đang đọc lại thư mục trên Drive…";
+    b.disabled = true; b.classList.add("busy"); $("setupErr").textContent = ""; $("setupMsg").textContent = isNavi(folder) ? "Đang đọc Navidrome…" : "Đang đọc lại thư mục trên Drive…";
     const ok = await refreshLink(folder, true);
     b.disabled = false; b.classList.remove("busy");
-    const n = libN();
-    $("setupMsg").textContent = ok ? "Xong: " + n + " bài" + (n > before ? ", thêm " + (n - before) + " bài mới." : n < before ? ", bớt " + (before - n) + " bài." : ", chưa có bài mới.") : "";
+    $("setupMsg").textContent = ok ? doneText(before) : "";
   });
+  function doneText(before){
+    const n = libN(); linkShow(); // (its "Đang mở: … (N bài)" line too)
+    return "Xong: " + n + " bài" + (n > before ? ", thêm " + (n - before) + " bài mới." : n < before ? ", bớt " + (before - n) + " bài." : ", chưa có bài mới.");
+  }
 
   const defaultFolder = parseLink(CFG.DEFAULT_FOLDER || "");
   // Libraries to switch between (APP_CONFIG.LIBRARIES, e.g. the FLAC and the Opus copy); each keeps its own saved song list.
@@ -6235,7 +6247,10 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   // The server card in the Link tab: the address and account form, or what it is connected to.
   function naviPaint(){
     const on = isNavi(folder) || !!naviWant;
-    $("naviBox").hidden = !on; if (!on) return;
+    $("naviBox").hidden = !on;
+    $("naviScan").hidden = !navi || !isNavi(folder) || !!naviWant;
+    $("refreshNavi").hidden = !($("refreshDrive").hidden = isNavi(folder));
+    if (!on) return;
     const form = !navi || !!naviWant || naviEditing;
     $("naviForm").hidden = !form;
     for (const id of ["naviOn", "naviEdit", "naviOff"]) $(id).hidden = form;
@@ -6272,6 +6287,42 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     const id = naviWant || (folder && isNavi(folder) ? folder.id : NAVI + worldNow() + ":flac"), f = LIBS.find(x => x.id === id);
     naviWant = "";
     if (folder && folder.id === id){ await openLink(f, true); linkShow(); } else await libGo(id);
+  });
+
+  /* "Quét nhạc mới trên server": the server looks through its music folders (its own quick scan; Navidrome lets only admins
+     start one), then the list here is read again. "Tải lại danh sách" only reads what the server already knows. */
+  $("naviScan").addEventListener("click", async () => {
+    const c = navi, b = $("naviScan"), here = () => navi === c && isNavi(folder), from = folder, had = libN(); // (left for Drive or another server: say nothing there)
+    const say = (msg, err) => { if (here()){ $("setupMsg").textContent = msg; $("setupErr").textContent = err || ""; } };
+    const status = async cmd => (await naviApi(cmd, {}, c)).scanStatus || {};
+    b.disabled = true; b.classList.add("busy"); say("Server đang quét thư viện…");
+    try {
+      const was = (await status("getScanStatus")).lastScan, t0 = Date.now();
+      let st, seen = false, fails = 0;
+      try { st = await status("startScan"); }
+      catch(e){ throw e.code === 50 ? { bridgeMsg: "Tài khoản Navidrome này không có quyền quét. Bấm “Đổi server” rồi đăng nhập bằng tài khoản admin." } : e; }
+      // Older servers answer before the scan has begun, and a short scan can end between two looks: it is over once it
+      // was seen running or the time of the last scan moved on (or nothing at all happened for 8 s)
+      for (;;){
+        if (st && st.scanning){ seen = true; say("Server đang quét thư viện…" + (st.count ? " (" + st.count + " file)" : "")); }
+        else if (st && (seen || st.lastScan !== was || Date.now() - t0 > 8000)) break;
+        await sleep(1500);
+        if (navi !== c) return;
+        try { st = await status("getScanStatus"); fails = 0; }
+        catch(e){
+          st = null;
+          if (!document.hidden && ++fails > 4) throw { bridgeMsg: "Mất kết nối với server nên không theo dõi tiếp được. Server có thể vẫn đang quét." };
+        }
+      }
+      if (st.error) throw { bridgeMsg: "Server quét bị lỗi. Mở trang Navidrome để xem chi tiết." };
+      if (!here()) return;
+      say("Quét xong, đang tải lại danh sách…");
+      while (refreshing) await sleep(300); // (a quiet read from before the scan ended)
+      if (!here()) return;
+      const f = folder, before = f === from ? had : libN(), ok = await refreshLink(f, true);
+      if (folder === f && here()) $("setupMsg").textContent = ok ? doneText(before) : "";
+    } catch(e){ say("", errText(e)); }
+    finally { b.disabled = false; b.classList.remove("busy"); }
   });
 
   /* One sign-in for all the person's devices: the address, name and token (never the password) in a small file of their
