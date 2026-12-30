@@ -2210,7 +2210,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "29/12 #145";
+  const APP_VERSION = "30/12 #146";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -6201,7 +6201,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
     sel.replaceChildren(...opts.map(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; return o; }));
     sel.value = naviWant || (folder ? folder.id : LIBS.length ? LIBS[0].id : LOCAL_ID);
   }
-  $("libPick").addEventListener("change", () => libGo($("libPick").value));
+  $("libPick").addEventListener("change", () => { store.set("srcHand", 1); libGo($("libPick").value); });
   async function libGo(id){
     const sel = $("libPick");
     naviWant = "";
@@ -9993,6 +9993,12 @@ registerProcessor("peq-biquads", PeqBiquads);`;
 
   /* ---------- Start ---------- */
   let resume = null;
+  // Android app only (user 30/12: "mac, android: mặc định là navidrome flac"): with a Navidrome login saved, it opens on
+  // "Navidrome (FLAC)" instead of Google Drive, until a library is picked by hand (srcHand). Local stays Local.
+  if (window.MHDNative && !window.MHDNative.mac && navi && !store.get("srcHand", 0)){
+    const s = store.get("folder", null);
+    if (!s || (!isNavi(s) && s.id !== LOCAL_ID && LIBS.some(x => x.id === s.id))) store.set("folder", { id: NAVI + worldOf(s) + ":flac", kind: "folder" });
+  }
   const saved = store.get("folder", null), bootLocal = !!(saved && saved.id === LOCAL_ID); // Local opens without Google
   const bootNavi = isNavi(saved); // so does the person's own server
   if (NEED_SIGNIN){
