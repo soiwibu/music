@@ -5,7 +5,7 @@ import fs from "node:fs";
 const PORT = process.env.PORT || "9333", PART = process.env.PART || "all", on = p => PART === "all" || PART.split(",").includes(p);
 const AND = process.env.MODE === "android", OUT = process.env.OUT || "out"; fs.mkdirSync(OUT, { recursive: true });
 const HOME = "https://soiwibu.github.io/music/", PKG = "io.github.soiwibu.mayhat", NAV = "https://may.test-only.ts.net";
-const pages = { blank: "<title>x</title>", old: fs.readFileSync(process.env.OLD, "utf8"), new: fs.readFileSync(process.env.NEW, "utf8") };
+const pages = { blank: "<title>x</title>", old: fs.readFileSync(process.env.OLD, "utf8"), new: fs.readFileSync(process.env.NEW, "utf8"), v147: process.env.V147 ? fs.readFileSync(process.env.V147, "utf8") : "" };
 const shim = process.env.SHIM && fs.readFileSync(process.env.SHIM, "utf8");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const sh = c => { try { return execSync(c, { encoding: "utf8", timeout: 90000, stdio: ["ignore", "pipe", "pipe"] }); } catch (e) { return (e.stdout || "") + (e.stderr || ""); } };
@@ -89,7 +89,7 @@ const gauth = (exp = 3e6) => ({ had: 1, tok: "fake", exp: Date.now() + exp, w: 1
 const naviLogin = { url: NAV, user: "test", salt: "ab", token: "cd", at: 5, kept: 1 };
 const shot = n => { if (AND) sh(`adb exec-out screencap -p > "${OUT}/${n}.png"`); };
 // an app that people already have: its data made by the OLD page itself; o.before = storage, then o.act on the page
-async function had(o){ await wipe(); ver = "blank"; await cdp("Page.navigate", { url: HOME }); await sleep(400); await seed(o); await load("old"); }
+async function had(o, v = "old"){ await wipe(); ver = "blank"; await cdp("Page.navigate", { url: HOME }); await sleep(400); await seed(o); await load(v); }
 
 async function main(){
   if (!AND){
@@ -127,6 +127,18 @@ async function main(){
   check("2g picked Local", a.shown === "Local" && s.shown === "Local" && s.saved === "local", { before: a, after: s });
   } if (on("2h")){ await had(G); a = await settle(); await seed({ gauth: gauth(-1000) }); await load(NEW); s = await settle(undefined, 8000);
   check("2h never picked, Google pass run out (over an hour later)", a.shown === "MUSIC (FLAC)" && s.shown === "MUSIC (FLAC)" && s.rows > 0, { before: a, after: s }); shot("2h");
+  }
+  if (on("2i")){ // signed out of Google, but songs were played here before
+    await had({ last: { id: "x", folder: JF, lib: JF } }); a = await settle(x => x.ver, 3000); await load(NEW); s = await settle(x => x.ver, 3000);
+    check("2i signed out, played before: still the old library", a.saved === null && s.saved === null && s.shown === a.shown, { before: a, after: s });
+  }
+  if (on("4")){ // from #147
+    await had({}, "v147"); a = await settle(x => x.form); await load(NEW); s = await settle(x => x.form);
+    check("4a fresh on #147, then updated", a.saved === "navi:J-pop:flac" && s.saved === a.saved && s.form, { before: a, after: s });
+    await had(GN, "v147"); await settle(); a = await pick(JO); await load(NEW); s = await settle();
+    check("4b picked MUSIC (OPUS) on #147, then updated", a.saved === JO && s.saved === JO && s.rows > 0, { before: a, after: s });
+    await had(GN, "v147"); await settle(); a = await pick(JF); await load(NEW); s = await settle();
+    check("4c moved by #147, picked MUSIC (FLAC) back, then updated", a.saved === JF && s.saved === JF && s.rows > 0, { before: a, after: s });
   }
   // 3 switching
   if (on("3")){

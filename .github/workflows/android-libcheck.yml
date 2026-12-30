@@ -24,7 +24,7 @@ jobs:
           git worktree add ../app origin/claude/project-thread-amcvzl
           (cd ../app/android && ./gradlew --no-daemon -q assembleDebug)
           git show 8d49c2f:index.html > old.html
-          git show origin/main:index.html > new.html
+          cp index.html new.html; git show c9f63cd:index.html > v147.html
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
