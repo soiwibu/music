@@ -2210,7 +2210,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "30/12 #147";
+  const APP_VERSION = "30/12 #148";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -9995,7 +9995,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   let resume = null;
   // Android app only (user 30/12: "mac, android: mặc định là navidrome flac", "ở app ra fresh"): a fresh install starts on
   // "Navidrome (FLAC)"; an app that already has a library keeps it, and picking another works as before.
-  if (window.MHDNative && !window.MHDNative.mac && !store.get("folder", null)) store.set("folder", { id: NAVI + (WORLDS[0] || "") + ":flac", kind: "folder" });
+  // No "folder" alone does not mean fresh: the first library was never saved there until one was picked by hand.
+  if (window.MHDNative && !window.MHDNative.mac && !store.get("folder", null) && !(auth && auth.had) && !store.get("last", null)) store.set("folder", { id: NAVI + (WORLDS[0] || "") + ":flac", kind: "folder" });
   const saved = store.get("folder", null), bootLocal = !!(saved && saved.id === LOCAL_ID); // Local opens without Google
   const bootNavi = isNavi(saved); // so does the person's own server
   if (NEED_SIGNIN){
