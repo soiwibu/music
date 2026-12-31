@@ -668,6 +668,9 @@ body.peq-wip .toast{margin-bottom:58px}
 /* what the file is ("24-bit 48 kHz"), in the middle under the bar */
 .np-spec{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.1);font-size:11px;font-weight:600;line-height:14px;font-variant-numeric:normal;white-space:nowrap;pointer-events:none}
 .np-spec:empty{display:none}
+/* same colours as the badges in the lists; always the dark-theme shades, because the player is dark in both themes */
+.np-spec.hires{color:#ffd06e}
+.np-spec.lossless{color:#80bfff}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:24px;background:transparent;margin:0;--p:0%;touch-action:none}
 input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--ink2) var(--p),var(--ink3) var(--p))}
 input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--ink2) var(--p),var(--ink3) var(--p))}
@@ -2210,7 +2213,7 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   function initialOf(name){ const m = (name || "").match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : "♪"; }
   function paintArt(el, name){ const p = palette(name); if (el._pal !== p){ el._pal = p; el.style.backgroundImage = p.bg; } return p; }
 
-  const APP_VERSION = "30/12 #147";
+  const APP_VERSION = "30/12 #150";
   /* What happened while trying to play: shown under "Chi tiết" when something goes wrong. */
   const plog = [];
   let plogPrev = []; try { plogPrev = JSON.parse(localStorage.getItem("plog") || "[]"); if (!Array.isArray(plogPrev)) plogPrev = []; } catch(e){}
@@ -4004,7 +4007,8 @@ Notch      3k Q5         # khoét hẳn 3 kHz</pre>
   }
   // The playing song's own numbers: "24-bit 96 kHz"; lossy ones have no bit depth: "AAC 256 kbps"; Opus says only "OPUS" (the user's choice).
   function npSpecPaint(){
-    const f = cur >= 0 && tracks[cur].meta && tracks[cur].meta.fmt;
+    const f = cur >= 0 && tracks[cur].meta && tracks[cur].meta.fmt, q = f ? qualityOf(tracks[cur]) : "";
+    $("npSpec").className = "np-spec" + (q ? " " + q : ""); // gold = Hi-Res, blue = other lossless, the rest keep the usual colour
     $("npSpec").textContent = !f ? "" : f.codec === "opus" ? "OPUS" : !(f.rate || f.kbps) ? "" : f.lossless ? f.bits + "-bit " + +(f.rate / 1000).toFixed(1) + " kHz" : f.codec.toUpperCase() + (f.kbps ? " " + f.kbps + " kbps" : "");
   }
   // Vorbis and bare .aac files do not say their real bitrate: the music's bytes (no tags, no cover) over the song's length, once the player knows it.
