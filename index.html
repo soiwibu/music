@@ -10046,7 +10046,8 @@ registerProcessor("peq-biquads", PeqBiquads);`;
   let resume = null;
   // Android app only (user 30/12: "mac, android: mặc định là navidrome flac", "ở app ra fresh"): a fresh install starts on
   // "Navidrome (FLAC)"; an app that already has a library keeps it, and picking another works as before.
-  if (window.MHDNative && !window.MHDNative.mac && !store.get("folder", null)) store.set("folder", { id: NAVI + (WORLDS[0] || "") + ":flac", kind: "folder" });
+  // No "folder" alone does not mean fresh: the first library was never saved there until one was picked by hand.
+  if (window.MHDNative && !window.MHDNative.mac && !store.get("folder", null) && !(auth && auth.had) && !store.get("last", null)) store.set("folder", { id: NAVI + (WORLDS[0] || "") + ":flac", kind: "folder" });
   const saved = store.get("folder", null), bootLocal = !!(saved && saved.id === LOCAL_ID); // Local opens without Google
   const bootNavi = isNavi(saved); // so does the person's own server
   if (NEED_SIGNIN){
